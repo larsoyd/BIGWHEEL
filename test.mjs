@@ -1,3 +1,4 @@
+import './windfall-test.mjs'
 import './digit-test.mjs'
 import './milestone-test.mjs'
 import './danger-test.mjs'

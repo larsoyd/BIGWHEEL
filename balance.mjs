@@ -17,7 +17,7 @@ for(let st=0;st<=4;st++){
  }
  if(s.phase==='lost')break
  s.boost=(s.style===3||s.rel.includes('change')||s.rel.includes('switch'))?(s.boost+1)%3:s.rel.includes('velvet')?0:s.rel.includes('blue')?1:1
- earn(s,Math.floor(rand()*16))
+ earn(s,Math.floor(rand()*16),false,Math.floor(rand()*256))
  if(canNudge(s)){
  let d=preview(s,1).delta>preview(s,-1).delta?1:-1,t=preview(s,d)
  if(s.phase==='escape'||t.valid&&(t.bank>=goals[s.floor]||t.delta>=(s.left<s.nudges?1:115)))earn(s,t.i,true)

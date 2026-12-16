@@ -26,8 +26,8 @@ export function awardDisplay(){
  <path d="M115 89 137 66 284 57 330 23 376 57 523 66 545 89V149L518 171 365 184 330 206 295 184 142 171 115 149Z" fill="var(--enamel)" stroke="#ffe7a7" stroke-width="2"/>
  <g transform="translate(330 39)"><path d="M-26-10 -10 1 0-18 10 1 26-10 20 12H-20Z" fill="url(#awardGold)"/><path d="M-18 16H18" stroke="#ffe48d" stroke-width="3"/></g>
  <g fill="#fff3ac">${[-1,1].map(s=>Array.from({length:5},(_,i)=>'<circle cx="'+(330+s*(62+i*28))+'" cy="'+(54+i*1.65)+'" r="3.3"/>').join('')).join('')}</g>
- <text class="headline" x="330" y="144" text-anchor="middle" fill="url(#awardText)" stroke="var(--edge)" stroke-width="7" paint-order="stroke"></text>
- <text class="caption" x="330" y="178" fill="#fff6c2" text-anchor="middle"></text>
+ <text class="headline" x="330" y="138" text-anchor="middle" fill="url(#awardText)" stroke="var(--edge)" stroke-width="7" paint-order="stroke"></text>
+ <text class="caption" x="330" y="174" fill="#fff6c2" text-anchor="middle"></text>
  <g class="shine"><g transform="translate(132 57)">${star}</g><g transform="translate(527 180)">${star}</g><g transform="translate(81 95)">${star}</g><g transform="translate(549 80)">${star}</g></g>
  </g></svg><span role="status"></span>`
  const title=host.querySelector('.headline'),sub=host.querySelector('.caption')
@@ -44,7 +44,13 @@ export function awardDisplay(){
   const over=cue.kind==='over',duration=cue.span*1000
   host.hidden=false;host.className=cue.kind+(cue.repeat?' extra':'')
   title.textContent=over?'+'+fmt.format(cue.excess):'FLOOR '+floor
-  title.style.fontSize=over&&title.textContent.length>8?'68px':''
+  // Fit the engraved surface in SVG units. Leave room for both side rivets.
+  title.removeAttribute('textLength')
+  const width=title.getComputedTextLength()
+  if(width>386){
+   title.setAttribute('lengthAdjust','spacingAndGlyphs')
+   title.setAttribute('textLength','386')
+  }
   sub.textContent=over?'OVER GOAL':'CLEARED'
   host.lastElementChild.textContent=title.textContent+' '+sub.textContent
   const run=(node,frames,length=duration)=>active.push(node.animate(frames,{duration:length,fill:'both',easing:'linear'}))

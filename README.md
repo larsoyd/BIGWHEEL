@@ -22,7 +22,9 @@ Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at 
 | 4 | 1 of 16 | 3 of 16 |
 | 5 to 6 | 2 of 16 | 4 of 16 |
 
-You have one reroll per six-floor run. Open Relics for the collection. M toggles audio. Escape opens settings for music, effects, faster spins and starting over.
+**Hidden bonuses.** Each regular spin that avoids a skull has a 1 in 8 chance to reveal a bonus until you find one on that floor. You can pick up an extra nudge, a spin or a relic reroll. A last-spin reward always gives you another spin. On floor six, a reroll becomes a nudge. Changing wedges keeps your reward and never rolls a new one.
+
+You start each run with one reroll. Unused rerolls carry over between floors. Open Relics for the collection. M toggles audio. Escape opens settings for music, effects, faster spins and starting over.
 
 Press S before the first spin of a floor to select your playstyle. Overdrive builds up to three stacks of heat. Prism collects sets of three suits for 22% of the target, with gold as a wildcard. Burnout spends two spins at double value, then a lone spin at 1.25×. Mirror adds the opposite number and 100 chips when you switch picks and match. Select the score to see the last payout. Draft from 36 relics, including six pairs with extra bonuses. Saves from previous editions finish their current floor under its original rules. The new rules take effect on the next floor.
 

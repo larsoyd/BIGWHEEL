@@ -130,6 +130,13 @@ export function audio(){
  }
  let pressNumber=0
  const events={
+  windfall(kind){
+   const t=ctx.currentTime+.006,k=kind==='spin'?1.12:kind==='nudge'?1:.94
+   shot('foil','flip',t,.44,1.52*k,-.22)
+   shot('switch','up',t+.072,.41,1.23*k)
+   shot('foil','rare',t+.103,.58,k,.1)
+   shot('ui','collect',t+.244,.37,1.22*k,.26)
+  },
   milestone({kind,repeat},delay){
    // A separate return lets the chime ring out under the next spin.
    shot('chimes',kind,ctx.currentTime+delay+.005,repeat?.43:.72,repeat?1.12246:1,kind==='clear'?-.12:.12)

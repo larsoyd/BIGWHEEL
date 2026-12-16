@@ -77,8 +77,19 @@
 #sheet p,#sheet h3{color:#ffeac4}
 #sheet .heading,#suitTitle .heading{color:#ffe099;text-shadow:0 .068em #914915,0 .126em #230c05}
 #sheet strong,#sheet a,.styles button span span{color:#ffe3a2}
-#sheet .demo,#sheet .action,#sheet .sub{padding:.51em 1.44em;font-size:2.6em}
-#sheet .action,#sheet .demo{background-image:var(--push);padding:.66em 1.89em}
+#sheet .sub{padding:.55em 1.28em .62em;font-size:2.52em;max-width:96%}
+#spin .cap,#sheet .action,#sheet .demo{grid-template-columns:100%}
+.inscription{display:grid;grid-template-columns:100%;align-items:center;justify-items:center;white-space:nowrap}
+.inscription em{font:inherit;width:max-content;transform-origin:center}
+#spin .inscription{width:55%}
+#sheet .action,#sheet .demo{display:inline-grid;place-items:center;vertical-align:middle;line-height:1;letter-spacing:.034em;
+ background-image:var(--push);padding:0 0 .36em;width:10.65em;max-width:96%;height:3.43em;font-size:2.7em;
+ color:#fff3bf;text-shadow:0 .065em #7f1707,0 .12em .12em #530300}
+#sheet .demo{font-size:2.14em;width:12.48em;height:3.6em}
+#sheet .action .inscription,#sheet .demo .inscription{width:54%}
+#sheet button[data-action=restart]{font:2.84em/1 Head;letter-spacing:.05em}
+#sheet .heading{white-space:normal;text-wrap:balance;line-height:1.14}
+#sheet h3{padding-inline:1.3em;text-wrap:balance}
 #sheet .toggle{border-color:#ddb76c47}
 #sheet .toggle span{color:#ffdd81}
 #sheet .styles button{padding:2.27em}
@@ -90,7 +101,7 @@
 .ex.grade,.showroom.grade{background-image:var(--card);padding-top:1.77em;aspect-ratio:3/4.62}
 .ex.grade:before,.showroom.grade:before{display:none}
 .ex.grade .art,.showroom.grade .art{position:absolute;top:19%;width:58%;height:auto;margin:0}
-.ex.grade b{position:absolute;top:71%;color:#351709;text-shadow:none;line-height:1}
+.ex.grade b{position:absolute;top:63.6%;left:7%;right:7%;height:10%;display:grid;place-items:center;color:#351709;text-shadow:none;font-size:1.67em;line-height:1}
 .ex.grade .badge,.showroom.grade .badge{position:absolute;top:7%;color:#ffeba5}
 .exhibit .ex.grade{width:100%;height:auto;min-width:0}
 .showroom.grade{width:27em;max-width:60%;max-height:none}
@@ -115,10 +126,13 @@
 .face .badge,.face b,.face span,.face .art{position:absolute;left:8.2%;right:8.2%;padding:0;text-align:center}
 .face .badge{top:6.42%;font:2.17em/1.1 Tall;color:#fff2ad;letter-spacing:.143em}
 .face .art{width:59.5%;height:auto;top:19.5%;left:20.25%;filter:drop-shadow(0 .061em .027em #250510af) drop-shadow(0 0 .083em #ffedb9aa)}
-.face b{top:65.56%;font:2.92em/1.16 Head;letter-spacing:.009em;color:#381707;text-transform:uppercase;text-shadow:0 .05em #fff1b0}
-.face span{top:76.38%;font:2.09em/1.09 Tall;left:7.7%;right:7.7%;text-wrap:balance}
-.face:has(.combo) span{font-size:1.71em}
-#sheet .face .combo{display:block;color:#852337;font:inherit;margin-top:.18em}
+.face b{top:64%;height:9.1%;display:grid;place-items:center;font:2.63em/1.08 Head;letter-spacing:.009em;color:#381707;text-transform:uppercase;text-shadow:0 .05em #fff1b0}
+.face span{top:75.5%;bottom:6%;display:grid;align-content:center;font:1.99em/1.04 Tall;left:8.4%;right:8.4%;text-wrap:balance}
+/* Pair details extend the face below its paper text area. */
+.hand:has(.combo){padding-bottom:8.2em}
+#sheet .face .combo{display:flex;flex-direction:column;justify-content:center;align-items:center;position:absolute;top:98%;left:0;width:100%;height:4.7em;
+ padding:.35em 1.15em .42em;margin:0;background:var(--panelArt) center/100% 100% no-repeat;border-radius:0;color:#ffefc3;font:1.83em/1.05 Tall;text-wrap:balance}
+#sheet .face .combo em{display:block;font:1.22em/1.25 Head;letter-spacing:.045em;text-transform:uppercase;color:#73ffda;text-shadow:0 .06em #001e18}
 .pocket.up .face{filter:drop-shadow(0 .56em .39em #0008) brightness(calc(1 + .26*var(--shine,0)))}
 .pocket.up .face.g3{filter:drop-shadow(0 0 calc(1.1em + 2.3em*var(--fire)) #ffac1d) brightness(calc(1 + .39*var(--shine)))}
 .pocket.up .face.g3 .art{transform:scale(calc(1 + .39*var(--fire))) rotate(calc(var(--fire)*-6deg));filter:drop-shadow(0 .034em .026em #3d1107) drop-shadow(0 0 .14em #fff597)}
@@ -154,10 +168,20 @@
  #spin.long span{font-size:5em}
  #nudgeInfo,.nudge{height:8.8em}
  #sheet.deck{width:98vw;font-size:min(1vw,.77dvh);padding:4em}
- .hand{gap:1.37em}
+ /* On phones extend the paper description into its own readable panel. */
+ .hand{gap:1.37em;padding-bottom:12.8em}
+ .hand:has(.combo){padding-bottom:26.8em}
+ .face .badge{font-size:2.55em}
+ .face b{font-size:2.94em}
+ .face span{top:73.8%;bottom:auto;left:0;right:0;height:7.8em;
+  font:2.87em/1.055 Tall;padding:.38em .74em .5em;background:var(--panelArt) center/100% 100% no-repeat;color:#fff4d7}
+ #sheet .face .combo{top:calc(73.8% + 7.98em);height:5.22em;font-size:2.7em;padding:.3em .68em .47em}
+ #sheet .face .combo em{font-size:1.11em}
  #sheet.deck .heading{font-size:6.4em}
  #sheet.deck .dealhint,#sheet.deck h3{font-size:3.55em}
- #sheet.deck button.sub,#sheet.deck button.action{font-size:3.82em}
+ #sheet.deck button.sub{font-size:3.82em}
+ #sheet .demo{font-size:2.19em;width:10.6em}
+ #sheet .styles{grid-template-columns:1fr}
  .ex.grade .badge{font-size:1.62em}
  .ex.grade b{font-size:2.14em}
 }
@@ -173,7 +197,19 @@
 #game.soft #spin.pressed .cap{transform:none}
 #game.secured #spin span{font-size:4.33em}
 #game.secured #cash{background-image:var(--panelArt);filter:drop-shadow(0 0 .8em #ffb83191)}
-#cash b{color:#ffe6a1}
+#cash b{color:#ffe6a1;white-space:nowrap}
+#cash small{font-size:1.82em;letter-spacing:.068em;white-space:nowrap}
+#cash{padding:1em 2em}
+#suits .bet .suit{flex-shrink:0}
+#suits .bet{gap:1.49em;padding-right:2.32em}
+#suits .bet b{font-size:2.76em}
+#style span{min-width:0}
+#style i{white-space:normal;text-wrap:balance}
+@media(max-aspect-ratio:11/10){
+ #cash small{font-size:2.46em}
+ #cash{padding:.72em 2em}
+ #suits .bet{gap:1.14em}
+}
 #danger:not([hidden]){display:flex;align-items:center;justify-content:center;gap:.38em;font:2.06em/1 Tall;color:#f8db94;letter-spacing:.04em;text-transform:uppercase;margin-top:.65em;text-shadow:0 .085em .13em #000}
 #danger svg{width:1.38em;height:1.38em;color:#ffdebd;filter:drop-shadow(0 .08em .08em #95001a)}
 #danger.exposed,#danger.exposed svg{color:#ff7f79}
@@ -204,9 +240,18 @@ body{background:#060d1b}
 #award.over{--edge:#ae2646;--enamel:#3a0b29;--gleam:#ffe27e;--glint:#ffa217}
 #award.extra{width:49em}
 #award svg{height:auto}
-#award .headline{font:84px Head;letter-spacing:2px}
-#award .caption{font:30px Tall;letter-spacing:7px}
+#award .headline{font:74px Head;letter-spacing:2px}
+#award .caption{font:28px Tall;letter-spacing:5px}
 #award .medal,#award .wings{transform-origin:330px 126px}
 #award .raysGold{transform-origin:0 0}
 #award span{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
 @media(max-aspect-ratio:11/10){#award{top:calc(50% - 11.6em);width:74em}#award.extra{width:59em}}
+
+#secret:not([hidden]){position:absolute;top:calc(50% - 43.45em);left:50%;translate:-50% -50%;width:35em;height:11.2em;z-index:5;pointer-events:none;
+ display:flex;align-items:center;gap:1.56em;justify-content:center;color:#ffe387;background:var(--panelArt) center/100% 100% no-repeat;
+ filter:drop-shadow(0 .56em .32em #020516c4) drop-shadow(0 0 1.4em #1fffcbb3)}
+#secret i{display:grid;place-items:center;width:8em;height:8em;background:var(--gilt) center/100% 100% no-repeat}
+#secret svg{width:52%;height:52%;color:#91ffdf}
+#secret small,#secret b{display:block;letter-spacing:.12em;text-transform:uppercase;font:2.2em/1.1 Tall;letter-spacing:.13em}
+#secret b{font:4.14em/1.17 Head;color:#8effdb;letter-spacing:.045em;text-shadow:0 .05em #13694b}
+@media(max-aspect-ratio:11/10){#secret:not([hidden]){top:calc(50% - 49em);width:45em;height:12.2em}}

@@ -18,7 +18,7 @@ for(const ai of ['greed','cash','reserve','push','casual']){
     offers++;epic+=Number(g.rarity(item)>=2);g.pick(s,item)
    }
    s.boost=ai==='casual'?0:s.rel.includes('change')||s.rel.includes('switch')?(s.boost+1)%3:s.rel.includes('velvet')?0:1
-   g.earn(s,Math.floor(rand()*16));turns++
+   g.earn(s,Math.floor(rand()*16),false,Math.floor(rand()*256));turns++
    if(g.canNudge(s)){
     const t=[g.preview(s,1),g.preview(s,-1)].filter(q=>q.valid).sort((a,b)=>b.delta-a.delta)[0]
     if(!t)continue

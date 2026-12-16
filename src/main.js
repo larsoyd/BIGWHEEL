@@ -1,3 +1,5 @@
+import {inscription,fitLabels} from './lettering.js'
+import {surprise} from './windfall.js'
 import {awardDisplay} from './award.js'
 import {milestones,announce} from './milestones.js'
 import {skullIcon} from './skull.js'
@@ -83,7 +85,7 @@ function updateCash(s){
  if(!open)return
  const g=guarantee(s)
  const text=s.floor===5?'Finish run':'Pick relic'
- let perk=s.floor===5?'All six cleared':g===2?'Epic or better':g===1?'Rare · Epic at '+fmt(threshold(s,2)):'Rare at '+fmt(threshold(s,1))
+ let perk=s.floor===5?'All six cleared':g===2?'Epic or better':g===1?'Rare · Epic '+fmt(threshold(s,2)):'Rare at '+fmt(threshold(s,1))
  cash.innerHTML='<small>'+perk+'</small><b>'+text+' <kbd>F</kbd></b>'
  cash.className='cash'+g
 }
@@ -117,7 +119,7 @@ function update(){
  $('sound').innerHTML=icon(audioBus.config.enabled?'sound':'muted')
  $('sound').setAttribute('aria-pressed',String(audioBus.config.enabled))
  if(!anim)paintBank(s.bank)
- const left=spin?.outcome.left??s.left
+ const left=spin&&!spin.nudge?s.left-cost(s):s.left
  $('remaining').textContent=left+' spin'+(left===1?'':'s')+' left'
  $('pips').innerHTML=Array.from({length:turnCount(s)},(_,i)=>'<i class="'+(i<left?'':'spent')+'"></i>').join('')
  const loadout=s.rel.join()
@@ -166,10 +168,11 @@ function roll(dir=0){
  }
  if(dir&&(!canNudge(state)||!preview(state,dir).valid)){sound('reject',.26);return}
  if(!dir&&state.phase!=='ready'){show(state.phase);return}
- const index=dir?wrap(state.idx+dir):crypto.getRandomValues(new Uint8Array(1))[0]%16
+ const dice=dir?null:crypto.getRandomValues(new Uint8Array(2))
+ const index=dir?wrap(state.idx+dir):dice[0]%16
  const snd=audioBus.start()
  const p=dir?{span:dir,ticks:[.154],duration:soft?.24:.48}:motion(state.idx,index,soft?0:fast?1:2,soft?.61:fast?1.19:2.56)
- spin={...p,outcome:resolveSpin(state,index,!!dir),from:ang,to:index,nudge:!!dir,start:now(),idx:0,kick:-2}
+ spin={...p,outcome:resolveSpin(state,index,!!dir,dice?.[1]),from:ang,to:index,nudge:!!dir,start:now(),idx:0,kick:-2}
  // The previous spin is already committed. Leave its deposit running alongside this wheel.
  if(anim){
   const remaining=anim.stop-anim.elapsed
@@ -267,6 +270,7 @@ function land(t){
   update()
   return
  }
+ if(!s.prev.nudged&&s.windfall?.turn===s.turn)surprise(s.windfall.kind,audioBus,react,soft)
  sound('land',.29)
  payout(t,old,s.prev,s.bank-old)
 }
@@ -366,7 +370,9 @@ function frame(ms){
  prizeFrame(t,soft)
  requestAnimationFrame(frame)
 }
-function btn(text,act,css='action'){return '<button class="'+css+'" data-action="'+act+'">'+text+'</button>'}
+function btn(text,act,css='action'){
+ if(css==='action'||css==='demo')text=inscription(text)
+ return '<button class="'+css+'" data-action="'+act+'">'+text+'</button>'}
 function show(what){
  if(spin||bustAt)return
  if(anim){
@@ -409,9 +415,9 @@ function show(what){
    back=sample;head=sample?'Legendary pack':'Pick a relic'
    sub=sample?'Preview · No chips or relics spent':'Floor '+(s.floor+1)+' cleared · '+fmt(s.bank)+' chips'+(guarantee(s)?' · '+tiers[guarantee(s)]+'+ guaranteed':'')
    body='<div class="hand">'+hand.map(id=>{
-    const combo=sample?'':combos(s,id).map(f=>'<strong class="combo">'+f[2]+' · '+f[3]+'</strong>').join('')
-    return '<div class="pocket"><div class="turn"><div class="reverse" aria-hidden="true"></div><button class="face'+grade(id)+'" data-action="take-'+id+'" disabled aria-hidden="true">'+badge(id)+relic(id)+'<b>'+gift(id)[1]+'</b><span>'+gift(id)[2]+combo+'</span></button></div></div>'
-   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','settings'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · 1 left</button>':'')+'<p class="nextfloor">Next floor · '+fmt(targetFor({...s,rules:2,classic:false},s.floor+1))+' chips</p>')
+    const combo=sample?'':combos(s,id).map(f=>'<strong class="combo"><em>'+f[2]+'</em>'+f[3]+'</strong>').join('')
+    return '<div class="pocket"><div class="turn"><div class="reverse" aria-hidden="true"></div><button class="face'+grade(id)+'" data-action="take-'+id+'" disabled aria-hidden="true">'+badge(id)+relic(id)+'<b>'+gift(id)[1]+'</b><span>'+gift(id)[2]+'</span>'+combo+'</button></div></div>'
+   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','settings'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+'<p class="nextfloor">Next floor · '+fmt(targetFor({...s,rules:2,classic:false},s.floor+1))+' chips</p>')
    break
   }
   case 'lost':case 'won':
@@ -423,9 +429,10 @@ function show(what){
    body=['<strong>Beat six floors.</strong> Reach the target, then press F to bank or spin again for a stronger pack. Each floor starts with a fresh balance.',
    ...(s.rules===2?['<strong>Watch the skulls.</strong> A skull is worth zero to relics and ends the run unless you spend a nudge to escape. Press A or D to choose a side, or Space for the higher payout. On the final spin you must still hit the target. More skulls appear after you hit the goal.']:[]),
    '<strong>Pick a suit.</strong> Matching numbers pay double. Other suits pay the number. The gold star pays 500. All 16 wedges are equally likely.',
-   '<strong>Use your nudge.</strong> Move one wedge after a spin, once per floor. The buttons show the change in chips. Spin again to keep your result.',
+   '<strong>Use your nudge.</strong> Start each floor with one nudge. Spend it to move one wedge after a spin. The buttons show the change in chips. Spin again to keep your result.',
    '<strong>Choose a style.</strong> Press S before the first spin of each floor. Overdrive builds heat, Prism collects suits, Burnout spends two spins and Mirror rewards switching. Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
-   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You get one reroll per run. At '+(s.rules===2?165:150)+'% of the target, one choice is Rare or better. At '+(s.rules===2?225:200)+'%, one is Epic or better.'].map(x=>'<div class="line"><p>'+x+'</p></div>').join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin</p>'+btn('Got it','close')
+   '<strong>Hidden bonuses.</strong> A normal spin can uncover a spare nudge, an extra spin or a pack reroll. One surprise per floor. Only rerolls carry forward.',
+   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You start with one reroll per run. At '+(s.rules===2?165:150)+'% of the target, one choice is Rare or better. At '+(s.rules===2?225:200)+'%, one is Epic or better.'].map(x=>'<div class="line"><p>'+x+'</p></div>').join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin</p>'+btn('Got it','close')
    break
   case 'relics':head='Your relics';sub='Run score · '+fmt(s.total+s.bank)
    body=(s.rel.length?s.rel.map(id=>'<div class="line owned'+grade(id)+'">'+relic(id)+'<p><strong>'+gift(id)[1]+'</strong> · '+tiers[rarity(id)]+'<br>'+gift(id)[2]+'</p></div>').join(''):'<p>Clear a floor to draft your first relic. Combine up to five powers in a run.</p>')+combos(s).map(f=>'<p><strong>'+f[2]+'</strong> · '+f[3]+'</p>').join('')+btn('All '+gifts.length+' relics','gallery','sub')+btn('Pairs','pairs','sub')+btn('Back','close')
@@ -452,7 +459,7 @@ function show(what){
  dialog=what
  $('sheet').className='glass'+(dealing?' wide deck':what==='gallery'||what==='style'?' wide':'')
  $('sheet').innerHTML=(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+'<h3>'+sub+'</h3><h2 class="heading" id="modalHeading">'+head+'</h2>'+body
- $('modal').hidden=false
+ $('modal').hidden=false;fitLabels()
  for(const e of document.querySelectorAll('#game > :not(#modal)'))e.inert=true
  $('sheet').scrollTop=0
  if(dealing)pack=openPack(what==='sample'?previewHand:s.choices,audioBus,fast,soft,what==='sample')
@@ -549,5 +556,5 @@ addEventListener('keydown',e=>{
  if(k==='d'||k==='arrowright')roll(1)
  if(k==='escape')show('settings')
 })
-update();if(!['ready','chance','escape'].includes(state.phase))show(state.phase)
+fitLabels();update();if(!['ready','chance','escape'].includes(state.phase))show(state.phase)
 requestAnimationFrame(frame)

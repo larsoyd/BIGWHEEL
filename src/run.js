@@ -27,7 +27,7 @@ export const gifts=[
  ['end','Final Call','Your last spin on each floor pays triple.','bell'],
  ['house','House Edge','Each spin scores 25 extra before multipliers.','chip'],
  ['hunt','Crown Jewel','The gold 500 and its two neighbors pay triple.','crown'],
- ['hot','On Fire','Two matching boosts in a row double the second payout. Keep the streak going.','fire'],
+ ['hot','On Fire','Each match after the first in a streak pays another 2×.','fire'],
  ['velvet','Red Carpet','Add 100 to every heart before multipliers.','heart'],
  ['blue','Blue Ice','Diamonds always pay double on top of any boost.','diamond'],
  ['purple','Night Shift','Spades score 150 extra after multipliers.','spade'],
@@ -35,25 +35,25 @@ export const gifts=[
  ['slide','Loaded Dice','Every nudged spin pays double.','dice'],
  ['vip','VIP Pass','Start each floor with 150 chips.','ticket'],
  ['change','Quick Change','Switch suits between spins to earn 60 extra chips.','bolt'],
- ['rise','Sky High','Every number of 100 or more scores an extra 75 before multipliers.','rocket'],
- ['gravity','Gravity Well','Land on 25 or 50 to pull both neighboring numbers into the base payout.','rocket'],
- ['storm','Storm Cell','Each suit match adds 60 per match already made on this floor.','bolt'],
- ['replay','Déjà Vu','Land the same symbol twice in a row to triple the second payout.','cards'],
- ['twin','Crossfire','Every second spin adds the opposite number to the base payout.','dice'],
- ['rainbow','Color Rush','Every new suit on a floor adds 100 chips. Gold counts as its own color.','gem'],
+ ['rise','Sky High','Numbers of 100 or more add 75 before multipliers.','rocket'],
+ ['gravity','Gravity Well','Land on 25 or 50 to add both neighbors to the base payout.','rocket'],
+ ['storm','Storm Cell','Each match adds 60 per earlier match this floor.','bolt'],
+ ['replay','Déjà Vu','Repeat the last symbol to triple your payout.','cards'],
+ ['twin','Crossfire','Every second spin adds the opposite number to the base.','dice'],
+ ['rainbow','Color Rush','Each new suit per floor adds 100 chips. Gold counts too.','gem'],
  ['switch','Aftershock','A suit match after changing your pick pays another 2×.','fire'],
  ['cherry','Cherry Bomb','Hearts and diamonds add 60 chips each after multipliers.','cherry'],
- ['loop','Lucky Loop','The 7 numbers closest to gold, including gold, gain 65 before multipliers.','shoe'],
+ ['loop','Lucky Loop','Gold and the three wedges on each side add 65 to the base.','shoe'],
  ['clover','Four Leaf','Every fourth spin pays 4×. Nudges keep the spin number.','clover'],
  ['sand','Borrowed Time','With 1 or 2 spins left, add 125 before multipliers.','sand'],
  ['moon','Moonshot','Landing on 25 pays 12×. Landing on 50 pays 2×.','moon'],
- ['top','Top Spin','Keep your suit pick for another spin to gain 55 before multipliers.','top'],
- ['magnet','Polar Pull','A suit match pulls the larger adjacent number into the base payout.','magnet'],
- ['scarab','Sun Scarab','Gold pays triple. Every non-gold wedge with a face value of 100 or more pays double.','scarab'],
+ ['top','Top Spin','Keep your suit pick to add 55 before multipliers.','top'],
+ ['magnet','Polar Pull','On a match, add the higher neighbor to the base payout.','magnet'],
+ ['scarab','Sun Scarab','Gold pays 3×. Other numbers of 100 or more pay 2×.','scarab'],
  ['elixir','Double Dose','Your first two suit matches on each floor pay another 2×.','potion'],
- ['drum','Drum Roll','Gain 25 before multipliers for each previous spin on this floor.','drum'],
- ['oracle','Oracle','Miss your chosen suit twice in a row to triple the second miss. Gold counts as a miss.','eye'],
- ['eclipse','Eclipse','Every spin after you reach the goal pays 3×. Before that, every spade pays 2×.','sun']
+ ['drum','Drum Roll','Add 25 to the base per earlier spin this floor.','drum'],
+ ['oracle','Oracle','Two misses in a row triple the second. Gold is a miss.','eye'],
+ ['eclipse','Eclipse','Spades pay 2×. After the goal, all spins pay 3× instead.','sun']
 ]
 export const tiers=['Common','Rare','Epic','Legendary']
 const grade=new Map([
@@ -96,7 +96,18 @@ export const gift=id=>gifts.find(x=>x[0]===id)
 export function newRun(best=0,wins=0){
  return {rules:2,style:0,heat:0,mask:0,seen:0,landed:-1,turn:0,floor:0,bank:0,total:0,boost:0,last:-1,rel:[],reroll:1,wins,best,idx:0,left:5,nudges:1,prev:null,hit:false,phase:'ready',choices:[],spins:0}
 }
-export const turnCount=s=>5+Number(s.rel.includes('extra'))
+const extraSpin=s=>s.windfall?.kind==='spin'&&s.turn>=s.windfall.turn
+export const turnCount=s=>5+Number(s.rel.includes('extra'))+Number(extraSpin(s))
+// Roll independently of the wedge. Record the original turn so swapping the
+// result preserves a free spin without applying the reward a second time.
+function windfall(s,die){
+ if(s.windfall||!Number.isInteger(die)||die<0||die>=32)return
+ const kind=!s.left?'spin':die<18?'nudge':die<26?'spin':s.floor<5?'reroll':'nudge'
+ s.windfall={kind,turn:s.turn}
+ if(kind==='nudge')s.nudges++
+ if(kind==='reroll')s.reroll++
+}
+const refund=s=>Number(extraSpin(s)&&s.windfall.turn===s.turn)
 export const boostMult=s=>(s.rel.includes('double')?3:2)+(s.style===0?Math.min(s.heat,3):0)
 export const opposite=i=>nums[wrap(i+8)]
 export function styleStatus(s){
@@ -177,7 +188,7 @@ export function evaluate(s,i,nudged=false){
  }
  return {points:Math.round(base*mult)+bonus,hit,i,n,details,steps,boost:s.boost,nudged,base,mult,bonus,mask,flash,link,cost:costNow}
 }
-export function earn(s,i,nudge=false){
+export function earn(s,i,nudge=false,die){
  if(!Number.isInteger(i)||i<0||i>15)throw Error('Bad wedge')
  if(nudge && (!canNudge(s)||![wrap(s.idx+1),wrap(s.idx-1)].includes(i)))throw Error('Invalid nudge')
  if(!nudge && (s.phase!=='ready'||s.left<1))throw Error('Spin unavailable')
@@ -191,6 +202,8 @@ export function earn(s,i,nudge=false){
  else s.spins++
  s.idx=i;s.left=prior.left-r.cost;s.last=prior.boost;s.hit=r.hit
  s.bank=prior.bank+r.points;s.prev={...r,before:prior}
+ if(!nudge&&!danger)windfall(s,die)
+ s.left+=refund(s)
  if(danger){
    s.phase='escape'
    if(!canNudge(s)||![-1,1].some(d=>preview(s,d).valid))s.phase='lost'
@@ -234,12 +247,13 @@ export function draft(s,rng=Math.random){
 export function pick(s,id){
  if(s.phase!=='draft'||!s.choices.includes(id))throw Error('Unknown relic')
  s.rel.push(id);s.floor++;s.total+=s.bank;s.bank=s.rel.includes('vip')?150:0
+ delete s.windfall
  s.rules=2;delete s.classic;s.turn=0;s.heat=0;s.mask=0;s.seen=0;s.landed=-1;s.prev=null;s.last=-1;s.hit=false;s.left=turnCount(s);s.nudges=1+Number(s.rel.includes('key'));s.choices=[];s.phase='ready'
 }
 // Settle on a separate copy before animation starts. The durable state never contains a pending bet.
-export function resolveSpin(s,i,nudged=false){
+export function resolveSpin(s,i,nudged=false,die){
  const next=structuredClone(s)
- earn(next,i,nudged)
+ earn(next,i,nudged,die)
  return next
 }
 export function recover(data){
@@ -250,13 +264,18 @@ export function recover(data){
  const s={...baseline,...input}
  if(input.rules===undefined&&(input.spins||input.floor||input.prev||s.phase!=='ready'))s.rules=1
  if(![1,2].includes(s.rules))return baseline
+ if(s.windfall!==undefined){
+  const w=s.windfall
+  if(!w||!['spin','nudge','reroll'].includes(w.kind)||!valid(w.turn,1,6)||w.turn>s.turn||
+    (w.kind==='reroll'&&s.floor===5)||!s.prev||(w.turn===s.turn&&s.prev.skull))return baseline
+ }
  const validList=(a,k)=>Array.isArray(a)&&a.length===k&&new Set(a).size===k&&a.every(id=>!!gift(id))
  if(!valid(s.floor,0,5)||!valid(s.style,0,3)||!valid(s.idx,0,15)||!valid(s.boost,0,2)||!valid(s.last,-1,2)
   ||!validList(s.rel,s.floor)||!validList(s.choices,s.phase==='draft'?3:0)||s.choices.some(id=>s.rel.includes(id))
   ||!['ready','chance','escape','draft','clear','won','lost'].includes(s.phase)
-  ||!valid(s.left,0,turnCount(s))||!valid(s.nudges,0,1+Number(s.rel.includes('key')))
-  ||!valid(s.mask,0,6)||!valid(s.seen,0,15)||!valid(s.landed,-1,3)||!valid(s.heat,0,6)||!valid(s.turn,0,6)
-  ||!valid(s.reroll,0,1)||![s.bank,s.total,s.best,s.wins,s.spins].every(n=>valid(n)))return baseline
+  ||!valid(s.left,0,turnCount(s))||!valid(s.nudges,0,1+Number(s.rel.includes('key'))+Number(s.windfall?.kind==='nudge'))
+  ||!valid(s.mask,0,6)||!valid(s.seen,0,15)||!valid(s.landed,-1,3)||!valid(s.heat,0,6+Number(extraSpin(s)))||!valid(s.turn,0,6+Number(extraSpin(s)))
+  ||!valid(s.reroll,0,1+Math.min(s.floor,5)+Number(s.windfall?.kind==='reroll'))||![s.bank,s.total,s.best,s.wins,s.spins].every(n=>valid(n)))return baseline
  if(input.style===undefined){
   s.classic=!!(s.spins||s.floor);s.turn=turnCount(s)-s.left
   if(s.prev){
@@ -267,15 +286,15 @@ export function recover(data){
  if((s.phase==='ready'&&s.left===0)||(s.phase==='chance'&&s.left!==0))return baseline
  if(s.prev){
   const b=s.prev.before
-  if(!b||Object.keys(b).some(k=>!['idx','bank','left','boost','last','hit','turn','heat','mask','seen','landed'].includes(k))||!valid(b.bank)||!valid(b.left,1,6)||!valid(b.boost,0,2)||!valid(b.last,-1,2)||!valid(b.heat,0,5)||!valid(b.mask,0,6)
-    ||!valid(b.seen,0,15)||!valid(b.landed,-1,3)||!valid(b.turn,0,5)||!valid(s.prev.points)||s.prev.points+b.bank!==s.bank)return baseline
+  if(!b||Object.keys(b).some(k=>!['idx','bank','left','boost','last','hit','turn','heat','mask','seen','landed'].includes(k))||!valid(b.bank)||!valid(b.left,1,6)||!valid(b.boost,0,2)||!valid(b.last,-1,2)||!valid(b.heat,0,5+Number(extraSpin(s)))||!valid(b.mask,0,6)
+    ||!valid(b.seen,0,15)||!valid(b.landed,-1,3)||!valid(b.turn,0,5+Number(extraSpin(s)))||!valid(s.prev.points)||s.prev.points+b.bank!==s.bank)return baseline
   if(s.prev.base!==undefined||!s.classic){
    if(s.rules===2&&!valid(b.idx,0,15))return baseline
    const before={...s,...b,prev:null}
    const lethal=!s.prev.nudged&&skullAt(before,s.idx)
    if(!!s.prev.skull!==lethal||lethal&&!['escape','lost'].includes(s.phase))return baseline
    const recalc=lethal?trapResult(before,s.idx):evaluate(before,s.idx,s.prev.nudged)
-   if(b.left-recalc.cost!==s.left||recalc.points!==s.prev.points||b.turn+1!==s.turn)return baseline
+   if(b.left-recalc.cost+refund(s)!==s.left||recalc.points!==s.prev.points||b.turn+1!==s.turn)return baseline
    s.prev={...recalc,before:b}
   }else s.prev={points:s.prev.points,n:nums[s.idx],i:s.idx,nudged:!!s.prev.nudged,before:b,boost:b.boost,hit:!!s.prev.hit,details:[]}
  }
