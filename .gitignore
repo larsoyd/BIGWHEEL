@@ -11,3 +11,6 @@ art/*.png
 .DS_Store
 .env*
 .openai/
+desktop/.stage/
+desktop/releases/
+desktop/.icons/

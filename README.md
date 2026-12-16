@@ -1,10 +1,14 @@
 # Big Wheel · Neon Royale
 
-A six-floor, single-player wheel roguelike built with Three.js, Blender and Web Audio. Pick a suit, bend the odds with relics, and decide whether to bank a clear or face more skulls for a better pack. The game uses play chips only. Your run, best score and settings save locally in your browser when storage is available.
+A six-floor, single-player wheel roguelike built with Three.js, Blender and Web Audio. Pick a suit, bend the odds with relics, and decide whether to bank a clear or face more skulls for a better pack. The game uses play chips only. Your run, best score and settings save locally when storage is available. The desktop game and each browser keep separate saves.
 
 ## Start the game
 
-Use Node.js 22 or later. Run `npm ci` and `npm run build` in the project directory. Open `output/index.html` in a current desktop browser. The built game runs offline. The Studio archive also includes a ready-to-play copy named `BigWheel.html`.
+**Desktop players** can unpack the full folder and open `BigWheel` on Linux, `BigWheel.exe` on Windows or `Big Wheel.app` on macOS. Chromium, Node.js, music, models and fonts are included. F11 or Alt+Enter toggles fullscreen. See [desktop builds and reuse](desktop/README.md) for building and distribution.
+
+**Start a run** from New Run, or use Play Again after a win or loss. Select Overdrive, Prism, Burnout or Mirror with the mouse, arrow keys or 1 to 4, then confirm with Start Run or Enter. Escape backs out. Continue resumes an existing run. Opening the picker leaves a saved run intact until you start a replacement. Escape during play opens Settings, where you can return to the main menu or start a new run.
+
+**Build from source** with Node.js 22.12 or newer and `npm ci`. Use `npm run desktop:setup` once and `npm run desktop` for Electron. For a single offline HTML file, use `npm run build` and open `output/index.html` in a current browser.
 
 Press **Escape** and choose **Legendary pack** for a replayable three-card demo. The preview leaves your inventory, reroll and score untouched.
 

@@ -54,7 +54,7 @@ export function animatePrizes(){
  }
  const strips=[]
  // New cards or inventory invalidate the list. Counter text changes do not.
- const roots=['slots','sheet','style','result'].map(id=>document.getElementById(id))
+ const roots=['slots','sheet','style','result','lobby'].map(id=>document.getElementById(id))
  let marks
  const changes=new MutationObserver(()=>{marks=null})
  for(const root of roots)changes.observe(root,{childList:true})

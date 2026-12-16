@@ -1,0 +1,94 @@
+/* Title sequence. The cabinet, skyline, light rig and 3D marque stay live. */
+#game[data-lobby] :is(#left,#right,#console,#cash,#warning,#award,#secret,#result,.tools,#skyFX,#effects){display:none}
+#game[data-lobby] #sky:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#09081875,#080e1908 75%),linear-gradient(0deg,#060614e0,transparent 41%)}
+#game[data-lobby]{--house:min(43.6em,24vw);--table:min(36.8em,20.5vw)}
+#game[data-lobby=home] #brand{width:60em;top:calc(50% - 45.7em);left:calc(50% - var(--house));transform:translateX(-50%) rotate(-5deg);filter:drop-shadow(0 1.6em 1.1em #140014aa) drop-shadow(0 0 2em #ff30594a)}
+#game[data-lobby=home] #wheel{left:calc(50% + var(--table));top:50%;width:96em;height:96em;filter:drop-shadow(0 1em 1.3em #000a) drop-shadow(0 0 1.9em #febb5647)}
+#game[data-lobby=home] .rays{left:calc(50% + var(--table) - 71em);top:calc(50% - 71em);opacity:.163}
+#game[data-lobby=home] .aura{transform:translate(var(--table),6em);opacity:.78}
+#game[data-lobby=choose] :is(#wheel,#brand,.aura){visibility:hidden}
+#game[data-lobby=choose] #sky:after{background:linear-gradient(#0506206e,#030a1c30,#030419c4)}
+#lobby:not([hidden]){position:absolute;inset:0;z-index:4;color:#fff4d4;isolation:isolate;text-align:center}
+.trim{position:absolute;inset:2em;border:.13em solid #f6ba556d;pointer-events:none;z-index:-1}
+.trim i{position:absolute;top:-.2em;left:-.2em;width:8.6em;height:8.6em;border:.27em solid #ffce74;clip-path:polygon(0 0,100% 0,100% 10%,40% 10%,10% 40%,10% 100%,0 100%);filter:drop-shadow(0 0 .45em #ffc159)}
+.trim i:before,.trim i:after{content:"";position:absolute;inset:.52em;border:.13em solid #ffe6aa}
+.trim i:after{inset:1.04em auto auto 1.04em;transform:rotate(45deg);background:#fbb23a;height:.74em;width:.74em}
+.trim i:nth-child(even){right:-.2em;left:auto;scale:-1 1}
+.trim i:nth-child(n+3){top:auto;bottom:-.2em;transform:scaleY(-1)}
+.billboard,.marqueeFoot{position:absolute;left:calc(50% - var(--house));transform:translateX(-50%);width:65em}
+.billboard{top:calc(50% - 6.3em)}
+.edition,.marqueeFoot{display:flex;align-items:center;justify-content:center;text-transform:uppercase;text-shadow:0 .09em .2em #110514}
+.edition{gap:.85em;color:#ffe9b2;font:2.59em/1.25 Tall;letter-spacing:.38em;text-indent:.38em}
+.filigree{height:.42em;width:4em;background:#ffc462;clip-path:polygon(0 47%,81% 32%,90% 0,100% 50%,90% 100%,81% 67%,0 55%)}
+.filigree:last-child{scale:-1 1}
+.billboard .carry{font:2.18em/1.4 Tall;letter-spacing:.06em;text-shadow:0 .1em .14em #000;margin:1.03em 0 -.36em}
+.launch{display:grid;place-items:center;grid-template-columns:100%;width:47em;height:15.5em;margin:2.55em auto 1em;background:var(--push) center /100% 100% no-repeat;filter:drop-shadow(0 1em .7em #0d020dcc) drop-shadow(0 0 1.7em #ff371e60);text-transform:uppercase}
+.launch .inscription{position:relative;top:-5%;width:54%;font:4.7em/1 Head;letter-spacing:.044em;color:#fff2ba;text-shadow:0 .055em #bc5e12,0 .11em #480404,0 .16em .18em #430009}
+.launch:hover:enabled,.launch:focus-visible{filter:drop-shadow(0 0 1.25em #ff5b2b) brightness(1.17);transform:scale(1.048)}
+.launch:active:enabled{transform:translateY(.57em) scale(.976,.92);filter:brightness(1.35)}
+.billboard:has(.carry) .launch{margin:1em auto .6em}
+.billboard nav{display:flex;justify-content:center;gap:1.15em}
+.ticket{background:var(--panelArt) center /100% 100% no-repeat;color:#fff1c8;font:2.52em/1.08 Tall;padding:.83em 1.57em .9em;letter-spacing:.06em;text-transform:uppercase;filter:drop-shadow(0 .31em .3em #0009)}
+.billboard:has(.carry) .ticket{font-size:2.17em;padding-inline:1.15em}
+.ticket:hover:enabled,.ticket:focus-visible{color:#fff9ae;filter:drop-shadow(0 0 .47em #ffac48ac) brightness(1.24)}
+.marqueeFoot{gap:2.6em;top:calc(50% + 37.2em)}
+.marqueeFoot span{font:2.06em Tall;letter-spacing:.105em;color:#ffe7c0}
+.marqueeFoot b{font:1.32em Head;margin-left:.25em;color:#ffce60;vertical-align:middle}
+.pip{width:1.68em;height:1.68em;color:#f5be5b;filter:drop-shadow(0 0 .7em #ffbd52)}
+.houseKeys{position:absolute;right:4.75em;top:4.65em;display:flex;gap:.8em}
+.houseKey{width:6.14em;height:6.14em;display:grid;place-items:center;color:#ffdf8d;background:var(--gilt) center/100% no-repeat}
+.houseKey svg{width:46%;height:46%}
+.audition{height:100%;display:flex;align-items:center;flex-direction:column;justify-content:center}
+.audition h1{font:6.1em/1.17 Head;letter-spacing:.034em;text-transform:uppercase;color:#fff1bc;text-shadow:0 .05em #bc5e16,0 .11em #481508,0 .15em .16em #130610;margin:.18em 0 .97em}
+.deckStyles{display:grid;grid-template-columns:repeat(4,30.1em);gap:2.65em;perspective:150em}
+.styleCard{position:relative;aspect-ratio:3/4.62;background:var(--card) center/100% 100% no-repeat;text-align:center;color:#301507;transition:filter .21s,transform .26s;filter:drop-shadow(0 1.25em .87em #000b);border-radius:1.65em}
+.styleCard> *{position:absolute}
+.styleCard small,.styleCard b,.styleCard span{left:6.8%;width:86.4%;display:grid;place-items:center}
+.styleCard small,.styleCard b{text-transform:uppercase}
+.styleCard small{top:6.5%;color:#fff0bf;font:2.14em/1.13 Tall;letter-spacing:.05em}
+.styleCard b{top:64%;height:9%;font:2.96em/1 Head;text-shadow:0 .06em #fff0bc}
+.styleCard span{top:75.7%;bottom:6%;font:2.06em/1.06 Tall;text-wrap:balance}
+.styleCard .art{width:61%;height:auto;left:19.5%;top:18%;filter:drop-shadow(0 .94em .42em #311030ac);transition:transform .32s}
+.styleCard i{right:-.38em;top:-.49em;display:none;place-items:center;width:1.97em;height:1.97em;color:#fff9b8;font:3.37em/1 Barlow;background:var(--gilt) center/100% no-repeat;filter:drop-shadow(0 .08em .06em #310500)}
+.styleCard[aria-pressed=true] i{display:grid}
+.styleCard:hover:enabled{transform:translateY(-1em);filter:brightness(1.1)}
+.styleCard[aria-pressed=true]{filter:drop-shadow(0 0 1.74em var(--shine)) brightness(1.08);transform:translateY(-1.65em) scale(1.045);z-index:1}
+.styleCard[aria-pressed=true] .art{transform:scale(1.12)}
+.audition p{font:2.46em/1.15 Tall;margin:1.12em 0 .15em;color:#fff3cb;text-shadow:0 .08em .12em #000}
+.audition .launch{width:38em;height:12.45em;margin:.4em 0 0}
+.audition .launch .inscription{font-size:3.75em}
+.audition .ticket{position:absolute;left:5em;bottom:3.7em;font-size:2.31em}
+#lobby button:focus-visible{outline:.26rem solid #fff4bf;outline-offset:.26rem;border-radius:1.2em}
+#lobby .launch:focus-visible{border-radius:50%}
+@keyframes fanIn{from{opacity:0;transform:translateY(4em) rotateY(-49deg) scale(.81)}}
+@keyframes openDoors{from{opacity:0;translate:0 2.4em}}
+#game:not(.soft) .styleCard{animation:fanIn .35s ease-out calc(.065s * var(--slot)) backwards}
+#game:not(.soft) .billboard,#game:not(.soft) .audition h1{animation:openDoors .32s ease-out}
+@media(max-aspect-ratio:11/10){
+ #game[data-lobby]{--house:0px;--table:0px}
+ #game[data-lobby=home] #brand{top:calc(50% - 83em);width:52em;z-index:2}
+ #game[data-lobby=home] #wheel{width:81em;height:81em;top:calc(50% - 17em)}
+ #game[data-lobby=home] .rays{top:calc(50% - 88em)}
+ #game[data-lobby=home] .aura{transform:translateY(-11em)}
+ .billboard{top:calc(50% + 22em);width:96em}
+ .billboard .edition,.audition .edition{font-size:3.46em}
+ .billboard .carry{font-size:3.17em;margin:.6em 0 -.36em}
+ .billboard .launch,.audition .launch{width:57em;height:19.4em;margin:2em auto}
+ .billboard .launch .inscription,.audition .launch .inscription{font-size:5.7em}
+ .billboard .ticket,.billboard:has(.carry) .ticket{font-size:3.36em;padding-inline:1.24em}
+ .marqueeFoot{width:87em;top:calc(50% + 72em)}
+ .marqueeFoot span{font-size:3.2em}
+ .houseKeys{right:6em;top:6em;flex-direction:column}
+ .houseKey{width:9em;height:9em}
+ .deckStyles{grid-template-columns:repeat(2,38em);gap:4em 4.5em}
+ .styleCard[aria-pressed=true]{transform:translateY(-.46em) scale(1.027)}
+ .styleCard small{font-size:2.82em}
+ .styleCard b{font-size:3.56em}
+ .styleCard span{font-size:2.59em}
+ .audition h1{font-size:5.92em;margin:.2em 0 .88em}
+ .audition p{font-size:3.02em;width:89%;margin:.72em 0 0}
+ .audition .ticket{font-size:3.33em;position:static;order:1}
+ .audition .launch{height:16.5em;width:49em;margin:.45em auto}
+ .audition .launch .inscription{font-size:4.9em}
+ .audition{font-size:.928em}
+}

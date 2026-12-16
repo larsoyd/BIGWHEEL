@@ -1,0 +1,15 @@
+{
+  "name": "arcade-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline Electron host for locally built web games",
+  "main": "main.cjs",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@napi-rs/canvas": "1.2.1",
+    "electron": "45.7.0"
+  }
+}
