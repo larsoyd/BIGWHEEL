@@ -1,0 +1,49 @@
+import * as T from 'three'
+import mesh from '../art/logo.bin'
+import vertexShader from './logo.vert'
+import fragmentShader from './logo.frag'
+import plate from '../art/marque.webp'
+export function logo(){
+ const canvas=document.getElementById('marque'),c=canvas.getContext('2d')
+ const sheet=new Image();sheet.src=plate
+ const target=document.createElement('canvas'),gl=target.getContext('webgl2',{alpha:true,antialias:true})
+ let live,clock=0,stamp=-1
+ if(gl){
+  const renderer=new T.WebGLRenderer({canvas:target,context:gl,alpha:true,antialias:true})
+  renderer.setSize(736,464,false);renderer.setClearColor(0,0)
+  const [n,l]=new Uint32Array(mesh.buffer,mesh.byteOffset,2)
+  const all=new Int16Array(mesh.buffer,mesh.byteOffset+8,n*7)
+  const g=new T.BufferGeometry(),scene=new T.Scene(),camera=new T.Camera()
+  for(const [key,start,w,factor] of [['position',0,3,6000],['normal',3,3,32000],['finish',6,1,1]]){
+   const f=new Float32Array(w*n)
+   for(let j=0;j<n;j++)for(let k=0;k<w;k++)f[j*w+k]=all[j*7+start+k]/factor
+   g.setAttribute(key,new T.BufferAttribute(f,w))
+  }
+  g.setIndex(new T.BufferAttribute(new Uint16Array(mesh.buffer,mesh.byteOffset+8+n*14,l),1))
+  const uniforms={angle:{value:0}},obj=new T.Mesh(g,new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide}))
+  obj.frustumCulled=false;scene.add(obj)
+  target.addEventListener('webglcontextlost',()=>live=null)
+  live=a=>{uniforms.angle.value=a;renderer.render(scene,camera);c.drawImage(target,0,0)}
+ }
+ return (t,dt,heat,win,soft)=>{
+  if(!soft)clock+=dt*(1.75+heat*2.39+win*5.7)
+  const a=soft?.16:clock
+  const mark=live?Math.floor(a*17):Math.floor(a*32/(2*Math.PI))
+  if(mark===stamp||(!live&&!sheet.naturalWidth))return
+  stamp=mark
+  c.clearRect(0,0,736,464)
+  if(live)live(a)
+  else c.drawImage(sheet,mark%8*448,Math.floor(mark%32/8)*282,448,282,0,0,736,464)
+  const amp=soft?0:win*.115+.04*heat
+  canvas.style.transform='scale('+(1+amp)+')'
+  if(soft)return
+  for(let [x,y,d] of [[.285,.2,0],[.79,.215,2],[.106,.71,4],[.88,.8,6]]){
+   const f=38*Math.max(0,Math.sin(a*1.7+d))**6
+   if(f<1)continue
+   c.save();c.translate(x*736,y*464);c.rotate(.3*a);c.fillStyle='#fffee6';c.shadowColor='#fff';c.shadowBlur=15
+   c.beginPath()
+   for(let n=0;n<8;n++){let r=n%2?.13*f:f;c.lineTo(r*Math.sin(n*.7854),r*Math.cos(n*.7854))}
+   c.fill();c.restore()
+  }
+ }
+}

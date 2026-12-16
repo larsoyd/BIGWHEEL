@@ -1,0 +1,115 @@
+import {smooth} from './chain.js'
+import {layout} from './globeFx.js'
+const clamp=x=>Math.min(1,Math.max(0,x)),tau=2*Math.PI
+// Render one immutable face of the actual award. The score is a separate instrument.
+export function stampPrize(c,assets,result,layer){
+ const w=c.canvas.width,u=w/2.58
+ c.clearRect(0,0,w,w);c.save();c.translate(w/2,w/2);c.scale(u,u)
+ const digits=layout(result.value,1.3).map(d=>({...d,y:0,angle:0}))
+ if(layer)layer(c,digits,1.3,result.suit,true)
+ else if(assets.numerals.width){
+  for(const {id,x,size} of digits){
+   const h=size*1.17
+   c.drawImage(assets.numerals,id*192,0,192,192,x-h/2,-h/2,h,h)
+  }
+ }else{
+  c.fillStyle='#ffde53';c.font='90px Head';c.textAlign='center'
+  c.scale(.008,.008);c.fillText(result.value,0,31,205)
+ }
+ c.restore()
+}
+// A flat arc toward the side panel on desktop, bank right toward the top on portrait.
+export function path(a,b,p,spread=0){
+ const t=clamp(p),u=t*(.48+.52*t),arc=Math.sin(Math.PI*u)
+ const v=Math.abs(a.y-b.y)>Math.abs(a.x-b.x)
+ return {x:a.x+(b.x-a.x)*u+(v?.68+spread:.06*spread)*a.r*arc,
+ y:a.y+(b.y-a.y)*u+(v?spread*.25:-.68+spread)*a.r*arc}
+}
+function spark(c,x,y,r){
+ c.beginPath()
+ for(let j=0;j<8;j++){
+  const d=(j%2?.185:1)*r
+  c.lineTo(x+d*Math.cos(j*tau/8),y+d*Math.sin(j*tau/8))
+ }
+ c.closePath();c.fill()
+}
+function ribbon(c,a,b,head,tail,s,gain,width){
+ if(head<=tail)return
+ const palette=['#ff42ae','#ff9400','#ffdc3c','#ffffd7']
+ c.save();c.lineCap='round';c.lineJoin='round'
+ c.beginPath()
+ for(let i=0;i<=24;i++){
+  const p=path(a,b,tail+(head-tail)*i/24,s)
+  c.lineTo(p.x,p.y)
+ }
+ for(let i=0;i<4;i++){
+  c.strokeStyle=palette[i];c.lineWidth=a.r*width*[.23,.117,.066,.021][i]
+  c.globalAlpha=gain*[.23,.51,.85,.98][i];c.stroke()
+ }
+ c.restore()
+}
+function burst(c,b,t,scale,final){
+ if(t<0||t>.46)return
+ const u=t/.46
+ c.save();c.translate(b.x,b.y);c.globalAlpha=(1-u)**1.55
+ c.lineWidth=scale*.018;c.strokeStyle='#ffea86'
+ c.beginPath();c.ellipse(0,0,scale*(.44+u*.88),scale*(.19+u*.72),0,0,tau);c.stroke()
+ for(let i=0;i<(final?39:25);i++){
+  const angle=i*2.3999,dist=scale*(.41+(.26+.78*Math.abs(Math.sin(i*15)))*(1-(1-u)**4))
+  const x=dist*Math.cos(angle),y=dist*.61*Math.sin(angle)+scale*.33*u*u
+  c.fillStyle=i%3?'#ffcd28':'#ffffe0'
+  spark(c,x,y,scale*(.021+.042*Math.abs(Math.cos(i)))*(1-u*.48))
+ }
+ c.restore()
+}
+export function drawFlight(c,stamp,coin,a,b,plan,ctr){
+ const {time:t,flight:f}=ctr,{rank,arrive,end,soft,hold,flight}=plan
+ const r=a.r,energy=rank/7,after=t-arrive
+ if(!soft&&t>=hold){
+  const gain=smooth((t-hold)*13)*smooth((end-t+.09)*5)
+  const tail=clamp((t-end+flight*.74)/(flight*.74))
+  const origin=b
+  // Keep the stream behind the counter once the score starts moving.
+  if(after>=0){
+   const edge=Math.abs(a.y-b.y)>Math.abs(a.x-b.x)?.905:.86
+   b=path(a,b,1-(1-edge)*smooth(after/.093))
+  }
+  ribbon(c,a,b,f,tail,0,gain,.8)
+  for(const s of [-1,1])ribbon(c,a,b,f,tail,s*(.083+.033*Math.sin(t*21)),.87*gain,.18)
+  for(const tick of plan.ticks){
+   const u=1+(t-tick.at)/flight
+   if(u<=0||u>=1)continue
+   const j=tick.index,n=path(a,b,u,.28*Math.sin(j*2.9))
+   const size=r*(.19+.051*Math.cos(j))*clamp(7*u)*clamp((1-u)*7)
+   const frame=Math.floor(23*u+j*2)%24
+   c.save();c.translate(n.x,n.y);c.rotate(u*5+j*.23)
+   c.shadowColor='#ff830b';c.shadowBlur=size*.22
+   if(coin?.width)c.drawImage(coin,frame%6*160,Math.floor(frame/6)*160,160,160,-size/2,-size/2,size,size)
+   else{c.fillStyle='#fff399';spark(c,0,0,size*.45)}
+   c.fillStyle='#fffad4';spark(c,size*.23,-size*.19,size*.17)
+   c.restore()
+  }
+  b=origin
+  burst(c,b,after,r*.83,false);burst(c,b,t-end,r*(.87+.28*energy),true)
+ }
+ if(after>=0)return
+ const p=soft?a:path(a,b,f)
+ const pop=clamp(t/(plan.fast?.095:.158)),wind=clamp((t-hold+.115)/.115)
+ const kick=1-.29*Math.cos(pop*5.2)*(1-pop)**2+.078*wind*(1-f)
+ const size=r*(1.22+.07*energy)*(soft?1:kick*(1-.82*f**1.82))
+ c.save();c.translate(p.x,p.y)
+ c.globalAlpha=(soft?1-smooth(f):1-smooth((f-.855)/.145))*(.63+.37*smooth(t/.065))
+ if(!soft)c.rotate(-.048*(1-pop)-.026*Math.sin(t*7)*(1-f)-.145*Math.sin(Math.PI*f))
+ const width=size*2.58
+ c.shadowColor='#300128';c.shadowBlur=size*.046;c.shadowOffsetY=size*.039
+ c.drawImage(stamp,-width*.5,-width*.5,width,width)
+ c.shadowBlur=0;c.shadowOffsetY=0
+ if(!soft&&t<hold){
+  c.globalCompositeOperation='lighter'
+  for(let i=0;i<3;i++){
+   const k=Math.sin(t*10+i*2.07)**12
+   c.fillStyle='#fff8bf';spark(c,(i-1)*size*.48,-size*(i%2?.31:.236),size*(.018+.099*k))
+  }
+ }
+ c.restore()
+}

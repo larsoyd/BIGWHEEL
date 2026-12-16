@@ -1,0 +1,77 @@
+import {accents} from './energy.js'
+import {rarity} from './run.js'
+export const grades=['deal','rare','epic','legend']
+const shades=['#ecdaff','#49dfff','#f399ff','#ffbf27']
+// Impulses use the wheel's individual translate property. This keeps them independent
+// of the main win camera, the controls and the payout's measured flight destination.
+export function reactions(audio,soft){
+ const game=document.getElementById('game'),wheel=document.getElementById('wheel')
+ const stage=document.getElementById('lights')
+ let tone=0,last=-1,e=0,kicks=[],glow=.06
+ const ui=audio.ui
+ function hit(amt=.5,tint=accents[e]){
+  if(soft())return
+  const now=performance.now()/1000
+  kicks.push({now,amp:amt,sign:kicks.length%2?-1:1})
+  if(kicks.length>8)kicks.shift()
+  stage.style.setProperty('--beam',tint)
+ }
+ function tick(t,beat,rolling){
+  if(soft()){
+   kicks=[]
+   if(last!==-2){
+    wheel.style.translate='';stage.style.opacity='0'
+    stage.style.setProperty('--pop',0);last=-2
+   }
+   return
+  }
+  const dt=last<0?.016:Math.max(0,t-last);last=t
+  kicks=kicks.filter(k=>t-k.now<.63)
+  let dx=0,dy=0,impact=0
+  for(const k of kicks){
+   const a=Math.max(0,t-k.now),u=Math.min(1,a/.071)
+   const env=k.amp*u*u*(3-2*u)*Math.exp(-a*7.9)*Math.max(0,1-a/.63)
+   dx+=Math.sin(a*43)*env*k.sign;dy+=Math.sin(a*36+.47)*env
+   impact+=env
+  }
+  const amp=Math.min(2.64,innerWidth/370)
+  wheel.style.translate=kicks.length?(Math.tanh(dx)*amp).toFixed(2)+'px '+(Math.tanh(dy)*amp*.75).toFixed(2)+'px':''
+  const target=.044+e*.031+beat*(.045+.029*e)+rolling*.097+.26*impact
+  glow+=(target-glow)*(1-Math.exp(-dt*12.7))
+  stage.style.opacity=glow.toFixed(3)
+  stage.style.setProperty('--pop',Math.min(1,impact).toFixed(3))
+ }
+ function level(next){
+  audio.level(next)
+  if(next===e&&tone)return
+  e=next;tone=accents[e]
+  game.style.setProperty('--energy',tone);game.dataset.energy=next
+  stage.style.setProperty('--beam',tone)
+ }
+ function touch(el){
+  if(!el||soft())return
+  el.animate([{filter:'brightness(1.65) saturate(1.16)'},{filter:'brightness(1)'}],{duration:230,easing:'ease-out'})
+ }
+ const selector='button,#wheel'
+ document.addEventListener('pointerover',event=>{
+  const el=event.target.closest(selector)
+  if(!el||el.contains(event.relatedTarget)||el.disabled||event.pointerType==='touch')return
+  const id=el.dataset.action?.split('-').at(-1)
+  ui(el===wheel?'wheel':'hover',el.matches('.face,.ex')?.144:.089,event.clientX/innerWidth-.5,.97+(rarity(id)||0)*.124)
+ })
+ document.addEventListener('pointerdown',event=>{
+  const el=event.target.closest(selector)
+  if(!el||event.button!==0)return
+  if(el.disabled){ui('reject',.18);return}
+  ui('press',.22,event.clientX/innerWidth-.5)
+  touch(el)
+ },true)
+ document.addEventListener('focusin',event=>{
+  if(event.target.matches('button:focus-visible'))ui('hover',.108)
+ })
+ function relic(id,volume=.47){
+  const grade=rarity(id)
+  ui(grades[grade],volume);hit(.47+.24*grade,shades[grade])
+ }
+ return {level,hit,tick,touch,relic}
+}

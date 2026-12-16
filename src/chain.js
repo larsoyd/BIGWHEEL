@@ -1,0 +1,58 @@
+import {gifts,fusions,newRun,evaluate} from './run.js'
+export const piece=id=>gifts.findIndex(r=>r[0]===id)
+const items=new Map()
+gifts.forEach(([id,name],sample)=>items.set(id,{name,sample,icon:[piece(id)],source:[id]}))
+fusions.forEach(([a,b,name],i)=>items.set('pair'+i,{name,sample:gifts.length+i,icon:[piece(a),piece(b)],source:[a,b]}))
+for(const [i,name] of ['Match','Prism','Burnout','Mirror'].entries()){
+ items.set(name.toLowerCase(),{name:i?name:'Suit match',sample:gifts.length+fusions.length+i,icon:[[0],[11],[17],[0]][i],source:[]})
+}
+export function example(){
+ return evaluate({...newRun(),floor:3,boost:2,rel:['small','echo','hunt']},1)
+}
+export function grants(rel){
+ const labels={key:'+1 nudge',vip:'+150',extra:'+1 spin'}
+ return rel.filter(id=>labels[id]).map(id=>({...items.get(id),id,sign:labels[id]}))
+}
+export function chainPlan(r,fast=false){
+ const steps=[]
+ if(!r?.steps?.some(event=>items.get(event.id)?.source.length))return {steps,length:0}
+ // The score engine adds to the base, multiplies, rounds once and then adds independent bonuses.
+ const ordered=['add','mul','extra'].flatMap(op=>r.steps.filter(e=>e.op===op))
+ const speed=fast?1.64:1
+ let value=r.n,at=0
+ for(const [i,event] of ordered.entries()){
+  const {op,id,amount}=event,info=items.get(id)
+  const from=value,sign=(op==='mul'?'×':'+')+amount
+  value=op==='mul'?value*amount:value+amount
+  const round=op==='mul'&&ordered[i+1]?.op!=='mul'&&!Number.isInteger(value)
+  if(round)value=Math.round(value)
+  const duration=(Math.max(.39,.692-.047*i)+(info.source.length===2?.095:0))/speed
+  const strength=Math.min(1,i*.2)
+  const rate=(fast?1.09:1)*(.94+.087*i)
+  steps.push({...event,...info,from,sign,total:value,round,at,duration,rate,strength})
+  at+=duration
+ }
+ return {steps,length:at,fast}
+}
+export function chainCues(plan){
+ const cues=[]
+ for(const [j,event] of plan.steps.entries()){
+  const {at,duration,sample,rate,strength}=event,pan=j%2?.2:-.2
+  const hit=at+duration*.156
+  cues.push({sample,at:hit,gain:.81+.19*strength,rate,pan,lead:true})
+  cues.push({sample:gifts.length+fusions.length+4,at,gain:.26+.15*strength,rate:.38/duration,pan:-pan})
+  if(j>0)cues.push({sample:gifts.length+fusions.length+5,at:hit,gain:.28+.25*strength,rate:.9+j*.047,pan:0})
+  if(j>1)cues.push({sample:gifts.length+fusions.length+6,at:hit+.023,gain:.34+.21*strength,rate,pan:-pan})
+  if(j===plan.steps.length-1)cues.push({sample:gifts.length+fusions.length+7,at:at+duration*.47,gain:.31+.24*strength,rate:.37/(duration*.53),pan:0})
+ }
+ return cues
+}
+export function activeSteps(plan,time){
+ return plan.steps.flatMap((step,i)=>{
+  const progress=(time-step.at)/step.duration
+  return progress>=0&&progress<1.17?[{step,i,progress}]:[]
+ })
+}
+export const unit=x=>Math.min(1,Math.max(0,x))
+export function smooth(x){x=unit(x);return x*x*(3-2*x)}
+export function exitDuration(fast,preview){return preview?.92:fast?.39:.63}

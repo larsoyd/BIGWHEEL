@@ -1,0 +1,480 @@
+import {waterfront} from './coast.js'
+import {openPack} from './pack.js'
+import {previewHand} from './deal.js'
+import {tiers,rarity,guarantee,secured,cashOut} from './run.js'
+import {energy,accents} from './energy.js'
+import {grades,reactions} from './response.js'
+import {logo} from './logo.js'
+import {showtime} from './show.js'
+import {tier} from './surge.js'
+import {tally,readout} from './tally.js'
+import {styles,styleStatus,readyStyle,setStyle,resolveSpin,recover,cost,targetFor,combos,fusions} from './run.js'
+import {bonus} from './bonus.js'
+import {animatePrizes,prize} from './prizes.js'
+import {canNudge,preview,earn,wrap,suits,symbol,nums,newRun,goals,turnCount,boostMult,draft,pick,gift,gifts} from './run.js'
+import {motion,step,ease} from './motion.js'
+import {audio} from './audio.js'
+import {makeFX} from './fx.js'
+import {display} from './stage.js'
+const $=id=>document.getElementById(id)
+const icons={
+ sound:'<path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>',
+ muted:'<path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/><path d="M16 9l6 6m0-6-6 6"/>',
+ help:'<path d="M7 8a5 5 0 0 1 10-1c0 4-5 4-5 7m0 4v.5" stroke-width="3.3"/>',
+ settings:'<circle cx="12" cy="12" r="7" stroke-width="3.3"/><circle cx="12" cy="12" r="2" fill="currentColor"/>'+Array.from({length:8},(_,i)=>'<path d="M12 2v3" stroke-width="3.5" transform="rotate('+45*i+' 12 12)"/>').join(''),
+ close:'<path d="M6 6l12 12M6 18 18 6"/>',
+ nudge:'<path d="M4 13a8 8 0 0 1 13-7l3 3m0-5v5h-5M20 12A8 8 0 0 1 7 18l-3-3m0 5v-5h5"/>'
+}
+const signs=['M12 22C8 18 1 14 1 8 1 1 9 1 12 6 16 1 23 1 23 8 23 14 16 18 12 22Z','M12 1 22 12 12 23 2 12Z','M12 1C9 5 2 9 2 14 2 19 8 20 11 17L9 22H15L13 17C17 20 22 19 22 14 22 9 15 5 12 1Z']
+function icon(id){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[id]+'</svg>'}
+function suit(i){return '<span class="suit"><svg viewBox="0 0 24 24"><defs><linearGradient id="gem'+i+'" x2="0" y2="1"><stop stop-color="white"/><stop offset=".46" stop-color="currentColor"/><stop offset="1" stop-color="var(--b)"/></linearGradient></defs><path d="'+signs[i]+'" fill="url(#gem'+i+')" stroke="#fffae8" stroke-linejoin="round" stroke-width=".89"/><path d="'+['M4 9Q4 4 9 6','M6 12 12 5','M5 14Q5 11 10 8'][i]+'" stroke="#fff" stroke-width="1.25" fill="none" stroke-linecap="round"/></svg></span>'}
+import {chainPlan,example,grants,activeSteps,smooth,unit,exitDuration} from './chain.js'
+const relic=id=>prize(gift(id)[1])
+const grade=id=>' grade g'+rarity(id)
+const badge=id=>'<small class="badge">'+tiers[rarity(id)]+'</small>'
+const styleIcons=[9,11,17,0]
+const marquee=logo()
+const prizeFrame=animatePrizes()
+const fmt=v=>v.toLocaleString('en-US')
+const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(),storeKey='BigWheel.Neon.3'
+let choir=true,state=newRun(),soft=matchMedia('(prefers-reduced-motion: reduce)').matches,fast=false,stored=null
+try{
+ stored=localStorage.getItem(storeKey)
+ const data=JSON.parse(stored)
+ if(data?.state){
+  state=recover(data);choir=data.choir??true;soft=data.soft??soft;fast=!!data.fast
+  audioBus.config.enabled=data.config?.enabled!==false;audioBus.config.music=data.config?.music!==false
+ }
+}catch{}
+function save(){
+ try{
+  const snapshot=JSON.stringify({state:spin?.outcome??state,choir,fast,soft,config:audioBus.config})
+  if(snapshot===stored)return
+  if(localStorage.getItem(storeKey)!==stored){location.reload();return}
+  localStorage.setItem(storeKey,snapshot);stored=snapshot
+ }catch{}
+}
+let render=display($('wheel')),ang=state.idx*step,lastTime=0,spin=null,settle=-3,dialog='',lastWin=0,anim=null
+let pack=null
+const coast=waterfront($('sky'))
+const react=reactions(audioBus,()=>soft)
+const sound=audioBus.ui
+function leaveFloor(){
+ if(dialog||busy()||!secured(state)){sound('reject',.2);return}
+ cashOut(state);sound('bank',.53);react.hit(.72,'#ffb800');show(state.phase)
+}
+function updateCash(s){
+ const open=secured(s)&&!busy()
+ const cash=$('cash')
+ cash.hidden=!open
+ if(!open)return
+ const g=guarantee(s)
+ const text=s.floor===5?'Finish run':'Pick relic'
+ let perk=s.floor===5?'House beaten':g===2?'Epic or better':g===1?'Rare or better':'Rare at '+fmt(Math.ceil(targetFor(s)*1.5))
+ cash.innerHTML='<small>'+perk+'</small><b>'+text+' <kbd>F</kbd></b>'
+ cash.className='cash'+g
+}
+const busy=()=>!!spin||!!(anim&&!anim.unlocked)
+const now=()=>performance.now()*.001
+const mouse={x:0,y:0},target={x:0,y:0}
+onpointermove=e=>{target.x=2*e.clientX/innerWidth-1;target.y=2*e.clientY/innerHeight-1}
+const S=$('spin')
+$('suits').innerHTML=suits.map((name,i)=>'<button data-id="'+i+'" class="bet">'+suit(i)+'<b>'+name+'</b><span class="odds"></span></button>').join('')
+$('help').innerHTML=icon('help');$('settings').innerHTML=icon('settings')
+function update(){
+ const s=state
+ updateCash(s)
+ if(!anim)react.level(energy(s))
+ $('game').classList.toggle('secured',secured(s)&&!spin&&(!anim||anim.unlocked))
+ $('game').classList.toggle('soft',soft)
+ $('sound').innerHTML=icon(audioBus.config.enabled?'sound':'muted')
+ $('sound').setAttribute('aria-pressed',String(audioBus.config.enabled))
+ if(!anim)paintBank(s.bank)
+ const left=spin?.outcome.left??s.left
+ $('remaining').textContent=left+' spin'+(left===1?'':'s')+' left'
+ $('pips').innerHTML=Array.from({length:turnCount(s)},(_,i)=>'<i class="'+(i<left?'':'spent')+'"></i>').join('')
+ $('slots').innerHTML=Array.from({length:5},(_,i)=>s.rel[i]?'<span class="slot have'+grade(s.rel[i])+'" data-relic="'+s.rel[i]+'" title="'+gift(s.rel[i])[1]+' · '+tiers[rarity(s.rel[i])]+'">'+relic(s.rel[i])+'</span>':'<span class="slot"></span>').join('')
+ const mode=styles[s.style]
+ $('game').style.setProperty('--tone',mode.tone)
+ $('style').setAttribute('aria-label','Playstyle · '+mode.name)
+ $('style').innerHTML=prize(mode.art)+'<span><small>'+(readyStyle(s)?'Choose style':'Playstyle')+'</small><b>'+mode.name+'</b><i>'+styleStatus(s)+'</i></span>'
+ $('style').disabled=$('stats').disabled=busy()
+ $('suithint').textContent='Matches pay '+boostMult(s)+'×'
+ Array.from($('suits').children).forEach((el,i)=>{
+  el.setAttribute('aria-pressed',String(i===s.boost));el.lastElementChild.textContent=(i===s.boost?boostMult(s):s.rel.includes('wild')?'1.5':1)+'×'
+  el.disabled=busy()||s.phase!=='ready'
+ })
+ let steer=canNudge(s)&&!busy()
+ $('nudges').innerHTML=steer?'<div class="nudgeRow">'+[-1,1].map(d=>{
+  let p=preview(s,d)
+  return '<button class="nudge '+(p.valid?'good':'')+'" data-nudge="'+d+'" title="Move to '+p.n+' for '+fmt(p.points)+' chips" '+(!p.valid?'disabled':'')+'><span>'+(d===-1?'Left':'Right')+'</span><b>'+(p.delta>0?'+':'')+fmt(p.delta)+'</b></button>'
+ }).join('')+'</div><p>'+s.nudges+' nudge'+(s.nudges===1?'':'s')+' left this floor</p>':'<button id="nudgeInfo" data-action="nudge">'+icon('nudge')+'<b>Nudge</b><i>×'+s.nudges+'</i></button>'
+ let text=spin?(spin.nudge?'NUDGE':'SPINNING'):s.phase==='chance'?'NUDGE':s.phase==='ready'?'SPIN':'CONTINUE'
+ S.disabled=busy()
+ S.classList.toggle('long',text.length>6);$('spintext').textContent=text
+ $('hint').innerHTML=spin?'GOOD LUCK':busy()?(anim.previewOnly?'Preview · Esc to close':anim.chain.length?'Relic chain':'Collecting chips'):s.phase==='chance'?'Last chance · Take the best nudge':s.phase!=='ready'?'Press Space to continue':secured(s)?'Floor clear · Spin for more':'Press <kbd>Space</kbd> to spin'
+ save()
+}
+function choose(i){
+ if(dialog||busy()||state.phase!=='ready')return
+ state.boost=i;sound(['hearts','diamonds','spades'][i],.44,(i-1)*.32);update()
+ react.touch($('suits').children[i]);react.hit(.39,['#ff3589','#31dfff','#da6eff'][i])
+}
+function roll(dir=0){
+ if(dialog||busy())return
+ if(state.phase==='chance'&&!dir)dir=preview(state,1).bank>preview(state,-1).bank?1:-1
+ if(dir&&(!canNudge(state)||!preview(state,dir).valid)){sound('reject',.26);return}
+ if(!dir&&state.phase!=='ready'){show(state.phase);return}
+ const index=dir?wrap(state.idx+dir):crypto.getRandomValues(new Uint8Array(1))[0]%16
+ const snd=audioBus.start()
+ const p=dir?{span:dir,ticks:[.154],duration:soft?.24:.48}:motion(state.idx,index,soft?0:fast?1:3,soft?.7:fast?1.52:3.45)
+ spin={...p,outcome:resolveSpin(state,index,!!dir),from:ang,to:index,nudge:!!dir,start:now(),idx:0,kick:-2}
+ // The previous spin is already committed. Leave its deposit running alongside this wheel.
+ if(anim){
+  const remaining=anim.stop-anim.elapsed
+  if(remaining>p.duration-.04){
+   const duration=Math.max(.12,p.duration-.045)
+   anim.outro={t:now(),from:anim.elapsed,duration}
+   snd?.cancelMeter(Math.min(.31,duration))
+  }
+ }
+ react.hit(dir?.54:.95,dir?'#37faff':'#ffb22d')
+ if(dir)snd?.nudge();else snd?.spin(p.ticks,p.duration)
+ if(spin.outcome.left===0&&!dir)sound('last',.26,0,1,.28)
+ if(!anim)resetMeter()
+ if($('result').className==='show'){$('result').className='leaving';claimEnd=now()+.15}
+ update()
+}
+function paintBank(sum){
+ const sample=!!anim?.previewOnly
+ const goal=targetFor(state)
+ $('floor').innerHTML=sample?'Preview':'Floor '+(state.floor+1)+' <small>/ 6</small>'
+ const runScore=state.total+sum
+ const size=runScore>=100000?3.45:runScore>=10000?4.12:runScore>=1000?4.33:4.54
+ $('score').style.fontSize=size+'em'
+ $('score').style.setProperty('--grow',(runScore>=100000?4.11:runScore>=10000?4.81:5.18)/size-1)
+ $('score').textContent=fmt(runScore);$('bank').textContent=fmt(sum);$('goal').textContent='/ '+fmt(goal)
+ $('fill').style.width=Math.min(100,sum/goal*100)+'%'
+ if(anim)$('stats').style.setProperty('--center','0px')
+}
+function resetMeter(){
+ const hud=$('stats')
+ for(const name of ['--hit','--focus','--active'])hud.style.setProperty(name,0)
+ hud.classList.remove('counting','preview')
+ $('game').classList.remove('deposit','stacking')
+ hud.style.removeProperty('--veil');hud.style.removeProperty('--center')
+ for(const node of document.querySelectorAll('.slot.proc'))node.classList.remove('proc')
+ orb.clear();surge.clear();paintBank(state.bank)
+}
+function payout(t,old,r,award,previewOnly=false){
+ const s=state
+ const victory=!previewOnly&&old<targetFor(s)&&s.bank>=targetFor(s)
+ const jackpot=r.i===0,big=jackpot||victory||r.points>=300
+ const kind=tier(r,victory,!previewOnly&&s.phase==='lost')
+ const plan=tally(award,previewOnly?false:fast,soft)
+ const chain=chainPlan(r,plan.fast)
+ const last=chain.steps.filter(e=>e.source.length).at(-1)
+ const style=r.flash?styleIcons[s.style]:null
+ const icons=[style??last?.icon[0]??(jackpot?8:[10,11,12,8][symbol(r.i)]),r.link?16:last&&style!==null?last.icon[0]:victory?8:1]
+ const tag=r.link||r.flash||(chain.length?chain.steps.length+' HIT'+(chain.steps.length>1?'S':''):jackpot?'Gold star':victory?'Floor clear':r.hit?'Match ×'+r.mult:'')
+ const title=previewOnly&&award===3200?'Supernova!':!previewOnly&&s.phase==='won'?'House beaten!':jackpot?'Jackpot!':victory?'Floor clear!':r.nudged?'Nudged!':r.hit?'Suit match!':r.points>=500?'Mega win!':big?'Big win!':'Chips!'
+ const line=previewOnly?'PREVIEW':r.nudged?fmt(r.points)+' − '+fmt(r.points-award):fmt(r.base)+' × '+r.mult+(r.bonus?' + '+fmt(r.bonus):'')
+ const show={kind,big,jackpot,choir,match:!!(r.hit||r.flash),scratch:kind==='match'&&!!r.flash}
+ const room=exitDuration(plan.fast,previewOnly)
+ const hud=$('stats')
+ hud.classList.add('counting');hud.classList.toggle('preview',previewOnly)
+ const clock=audioBus.start()?.counter(plan,chain,show)
+ anim={old,plan,chain,t,clock,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+room,room}
+ anim.reveal=(stamp)=>{
+  settle=stamp;lastWin=big?1:.58
+  react.hit(kind==='royal'?1.04:.56,'#ffcb3d')
+  $('game').classList.remove('stacking')
+  fx.burst(stamp,jackpot?4:big?2.45+.19*plan.rank:r.hit?1.8:1,soft)
+  if(kind&&!soft)surge.show(stamp,{kind,style:s.style,tag,icons,plan},plan.hold+plan.flight*.77)
+  $('result').textContent=previewOnly?'Preview. No chips awarded.':title+' +'+fmt(award)+' '+line
+ }
+ $('result').className='orbOnly';$('result').textContent=''
+ if(chain.length)$('game').classList.add('stacking')
+ orb.show({suit:symbol(r.i),value:'+'+award,headline:title,sub:line},plan,chain)
+ paintBank(old);update()
+}
+function land(t){
+ const old=state.bank
+ react.hit(.64,'#ff8741');sound('land',.29)
+ ang=spin.to*step
+ const s=state=spin.outcome;spin=null
+ payout(t,old,s.prev,s.bank-old)
+}
+function finish(){
+ const pending=!anim.previewOnly&&!['ready','chance'].includes(state.phase)
+ anim=null;resetMeter()
+ $('result').className='';$('result').textContent=''
+ update()
+ if(pending&&!spin)show(state.phase)
+}
+function advance(t){
+ const a=anim,{plan,chain,room,outro}=a
+ const base=a.clock?.()??t-a.t
+ const elapsed=a.elapsed=outro?outro.from+(a.stop-outro.from)*unit((t-outro.t)/outro.duration):Math.max(a.elapsed??0,base)
+ const time=elapsed-chain.length
+ if(elapsed>=a.stop){finish();return null}
+ const ctr=readout(plan,time)
+ ctr.elapsed=elapsed;ctr.outro=outro?unit((t-outro.t)/outro.duration):0
+ if(chain.length&&time<.15){
+  const step=activeSteps(chain,elapsed).at(-1)?.step
+  if(step!==a.current){
+   a.current=step
+   if(step)react.hit(.55+.55*step.strength,accents[(step.sample+1)%4])
+   for(const node of document.querySelectorAll('.slot.have')){
+    node.classList.toggle('proc',!!step?.source.includes(node.dataset.relic))
+   }
+   if(step&&time<0)$('result').textContent=step.name+' '+step.sign+' = '+fmt(step.total)
+  }
+ }
+ if(time<0)return ctr
+ if(a.reveal){
+  a.reveal(t);a.reveal=null
+  for(const node of document.querySelectorAll('.slot.proc'))node.classList.remove('proc')
+ }
+ if(ctr.index&&!a.unlocked){
+  a.unlocked=true;update()
+  react.hit(.42+.062*plan.rank,'#ffe26f')
+ }
+ const hud=$('stats')
+ const focus=smooth((ctr.flight-.48)/.46)*(1-smooth((time-plan.end-room*.29)/(room*.69)))
+ const restore=a.previewOnly?smooth((time-plan.end-room*.64)/(room*.31)):0
+ const sum=restore>.5?state.bank:a.old+ctr.value
+ if(a.display!==sum){
+  a.display=sum;paintBank(sum)
+  if(!a.previewOnly&&ctr.index){
+   const next=energy(state,sum)
+   if(next>a.previous){
+    react.level(next);react.hit(.42+next*.17,accents[next])
+    sound(next>=3?'secure':'goal',next>=3?.43:.238,-.25,.84+.086*next)
+    a.previous=next
+   }
+   if(ctr.done&&guarantee(state)>guarantee({...state,bank:a.old})&&state.floor<5){
+    sound(grades[guarantee(state)],.34,.27,1.08)
+    react.touch($('cash'))
+   }
+  }
+ }
+ hud.style.setProperty('--veil',1-Math.sin(Math.PI*restore))
+ hud.style.setProperty('--active',ctr.index?focus:0)
+ hud.style.setProperty('--focus',focus)
+ hud.style.setProperty('--hit',soft?0:ctr.pulse*(.72+.06*plan.rank))
+ $('game').classList.toggle('deposit',focus>.16&&!spin)
+ return ctr
+}
+function frame(ms){
+ const t=ms*.001,dt=Math.min(.09,t-lastTime)
+ lastTime=t
+ let heat=0,kick=0
+ if(spin){
+  let elapsed=t-spin.start,u=Math.max(0,Math.min(1,elapsed/spin.duration))
+  while(spin.idx<spin.ticks.length&&elapsed>=spin.ticks[spin.idx]){
+   spin.kick=spin.ticks[spin.idx++]
+   if(u>.69||spin.nudge)react.hit(.115+.232*u,'#ffa42b')
+  }
+  let k=elapsed-spin.kick
+  kick=Math.exp(-k*16)*Math.cos(k*26)*.23*Math.sign(spin.span)
+  let e=spin.nudge?1-(1-u)**3*Math.cos(4*u):ease(u)
+  ang=spin.from+spin.span*step*e
+  heat=spin.nudge?.18*Math.sin(Math.PI*u):Math.min(1,Math.sin(Math.PI*u)**.73*1.16)
+  if(u===1){if(anim)finish();land(t)}
+ }
+ const counter=anim?advance(t):null
+ if(['show','leaving'].includes($('result').className)&&t>claimEnd){$('result').className='';$('result').innerHTML=''}
+ const beatTime=audioBus.beat(),beat=soft||beatTime===null?0:Math.pow(1-Math.max(0,beatTime%1),4)
+ const flash=Math.max(0,1-(t-settle)/.73),win=lastWin*Math.max(0,1-(t-settle)/1.77)
+ mouse.x=soft?0:mouse.x+.08*(target.x-mouse.x);mouse.y=soft?0:mouse.y+.08*(target.y-mouse.y)
+ let st=$('game').style;st.setProperty('--heat',soft?0:heat);st.setProperty('--beat',beat.toFixed(2))
+ render(soft?0:t,ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win+beat*.18,mouse)
+ coast(t,mouse,soft);react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
+ surge.tick(t,counter);orb.tick(counter);marquee(t,dt,heat,win,soft)
+ prizeFrame(t,soft)
+ requestAnimationFrame(frame)
+}
+function btn(text,act,css='action'){return '<button class="'+css+'" data-action="'+act+'">'+text+'</button>'}
+function show(what){
+ if(spin)return
+ if(anim){
+  if(!anim.previewOnly&&!anim.unlocked)return
+  anim=null;resetMeter();audioBus.start()?.cancelMeter();update()
+ }
+ $('result').className='';$('result').textContent=''
+ surge.clear();orb.clear()
+ let s=state
+
+ if(what==='clear'){draft(s);what='draft'}
+ const dealing=what==='draft'||what==='sample'
+ if(pack){pack.cancel();pack=null}
+ if(what.startsWith('inspect-')){sound('inspect',.34);react.relic(what.slice(8),.24)}
+ else if(what==='won')sound('win',.75)
+ else if(!dealing&&what!=='lost'&&what!==dialog)sound(what==='confirm'?'conf':what==='relics'?'open':what,.42)
+ let body='',head='',sub='',back=true
+ if(what.startsWith('inspect-')){
+   const id=what.slice(8)
+   head=gift(id)[1];sub=s.rel.includes(id)?'Active this run':'Relic collection'
+   body='<div class="showroom'+grade(id)+'">'+badge(id)+relic(id)+'</div><p>'+gift(id)[2]+'</p>'+btn('All relics','gallery','sub')+btn('Resume','close')
+ }
+ switch(what){
+  case 'stats':{
+   const r=s.prev
+   head='Score breakdown';sub='Floor '+(s.floor+1)+' · '+fmt(s.bank)+' chips'
+   body=r?'<div class="value">+'+fmt(r.points)+'</div><p>Last spin · '+r.n+' '+(suits[symbol(r.i)]||'Gold star')+(r.nudged?' · Nudged':'')+'</p>'+
+    (r.base?'<p>'+fmt(r.base)+' × '+r.mult+(r.bonus?' + '+fmt(r.bonus):'')+(Math.abs(r.base*r.mult+r.bonus-r.points)>.001?' ≈ ':' = ')+'<strong>'+fmt(r.points)+'</strong></p><p>'+r.details.join(' · ')+'</p>':''):'<p>Spin the wheel to see your last payout here.</p>'
+   body+='<p>Run total · '+fmt(s.total+s.bank)+'</p>'+btn('Back','close')
+   break
+  }
+  case 'style':{
+   head='Playstyle';sub=readyStyle(s)?'Choose before your first spin':'Locked until next floor'
+   body='<div class="styles">'+styles.map((m,i)=>'<button data-action="mode-'+i+'" aria-pressed="'+(s.style===i)+'" style="--hue:'+m.tone+'" '+(!readyStyle(s)?'disabled':'')+'>'+prize(m.art)+'<span><b>'+m.name+'</b><span>'+m.desc+'</span></span></button>').join('')+'</div>'+btn('Resume','close')
+   break
+  }
+  case 'sample':case 'draft':{
+   const sample=what==='sample',hand=sample?previewHand:s.choices
+   back=sample;head=sample?'Legendary pack':'Pick a relic'
+   sub=sample?'Preview · No chips or relics spent':'Floor '+(s.floor+1)+' cleared · '+fmt(s.bank)+' chips'+(guarantee(s)?' · '+tiers[guarantee(s)]+'+ guaranteed':'')
+   body='<div class="hand">'+hand.map(id=>{
+    const combo=sample?'':combos(s,id).map(f=>'<strong class="combo">'+f[2]+' · '+f[3]+'</strong>').join('')
+    return '<div class="pocket"><div class="turn"><div class="reverse" aria-hidden="true"></div><button class="face'+grade(id)+'" data-action="take-'+id+'" disabled aria-hidden="true">'+badge(id)+relic(id)+'<b>'+gift(id)[1]+'</b><span>'+gift(id)[2]+combo+'</span></button></div></div>'
+   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','settings'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · 1 left</button>':'')+'<p class="nextfloor">Next floor · '+fmt(targetFor(s,s.floor+1))+' chips</p>')
+   break
+  }
+  case 'lost':case 'won':
+   back=false;sub=what==='lost'?'Floor '+(s.floor+1)+' · '+fmt(s.bank)+' / '+fmt(targetFor(s))+' chips':'All six floors cleared'
+   head=what==='lost'?'Out of spins':'House beaten!'
+   body='<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p><p>Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong></p>'+btn('Play again','restart')
+   break
+  case 'help':head='How to play';sub='Neon Royale'
+   body=['<strong>Beat six floors.</strong> Reach the target, then use spare spins to boost your run score or press F to finish the floor early. Each floor starts with a fresh balance.',
+   '<strong>Pick a suit.</strong> Matching numbers pay double. Other suits pay the number. The gold star pays 500. All 16 wedges are equally likely.',
+   '<strong>Use your nudge.</strong> Move one wedge after a spin, once per floor. The buttons show the change in chips. Spin again to keep your result.',
+   '<strong>Choose a style.</strong> Press S before the first spin of each floor. Overdrive builds heat, Prism collects suits, Burnout spends two spins and Mirror rewards switching. Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
+   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You get one reroll per run. At 150% of the target, one choice is Rare or better. At 200%, one is Epic or better.'].map(x=>'<div class="line"><p>'+x+'</p></div>').join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin</p>'+btn('Got it','close')
+   break
+  case 'relics':head='Your relics';sub='Run score · '+fmt(s.total+s.bank)
+   body=(s.rel.length?s.rel.map(id=>'<div class="line owned'+grade(id)+'">'+relic(id)+'<p><strong>'+gift(id)[1]+'</strong> · '+tiers[rarity(id)]+'<br>'+gift(id)[2]+'</p></div>').join(''):'<p>Clear a floor to draft your first relic. Combine up to five powers in a run.</p>')+combos(s).map(f=>'<p><strong>'+f[2]+'</strong> · '+f[3]+'</p>').join('')+btn('All '+gifts.length+' relics','gallery','sub')+btn('Pairs','pairs','sub')+btn('Back','close')
+   break
+  case 'pairs':
+   sub='Collect both to activate';head='Relic pairs'
+   body=fusions.map(([a,b,n,desc])=>'<div class="line">'+relic(a)+relic(b)+'<p><strong>'+n+'</strong> · '+gift(a)[1]+' + '+gift(b)[1]+'<br>'+desc+'</p></div>').join('')+btn('Back','relics')
+   break
+  case 'gallery':
+   sub='Collection · '+s.rel.length+' in this run';head='Relic gallery'
+   body='<div class="filters" aria-label="Rarity">'+['All',...tiers].map((name,i)=>'<button class="filter grade g'+(i-1)+'" data-filter="'+(i-1)+'" aria-pressed="'+(filter===i-1)+'">'+name+'</button>').join('')+'</div><div class="exhibit">'+gifts.filter(([id])=>filter<0||rarity(id)===filter).map(([id,n])=>'<button class="ex'+grade(id)+(s.rel.includes(id)?' kept':'')+'" data-action="inspect-'+id+'">'+badge(id)+relic(id)+'<b>'+n+'</b></button>').join('')+'</div>'+btn('Back','relics','sub')
+   break
+  case 'nudge':head='Nudge';sub=s.nudges+' left on this floor'
+   body='<p>After a spin, move the pointer one wedge to the left or right. Use a nudge before your next spin or save it for later this floor.</p><p>Only moves that improve your payout are enabled. The last spin offers a rescue if a neighbor can clear the floor.</p>'+btn('Got it','close')
+   break
+  case 'settings':
+   head='Settings';sub='Best run · '+fmt(s.best)
+   body=[['Sound','mute',audioBus.config.enabled],['Music','music',audioBus.config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]].map(([k,id,on])=>btn(k+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+btn('Legendary pack','sample','demo')+btn('Relic chain','chain','demo')+btn('Preview jackpot','demo','demo')+btn('3,200 test','maxdemo','demo')+'<p>Play chips only · Progress saves on this device</p>'+btn('Credits','credits','sub')+btn('New run','confirm','sub')+btn('Resume','close');break
+  case 'credits':
+   head='Sound credits';sub='Neon Royale'
+   body='<p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
+  case 'confirm':head='End this run?';body='<p>Your chips and relics reset. Your best score stays.</p>'+btn('Keep playing','close','sub')+btn('Start over','restart');break
+ }
+ dialog=what
+ $('sheet').className='glass'+(dealing?' wide deck':what==='gallery'||what==='style'?' wide':'')
+ $('sheet').innerHTML=(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+'<h3>'+sub+'</h3><h2 class="heading" id="modalHeading">'+head+'</h2>'+body
+ $('modal').hidden=false
+ for(const e of document.querySelectorAll('#game > :not(#modal)'))e.inert=true
+ $('sheet').scrollTop=0
+ if(dealing)pack=openPack(what==='sample'?previewHand:s.choices,audioBus,fast,soft,what==='sample')
+ else $('sheet').querySelector('button')?.focus({preventScroll:true})
+ save()
+}
+let claimEnd=0,filter=-1
+function take(id){
+ if(dialog!=='draft'||!pack?.ready)return
+ pick(state,id);close(false);react.relic(id);sound('advance',.37)
+ const grantsNow=grants(state.rel)
+ const cards=grantsNow.map(g=>({id:g.id,sign:g.sign}))
+ if(!cards.find(g=>g.id===id))cards.unshift({id,sign:''})
+ const span=fast?.64:.97
+ $('result').innerHTML=cards.map(({id,sign},i)=>'<div class="claimed" style="--span:'+span+'s;--at:'+i*span+'s">'+relic(id)+'<b>'+gift(id)[1]+(sign?' '+sign:'')+'</b></div>').join('')
+ $('result').className='show'
+ settle=now();lastWin=.42;claimEnd=settle+span*cards.length+.11
+ fx.burst(settle,1.5,soft)
+ audioBus.start()?.collect(grantsNow.map(g=>({...g,at:cards.findIndex(c=>c.id===g.id)*span+.16})))
+}
+function close(cue=true){
+ if(pack){pack.cancel();pack=null}
+ if(cue)sound('close',.39)
+ dialog='';$('modal').hidden=true
+ for(const e of document.querySelectorAll('#game > :not(#modal)'))e.inert=false
+ update()
+}
+function mute(){
+ if(audioBus.config.enabled)sound('toggleOff',.54)
+ audioBus.config.enabled=!audioBus.config.enabled;audioBus.set()
+ if(audioBus.config.enabled)sound('toggleOn',.46)
+ update()
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(e.target===$('modal')&&!['draft','won','lost'].includes(dialog)){close();return}
+ if(!b)return
+ if(b===S){roll();return}
+ if(b.id==='cash'){leaveFloor();return}
+ if(b.dataset.filter!==undefined){
+  filter=+b.dataset.filter
+  sound('toggleOn',.37,0,1+filter*.094);show('gallery');return
+ }
+ if(b.id==='sound'){mute();return}
+ if(b.dataset.id){choose(+b.dataset.id);return}
+ if(b.dataset.nudge){roll(+b.dataset.nudge);return}
+ if(spin||(anim&&!anim.previewOnly&&!anim.unlocked))return
+ const action=b.dataset.action||b.id
+ if(action==='gallery'&&dialog==='relics')filter=-1
+ if(action.startsWith('mode-')&&readyStyle(state)){setStyle(state,+action.slice(5));close(false);sound('collect',.53);react.hit(.826,styles[state.style].tone);audioBus.start()?.collect();return}
+ if(action.startsWith('take-')){take(action.slice(5));return}
+ if(action==='skip'){pack?.skip();return}
+ if(action==='reroll'&&dialog==='draft'&&pack?.ready){sound('reroll',.54);draft(state);show('draft');return}
+ if(action==='close'){close();return}
+ if(action==='restart'){anim=null;$('result').innerHTML='';state=newRun(state.best,state.wins);ang=0;close(false);sound('restart',.47);react.hit(.81);return}
+ if(['demo','maxdemo','chain'].includes(action)){
+  close(false);sound('preview',.33)
+  const amount=action==='demo'?500:3200
+  const r=action==='chain'?example():{points:amount,i:0,base:amount,mult:1,details:[]}
+  payout(now(),state.bank,r,r.points,true)
+  return
+ }
+ if(['effects','choir','music','mute','speed'].includes(action)){
+  if(action==='choir')choir=!choir
+  if(action==='effects')soft=!soft
+  if(action==='speed')fast=!fast
+  if(action==='music')audioBus.config.music=!audioBus.config.music
+  if(action==='mute')mute()
+  if(action!=='mute'){
+   const on=({effects:!soft,choir,music:audioBus.config.music,speed:fast})[action]
+   sound(on?action:'toggleOff',.43)
+   if(on)react.hit(.45)
+  }
+  audioBus.set();update();show('settings');return
+ }
+ show(action)
+})
+$('wheel').addEventListener('click',()=>roll())
+addEventListener('keydown',e=>{
+ if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return
+ let k=e.key.toLowerCase()
+ if(k==='m'){mute();if(dialog==='settings')show('settings');return}
+ if(dialog){
+  if(pack&&!pack.ready&&(k===' '||k==='enter')){e.preventDefault();pack.skip();return}
+  if(k==='escape'&&!['draft','lost','won'].includes(dialog))close()
+  if(dialog==='draft'&&pack?.ready&&['1','2','3'].includes(k)){take(state.choices[+k-1])}
+  return
+ }
+ if(k==='f'){leaveFloor();return}
+ if(k==='s'){show('style');return}
+ if(k===' '){e.preventDefault();roll()}
+ if(['1','2','3'].includes(k))choose(+k-1)
+ if(k==='a'||k==='arrowleft')roll(-1)
+ if(k==='d'||k==='arrowright')roll(1)
+ if(k==='escape')show('settings')
+})
+update();if(!['ready','chance'].includes(state.phase))show(state.phase)
+requestAnimationFrame(frame)

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Big Wheel • Neon Royale</title><link rel="icon" href="data:,"><style>STYLES</style></head>
+<body>
+<main id="game">
+<div id="sky"></div><div class="aura"></div><div class="rays"></div>
+<canvas id="skyFX"></canvas>
+<div id="lights" aria-hidden="true"></div>
+<section id="wheel" aria-label="16 numbered wedges. Gold scores 500."></section>
+<div id="brand"><canvas id="marque" role="img" aria-label="Big Wheel" width="736" height="464"></canvas></div>
+<div class="tools">
+<button id="sound" title="Sound (M)" aria-label="Sound"></button>
+<button id="help" title="How to play" aria-label="How to play"></button>
+<button id="settings" title="Settings" aria-label="Settings"></button>
+</div>
+<aside id="left">
+<button id="stats" class="glass" aria-label="Score breakdown">
+<div class="heading" id="floor"></div>
+<div class="runTitle">Run score</div><div class="scoreline"><span class="coin"></span><strong id="score">0</strong></div><div id="floorGoal"><span id="bank"></span><span id="goal"></span></div>
+<div id="track"><div id="fill"></div></div>
+<div id="spinrow"><span id="remaining"></span><span id="pips"></span></div>
+</button>
+<button id="relics" class="glass" aria-label="Your relics"><span class="minor">Relics</span><span id="slots"></span></button>
+<button id="style" class="glass" aria-label="Choose playstyle"></button>
+</aside>
+<aside id="right">
+<div id="suitTitle"><div class="heading">Pick a suit</div><div id="suithint">Matches pay double</div></div>
+<div id="suits"></div>
+<div id="nudges"></div>
+</aside>
+<button id="cash" aria-keyshortcuts="F" hidden></button>
+<div id="console"><button id="spin" aria-keyshortcuts="Space"><span id="spintext">SPIN</span></button><div id="hint"></div></div>
+<canvas id="globe" width="1000" height="1000" hidden></canvas><canvas id="effects"></canvas>
+<div id="result" aria-live="polite"></div>
+
+<div id="modal" hidden><canvas id="flare" hidden aria-hidden="true"></canvas><section role="dialog" aria-modal="true" aria-labelledby="modalHeading" id="sheet"></section></div>
+</main><canvas id="cut" hidden aria-hidden="true"></canvas><canvas id="haul" hidden aria-hidden="true"></canvas><script>@@APP@@</script>
+</body></html>

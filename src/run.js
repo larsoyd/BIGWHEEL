@@ -1,0 +1,252 @@
+export const suits=['Hearts','Diamonds','Spades']
+export const goals=[500,925,1350,1775,2300,3000]
+export const targetFor=(s,i=s.floor)=>(s.classic?[500,775,1050,1400,1850,2400]:goals)[i]
+export const styles=[
+ {name:'Overdrive',art:'On Fire',tone:'#ff6422',desc:'Build heat with each match. Each adds 1× to the next match multiplier, up to three stacks.'},
+ {name:'Prism',art:'Blue Ice',tone:'#03ceff',desc:'Land all three suits in any order for 22% of the floor target. Gold fills a missing suit. Repeat for another set.'},
+ {name:'Burnout',art:'Sky High',tone:'#ff2766',desc:'Spend two spins at once for 2×. A lone spin pays 1.25×. You can still nudge after landing.'},
+ {name:'Mirror',art:'Wild Card',tone:'#ab65ff',desc:'Switch your picked suit and match it to collect the opposite wedge’s face value plus 100 chips.'}
+]
+export function cost(s){return s.style===2?Math.min(s.left,2):1}
+export function readyStyle(s){return s.phase==='ready'&&!s.prev}
+export function setStyle(s,j){
+ if(!readyStyle(s)||!Number.isInteger(j)||!styles[j])throw Error('Style locked')
+ s.style=j
+}
+export const nums=[500,50,100,75,125,25,100,75,150,50,100,75,125,50,75,100]
+export const symbol=i=>i===0?3:(i-1)%3
+export const wrap=i=>(i+16)%16
+export const gifts=[
+ ['wild','Wild Card','All suits pay at least 1.5×. Matches keep their full bonus.','cards'],
+ ['extra','Encore','Get one extra spin on every floor.','coin'],
+ ['double','High Roller','Every matching suit pays 3× instead of 2×.','gem'],
+ ['key','Skeleton Key','Get a second nudge on each floor.','key'],
+ ['small','Bottoms Up','Numbers of 50 or less gain 100 before multipliers.','glass'],
+ ['echo','Opening Act','The first spin of each floor pays twice.','star'],
+ ['end','Final Call','Your last spin on each floor pays triple.','bell'],
+ ['house','House Edge','Each spin scores 25 extra before multipliers.','chip'],
+ ['hunt','Crown Jewel','The gold 500 and its two neighbors pay triple.','crown'],
+ ['hot','On Fire','Two matching boosts in a row double the second payout. Keep the streak going.','fire'],
+ ['velvet','Red Carpet','Add 100 to every heart before multipliers.','heart'],
+ ['blue','Blue Ice','Diamonds always pay double on top of any boost.','diamond'],
+ ['purple','Night Shift','Spades score 150 extra after multipliers.','spade'],
+ ['seven','Lucky Seven','All 75s pay triple.','seven'],
+ ['slide','Loaded Dice','Every nudged spin pays double.','dice'],
+ ['vip','VIP Pass','Start each floor with 150 chips.','ticket'],
+ ['change','Quick Change','Switch suits between spins to earn 60 extra chips.','bolt'],
+ ['rise','Sky High','Every number of 100 or more scores an extra 75 before multipliers.','rocket'],
+ ['gravity','Gravity Well','Land on 25 or 50 to pull both neighboring numbers into the base payout.','rocket'],
+ ['storm','Storm Cell','Each suit match adds 60 per match already made on this floor.','bolt'],
+ ['replay','Déjà Vu','Land the same symbol twice in a row to triple the second payout.','cards'],
+ ['twin','Crossfire','Every second spin adds the opposite number to the base payout.','dice'],
+ ['rainbow','Color Rush','Every new suit on a floor adds 100 chips. Gold counts as its own color.','gem'],
+ ['switch','Aftershock','A suit match after changing your pick pays another 2×.','fire'],
+ ['cherry','Cherry Bomb','Hearts and diamonds add 60 chips each after multipliers.','cherry'],
+ ['loop','Lucky Loop','The 7 numbers closest to gold, including gold, gain 65 before multipliers.','shoe'],
+ ['clover','Four Leaf','Every fourth spin pays 4×. Nudges keep the spin number.','clover'],
+ ['sand','Borrowed Time','With 1 or 2 spins left, add 125 before multipliers.','sand'],
+ ['moon','Moonshot','Landing on 25 pays 12×. Landing on 50 pays 2×.','moon'],
+ ['top','Top Spin','Keep your suit pick for another spin to gain 55 before multipliers.','top'],
+ ['magnet','Polar Pull','A suit match pulls the larger adjacent number into the base payout.','magnet'],
+ ['scarab','Sun Scarab','Gold pays triple. Every non-gold wedge with a face value of 100 or more pays double.','scarab'],
+ ['elixir','Double Dose','Your first two suit matches on each floor pay another 2×.','potion'],
+ ['drum','Drum Roll','Gain 25 before multipliers for each previous spin on this floor.','drum'],
+ ['oracle','Oracle','Miss your chosen suit twice in a row to triple the second miss. Gold counts as a miss.','eye'],
+ ['eclipse','Eclipse','Every spin after you reach the goal pays 3×. Before that, every spade pays 2×.','sun']
+]
+export const tiers=['Common','Rare','Epic','Legendary']
+const grade=new Map([
+ 'house vip change hot seven purple rise replay storm cherry loop top',
+ 'wild key echo end hunt velvet rainbow twin switch clover drum',
+ 'extra double small blue gravity slide sand magnet elixir',
+ 'moon scarab oracle eclipse'
+].flatMap((ids,grade)=>ids.split(' ').map(id=>[id,grade])))
+export const rarity=id=>grade.get(id)
+export const secured=s=>s.phase==='ready'&&s.left>0&&s.bank>=targetFor(s)
+export const guarantee=s=>s.bank>=targetFor(s)*2?2:s.bank>=targetFor(s)*1.5?1:0
+export function cashOut(s){
+ if(!secured(s))throw Error('Floor not secured')
+ complete(s)
+}
+function complete(s){
+ s.phase=s.floor===goals.length-1?'won':'clear'
+ if(s.phase==='won')s.wins++
+}
+export const gift=id=>gifts.find(x=>x[0]===id)
+export function newRun(best=0,wins=0){
+ return {style:0,heat:0,mask:0,seen:0,landed:-1,turn:0,floor:0,bank:0,total:0,boost:0,last:-1,rel:[],reroll:1,wins,best,idx:0,left:5,nudges:1,prev:null,hit:false,phase:'ready',choices:[],spins:0}
+}
+export const turnCount=s=>5+Number(s.rel.includes('extra'))
+export const boostMult=s=>(s.rel.includes('double')?3:2)+(s.style===0?Math.min(s.heat,3):0)
+export const opposite=i=>nums[wrap(i+8)]
+export function styleStatus(s){
+ if(s.style===0)return 'Heat '+Math.min(3,s.heat)+'/3 · '+boostMult(s)+'× match'
+ if(s.style===1)return ['♥','♦','♠'].map((q,i)=>s.mask&(1<<i)?q:'○').join(' ')+' · +'+Math.round(targetFor(s)*.22)
+ if(s.style===2)return s.left>1?'2 spins · 2×':'Final spin · 1.25×'
+ return s.last<0?'Switch & match':s.last===s.boost?'Switch to arm':'Armed · match!'
+}
+export const fusions=[
+ ['slide','key','Skeleton Crew','Nudges add 100 chips.'],
+ ['rise','gravity','Black Hole','Every spin adds 55 to its base.'],
+ ['double','hot','Supernova','Every match adds 150 chips.'],
+ ['echo','end','Showtime','First and last spins add another 1.5×.'],
+ ['change','switch','Arc Flash','Each switch adds 100 chips.'],
+ ['blue','rainbow','Aurora','Every diamond adds another 1.5×.']
+]
+export const combos=(s,id)=>fusions.filter(([a,b])=>id?(a===id&&s.rel.includes(b))||(b===id&&s.rel.includes(a)):s.rel.includes(a)&&s.rel.includes(b))
+export function evaluate(s,i,nudged=false){
+ const h=key=>s.rel.includes(key),p=symbol(i),n=nums[i],hit=p===s.boost
+ let base=n, mult=1, bonus=0
+ const details=[],steps=[]
+ const costNow=cost(s),changed=s.last!==-1&&s.last!==s.boost
+ let mask=s.mask,flash='',link=''
+ function extra(k,a,id){bonus+=a;steps.push({op:'extra',amount:a,id});details.push(k+' +'+a)}
+ if(s.style===1){
+  mask|=p===3?([1,2,4].find(bit=>!(bit&mask))||0):(1<<p)
+  if(mask===7){extra('Prism',Math.round(targetFor(s)*.22),'prism');flash='Prism burst';mask=0}
+ }
+ if(s.style===2){mul('Burnout',costNow===2?2:1.25,'burnout');if(hit)flash='Burnout'}
+ if(s.style===3&&hit&&changed){extra('Mirror',100+opposite(i),'mirror');flash='Mirror hit'}
+ if(s.style===0&&hit&&s.heat>0)flash='Overdrive'
+ if(h('cherry')&&p<2)extra('Cherry',60,'cherry')
+ if(h('loop')&&(i<=3||i>=13))add('Loop',65,'loop')
+ if(h('clover')&&(s.turn+1)%4===0)mul('Clover',4,'clover')
+ if(h('sand')&&s.left<=2) add('Time',125,'sand')
+ if(h('moon')&&n<=50)mul('Moonshot',n===25?12:2,'moon')
+ if(h('top')&&s.last===s.boost)add('Top',55,'top')
+ if(h('magnet')&&hit)add('Pull',Math.max(nums[wrap(i-1)],nums[wrap(i+1)]),'magnet')
+ if(h('scarab')&&n>=100)mul('Scarab',p===3?3:2,'scarab')
+ if(h('elixir')&&hit&&s.heat<2)mul('Dose',2,'elixir')
+ if(h('drum')&&s.turn)add('Drum',25*s.turn,'drum')
+ if(h('oracle')&&s.turn&&!hit&&!s.hit)mul('Oracle',3,'oracle')
+ if(h('eclipse')&&(s.bank>=targetFor(s)||p===2))mul('Eclipse',s.bank>=targetFor(s)?3:2,'eclipse')
+ if(h('gravity')&&n<=50)add('Gravity',nums[wrap(i-1)]+nums[wrap(i+1)],'gravity')
+ if(h('storm')&&hit&&s.heat>0)extra('Storm',s.heat*60,'storm')
+ if(h('replay')&&p===s.landed)mul('Replay',3,'replay')
+ if(h('twin')&&s.turn%2===1)add('Crossfire',opposite(i),'twin')
+ if(h('rainbow')&&!(s.seen&(1<<p)))extra('Color',100,'rainbow')
+ if(h('switch')&&hit&&changed)mul('Aftershock',2,'switch')
+ function add(k,a,id){base+=a;steps.push({op:'add',amount:a,id});details.push(k+' +'+a)}
+ function mul(k,a,id){mult*=a;steps.push({op:'mul',amount:a,id});details.push(k+' ×'+a)}
+ if(h('house'))add('House',25,'house')
+ if(h('small')&&n<=50)add('Low',100,'small')
+ if(h('rise')&&n>=100)add('High',75,'rise')
+ if(h('velvet')&&p===0)add('Heart',100,'velvet')
+ if(hit)mul('Match',boostMult(s),h('double')?'double':'match')
+ else if(h('wild')&&p!==3)mul('Wild',1.5,'wild')
+ if(h('echo')&&s.left===turnCount(s))mul('Opener',2,'echo')
+ if(h('end')&&s.left===costNow)mul('Last',3,'end')
+ if(h('hunt')&&(i<=1||i===15))mul('Crown',3,'hunt')
+ if(h('hot')&&s.hit&&hit)mul('Streak',2,'hot')
+ if(h('blue')&&p===1)mul('Ice',2,'blue')
+ if(h('seven')&&n===75)mul('Lucky',3,'seven')
+ if(h('slide')&&nudged)mul('Nudge',2,'slide')
+ if(h('purple')&&p===2)extra('Spade',150,'purple')
+ if(h('change')&&changed)extra('Switch',60,'change')
+ for(const [pair,[a,b,name]] of fusions.entries()){
+  if(!(h(a)&&h(b)))continue
+  if(a==='slide'&&nudged)extra(name,100,'pair'+pair)
+  else if(a==='rise')add(name,55,'pair'+pair)
+  else if(a==='double'&&hit)extra(name,150,'pair'+pair)
+  else if(a==='echo'&&(!s.turn||s.left===costNow))mul(name,1.5,'pair'+pair)
+  else if(a==='change'&&changed)extra(name,100,'pair'+pair)
+  else if(a==='blue'&&p===1)mul(name,1.5,'pair'+pair)
+  else continue
+  link=name
+ }
+ return {points:Math.round(base*mult)+bonus,hit,i,n,details,steps,boost:s.boost,nudged,base,mult,bonus,mask,flash,link,cost:costNow}
+}
+export function earn(s,i,nudge=false){
+ if(!Number.isInteger(i)||i<0||i>15)throw Error('Bad wedge')
+ if(nudge && (!canNudge(s)||![wrap(s.idx+1),wrap(s.idx-1)].includes(i)))throw Error('Invalid nudge')
+ if(!nudge && (s.phase!=='ready'||s.left<1))throw Error('Spin unavailable')
+ let prior=nudge?s.prev.before:{bank:s.bank,left:s.left,boost:s.boost,last:s.last,hit:s.hit,turn:s.turn,heat:s.heat,mask:s.mask,seen:s.seen,landed:s.landed}
+ const r=evaluate({...s,...prior},i,nudge)
+ if(nudge&&(!isUseful(s,r.points-s.prev.points,prior.bank+r.points)))throw Error('Invalid swap')
+ s.turn=prior.turn+1;s.heat=prior.heat+Number(r.hit);s.mask=r.mask;s.landed=symbol(i);s.seen=prior.seen|(1<<s.landed)
+ if(nudge)s.nudges--
+ else s.spins++
+ s.idx=i;s.left=prior.left-r.cost;s.last=prior.boost;s.hit=r.hit
+ s.bank=prior.bank+r.points;s.prev={...r,before:prior}
+ if(s.bank>=targetFor(s)){
+   if(s.left)s.phase='ready'
+   else complete(s)
+ }else if(!s.left){
+   s.phase='chance'
+   if(!canNudge(s)||![1,-1].some(d=>preview(s,d).bank>=targetFor(s)))s.phase='lost'
+ }else s.phase='ready'
+ s.best=Math.max(s.best,s.total+s.bank)
+ return r
+}
+function isUseful(s,delta,bank){return delta>0&&(s.phase!=='chance'||bank>=targetFor(s))}
+export function preview(s,d){
+ if(!canNudge(s)||![-1,1].includes(d))throw Error('No nudge')
+ const before=s.prev.before
+ const r=evaluate({...s,...before},wrap(s.idx+d),true)
+ const bank=before.bank+r.points,delta=r.points-s.prev.points
+ return {...r,bank,delta,valid:isUseful(s,delta,bank)}
+}
+export const canNudge=s=>!!(s.nudges&&s.prev&&!s.prev.nudged&&['chance','ready'].includes(s.phase))
+export function draft(s,rng=Math.random){
+ if(!['clear','draft'].includes(s.phase))throw Error('Draft unavailable')
+ if(s.phase==='draft'){if(!s.reroll)throw Error('No reroll');s.reroll--}
+ const pool=gifts.map(a=>a[0]).filter(id=>!s.rel.includes(id)&&!s.choices.includes(id))
+ s.choices=[]
+ const weights=[51,29,15,5],protectedIndex=Math.floor(rng()*3)
+ for(let k=0;k<3;k++){
+  const min=k===protectedIndex?guarantee(s):0
+  const bins=tiers.map((_,grade)=>pool.filter(id=>rarity(id)===grade))
+  const allowed=weights.map((w,g)=>bins[g].length&&g>=min?w:0)
+  let roll=rng()*allowed.reduce((a,b)=>a+b,0)
+  const grade=allowed.findIndex(w=>(roll-=w)<0)
+  const choices=bins[grade]||pool
+  const id=choices[Math.floor(rng()*choices.length)]
+  s.choices.push(id);pool.splice(pool.indexOf(id),1)
+ }
+ s.phase='draft'
+}
+export function pick(s,id){
+ if(s.phase!=='draft'||!s.choices.includes(id))throw Error('Unknown relic')
+ s.rel.push(id);s.floor++;s.total+=s.bank;s.bank=s.rel.includes('vip')?150:0
+ s.turn=0;s.heat=0;s.mask=0;s.seen=0;s.landed=-1;s.prev=null;s.last=-1;s.hit=false;s.left=turnCount(s);s.nudges=1+Number(s.rel.includes('key'));s.choices=[];s.phase='ready'
+}
+// Settle on a separate copy before animation starts. The durable state never contains a pending bet.
+export function resolveSpin(s,i,nudged=false){
+ const next=structuredClone(s)
+ earn(next,i,nudged)
+ return next
+}
+export function recover(data){
+ const input=data?.state
+ if(!input)return newRun()
+ const valid=(n,min=0,max=999999999)=>Number.isSafeInteger(n)&&n>=min&&n<=max
+ const baseline=newRun(valid(input.best)?input.best:0,valid(input.wins)?input.wins:0)
+ const s={...baseline,...input}
+ const validList=(a,k)=>Array.isArray(a)&&a.length===k&&new Set(a).size===k&&a.every(id=>!!gift(id))
+ if(!valid(s.floor,0,5)||!valid(s.style,0,3)||!valid(s.idx,0,15)||!valid(s.boost,0,2)||!valid(s.last,-1,2)
+  ||!validList(s.rel,s.floor)||!validList(s.choices,s.phase==='draft'?3:0)||s.choices.some(id=>s.rel.includes(id))
+  ||!['ready','chance','draft','clear','won','lost'].includes(s.phase)
+  ||!valid(s.left,0,turnCount(s))||!valid(s.nudges,0,1+Number(s.rel.includes('key')))
+  ||!valid(s.mask,0,6)||!valid(s.seen,0,15)||!valid(s.landed,-1,3)||!valid(s.heat,0,6)||!valid(s.turn,0,6)
+  ||!valid(s.reroll,0,1)||![s.bank,s.total,s.best,s.wins,s.spins].every(n=>valid(n)))return baseline
+ if(input.style===undefined){
+  s.classic=!!(s.spins||s.floor);s.turn=turnCount(s)-s.left
+  if(s.prev){
+   s.landed=symbol(s.idx);s.seen=1<<s.landed
+   s.prev.before={turn:Math.max(s.turn-1,0),heat:0,mask:0,seen:0,landed:-1,...s.prev.before}
+  }
+ }
+ if((s.phase==='ready'&&s.left===0)||(s.phase==='chance'&&s.left!==0))return baseline
+ if(s.prev){
+  const b=s.prev.before
+  if(!b||Object.keys(b).some(k=>!['bank','left','boost','last','hit','turn','heat','mask','seen','landed'].includes(k))||!valid(b.bank)||!valid(b.left,1,6)||!valid(b.boost,0,2)||!valid(b.last,-1,2)||!valid(b.heat,0,5)||!valid(b.mask,0,6)
+    ||!valid(b.seen,0,15)||!valid(b.landed,-1,3)||!valid(b.turn,0,5)||!valid(s.prev.points)||s.prev.points+b.bank!==s.bank)return baseline
+  if(s.prev.base!==undefined||!s.classic){
+   const recalc=evaluate({...s,...b},s.idx,s.prev.nudged)
+   if(b.left-recalc.cost!==s.left||recalc.points!==s.prev.points||b.turn+1!==s.turn)return baseline
+   s.prev={...recalc,before:b}
+  }else s.prev={points:s.prev.points,n:nums[s.idx],i:s.idx,nudged:!!s.prev.nudged,before:b,boost:b.boost,hit:!!s.prev.hit,details:[]}
+ }
+ if(s.phase==='chance'&&(!canNudge(s)||![-1,1].some(d=>preview(s,d).valid)))s.phase='lost'
+ return s
+}

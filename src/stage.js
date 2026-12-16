@@ -1,0 +1,159 @@
+import * as T from 'three'
+import layout from '../art/parts.json'
+import bytes from '../art/geometry.bin'
+import paint from '../art/blank.webp'
+import {attachNumbers} from './numbers.js'
+import frame from '../art/cabinet.webp'
+import center from '../art/hub.webp'
+import tab from '../art/flipper.webp'
+import rotor from '../art/rotor.webp'
+const vertexShader=`
+varying vec3 N,P;
+varying vec2 coord;
+void main(){
+ N=normalMatrix*normal;
+ coord=position.xy/5.694+0.5;
+ vec4 v=modelViewMatrix*vec4(position,1.);
+ P=v.xyz+vec3(0.,0.,14.);
+ gl_Position=projectionMatrix*v;
+}`
+const fragmentShader=`
+varying vec3 N,P;
+varying vec2 coord;
+uniform float time,speed,flash,win;
+uniform sampler2D dialMap;
+uniform int kind;
+float shine(float x,float b,float w){return exp(-pow(abs((x-b)/w),2.));}
+void main(){
+ vec3 n=normalize(N);
+ vec3 eye=normalize(vec3(-P.xy,14.-P.z));
+ if(dot(eye,n)<0.)n=-n;
+ vec3 r=reflect(-eye,n);
+ float a=atan(P.x,P.y+0.076);
+ float sweep=sin(3.*P.x+P.y*1.9+time*1.3);
+ float v=0.56*r.y-0.18*r.x+0.41*r.z+0.1*sin(1.9*P.x+0.6*time);
+ float d=0.44+0.4*dot(n,normalize(vec3(-.6,.78,.55)));
+ float bands=.3*shine(v,-.55,.18)+.45*shine(v,.17,.091)+.28*shine(v,.58,.13)+.18*shine(v,-.01,.026);
+ float spec=pow(max(0.,dot(r,normalize(vec3(-.6,.62,.48)))),17.)+.68*pow(max(0.,dot(r,normalize(vec3(.86,-.12,.5)))),16.);
+ float z=clamp(d*.78+bands+spec+.05*sweep,0.,1.4);
+ vec3 gold=mix(vec3(.36,.055,.009),vec3(1.,.51,.028),smoothstep(.1,.54,z));
+ gold=mix(gold,vec3(1.,.896,.31),smoothstep(.5,.79,z));
+ gold=mix(gold,vec3(1.,.994,.855),smoothstep(.74,.98,z));
+ vec3 c=gold;
+ if(kind==1)c=gold*vec3(.75,.35,.19)+.1*spec;
+ if(kind==2)c=vec3(.17,.015,.19)+vec3(.43,.025,.22)*z+.17*spec;
+ if(kind==3){
+ float cycle=.5+.5*cos(a*8.+time*(3.+speed*6.));
+ float u=clamp(.24+cycle*.9+win,.0,1.);
+ c=mix(vec3(1.,.55,.114),vec3(1.,1.,.87),u)+max(0.,n.z)*.18;
+ }
+ if(kind==4)c=vec3(.27,.025,.5)+vec3(.46,.13,.62)*(.12+abs(P.y)*.65+spec)+bands*.32;
+ if(kind==5)c=mix(vec3(.66,.002,.055),vec3(1.,.103,.19),z)+vec3(.85,.58,.55)*spec+vec3(.49,.08,.08)*bands;
+ if(kind==6){
+ c=texture2D(dialMap,coord).rgb;
+ float l=length(P.xy);
+ float shadow=smoothstep(.88,1.14,l)*(1.-smoothstep(2.7,2.84,l));
+ c*=.69+.31*shadow;
+ c*=1.-.38*smoothstep(2.39,2.73,P.y)*(1.-smoothstep(.025,.27,abs(P.x-.055)));
+ c+=vec3(.11,.065,.09)*speed*(.5+.5*cos(a*8.+time*9.));
+ c+=.16*shine(P.x+.52*P.y-5.*sin(time*.61),0.,.42)*(.45+speed);
+ c+=vec3(.53,.43,.22)*(1.-smoothstep(.14,.199,abs(a)))*flash;
+ }
+ if(kind==7)c=vec3(1.,.74,.19)+vec3(.25,.36,.78)*z;
+ if(kind==8)c=vec3(1.,.037,.43);
+ if(kind==9){
+ float u=clamp(.50+.45*n.y-.47*n.x+.095*sin(time*1.7)+bands*.32,0.,1.);
+ c=mix(vec3(.92,.26,.008),vec3(1.,.87,.059),u);
+ c=mix(c,vec3(1.,1.,.72),smoothstep(.72,1.,u));
+ }
+ gl_FragColor=vec4(c,1.);
+}`
+const slots=['Bullion','Copper','Berry','Lamp','Enamel','Ruby','Dial','Edge','HotPink','Crown']
+function baked(host){
+ host.innerHTML=''
+ const plates=[frame,rotor,center,tab].map((src,i)=>{
+  let node=new Image();node.src=src;node.className='plate p'+i;host.appendChild(node);return node
+ })
+ host.dataset.renderer='blender'
+ return (t,a,k,s,flash,win,mouse)=>{
+   plates[1].style.transform='rotate('+(-a)+'rad)'
+   plates[2].style.transform='rotate('+(.04*Math.sin(t*1.4)+s*.23)+'rad)'
+   plates[3].style.transform='rotate('+k+'rad)'
+   plates[1].style.filter=flash>.02?'brightness('+(1+.32*flash)+')':''
+ }
+}
+export function display(host){
+ const canvas=document.createElement('canvas')
+ const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'})
+ if(!gl)return baked(host)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(29.46,1,.1,60),root=new T.Group()
+ camera.position.z=14
+ scene.add(root);root.position.y=-.087
+ const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
+ renderer.setClearColor(0,0)
+ let resized=true,dirty=true,lastRender=-999,backup
+ new ResizeObserver(()=>resized=true).observe(host)
+ host.appendChild(canvas)
+ host.dataset.renderer='three'
+ canvas.addEventListener('webglcontextlost',()=>{backup=baked(host)})
+ const parts={},tex=new T.TextureLoader().load(paint,()=>dirty=true)
+ tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+ const uniforms={time:{value:0},speed:{value:0},flash:{value:0},win:{value:0},dialMap:{value:tex}}
+ let offset=0
+ const materials={}
+ for(const [part,material,n,len] of layout){
+  if(!parts[part]){
+   parts[part]=new T.Group();root.add(parts[part])
+  }
+  const pos=new Float32Array(n*3),normal=new Float32Array(n*3)
+  const data=new Int16Array(bytes.buffer,bytes.byteOffset+offset,n*6)
+  for(let i=0;i<n;i++)for(let j=0;j<3;j++){
+   pos[i*3+j]=data[i*6+j]/8000;normal[i*3+j]=data[i*6+j+3]/32000
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.BufferAttribute(pos,3))
+  geometry.setAttribute('normal',new T.BufferAttribute(normal,3))
+  offset+=n*12
+  geometry.setIndex(new T.BufferAttribute(new Uint16Array(bytes.buffer,bytes.byteOffset+offset,len),1))
+  offset+=len*2
+  materials[material]??=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...uniforms,kind:{value:slots.indexOf(material)}},side:T.DoubleSide})
+  const m=new T.Mesh(geometry,materials[material]);parts[part].add(m)
+ }
+ attachNumbers(parts.rotor)
+ parts.flipper.position.y=3.318
+ // Light halos are a single instanced draw call, positioned on the actual lamp sockets.
+ const lampMat=new T.ShaderMaterial({
+  uniforms,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+  vertexShader:`varying vec2 tex;varying float angle;
+   void main(){
+    tex=uv-.5; vec4 v=instanceMatrix*vec4(position,1.);
+    angle=atan(instanceMatrix[3].x,instanceMatrix[3].y);
+    gl_Position=projectionMatrix*modelViewMatrix*v;
+   }`,
+  fragmentShader:`varying vec2 tex;varying float angle;uniform float time,speed,win;
+   void main(){float c=.5+.5*cos(angle*8.+time*(3.+speed*6.));
+   float r=length(tex);float t=exp(-r*r*22.)*(.25+.6*c+.32*win);
+   gl_FragColor=vec4(1.,.51,.11,t);}`
+ })
+ const bulbs=new T.InstancedMesh(new T.PlaneGeometry(.745,.745),lampMat,48)
+ for(let i=0;i<48;i++){let a=Math.PI*i/24;bulbs.setMatrixAt(i,new T.Matrix4().makeTranslation(3.038*Math.sin(a),3.038*Math.cos(a),.234))}
+ parts.cabinet.add(bulbs)
+ let prevAngle=Infinity
+ return (t,a,k,s,flash,win,mouse)=>{
+  if(backup)return backup(t,a,k,s,flash,win,mouse)
+  if(resized){
+   const size=Math.max(1,Math.min(1900,Math.round(host.clientWidth*Math.max(1.24,devicePixelRatio))))
+   renderer.setSize(size,size,false);resized=false;dirty=true
+  }
+  if(!dirty&&Math.abs(prevAngle-a)<.00001&&!flash&&!win&&t-lastRender<1/30)return
+  prevAngle=a;lastRender=t;dirty=false
+  uniforms.time.value=t;uniforms.speed.value=s;uniforms.flash.value=flash;uniforms.win.value=win
+  parts.flipper.rotation.z=-k
+  parts.rotor.rotation.z=a
+  parts.hub.rotation.z=.035*Math.sin(t*1.5)-s*.36
+  root.rotation.x=-.087-.046*s+mouse.y*.022
+  root.rotation.y=mouse.x*.059+.019*Math.sin(.63*t)+s*.027*Math.sin(t*4)
+  root.position.z=s*.48+flash*.27+win*.15
+  renderer.render(scene,camera)
+ }
+}
