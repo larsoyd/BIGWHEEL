@@ -7,7 +7,11 @@ with bpy.data.libraries.load(os.path.abspath('art/SuitMatch.blend')) as (src,dst
 dial=bpy.data.materials['Dial'].node_tree
 next(n for n in dial.nodes if n.type=='TEX_IMAGE').image=bpy.data.images.load(os.path.abspath('art/blank.png'))
 width={c:w for c,w,*_ in json.load(open('art/numbers.json'))}
-p=bpy.data.materials["Enamel"].node_tree.nodes.get("Principled BSDF");p.inputs["Emission Color"].default_value=(1,1,1,1);p.inputs["Emission Strength"].default_value=.47
+# The imported face shares its base name with the cabinet's violet trim.
+for material in {bpy.data.meshes['Model '+c].materials[0] for c in '0123456789'}:
+ p=material.node_tree.nodes.get('Principled BSDF')
+ p.inputs['Emission Color'].default_value=(1,.962,.82,1)
+ p.inputs['Emission Strength'].default_value=.99
 parent=bpy.data.objects['rotor']
 for i,value in enumerate(nums):
  ch=str(value);a=i*pi/8;h=.489;w=sum(width[c]+.051 for c in ch)-.051

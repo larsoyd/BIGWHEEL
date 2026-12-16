@@ -106,7 +106,7 @@ function risk(s){
  $('wheel').setAttribute('aria-label','16 wedges. Gold scores 500. '+count+(count===1?' skull.':' skulls.')+(count?(exposed?' A skull ends the run.':' Use a nudge to escape a skull.'):''))
  alert.hidden=!count
  alert.className=exposed?'exposed':''
- alert.innerHTML=skullIcon+'<span>'+count+'/16 &nbsp;'+(exposed?'Sudden death':escape?'Nudge now':'Nudge saves')+'</span>'
+ alert.innerHTML=skullIcon+'<span><b>'+count+'/16</b> '+(exposed?'Sudden death':escape?'Nudge now':'Nudge saves')+'</span>'
  warning.hidden=!!spin||(!escape&&!bustAt)
  if(!warning.hidden)warning.innerHTML=skullIcon+'<b>'+(escape?'Skull!':'Run over')+'</b><small>'+(escape?'Nudge to escape':s.nudges?'Target out of reach':'No nudges left')+'</small>'
  $('game').classList.toggle('trapped',!warning.hidden)

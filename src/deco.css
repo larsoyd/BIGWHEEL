@@ -146,15 +146,19 @@
 @media(max-aspect-ratio:11/10){
  #left{top:calc(50% - 55em);width:92em}
  #brand{width:28em;top:calc(50% - 84.6em)}
- #stats{height:10.4em;top:-11.12em;background-image:var(--panelArt)}
- #stats .runTitle{font-size:1.94em;left:8%;width:19%;top:11%}
- #stats .scoreline{left:6.5%;width:22%;top:35%;height:47%}
- #stats #score,#stats.counting #score{font-size:3.71em!important;color:#fff4bc;text-shadow:none;letter-spacing:.021em}
- #stats #floor{left:32%;top:15%;font-size:3.14em;height:34%}
- #stats #floorGoal{right:33%;top:15%;height:34%}
- #stats #track{left:32%;right:33%;top:55%;height:17%}
- #stats #spinrow{left:71%;right:9%;height:73%;top:7%;gap:.13em}
- #remaining{font-size:2.84em}
+ #stats{height:12em;top:-12.7em;background-image:var(--panelArt);pointer-events:auto;opacity:1}
+ #stats .runTitle{font-size:2.38em;left:6%;width:21%;top:10%;color:#ffdf8f;letter-spacing:.08em}
+ #stats .scoreline{left:5%;width:23%;top:38%;height:47%}
+ #stats #score,#stats.counting #score{font-size:4.04em!important;color:#fffcea;text-shadow:0 .07em .06em #000;letter-spacing:.024em}
+ #stats #floor{left:29%;top:14%;font-size:3.32em;height:34%;color:white}
+ #stats #floorGoal{right:30%;top:14%;height:34%;gap:.55em;white-space:nowrap}
+ #stats #track{left:29%;right:30%;top:56%;height:16%}
+ #stats #spinrow{left:72%;right:6%;height:72%;top:11%;gap:.13em}
+ #stats #goal{color:#fff9ea;font-size:3.05em}
+ #stats #bank{color:#ffdc5b;font-size:3.38em}
+ #stats #floor small{color:#ffe2a5}
+ #stats :is(#score,#goal,#bank,#floor,#remaining){-webkit-text-fill-color:currentColor}
+ #remaining{font-size:3.05em;color:#fff9e5}
  #pips i{width:2em;height:2em}
  #relics{width:39em;top:84.6em;margin:0;height:9.52em;padding:1.3em 2.69em}
  .slot,.slot.have.grade{width:6.2em;height:6.2em}
@@ -208,9 +212,13 @@
 @media(max-aspect-ratio:11/10){
  #cash small{font-size:2.46em}
  #cash{padding:.72em 2em}
- #suits .bet{gap:1.14em}
+ #suits .bet{gap:1.05em;padding-inline:1.6em;min-width:0}
+ #suits .bet b{font-size:3.05em}
+ #suits .bet .odds{color:#4b2405;font-size:3.26em;letter-spacing:0}
+ #suits .bet[aria-pressed=true] .odds{color:#841921}
 }
 #danger:not([hidden]){display:flex;align-items:center;justify-content:center;gap:.38em;font:2.06em/1 Tall;color:#f8db94;letter-spacing:.04em;text-transform:uppercase;margin-top:.65em;text-shadow:0 .085em .13em #000}
+#danger b{font-family:Head;font-size:1.07em;color:#fff9df;margin-right:.31em}
 #danger svg{width:1.38em;height:1.38em;color:#ffdebd;filter:drop-shadow(0 .08em .08em #95001a)}
 #danger.exposed,#danger.exposed svg{color:#ff7f79}
 #warning:not([hidden]){display:flex;position:absolute;z-index:4;top:calc(50% - 6em);left:50%;translate:-50% -50%;background:var(--case) center/100% 100% no-repeat;filter:drop-shadow(0 1.6em 3em #200311);flex-direction:column;justify-content:center;align-items:center;width:38em;padding:3em;pointer-events:none;animation:alarmIn .26s ease-out}
@@ -221,7 +229,16 @@
 #game.trapped .nudge.good{filter:brightness(1.36) drop-shadow(0 .06em .79em #28fddd99)}
 @keyframes alarmIn{from{opacity:0;transform:scale(.87)}to{opacity:1;transform:none}}
 @media(max-aspect-ratio:11/10){
- #danger:not([hidden]){position:absolute;top:-3.95em;left:0;width:13.8em;margin:0;font-size:2.72em}
+ /* Below the inventory, the suit prompt and skull odds share a row in normal flow. */
+ #right{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:1.15em}
+ #suitTitle{grid-area:1/1;gap:1.68em;margin:0;justify-content:flex-start;padding-inline-start:1em}
+ #suitTitle .heading{font-size:3.65em}
+ #suitTitle .heading:before,#suitTitle .heading:after{display:none}
+ #suithint{font-size:3.22em;letter-spacing:.01em}
+ #danger:not([hidden]){grid-area:1/2;font-size:3.08em;letter-spacing:.03em;margin:0;padding-right:.31em;gap:.3em;white-space:nowrap;pointer-events:none}
+ #danger svg{width:1.36em;height:1.36em}
+ #danger.exposed b{color:#ffb19c}
+ #suits{grid-area:2/1/3/-1}
  #warning:not([hidden]){top:calc(50% - 11.6em);font-size:1.27em}
  #game.secured #spin span{font-size:6em}
 }

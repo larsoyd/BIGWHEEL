@@ -37,7 +37,8 @@ void main(){
    face+=vec3(.59)*streak(P.x+.36*P.y-.56*sin(time*6.),.1);
    gl_FragColor=vec4(mix(body,face,smoothstep(.75,.964,n.z)),1.);
  }else if(mode==2){
-   vec3 ivory=mix(vec3(1.,.821,.54),vec3(1.),smoothstep(-.53,.1,P.y));
-   gl_FragColor=vec4(mix(vec3(.41,.1,.132),ivory,smoothstep(.43,.88,n.z)),1.);
+   // Keep the face luminous even when the wheel tilts away from the key light.
+   vec3 ivory=mix(vec3(1.,.92,.73),vec3(1.),smoothstep(-.5,-.12,P.y));
+   gl_FragColor=vec4(mix(vec3(.30,.047,.085),ivory,smoothstep(.4,.84,n.z)),1.);
  }else gl_FragColor=vec4(.184,.009,.145,1.);
 }
