@@ -53,15 +53,20 @@ export function animatePrizes(){
   }
  }
  const strips=[]
+ // New cards or inventory invalidate the list. Counter text changes do not.
+ const roots=['slots','sheet','style','result'].map(id=>document.getElementById(id))
+ let marks
+ const changes=new MutationObserver(()=>{marks=null})
+ for(const root of roots)changes.observe(root,{childList:true})
  return (t,soft)=>{
   const clock=Math.floor(t*24)
   if(last===clock)return
   last=clock
-  const marks=document.querySelectorAll('canvas[data-model]')
+  marks??=document.querySelectorAll('canvas[data-model]')
   if(!marks.length)return
   if(!ready)setup()
   for(const node of marks){
-   if(!node.offsetWidth||node.closest('[inert]'))continue
+   if(node.closest('[inert],[hidden]'))continue
    const id=Number(node.dataset.model),ctx=node.getContext('2d')
    const hover=!soft&&!!node.closest('button:hover')
    const f=soft?2:(clock+(id*3)%23)%48

@@ -48,12 +48,12 @@ export function engrave(rotor,numbers){
   g.add(badge);rotor.add(g)
   return g
  })
- let previous=''
+ let previous=null
  return spots=>{
   let key=spots.join()
   if(previous===key)return false
   previous=key
-  for(const [i,group] of numbers.entries())group.visible=!spots.includes(i)
+  numbers(spots)
   for(const [j,b] of badges.entries()){
    b.visible=j<spots.length
    if(b.visible)b.rotation.z=-spots[j]*step
@@ -66,7 +66,7 @@ export function bakedDanger(rotor){
  canvas.width=canvas.height=1560
  const c=canvas.getContext('2d')
  rotor.after(canvas)
- let previous=''
+ let previous=null
  return (spots,rotation)=>{
   canvas.style.transform=rotation
   const key=spots.join()

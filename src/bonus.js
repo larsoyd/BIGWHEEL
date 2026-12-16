@@ -1,55 +1,102 @@
 import {drawChain} from './chainFx.js'
 import {globePass} from './numbers.js'
 import {drawGlobe} from './globeFx.js'
-import {drawFlight,stampPrize} from './flight.js'
+import {drawFlight,stampPrize,warmCoins} from './flight.js'
 import orbs from '../art/globes.webp'
 import numerals from '../art/numeric.webp'
 import chart from './sheets.js'
 function load(src){let img=new Image();img.src=src;return img}
+const ratio=()=>Math.min(devicePixelRatio,2560/innerWidth,1660/innerHeight)
+const idle=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:170}):requestAnimationFrame(fn)
+function center(node){
+ const box=node.getBoundingClientRect()
+ return {x:box.x+box.width/2,y:box.y+box.height/2,size:box.width}
+}
+// Transform the cached anchors by the same camera as the cabinet. A rotated
+// square's axis-aligned bounds grow by |cos| + |sin|.
+function project(anchor,camera,w,h,globe=false){
+ if(!camera)return anchor
+ const dx=anchor.x-w/2,dy=anchor.y-h/2
+ const sin=Math.sin(camera.roll),cos=Math.cos(camera.roll),s=camera.scale
+ return {x:w/2+camera.x+s*(dx*cos-dy*sin),y:h/2+camera.y+s*(dy*cos+dx*sin),
+  size:anchor.size*s*(globe?camera.zoom:1)*(Math.abs(cos)+Math.abs(sin))}
+}
 export function bonus(){
  const canvas=document.getElementById('globe'),c=canvas.getContext('2d')
- const game=document.getElementById('game'),score=document.getElementById('score')
+ const game=document.getElementById('game'),score=document.querySelector('#stats .scoreline')
  const stream=document.getElementById('haul'),ink=stream.getContext('2d')
  const stamp=document.createElement('canvas');stamp.width=stamp.height=768
  const assets={orbs:load(orbs),numerals:load(numerals),coin:load(chart[1]),charms:[10,11,12,8].map(i=>load(chart[i]))}
  const images=[]
- let layer,result,plan,chain
+ let layer,result,plan,chain,layout,slots,visible,empty
+ function prepare(){
+  if(assets.coin.naturalWidth)warmCoins(assets.coin,ratio(),idle)
+ }
+ assets.coin.addEventListener('load',prepare,{once:true})
+ addEventListener('resize',()=>{layout=null;prepare()})
+ idle(()=>{
+  if(layer!==undefined)return
+  layer=globePass()
+  // Compile both the globe and raised digits before the first payout.
+  if(layer){
+   const ctx=stamp.getContext('2d')
+   layer(ctx,[],0,0)
+   layer(ctx,[{x:0,y:0,z:1,size:.5,id:0,angle:0}],0,0,true)
+  }
+ })
  function clear(){result=null;stream.hidden=canvas.hidden=true;game.classList.remove('celebrate')}
  function show(data,sequence,order){
-  chain=order
-  for(const step of order.steps)for(const id of step.icon)images[id]??=load(chart[id])
+  chain=order;layout=null;visible=false;empty=false
+  slots=order.steps.map(step=>{
+   for(const id of step.icon)images[id]??=load(chart[id])
+   for(const id of step.source){
+    const node=document.querySelector('.slot[data-relic="'+id+'"]')
+    if(node)return node
+   }
+  })
   if(layer===undefined)layer=globePass()
   result={...data,noDigits:true};plan=sequence
-  stampPrize(stamp.getContext('2d'),assets,result,layer)
+  stampPrize(stamp.getContext('2d'),assets,result,layer,ratio())
+  c.clearRect(0,0,canvas.width,canvas.height)
   canvas.hidden=stream.hidden=false;game.classList.add('celebrate')
  }
- function tick(count){
-  if(!result||!count)return
-  const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio,2560/w,1660/h)
+ function tick(count,camera){
+  if(!result||!count||empty)return
+  const w=innerWidth,h=innerHeight,r=ratio()
   if(stream.width!==Math.round(w*r)||stream.height!==Math.round(h*r)){
    stream.width=Math.round(w*r);stream.height=Math.round(h*r)
+   layout=null
   }
   ink.setTransform(r,0,0,r,0,0);ink.clearRect(0,0,w,h)
   const {time,flight}=count
-  const g=canvas.getBoundingClientRect(),d=score.getBoundingClientRect()
-  const origin={x:g.left+g.width/2,y:g.top+g.height*.516,r:g.width/3.35}
-  if(time<.16&&chain.length){
-   const slots=chain.steps.map(step=>{
-    const nodes=step.source.map(id=>document.querySelector('.slot[data-relic="'+id+'"]')).filter(Boolean)
-    if(!nodes.length)return
-    const box=nodes[0].getBoundingClientRect()
-    return {x:box.x+box.width/2,y:box.y+box.height/2}
-   })
-   drawChain(ink,images,origin,chain,count.elapsed,plan.soft,slots)
+  if(time>plan.end+.46){empty=true;return}
+  let g,d
+  if(!layout){
+   g=center(canvas);d=center(score)
+   if(!camera||camera.scale===1)layout={g,d}
+  }else{
+   g=project(layout.g,camera,w,h,true);d=project(layout.d,camera,w,h)
   }
-  if(time<0){c.clearRect(0,0,canvas.width,canvas.height);return}
+  const origin={x:g.x,y:g.y+g.size*.016,r:g.size/3.35}
+  if(time<.16&&chain.length){
+   // Only the relic that is currently leaving its slot needs a moving origin.
+   const anchors=[]
+   if(!plan.soft)for(const [i,step] of chain.steps.entries()){
+    if(slots[i]&&count.elapsed>=step.at&&count.elapsed<step.at+step.duration*.36)anchors[i]=center(slots[i])
+   }
+   drawChain(ink,images,origin,chain,count.elapsed,plan.soft,anchors)
+  }
+  if(time<0)return
   const age=time<plan.hold?.175+1.515*time/plan.hold:1.69+.36*Math.min(1,flight*1.9)
-  canvas.style.opacity=plan.soft?Math.max(0,1-flight*2):Math.min(1,.54+time*11)
   if(flight<.53&&(layer||assets.orbs.naturalWidth)){
+   canvas.style.opacity=plan.soft?Math.max(0,1-flight*2):Math.min(1,.54+time*11)
    drawGlobe(c,assets,result,plan.soft?.84:age,layer,plan.soft)
-  }else if(!canvas.hidden){c.clearRect(0,0,canvas.width,canvas.height);game.classList.remove('celebrate')}
-  drawFlight(ink,stamp,assets.coin,origin,
-   {x:d.left+d.width/2,y:d.top+d.height/2},plan,count)
+   visible=true
+  }else if(visible||game.classList.contains('celebrate')){
+   if(visible)c.clearRect(0,0,canvas.width,canvas.height)
+   visible=false;game.classList.remove('celebrate')
+  }
+  drawFlight(ink,stamp,assets.coin,origin,d,plan,count,r)
  }
  return {show,clear,tick}
 }

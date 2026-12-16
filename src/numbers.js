@@ -24,25 +24,57 @@ for(const [char,w,n,l] of meta){
 function shader(mode){
  return new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{time:{value:0},tint:{value:new T.Vector3()},mode:{value:mode}},side:T.DoubleSide})
 }
-export function attachNumbers(rotor){
- const groups=[],ivory=shader(2),burgundy=shader(3)
- for(let i=0;i<16;i++){
+// Two indexed draws for the whole wheel. Store glyph-space height for the
+// ivory shader and the inverse-transpose normals for the nonuniform extrusion.
+function batch(rotor,shade){
+ const positions=[],normals=[],heights=[],indices=[],ranges=[]
+ const vertex=new T.Vector3(),normal=new T.Vector3()
+ const matrix=new T.Matrix4(),rotation=new T.Matrix4(),lighting=new T.Matrix3()
+ for(let i=0;i<nums.length;i++){
+  const start=indices.length
   const symbols=Array.from(String(nums[i]),Number)
   const span=symbols.reduce((x,k)=>x+meta[k][1]+.051,0)-.051,f=Math.min(.536,.715/span)
-  const group=new T.Group();rotor.add(group);groups.push(group);group.rotation.z=-i*step
+  rotation.makeRotationZ(-i*step)
   let x=-span*.5
   for(const k of symbols){
-   const w=meta[k][1],cx=f*(x+w*.5)
-   for(let shade of [false,true]){
-    const o=new T.Mesh(digits[k],shade?burgundy:ivory)
-    o.position.set(cx,shade?2.215:2.245,shade?.068:.125)
-    o.scale.set(f*(shade?1.105:1),.489*(shade?1.1:1),shade?.29:.383)
-    group.add(o)
+   const w=meta[k][1],cx=f*(x+w*.5),g=digits[k],base=heights.length
+   matrix.makeScale(f*(shade?1.105:1),.489*(shade?1.1:1),shade?.29:.383)
+   matrix.setPosition(cx,shade?2.215:2.245,shade?.068:.125).premultiply(rotation)
+   lighting.getNormalMatrix(matrix)
+   for(let j=0;j<g.attributes.position.count;j++){
+    vertex.fromBufferAttribute(g.attributes.position,j)
+    heights.push(vertex.y)
+    vertex.applyMatrix4(matrix).toArray(positions,positions.length)
+    normal.fromBufferAttribute(g.attributes.normal,j).applyMatrix3(lighting).toArray(normals,normals.length)
    }
+   for(const id of g.index.array)indices.push(base+id)
    x+=w+.051
   }
+  ranges.push([start,indices.length])
  }
- return groups
+ const geom=new T.BufferGeometry()
+ geom.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geom.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+ geom.setAttribute('glyphY',new T.Float32BufferAttribute(heights,1))
+ geom.setIndex(indices)
+ const all=geom.index.array.slice(),material=shader(shade?3:2)
+ material.defines={WHEEL_DIGITS:1}
+ rotor.add(new T.Mesh(geom,material))
+ // Change only the triangle list when a skull moves. Vertices stay on the GPU.
+ return spots=>{
+  let count=0
+  for(const [i,[start,end]] of ranges.entries()){
+   if(spots.includes(i))continue
+   geom.index.array.set(all.subarray(start,end),count)
+   count+=end-start
+  }
+  geom.setDrawRange(0,count)
+  geom.index.needsUpdate=true
+ }
+}
+export function attachNumbers(rotor){
+ const face=batch(rotor,false),rim=batch(rotor,true)
+ return spots=>{face(spots);rim(spots)}
 }
 const colors=[[1,.004,.191],[0,.55,1],[.48,.04,1],[1,.505,.005]]
 export function globePass(){

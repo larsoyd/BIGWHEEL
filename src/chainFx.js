@@ -1,6 +1,6 @@
 import {activeSteps,smooth,unit} from './chain.js'
 const tau=2*Math.PI
-const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:5})
+const fmt=new Intl.NumberFormat('en-US',{maximumFractionDigits:5}).format
 const colors=['#09c0ff','#fe3088','#ff7705','#ac3afe','#33efbf','#ed2163']
 function circ(c,r){c.beginPath();c.arc(0,0,r,0,tau)}
 function disk(c,r,fill,edge,width=4){

@@ -1,8 +1,9 @@
 import {smooth} from './chain.js'
 import {layout} from './globeFx.js'
 const clamp=x=>Math.min(1,Math.max(0,x)),tau=2*Math.PI
+const stamps=new WeakMap()
 // Render one immutable face of the actual award. The score is a separate instrument.
-export function stampPrize(c,assets,result,layer){
+export function stampPrize(c,assets,result,layer,ratio=1){
  const w=c.canvas.width,u=w/2.58
  c.clearRect(0,0,w,w);c.save();c.translate(w/2,w/2);c.scale(u,u)
  const digits=layout(result.value,1.3).map(d=>({...d,y:0,angle:0}))
@@ -17,6 +18,19 @@ export function stampPrize(c,assets,result,layer){
   c.scale(.008,.008);c.fillText(result.value,0,31,205)
  }
  c.restore()
+ // Rasterize the shadow once in local coordinates. Leave the stamp itself
+ // unchanged for the digit renderer and retain the padding around its edge.
+ let plate=stamps.get(c.canvas)?.plate
+ const pad=Math.ceil(w*.09)
+ if(!plate){
+  plate=document.createElement('canvas')
+  plate.width=plate.height=w+pad*2
+ }
+ const ctx=plate.getContext('2d')
+ ctx.clearRect(0,0,plate.width,plate.height)
+ ctx.shadowBlur=u*.046/ratio;ctx.shadowOffsetY=u*.039/ratio;ctx.shadowColor='#300128'
+ ctx.drawImage(c.canvas,pad,pad)
+ stamps.set(c.canvas,{plate,ratio})
 }
 // A flat arc toward the side panel on desktop, bank right toward the top on portrait.
 export function path(a,b,p,spread=0){
@@ -62,7 +76,43 @@ function burst(c,b,t,scale,final){
  }
  c.restore()
 }
-export function drawFlight(c,stamp,coin,a,b,plan,ctr){
+// Each animated coin has the same glow relative to its size. Rasterize the
+// 24 poses once at source resolution instead of blurring every flying chip.
+// Padding keeps the whole penumbra, even when the stream crosses the HUD.
+const coinCaches=new WeakMap()
+function coinAtlas(coin,ratio){
+ let cache=coinCaches.get(coin)
+ if(!cache||cache.ratio!==ratio){
+  cache={ratio,frames:[]}
+  coinCaches.set(coin,cache)
+ }
+ return cache
+}
+function pose(cache,coin,index){
+ const tile=document.createElement('canvas')
+ tile.width=tile.height=320
+ const ink=tile.getContext('2d')
+ ink.translate(160,160)
+ ink.shadowColor='#ff830b';ink.shadowBlur=160*.22/cache.ratio
+ ink.drawImage(coin,index%6*160,Math.floor(index/6)*160,160,160,-80,-80,160,160)
+ ink.fillStyle='#fffad4';spark(ink,160*.23,-160*.19,160*.17)
+ cache.frames[index]=tile
+}
+// Use otherwise idle frames for preparation. The live path is identical to
+// the original renderer if a pose is requested before it has been prepared.
+export function warmCoins(coin,ratio,schedule){
+ const cache=coinAtlas(coin,ratio)
+ if(cache.warming||cache.frames.length===24)return
+ cache.warming=true
+ let index=0
+ function next(){
+  if(coinCaches.get(coin)!==cache)return
+  pose(cache,coin,index++)
+  if(index<24)schedule(next)
+ }
+ schedule(next)
+}
+export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
  const {time:t,flight:f}=ctr,{rank,arrive,end,soft,hold,flight}=plan
  const r=a.r,energy=rank/7,after=t-arrive
  if(!soft&&t>=hold){
@@ -76,6 +126,7 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr){
   }
   ribbon(c,a,b,f,tail,0,gain,.8)
   for(const s of [-1,1])ribbon(c,a,b,f,tail,s*(.083+.033*Math.sin(t*21)),.87*gain,.18)
+  const atlas=coinCaches.get(coin),frames=atlas?.ratio===ratio?atlas.frames:null
   for(const tick of plan.ticks){
    const u=1+(t-tick.at)/flight
    if(u<=0||u>=1)continue
@@ -83,10 +134,13 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr){
    const size=r*(.19+.051*Math.cos(j))*clamp(7*u)*clamp((1-u)*7)
    const frame=Math.floor(23*u+j*2)%24
    c.save();c.translate(n.x,n.y);c.rotate(u*5+j*.23)
-   c.shadowColor='#ff830b';c.shadowBlur=size*.22
-   if(coin?.width)c.drawImage(coin,frame%6*160,Math.floor(frame/6)*160,160,160,-size/2,-size/2,size,size)
-   else{c.fillStyle='#fff399';spark(c,0,0,size*.45)}
-   c.fillStyle='#fffad4';spark(c,size*.23,-size*.19,size*.17)
+   if(frames?.[frame])c.drawImage(frames[frame],-size,-size,2*size,2*size)
+   else{
+    c.shadowColor='#ff830b';c.shadowBlur=size*.22
+    if(coin?.width)c.drawImage(coin,frame%6*160,Math.floor(frame/6)*160,160,160,-size/2,-size/2,size,size)
+    else{c.fillStyle='#fff399';spark(c,0,0,size*.45)}
+    c.fillStyle='#fffad4';spark(c,size*.23,-size*.19,size*.17)
+   }
    c.restore()
   }
   b=origin
@@ -101,9 +155,15 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr){
  c.globalAlpha=(soft?1-smooth(f):1-smooth((f-.855)/.145))*(.63+.37*smooth(t/.065))
  if(!soft)c.rotate(-.048*(1-pop)-.026*Math.sin(t*7)*(1-f)-.145*Math.sin(Math.PI*f))
  const width=size*2.58
- c.shadowColor='#300128';c.shadowBlur=size*.046;c.shadowOffsetY=size*.039
- c.drawImage(stamp,-width*.5,-width*.5,width,width)
- c.shadowBlur=0;c.shadowOffsetY=0
+ const cache=stamps.get(stamp)
+ if(cache?.ratio===ratio){
+  const w=width*cache.plate.width/stamp.width
+  c.drawImage(cache.plate,-w*.5,-w*.5,w,w)
+ }else{
+  c.shadowColor='#300128';c.shadowBlur=size*.046;c.shadowOffsetY=size*.039
+  c.drawImage(stamp,-width*.5,-width*.5,width,width)
+  c.shadowBlur=0;c.shadowOffsetY=0
+ }
  if(!soft&&t<hold){
   c.globalCompositeOperation='lighter'
   for(let i=0;i<3;i++){

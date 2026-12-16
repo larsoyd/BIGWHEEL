@@ -1,3 +1,5 @@
+import {awardDisplay} from './award.js'
+import {milestones,announce} from './milestones.js'
 import {skullIcon} from './skull.js'
 import {skulls,threshold,threatened} from './run.js'
 import {plunger} from './plunger.js'
@@ -38,7 +40,15 @@ const badge=id=>'<small class="badge">'+tiers[rarity(id)]+'</small>'
 const styleIcons=[9,11,17,0]
 const marquee=logo()
 const prizeFrame=animatePrizes()
-const fmt=v=>v.toLocaleString('en-US')
+const fmt=new Intl.NumberFormat('en-US').format
+const medal=awardDisplay()
+let slotKey,styleKey,floorKey,scoreSize
+const rays=$('game').querySelector('.rays'),aura=$('game').querySelector('.aura')
+function playAward(cue,delay){
+ audioBus.start()?.milestone(cue,delay)
+ medal.show(cue,delay,state.floor+1,soft)
+ if(!delay)react.hit(cue.repeat?.39:.81,cue.kind==='clear'?'#38ffd9':'#ffd044')
+}
 const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(),storeKey='BigWheel.Neon.3'
 let choir=true,state=newRun(),soft=matchMedia('(prefers-reduced-motion: reduce)').matches,fast=false,stored=null
 try{
@@ -110,11 +120,21 @@ function update(){
  const left=spin?.outcome.left??s.left
  $('remaining').textContent=left+' spin'+(left===1?'':'s')+' left'
  $('pips').innerHTML=Array.from({length:turnCount(s)},(_,i)=>'<i class="'+(i<left?'':'spent')+'"></i>').join('')
- $('slots').innerHTML=Array.from({length:5},(_,i)=>s.rel[i]?'<span class="slot have'+grade(s.rel[i])+'" data-relic="'+s.rel[i]+'" title="'+gift(s.rel[i])[1]+' · '+tiers[rarity(s.rel[i])]+'">'+relic(s.rel[i])+'</span>':'<span class="slot"></span>').join('')
+ const loadout=s.rel.join()
+ if(loadout!==slotKey){
+  slotKey=loadout
+  $('slots').innerHTML=Array.from({length:5},(_,i)=>s.rel[i]?'<span class="slot have'+grade(s.rel[i])+'" data-relic="'+s.rel[i]+'" title="'+gift(s.rel[i])[1]+' · '+tiers[rarity(s.rel[i])]+'">'+relic(s.rel[i])+'</span>':'<span class="slot"></span>').join('')
+ }
  const mode=styles[s.style]
  $('game').style.setProperty('--tone',mode.tone)
  $('style').setAttribute('aria-label','Playstyle · '+mode.name)
- $('style').innerHTML=prize(mode.art)+'<span><small>'+(readyStyle(s)?'Choose style':'Playstyle')+'</small><b>'+mode.name+'</b><i>'+styleStatus(s)+'</i></span>'
+ if(styleKey!==s.style){
+  styleKey=s.style
+  $('style').innerHTML=prize(mode.art)+'<span><small></small><b>'+mode.name+'</b><i></i></span>'
+ }
+ const label=$('style').lastElementChild
+ label.firstElementChild.textContent=readyStyle(s)?'Choose style':'Playstyle'
+ label.lastElementChild.textContent=styleStatus(s)
  $('style').disabled=$('stats').disabled=busy()
  $('suithint').textContent='Matches pay '+boostMult(s)+'×'
  Array.from($('suits').children).forEach((el,i)=>{
@@ -169,12 +189,22 @@ function roll(dir=0){
 function paintBank(sum){
  const sample=!!anim?.previewOnly
  const goal=targetFor(state)
- $('floor').innerHTML=sample?'Preview':'Floor '+(state.floor+1)+' <small>/ 6</small>'
+ const key=sample?'preview':state.floor
+ if(key!==floorKey){
+  floorKey=key
+  $('floor').innerHTML=sample?'Preview':'Floor '+(state.floor+1)+' <small>/ 6</small>'
+ }
  const runScore=state.total+sum
  const size=runScore>=100000?3.45:runScore>=10000?4.12:runScore>=1000?4.33:4.54
- $('score').style.fontSize=size+'em'
- $('score').style.setProperty('--grow',(runScore>=100000?4.11:runScore>=10000?4.81:5.18)/size-1)
- $('score').textContent=fmt(runScore);$('bank').textContent=fmt(sum);$('goal').textContent='/ '+fmt(goal)
+ if(size!==scoreSize){
+  scoreSize=size
+  $('score').style.fontSize=size+'em'
+  $('score').style.setProperty('--grow',(runScore>=100000?4.11:runScore>=10000?4.81:5.18)/size-1)
+ }
+ const text=fmt(runScore),balance=fmt(sum),target='/ '+fmt(goal)
+ if($('score').textContent!==text)$('score').textContent=text
+ if($('bank').textContent!==balance)$('bank').textContent=balance
+ if($('goal').textContent!==target)$('goal').textContent=target
  $('fill').style.width=Math.min(100,sum/goal*100)+'%'
  if(anim)$('stats').style.setProperty('--center','0px')
 }
@@ -194,6 +224,7 @@ function payout(t,old,r,award,previewOnly=false){
  const kind=tier(r,victory,!previewOnly&&s.phase==='lost')
  const plan=tally(award,previewOnly?false:fast,soft)
  const chain=chainPlan(r,plan.fast)
+ const marks=milestones(old,targetFor(s),plan,previewOnly)
  const last=chain.steps.filter(e=>e.source.length).at(-1)
  const style=r.flash?styleIcons[s.style]:null
  const icons=[style??last?.icon[0]??(jackpot?8:[10,11,12,8][symbol(r.i)]),r.link?16:last&&style!==null?last.icon[0]:victory?8:1]
@@ -205,7 +236,11 @@ function payout(t,old,r,award,previewOnly=false){
  const hud=$('stats')
  hud.classList.add('counting');hud.classList.toggle('preview',previewOnly)
  const clock=audioBus.start()?.counter(plan,chain,show)
- anim={old,plan,chain,t,clock,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+room,room}
+ // Auto-open the pack after the award is readable. Player inputs stay
+ // unlocked from the very first tick exactly as they do for a regular win.
+ const auto=['clear','won'].includes(s.phase)
+ const tail=auto&&marks.length?Math.max(room,marks[0].at+marks.reduce((v,m)=>v+m.span,0)-plan.end-.14):room
+ anim={old,plan,chain,t,clock,marks,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+tail,room}
  anim.reveal=(stamp)=>{
   settle=stamp;lastWin=big?1:.58
   react.hit(kind==='royal'?1.04:.56,'#ffcb3d')
@@ -236,6 +271,7 @@ function land(t){
  payout(t,old,s.prev,s.bank-old)
 }
 function finish(){
+ announce(anim,Infinity,now(),playAward)
  const pending=!anim.previewOnly&&!['ready','chance'].includes(state.phase)
  anim=null;resetMeter()
  $('result').className='';$('result').textContent=''
@@ -248,6 +284,7 @@ function advance(t){
  const elapsed=a.elapsed=outro?outro.from+(a.stop-outro.from)*unit((t-outro.t)/outro.duration):Math.max(a.elapsed??0,base)
  const time=elapsed-chain.length
  if(elapsed>=a.stop){finish();return null}
+ announce(a,time,t,playAward)
  const ctr=readout(plan,time)
  ctr.elapsed=elapsed;ctr.outro=outro?unit((t-outro.t)/outro.duration):0
  if(chain.length&&time<.15){
@@ -319,10 +356,13 @@ function frame(ms){
  const beatTime=audioBus.beat(),beat=soft||beatTime===null?0:Math.pow(1-Math.max(0,beatTime%1),4)
  const flash=Math.max(0,1-(t-settle)/.73),win=lastWin*Math.max(0,1-(t-settle)/1.77)
  mouse.x=soft?0:mouse.x+.08*(target.x-mouse.x);mouse.y=soft?0:mouse.y+.08*(target.y-mouse.y)
- let st=$('game').style;st.setProperty('--heat',soft?0:heat);st.setProperty('--beat',beat.toFixed(2))
+ // Keep per-frame style changes local to the three light layers.
+ const h=soft?0:heat
+ rays.style.setProperty('--heat',h);aura.style.setProperty('--heat',h);$('wheel').style.setProperty('--heat',h)
+ $('wheel').style.setProperty('--beat',beat.toFixed(2))
  render(soft?0:t,ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win+beat*.18,mouse,hazards)
  coast(t,mouse,soft);react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
- surge.tick(t,counter);orb.tick(counter);marquee(t,dt,heat,win,soft)
+ const camera=surge.tick(t,counter);orb.tick(counter,camera);marquee(t,dt,heat,win,soft)
  prizeFrame(t,soft)
  requestAnimationFrame(frame)
 }
@@ -331,6 +371,7 @@ function show(what){
  if(spin||bustAt)return
  if(anim){
   if(!anim.previewOnly&&!anim.unlocked)return
+  announce(anim,Infinity,now(),playAward)
   anim=null;resetMeter();audioBus.start()?.cancelMeter();update()
  }
  $('result').className='';$('result').textContent=''
@@ -421,7 +462,7 @@ function show(what){
 let claimEnd=0,filter=-1
 function take(id){
  if(dialog!=='draft'||!pack?.ready)return
- pick(state,id);close(false);react.relic(id);sound('advance',.37)
+ medal.clear();pick(state,id);close(false);react.relic(id);sound('advance',.37)
  const grantsNow=grants(state.rel)
  const cards=grantsNow.map(g=>({id:g.id,sign:g.sign}))
  if(!cards.find(g=>g.id===id))cards.unshift({id,sign:''})
@@ -466,7 +507,7 @@ document.addEventListener('click',e=>{
  if(action==='skip'){pack?.skip();return}
  if(action==='reroll'&&dialog==='draft'&&pack?.ready){sound('reroll',.54);draft(state);show('draft');return}
  if(action==='close'){close();return}
- if(action==='restart'){anim=null;$('result').innerHTML='';state=newRun(state.best,state.wins);ang=0;close(false);sound('restart',.47);react.hit(.81);return}
+ if(action==='restart'){medal.clear();anim=null;$('result').innerHTML='';state=newRun(state.best,state.wins);ang=0;close(false);sound('restart',.47);react.hit(.81);return}
  if(['demo','maxdemo','chain'].includes(action)){
   close(false);sound('preview',.33)
   const amount=action==='demo'?500:3200

@@ -34,6 +34,8 @@ Each slot rolls a grade, then a random unowned relic in that grade. The baseline
 
 ## Sound and effects
 
+At the target, a brass chime and a teal winged badge confirm the clear. If the same payout takes you higher, the gold counter and a second rising flourish show how many chips you are above the goal. The number is the full surplus on that floor, so it is already included in your run score. Each further payout updates it with a shorter celebration. The next spin is available from the first scoring tick.
+
 The large counter follows your total for the run. The smaller counter tracks the current floor against its target. The music builds on the total at 400, 1,500, 3,600 and 7,200 chips. Reeds, brass, voices and the upper melody share the same 160 BPM clock as the 32-bar theme. All percussion stays in that theme. The four eight-bar layers fade in on the same sixteenth-note grid, including when a file finishes decoding late.
 
 The Spin switch depresses on contact and springs back on release. Its three impact variations combine a short handclap, a low cabinet thud and a mechanical click. Devices that support browser vibration also get a short pulse with effects and sound on. Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
@@ -45,6 +47,8 @@ The final amount flies into your score. Press Space or click Spin as soon as the
 With Hyper effects off, the transfer uses a short fade. Music, sound, choir, Hyper effects and Fast spins have independent controls. Reduced motion starts with Hyper effects off.
 
 ## Work on the game
+
+The wheel renders the raised numbers in two indexed meshes, one for each finish. Skull changes update just the index lists. The payout renderer warms all 24 coin poses at source resolution and reuses the shadowed prize face. While the cache warms, each missing pose still renders live. No score ticks or particles are skipped. Run `node effects-bench.mjs` to time the individual 2D layers with a fixed particle seed. These software canvas timings exclude display compositing and GPU work.
 
 Run `npm test` to check the wheel, relic combinations, payout timing, saved runs, score thresholds, all 256 pack order and speed combinations, and exported mesh indices. Run `node balance.mjs` to compare seeded playstyles. Run `node risk.mjs` for 10,000 seeded runs per banking strategy, including the always-spin and nudge-reserve tests. These are simulated outcomes for specific decision rules. Run `npm run build` for the self-contained output/index.html. For separate assets use `node build.mjs dist --site`. All runtime assets are present under art. Source code is in src. The WebGL path uses Three.js with custom GLSL materials and indexed geometry. The fallback uses pre-rendered Blender parts and multi-angle animation sheets. The game logic and probabilities are the same in both modes.
 

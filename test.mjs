@@ -1,3 +1,5 @@
+import './digit-test.mjs'
+import './milestone-test.mjs'
 import './danger-test.mjs'
 import './pack-test.mjs'
 import './overtime-test.mjs'

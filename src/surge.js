@@ -19,31 +19,39 @@ export function punch(t,kind){
 function line(c,a,b,x,y){
  c.beginPath();c.moveTo(a,b);c.lineTo(x,y);c.stroke()
 }
+// Each shell reuses the same 42 directions and velocities throughout its life.
+const shells=new Map([-9,-1,1,9].map(seed=>[seed,Array.from({length:42},(_,j)=>{
+ const a=j*2.39996+seed,v=.54+.48*Math.abs(Math.sin(j*157.16+seed))
+ return {x:v*Math.cos(a),y:v*Math.sin(a),phase:a*11}
+})]))
+const streaks=Array.from({length:115},(_,j)=>{
+ const a=j*2.399963
+ return {dx:Math.cos(a),dy:Math.sin(a),opacity:.45+.44*Math.sin(j*56)**2}
+})
 function firework(c,x,y,t,r,seed,color){
  if(t<=0||t>=1.12)return
  c.save();c.translate(x,y)
- for(let j=0;j<42;j++){
-  const a=j*2.39996+seed,v=r*(.54+.48*Math.abs(Math.sin(j*157.16+seed)))
-  const scale=q=>1-Math.exp(-q*3.1)
-  const dx=v*Math.cos(a),dy=v*Math.sin(a)
-  let d=scale(t),old=Math.max(0,t-.11)
+ const shell=shells.get(seed),old=Math.max(0,t-.11)
+ const d=1-Math.exp(-t*3.1),last=1-Math.exp(-old*3.1)
+ c.lineWidth=r*.018
+ for(let j=0;j<shell.length;j++){
+  const p=shell[j],dx=r*p.x,dy=r*p.y
   const px=dx*d,py=dy*d+r*.48*t*t
-  c.globalAlpha=clamp(1.25-t*1.14)*(.65+.35*Math.cos(a*11+t*17))
-  c.lineWidth=r*.018;c.strokeStyle=j%3?color:'#fff389'
-  line(c,dx*scale(old),dy*scale(old)+r*.48*old*old,px,py)
+  c.globalAlpha=clamp(1.25-t*1.14)*(.65+.35*Math.cos(p.phase+t*17))
+  c.strokeStyle=j%3?color:'#fff389'
+  line(c,dx*last,dy*last+r*.48*old*old,px,py)
   c.fillStyle=j%2?'#ffffff':'#ffffa8';c.fillRect(px,py,r*.021,r*.021)
  }
  c.restore()
 }
 function lightning(c,t,r,sign,col){
  c.save();c.scale(sign,1);c.lineCap='round';c.lineJoin='round'
- const strike=new Array(28).fill(0).map((_,i)=>{
+ c.beginPath()
+ for(let i=0;i<28;i++){
    const a=t*3+i*.29,x=i/27
    const j= Math.sin(a*3+Math.sin(7*i+t*22)*3)
-   return [r*(.885+.86*x+.065*j),r*(.2+.22*Math.sin(t*7+x*5)+.07*Math.sin(92*i+t*29)-.93*x)]
- })
- c.beginPath()
- for(let p of strike)c.lineTo(...p)
+   c.lineTo(r*(.885+.86*x+.065*j),r*(.2+.22*Math.sin(t*7+x*5)+.07*Math.sin(92*i+t*29)-.93*x))
+ }
  for(let [width,hue,alpha] of [[.096,col,.16],[.036,col,.78],[.011,'#fffae5',1]]){
   c.save();c.strokeStyle=hue;c.lineWidth=r*width;c.globalAlpha*=alpha;c.stroke();c.restore()
  }
@@ -97,11 +105,10 @@ export function drawSurge(c,assets,result,t,w,h){
   c.restore()
  }
  for(let j=0;j<(big?115:44);j++){
-  const a=j*2.399963,dr=(j*.618+t*1.71)%1
+  const {dx,dy,opacity}=streaks[j],dr=(j*.618+t*1.71)%1
   const d=r*(.68+dr*(big?1.93:1.04)),len=r*(.064+.36*dr)
-  c.strokeStyle=j%3?rainbow[(j+style)%7]:'#fffbd2';c.globalAlpha=fade*(1-dr)*(.45+.44*Math.sin(j*56)**2)
+  c.strokeStyle=j%3?rainbow[(j+style)%7]:'#fffbd2';c.globalAlpha=fade*(1-dr)*opacity
   c.lineWidth=unit*(j%4?.29:.82)
-  const dx=Math.cos(a),dy=Math.sin(a)
   line(c,dx*d,dy*d,dx*(d+len),dy*(d+len))
  }
  if(!minor){

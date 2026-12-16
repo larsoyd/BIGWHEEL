@@ -1,3 +1,5 @@
+import chimes from '../art/milestones.mp3'
+import chimeMap from '../art/milestones.json'
 import press from '../art/press.mp3'
 import pressMap from '../art/press.json'
 import panel from '../art/feedback.mp3'
@@ -37,7 +39,7 @@ export function audio(){
     return await ctx.decodeAudioData(arr.buffer)
    }catch{return null}
   }
-  banks={switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
+  banks={chimes:[decode(chimes),chimeMap],switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
    anthem:[decode(choir)],scratch:[decode(rewind)],match:[decode(matchCue)]}
   loop=[score,reeds,brass,rush,halo].map(decode)
  }catch{ctx=null}
@@ -77,14 +79,19 @@ export function audio(){
    const [start,dur]=index?index[sample]:[0,buffer.duration]
    const when=Math.max(at,ctx.currentTime),skip=(when-at)*rate,length=(dur-skip)/rate
    if(length<.002)return
-   const player=ctx.createBufferSource(),st=ctx.createStereoPanner(),env=ctx.createGain()
-   player.buffer=buffer;player.playbackRate.value=rate;st.pan.value=pan
+   const player=ctx.createBufferSource(),env=ctx.createGain()
+   player.buffer=buffer;player.playbackRate.value=rate
    const {attack,fade}=envelope(length),end=when+length
    env.gain.setValueAtTime(0,when)
    env.gain.linearRampToValueAtTime(gain,when+attack)
    env.gain.setValueAtTime(gain,end-fade)
    env.gain.linearRampToValueAtTime(0,end)
-   player.connect(env);env.connect(st);st.connect(group?.bus??fx)
+   player.connect(env)
+   const output=group?.bus??fx
+   if(pan||buffer.numberOfChannels===1){
+    const st=ctx.createStereoPanner()
+    st.pan.value=pan;env.connect(st);st.connect(output)
+   }else env.connect(output)
    player.when=when
    if(group){group.nodes.add(player);player.onended=()=>group.nodes.delete(player)}
    player.start(when,start+skip,dur-skip)
@@ -123,6 +130,10 @@ export function audio(){
  }
  let pressNumber=0
  const events={
+  milestone({kind,repeat},delay){
+   // A separate return lets the chime ring out under the next spin.
+   shot('chimes',kind,ctx.currentTime+delay+.005,repeat?.43:.72,repeat?1.12246:1,kind==='clear'?-.12:.12)
+  },
   switchDown(){shot('switch','push'+(pressNumber++%3),ctx.currentTime+.003,.94)},
   switchUp(){shot('switch','up',ctx.currentTime+.003,.243,1.13)},
   skull(fatal){
