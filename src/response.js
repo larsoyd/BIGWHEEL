@@ -36,7 +36,7 @@ export function reactions(audio,soft){
   }
   const amp=Math.min(2.64,innerWidth/370)
   wheel.style.translate=kicks.length?(Math.tanh(dx)*amp).toFixed(2)+'px '+(Math.tanh(dy)*amp*.75).toFixed(2)+'px':''
-  const target=.044+e*.031+beat*(.045+.029*e)+rolling*.097+.26*impact
+  const target=.018+e*.014+beat*(.017+.012*e)+rolling*.097+.26*impact
   glow+=(target-glow)*(1-Math.exp(-dt*12.7))
   stage.style.opacity=glow.toFixed(3)
   stage.style.setProperty('--pop',Math.min(1,impact).toFixed(3))
@@ -63,6 +63,7 @@ export function reactions(audio,soft){
   const el=event.target.closest(selector)
   if(!el||event.button!==0)return
   if(el.disabled){ui('reject',.18);return}
+  if(el.id==='spin'||el===wheel)return
   ui('press',.22,event.clientX/innerWidth-.5)
   touch(el)
  },true)

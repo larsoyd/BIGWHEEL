@@ -1,3 +1,5 @@
+import press from '../art/press.mp3'
+import pressMap from '../art/press.json'
 import panel from '../art/feedback.mp3'
 import buttons from '../art/feedback.json'
 import reeds from '../art/reeds.mp3'
@@ -35,7 +37,7 @@ export function audio(){
     return await ctx.decodeAudioData(arr.buffer)
    }catch{return null}
   }
-  banks={foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
+  banks={switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
    anthem:[decode(choir)],scratch:[decode(rewind)],match:[decode(matchCue)]}
   loop=[score,reeds,brass,rush,halo].map(decode)
  }catch{ctx=null}
@@ -110,7 +112,7 @@ export function audio(){
  function spin(times,d){
   release(award,.225)
   const t=ctx.currentTime+.012
-  deck('motor',t,.5,3.45/d);deck('slam',t,.53,1.11);deck('launch',t,.5,.97)
+  deck('motor',t,.46,3.45/d);deck('launch',t+.044,.275,.97)
   if(d>2)deck('wind',t+.51,.29,1.08)
   const offset=Math.floor(Math.random()*10)
   times.forEach((s,j)=>{
@@ -119,7 +121,16 @@ export function audio(){
   })
   deck('pin8',t+d-.044,.71,.72);deck('slam',t+d-.038,.39,1.48)
  }
+ let pressNumber=0
  const events={
+  switchDown(){shot('switch','push'+(pressNumber++%3),ctx.currentTime+.003,.94)},
+  switchUp(){shot('switch','up',ctx.currentTime+.003,.243,1.13)},
+  skull(fatal){
+   const t=ctx.currentTime
+   shot('switch',fatal?'death':'escape',t+.005,.83)
+   music(.105,.034)
+   if(config.music)band.gain.setTargetAtTime(.47,t+(fatal?1.13:.44),.171)
+  },
   spin,counter,cancelMeter,
   deal(plan){
    release(opening);release(rollup,.32)

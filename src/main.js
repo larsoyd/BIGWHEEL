@@ -1,3 +1,6 @@
+import {skullIcon} from './skull.js'
+import {skulls,threshold,threatened} from './run.js'
+import {plunger} from './plunger.js'
 import {waterfront} from './coast.js'
 import {openPack} from './pack.js'
 import {previewHand} from './deal.js'
@@ -55,7 +58,7 @@ function save(){
  }catch{}
 }
 let render=display($('wheel')),ang=state.idx*step,lastTime=0,spin=null,settle=-3,dialog='',lastWin=0,anim=null
-let pack=null
+let pack=null,hazards=[],bustAt=0
 const coast=waterfront($('sky'))
 const react=reactions(audioBus,()=>soft)
 const sound=audioBus.ui
@@ -70,20 +73,34 @@ function updateCash(s){
  if(!open)return
  const g=guarantee(s)
  const text=s.floor===5?'Finish run':'Pick relic'
- let perk=s.floor===5?'House beaten':g===2?'Epic or better':g===1?'Rare or better':'Rare at '+fmt(Math.ceil(targetFor(s)*1.5))
+ let perk=s.floor===5?'All six cleared':g===2?'Epic or better':g===1?'Rare · Epic at '+fmt(threshold(s,2)):'Rare at '+fmt(threshold(s,1))
  cash.innerHTML='<small>'+perk+'</small><b>'+text+' <kbd>F</kbd></b>'
  cash.className='cash'+g
 }
-const busy=()=>!!spin||!!(anim&&!anim.unlocked)
+const busy=()=>!!bustAt||!!spin||!!(anim&&!anim.unlocked)
 const now=()=>performance.now()*.001
 const mouse={x:0,y:0},target={x:0,y:0}
 onpointermove=e=>{target.x=2*e.clientX/innerWidth-1;target.y=2*e.clientY/innerHeight-1}
 const S=$('spin')
+const switchFX=plunger(S,$('wheel'),audioBus,react,()=>soft,()=>!busy()&&!dialog)
+function risk(s){
+ hazards=skulls(s)
+ const count=hazards.length,exposed=s.nudges===0
+ const alert=$('danger'),warning=$('warning')
+ const escape=s.phase==='escape'
+ $('wheel').setAttribute('aria-label','16 wedges. Gold scores 500. '+count+(count===1?' skull.':' skulls.')+(count?(exposed?' A skull ends the run.':' Use a nudge to escape a skull.'):''))
+ alert.hidden=!count
+ alert.className=exposed?'exposed':''
+ alert.innerHTML=skullIcon+'<span>'+count+'/16 &nbsp;'+(exposed?'Sudden death':escape?'Nudge now':'Nudge saves')+'</span>'
+ warning.hidden=!!spin||(!escape&&!bustAt)
+ if(!warning.hidden)warning.innerHTML=skullIcon+'<b>'+(escape?'Skull!':'Run over')+'</b><small>'+(escape?'Nudge to escape':s.nudges?'Target out of reach':'No nudges left')+'</small>'
+ $('game').classList.toggle('trapped',!warning.hidden)
+}
 $('suits').innerHTML=suits.map((name,i)=>'<button data-id="'+i+'" class="bet">'+suit(i)+'<b>'+name+'</b><span class="odds"></span></button>').join('')
 $('help').innerHTML=icon('help');$('settings').innerHTML=icon('settings')
 function update(){
  const s=state
- updateCash(s)
+ risk(s);updateCash(s)
  if(!anim)react.level(energy(s))
  $('game').classList.toggle('secured',secured(s)&&!spin&&(!anim||anim.unlocked))
  $('game').classList.toggle('soft',soft)
@@ -107,12 +124,12 @@ function update(){
  let steer=canNudge(s)&&!busy()
  $('nudges').innerHTML=steer?'<div class="nudgeRow">'+[-1,1].map(d=>{
   let p=preview(s,d)
-  return '<button class="nudge '+(p.valid?'good':'')+'" data-nudge="'+d+'" title="Move to '+p.n+' for '+fmt(p.points)+' chips" '+(!p.valid?'disabled':'')+'><span>'+(d===-1?'Left':'Right')+'</span><b>'+(p.delta>0?'+':'')+fmt(p.delta)+'</b></button>'
+  return '<button class="nudge '+(p.valid?'good':'')+'" data-nudge="'+d+'" title="'+(p.skull?'Skull':('Move to '+p.n+' for '+fmt(p.points)+' chips'))+'"  '+(!p.valid?'disabled':'')+'><span>'+(d===-1?'Left':'Right')+'</span><b>'+(p.skull?'Skull':(p.delta>0?'+':'')+fmt(p.delta))+'</b></button>'
  }).join('')+'</div><p>'+s.nudges+' nudge'+(s.nudges===1?'':'s')+' left this floor</p>':'<button id="nudgeInfo" data-action="nudge">'+icon('nudge')+'<b>Nudge</b><i>×'+s.nudges+'</i></button>'
- let text=spin?(spin.nudge?'NUDGE':'SPINNING'):s.phase==='chance'?'NUDGE':s.phase==='ready'?'SPIN':'CONTINUE'
+ let text=spin?(spin.nudge?'NUDGE':'SPINNING'):s.phase==='escape'?'ESCAPE':s.phase==='chance'?'NUDGE':s.phase==='ready'?(hazards.length&&secured(s)?'RISK IT':'SPIN'):'CONTINUE'
  S.disabled=busy()
  S.classList.toggle('long',text.length>6);$('spintext').textContent=text
- $('hint').innerHTML=spin?'GOOD LUCK':busy()?(anim.previewOnly?'Preview · Esc to close':anim.chain.length?'Relic chain':'Collecting chips'):s.phase==='chance'?'Last chance · Take the best nudge':s.phase!=='ready'?'Press Space to continue':secured(s)?'Floor clear · Spin for more':'Press <kbd>Space</kbd> to spin'
+ $('hint').innerHTML=spin?(spin.nudge?'Shifting':'Good luck'):bustAt?'Skull':busy()?(anim.previewOnly?'Preview · Esc to close':anim.chain.length?'Relic chain':'Collecting chips'):s.phase==='escape'?'A / D to dodge · Space for best':s.phase==='chance'?'Last chance · Take the best nudge':s.phase!=='ready'?'Press Space to continue':secured(s)?(hazards.length?'<kbd>F</kbd> to bank · Extra skulls live':'Floor clear · Spin for more'):'Press <kbd>Space</kbd> to spin'
  save()
 }
 function choose(i){
@@ -122,12 +139,16 @@ function choose(i){
 }
 function roll(dir=0){
  if(dialog||busy())return
- if(state.phase==='chance'&&!dir)dir=preview(state,1).bank>preview(state,-1).bank?1:-1
+ if(threatened(state)&&!dir){
+  const moves=[preview(state,-1),preview(state,1)].filter(q=>q.valid)
+  if(!moves.length)return
+  dir=moves.sort((a,b)=>b.bank-a.bank)[0].i===wrap(state.idx+1)?1:-1
+ }
  if(dir&&(!canNudge(state)||!preview(state,dir).valid)){sound('reject',.26);return}
  if(!dir&&state.phase!=='ready'){show(state.phase);return}
  const index=dir?wrap(state.idx+dir):crypto.getRandomValues(new Uint8Array(1))[0]%16
  const snd=audioBus.start()
- const p=dir?{span:dir,ticks:[.154],duration:soft?.24:.48}:motion(state.idx,index,soft?0:fast?1:3,soft?.7:fast?1.52:3.45)
+ const p=dir?{span:dir,ticks:[.154],duration:soft?.24:.48}:motion(state.idx,index,soft?0:fast?1:2,soft?.61:fast?1.19:2.56)
  spin={...p,outcome:resolveSpin(state,index,!!dir),from:ang,to:index,nudge:!!dir,start:now(),idx:0,kick:-2}
  // The previous spin is already committed. Leave its deposit running alongside this wheel.
  if(anim){
@@ -200,9 +221,18 @@ function payout(t,old,r,award,previewOnly=false){
 }
 function land(t){
  const old=state.bank
- react.hit(.64,'#ff8741');sound('land',.29)
+ react.hit(.64,'#ff8741')
  ang=spin.to*step
  const s=state=spin.outcome;spin=null
+ if(s.prev.skull){
+  const fatal=s.phase==='lost'
+  if(fatal)bustAt=t+(fast?.61:.99)
+  react.hit(fatal?1.4:.94,'#ff373f')
+  audioBus.start()?.skull(fatal)
+  update()
+  return
+ }
+ sound('land',.29)
  payout(t,old,s.prev,s.bank-old)
 }
 function finish(){
@@ -269,6 +299,7 @@ function advance(t){
 function frame(ms){
  const t=ms*.001,dt=Math.min(.09,t-lastTime)
  lastTime=t
+ if(bustAt&&t>=bustAt){bustAt=0;update();show('lost')}
  let heat=0,kick=0
  if(spin){
   let elapsed=t-spin.start,u=Math.max(0,Math.min(1,elapsed/spin.duration))
@@ -289,7 +320,7 @@ function frame(ms){
  const flash=Math.max(0,1-(t-settle)/.73),win=lastWin*Math.max(0,1-(t-settle)/1.77)
  mouse.x=soft?0:mouse.x+.08*(target.x-mouse.x);mouse.y=soft?0:mouse.y+.08*(target.y-mouse.y)
  let st=$('game').style;st.setProperty('--heat',soft?0:heat);st.setProperty('--beat',beat.toFixed(2))
- render(soft?0:t,ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win+beat*.18,mouse)
+ render(soft?0:t,ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win+beat*.18,mouse,hazards)
  coast(t,mouse,soft);react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
  surge.tick(t,counter);orb.tick(counter);marquee(t,dt,heat,win,soft)
  prizeFrame(t,soft)
@@ -297,7 +328,7 @@ function frame(ms){
 }
 function btn(text,act,css='action'){return '<button class="'+css+'" data-action="'+act+'">'+text+'</button>'}
 function show(what){
- if(spin)return
+ if(spin||bustAt)return
  if(anim){
   if(!anim.previewOnly&&!anim.unlocked)return
   anim=null;resetMeter();audioBus.start()?.cancelMeter();update()
@@ -322,7 +353,7 @@ function show(what){
   case 'stats':{
    const r=s.prev
    head='Score breakdown';sub='Floor '+(s.floor+1)+' · '+fmt(s.bank)+' chips'
-   body=r?'<div class="value">+'+fmt(r.points)+'</div><p>Last spin · '+r.n+' '+(suits[symbol(r.i)]||'Gold star')+(r.nudged?' · Nudged':'')+'</p>'+
+   body=r?.skull?'<p>Skull · No payout. Spend a nudge to escape.</p>':r?'<div class="value">+'+fmt(r.points)+'</div><p>Last spin · '+r.n+' '+(suits[symbol(r.i)]||'Gold star')+(r.nudged?' · Nudged':'')+'</p>'+
     (r.base?'<p>'+fmt(r.base)+' × '+r.mult+(r.bonus?' + '+fmt(r.bonus):'')+(Math.abs(r.base*r.mult+r.bonus-r.points)>.001?' ≈ ':' = ')+'<strong>'+fmt(r.points)+'</strong></p><p>'+r.details.join(' · ')+'</p>':''):'<p>Spin the wheel to see your last payout here.</p>'
    body+='<p>Run total · '+fmt(s.total+s.bank)+'</p>'+btn('Back','close')
    break
@@ -339,20 +370,21 @@ function show(what){
    body='<div class="hand">'+hand.map(id=>{
     const combo=sample?'':combos(s,id).map(f=>'<strong class="combo">'+f[2]+' · '+f[3]+'</strong>').join('')
     return '<div class="pocket"><div class="turn"><div class="reverse" aria-hidden="true"></div><button class="face'+grade(id)+'" data-action="take-'+id+'" disabled aria-hidden="true">'+badge(id)+relic(id)+'<b>'+gift(id)[1]+'</b><span>'+gift(id)[2]+combo+'</span></button></div></div>'
-   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','settings'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · 1 left</button>':'')+'<p class="nextfloor">Next floor · '+fmt(targetFor(s,s.floor+1))+' chips</p>')
+   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','settings'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · 1 left</button>':'')+'<p class="nextfloor">Next floor · '+fmt(targetFor({...s,rules:2,classic:false},s.floor+1))+' chips</p>')
    break
   }
   case 'lost':case 'won':
    back=false;sub=what==='lost'?'Floor '+(s.floor+1)+' · '+fmt(s.bank)+' / '+fmt(targetFor(s))+' chips':'All six floors cleared'
-   head=what==='lost'?'Out of spins':'House beaten!'
-   body='<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p><p>Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong></p>'+btn('Play again','restart')
+   head=what==='lost'?(s.prev?.skull?'Skull took the run':'Out of spins'):'House beaten!'
+   body=(what==='lost'&&s.prev?.skull?'<p>'+(s.nudges?'Neither neighbor could reach the target.':s.bank>=targetFor(s)?'You risked a clear with no nudges left. Press F to bank next time.':'No nudges left. Keep one in reserve to dodge a skull.')+'</p>':'')+'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p><p>Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong></p>'+btn('Play again','restart')
    break
   case 'help':head='How to play';sub='Neon Royale'
-   body=['<strong>Beat six floors.</strong> Reach the target, then use spare spins to boost your run score or press F to finish the floor early. Each floor starts with a fresh balance.',
+   body=['<strong>Beat six floors.</strong> Reach the target, then press F to bank or spin again for a stronger pack. Each floor starts with a fresh balance.',
+   ...(s.rules===2?['<strong>Watch the skulls.</strong> A skull is worth zero to relics and ends the run unless you spend a nudge to escape. Press A or D to choose a side, or Space for the higher payout. On the final spin you must still hit the target. More skulls appear after you hit the goal.']:[]),
    '<strong>Pick a suit.</strong> Matching numbers pay double. Other suits pay the number. The gold star pays 500. All 16 wedges are equally likely.',
    '<strong>Use your nudge.</strong> Move one wedge after a spin, once per floor. The buttons show the change in chips. Spin again to keep your result.',
    '<strong>Choose a style.</strong> Press S before the first spin of each floor. Overdrive builds heat, Prism collects suits, Burnout spends two spins and Mirror rewards switching. Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
-   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You get one reroll per run. At 150% of the target, one choice is Rare or better. At 200%, one is Epic or better.'].map(x=>'<div class="line"><p>'+x+'</p></div>').join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin</p>'+btn('Got it','close')
+   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You get one reroll per run. At '+(s.rules===2?165:150)+'% of the target, one choice is Rare or better. At '+(s.rules===2?225:200)+'%, one is Epic or better.'].map(x=>'<div class="line"><p>'+x+'</p></div>').join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin</p>'+btn('Got it','close')
    break
   case 'relics':head='Your relics';sub='Run score · '+fmt(s.total+s.bank)
    body=(s.rel.length?s.rel.map(id=>'<div class="line owned'+grade(id)+'">'+relic(id)+'<p><strong>'+gift(id)[1]+'</strong> · '+tiers[rarity(id)]+'<br>'+gift(id)[2]+'</p></div>').join(''):'<p>Clear a floor to draft your first relic. Combine up to five powers in a run.</p>')+combos(s).map(f=>'<p><strong>'+f[2]+'</strong> · '+f[3]+'</p>').join('')+btn('All '+gifts.length+' relics','gallery','sub')+btn('Pairs','pairs','sub')+btn('Back','close')
@@ -366,7 +398,7 @@ function show(what){
    body='<div class="filters" aria-label="Rarity">'+['All',...tiers].map((name,i)=>'<button class="filter grade g'+(i-1)+'" data-filter="'+(i-1)+'" aria-pressed="'+(filter===i-1)+'">'+name+'</button>').join('')+'</div><div class="exhibit">'+gifts.filter(([id])=>filter<0||rarity(id)===filter).map(([id,n])=>'<button class="ex'+grade(id)+(s.rel.includes(id)?' kept':'')+'" data-action="inspect-'+id+'">'+badge(id)+relic(id)+'<b>'+n+'</b></button>').join('')+'</div>'+btn('Back','relics','sub')
    break
   case 'nudge':head='Nudge';sub=s.nudges+' left on this floor'
-   body='<p>After a spin, move the pointer one wedge to the left or right. Use a nudge before your next spin or save it for later this floor.</p><p>Only moves that improve your payout are enabled. The last spin offers a rescue if a neighbor can clear the floor.</p>'+btn('Got it','close')
+   body=(s.rules===2?'<p>A skull ends your run if you have no nudge left. After you reach the target, press F to bank safely. Spinning again adds extra skulls.</p>':'')+'<p>After a spin, move the pointer one wedge to the left or right. Use a nudge before your next spin or save it for later this floor.</p><p>Only moves that improve your payout are enabled. The last spin offers a rescue if a neighbor can clear the floor.</p>'+btn('Got it','close')
    break
   case 'settings':
    head='Settings';sub='Best run · '+fmt(s.best)
@@ -417,7 +449,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(e.target===$('modal')&&!['draft','won','lost'].includes(dialog)){close();return}
  if(!b)return
- if(b===S){roll();return}
+ if(b===S){if(!e.detail)switchFX.tap();roll();return}
  if(b.id==='cash'){leaveFloor();return}
  if(b.dataset.filter!==undefined){
   filter=+b.dataset.filter
@@ -470,11 +502,11 @@ addEventListener('keydown',e=>{
  }
  if(k==='f'){leaveFloor();return}
  if(k==='s'){show('style');return}
- if(k===' '){e.preventDefault();roll()}
+ if(k===' '){e.preventDefault();if(!busy())switchFX.tap();roll()}
  if(['1','2','3'].includes(k))choose(+k-1)
  if(k==='a'||k==='arrowleft')roll(-1)
  if(k==='d'||k==='arrowright')roll(1)
  if(k==='escape')show('settings')
 })
-update();if(!['ready','chance'].includes(state.phase))show(state.phase)
+update();if(!['ready','chance','escape'].includes(state.phase))show(state.phase)
 requestAnimationFrame(frame)

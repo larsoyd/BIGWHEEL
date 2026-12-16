@@ -1,6 +1,7 @@
 export const suits=['Hearts','Diamonds','Spades']
-export const goals=[500,925,1350,1775,2300,3000]
-export const targetFor=(s,i=s.floor)=>(s.classic?[500,775,1050,1400,1850,2400]:goals)[i]
+const oldGoals=[500,925,1350,1775,2300,3000]
+export const goals=[500,950,1400,1875,2425,3250]
+export const targetFor=(s,i=s.floor)=>(s.classic?[500,775,1050,1400,1850,2400]:s.rules===2?goals:oldGoals)[i]
 export const styles=[
  {name:'Overdrive',art:'On Fire',tone:'#ff6422',desc:'Build heat with each match. Each adds 1× to the next match multiplier, up to three stacks.'},
  {name:'Prism',art:'Blue Ice',tone:'#03ceff',desc:'Land all three suits in any order for 22% of the floor target. Gold fills a missing suit. Repeat for another set.'},
@@ -63,7 +64,26 @@ const grade=new Map([
 ].flatMap((ids,grade)=>ids.split(' ').map(id=>[id,grade])))
 export const rarity=id=>grade.get(id)
 export const secured=s=>s.phase==='ready'&&s.left>0&&s.bank>=targetFor(s)
-export const guarantee=s=>s.bank>=targetFor(s)*2?2:s.bank>=targetFor(s)*1.5?1:0
+export const threshold=(s,rank)=>Math.ceil(targetFor(s)*(s.rules===2?[1,1.65,2.25]:[1,1.5,2])[rank])
+export const guarantee=s=>s.bank>=threshold(s,2)?2:s.bank>=threshold(s,1)?1:0
+// Each row starts with this floor's live hazards. Overtime adds further
+// spaces. Keep gold, the current result and both exits from every skull clear.
+const marks=[[13,5,10,3],[6,12,4,9],[2,7,11,14],[5,12,2,9,14],[7,14,4,10,2],[3,10,6,13,8]]
+export function skulls(s){
+ if(s.rules!==2)return []
+ const slots=marks[s.floor],n=s.floor>=4?2:1
+ const live=slots.slice(0,n)
+ if(s.bank>=targetFor(s)){
+  const at=s.prev?.skull?s.prev.before.idx:s.idx
+  for(let j=n;j<slots.length&&live.length<n+(s.floor>=3?2:1);j++)if(slots[j]!==at)live.push(slots[j])
+ }
+ return live
+}
+export const skullAt=(s,i)=>skulls(s).includes(i)
+export const threatened=s=>s.phase==='escape'||s.phase==='chance'
+function trapResult(s,i){
+ return {points:0,hit:false,i,n:0,details:[],steps:[],boost:s.boost,nudged:false,base:0,mult:1,bonus:0,mask:s.mask,flash:'',link:'',cost:cost(s),skull:true}
+}
 export function cashOut(s){
  if(!secured(s))throw Error('Floor not secured')
  complete(s)
@@ -74,7 +94,7 @@ function complete(s){
 }
 export const gift=id=>gifts.find(x=>x[0]===id)
 export function newRun(best=0,wins=0){
- return {style:0,heat:0,mask:0,seen:0,landed:-1,turn:0,floor:0,bank:0,total:0,boost:0,last:-1,rel:[],reroll:1,wins,best,idx:0,left:5,nudges:1,prev:null,hit:false,phase:'ready',choices:[],spins:0}
+ return {rules:2,style:0,heat:0,mask:0,seen:0,landed:-1,turn:0,floor:0,bank:0,total:0,boost:0,last:-1,rel:[],reroll:1,wins,best,idx:0,left:5,nudges:1,prev:null,hit:false,phase:'ready',choices:[],spins:0}
 }
 export const turnCount=s=>5+Number(s.rel.includes('extra'))
 export const boostMult=s=>(s.rel.includes('double')?3:2)+(s.style===0?Math.min(s.heat,3):0)
@@ -96,6 +116,7 @@ export const fusions=[
 export const combos=(s,id)=>fusions.filter(([a,b])=>id?(a===id&&s.rel.includes(b))||(b===id&&s.rel.includes(a)):s.rel.includes(a)&&s.rel.includes(b))
 export function evaluate(s,i,nudged=false){
  const h=key=>s.rel.includes(key),p=symbol(i),n=nums[i],hit=p===s.boost
+ const face=j=>skullAt(s,wrap(j))?0:nums[wrap(j)]
  let base=n, mult=1, bonus=0
  const details=[],steps=[]
  const costNow=cost(s),changed=s.last!==-1&&s.last!==s.boost
@@ -106,7 +127,7 @@ export function evaluate(s,i,nudged=false){
   if(mask===7){extra('Prism',Math.round(targetFor(s)*.22),'prism');flash='Prism burst';mask=0}
  }
  if(s.style===2){mul('Burnout',costNow===2?2:1.25,'burnout');if(hit)flash='Burnout'}
- if(s.style===3&&hit&&changed){extra('Mirror',100+opposite(i),'mirror');flash='Mirror hit'}
+ if(s.style===3&&hit&&changed){extra('Mirror',100+face(i+8),'mirror');flash='Mirror hit'}
  if(s.style===0&&hit&&s.heat>0)flash='Overdrive'
  if(h('cherry')&&p<2)extra('Cherry',60,'cherry')
  if(h('loop')&&(i<=3||i>=13))add('Loop',65,'loop')
@@ -114,19 +135,19 @@ export function evaluate(s,i,nudged=false){
  if(h('sand')&&s.left<=2) add('Time',125,'sand')
  if(h('moon')&&n<=50)mul('Moonshot',n===25?12:2,'moon')
  if(h('top')&&s.last===s.boost)add('Top',55,'top')
- if(h('magnet')&&hit)add('Pull',Math.max(nums[wrap(i-1)],nums[wrap(i+1)]),'magnet')
+ if(h('magnet')&&hit)add('Pull',Math.max(face(i-1),face(i+1)),'magnet')
  if(h('scarab')&&n>=100)mul('Scarab',p===3?3:2,'scarab')
  if(h('elixir')&&hit&&s.heat<2)mul('Dose',2,'elixir')
  if(h('drum')&&s.turn)add('Drum',25*s.turn,'drum')
  if(h('oracle')&&s.turn&&!hit&&!s.hit)mul('Oracle',3,'oracle')
  if(h('eclipse')&&(s.bank>=targetFor(s)||p===2))mul('Eclipse',s.bank>=targetFor(s)?3:2,'eclipse')
- if(h('gravity')&&n<=50)add('Gravity',nums[wrap(i-1)]+nums[wrap(i+1)],'gravity')
+ if(h('gravity')&&n<=50)add('Gravity',face(i-1)+face(i+1),'gravity')
  if(h('storm')&&hit&&s.heat>0)extra('Storm',s.heat*60,'storm')
  if(h('replay')&&p===s.landed)mul('Replay',3,'replay')
- if(h('twin')&&s.turn%2===1)add('Crossfire',opposite(i),'twin')
+ if(h('twin')&&s.turn%2===1&&face(i+8))add('Crossfire',face(i+8),'twin')
  if(h('rainbow')&&!(s.seen&(1<<p)))extra('Color',100,'rainbow')
  if(h('switch')&&hit&&changed)mul('Aftershock',2,'switch')
- function add(k,a,id){base+=a;steps.push({op:'add',amount:a,id});details.push(k+' +'+a)}
+ function add(k,a,id){if(!a)return;base+=a;steps.push({op:'add',amount:a,id});details.push(k+' +'+a)}
  function mul(k,a,id){mult*=a;steps.push({op:'mul',amount:a,id});details.push(k+' ×'+a)}
  if(h('house'))add('House',25,'house')
  if(h('small')&&n<=50)add('Low',100,'small')
@@ -160,15 +181,20 @@ export function earn(s,i,nudge=false){
  if(!Number.isInteger(i)||i<0||i>15)throw Error('Bad wedge')
  if(nudge && (!canNudge(s)||![wrap(s.idx+1),wrap(s.idx-1)].includes(i)))throw Error('Invalid nudge')
  if(!nudge && (s.phase!=='ready'||s.left<1))throw Error('Spin unavailable')
- let prior=nudge?s.prev.before:{bank:s.bank,left:s.left,boost:s.boost,last:s.last,hit:s.hit,turn:s.turn,heat:s.heat,mask:s.mask,seen:s.seen,landed:s.landed}
- const r=evaluate({...s,...prior},i,nudge)
+ let prior=nudge?s.prev.before:{idx:s.idx,bank:s.bank,left:s.left,boost:s.boost,last:s.last,hit:s.hit,turn:s.turn,heat:s.heat,mask:s.mask,seen:s.seen,landed:s.landed}
+ const danger=skullAt(s,i)
+ if(nudge&&danger)throw Error('Cannot nudge into a skull')
+ const r=danger?trapResult(s,i):evaluate({...s,...prior,prev:null},i,nudge)
  if(nudge&&(!isUseful(s,r.points-s.prev.points,prior.bank+r.points)))throw Error('Invalid swap')
  s.turn=prior.turn+1;s.heat=prior.heat+Number(r.hit);s.mask=r.mask;s.landed=symbol(i);s.seen=prior.seen|(1<<s.landed)
  if(nudge)s.nudges--
  else s.spins++
  s.idx=i;s.left=prior.left-r.cost;s.last=prior.boost;s.hit=r.hit
  s.bank=prior.bank+r.points;s.prev={...r,before:prior}
- if(s.bank>=targetFor(s)){
+ if(danger){
+   s.phase='escape'
+   if(!canNudge(s)||![-1,1].some(d=>preview(s,d).valid))s.phase='lost'
+ }else if(s.bank>=targetFor(s)){
    if(s.left)s.phase='ready'
    else complete(s)
  }else if(!s.left){
@@ -178,15 +204,15 @@ export function earn(s,i,nudge=false){
  s.best=Math.max(s.best,s.total+s.bank)
  return r
 }
-function isUseful(s,delta,bank){return delta>0&&(s.phase!=='chance'||bank>=targetFor(s))}
+function isUseful(s,delta,bank){return delta>0&&(s.left>0||bank>=targetFor(s))}
 export function preview(s,d){
  if(!canNudge(s)||![-1,1].includes(d))throw Error('No nudge')
  const before=s.prev.before
- const r=evaluate({...s,...before},wrap(s.idx+d),true)
+ const i=wrap(s.idx+d),r=skullAt(s,i)?trapResult(s,i):evaluate({...s,...before,prev:null},i,true)
  const bank=before.bank+r.points,delta=r.points-s.prev.points
- return {...r,bank,delta,valid:isUseful(s,delta,bank)}
+ return {...r,bank,delta,valid:!r.skull&&isUseful(s,delta,bank)}
 }
-export const canNudge=s=>!!(s.nudges&&s.prev&&!s.prev.nudged&&['chance','ready'].includes(s.phase))
+export const canNudge=s=>!!(s.nudges&&s.prev&&!s.prev.nudged&&(threatened(s)||s.phase==='ready'))
 export function draft(s,rng=Math.random){
  if(!['clear','draft'].includes(s.phase))throw Error('Draft unavailable')
  if(s.phase==='draft'){if(!s.reroll)throw Error('No reroll');s.reroll--}
@@ -208,7 +234,7 @@ export function draft(s,rng=Math.random){
 export function pick(s,id){
  if(s.phase!=='draft'||!s.choices.includes(id))throw Error('Unknown relic')
  s.rel.push(id);s.floor++;s.total+=s.bank;s.bank=s.rel.includes('vip')?150:0
- s.turn=0;s.heat=0;s.mask=0;s.seen=0;s.landed=-1;s.prev=null;s.last=-1;s.hit=false;s.left=turnCount(s);s.nudges=1+Number(s.rel.includes('key'));s.choices=[];s.phase='ready'
+ s.rules=2;delete s.classic;s.turn=0;s.heat=0;s.mask=0;s.seen=0;s.landed=-1;s.prev=null;s.last=-1;s.hit=false;s.left=turnCount(s);s.nudges=1+Number(s.rel.includes('key'));s.choices=[];s.phase='ready'
 }
 // Settle on a separate copy before animation starts. The durable state never contains a pending bet.
 export function resolveSpin(s,i,nudged=false){
@@ -222,10 +248,12 @@ export function recover(data){
  const valid=(n,min=0,max=999999999)=>Number.isSafeInteger(n)&&n>=min&&n<=max
  const baseline=newRun(valid(input.best)?input.best:0,valid(input.wins)?input.wins:0)
  const s={...baseline,...input}
+ if(input.rules===undefined&&(input.spins||input.floor||input.prev||s.phase!=='ready'))s.rules=1
+ if(![1,2].includes(s.rules))return baseline
  const validList=(a,k)=>Array.isArray(a)&&a.length===k&&new Set(a).size===k&&a.every(id=>!!gift(id))
  if(!valid(s.floor,0,5)||!valid(s.style,0,3)||!valid(s.idx,0,15)||!valid(s.boost,0,2)||!valid(s.last,-1,2)
   ||!validList(s.rel,s.floor)||!validList(s.choices,s.phase==='draft'?3:0)||s.choices.some(id=>s.rel.includes(id))
-  ||!['ready','chance','draft','clear','won','lost'].includes(s.phase)
+  ||!['ready','chance','escape','draft','clear','won','lost'].includes(s.phase)
   ||!valid(s.left,0,turnCount(s))||!valid(s.nudges,0,1+Number(s.rel.includes('key')))
   ||!valid(s.mask,0,6)||!valid(s.seen,0,15)||!valid(s.landed,-1,3)||!valid(s.heat,0,6)||!valid(s.turn,0,6)
   ||!valid(s.reroll,0,1)||![s.bank,s.total,s.best,s.wins,s.spins].every(n=>valid(n)))return baseline
@@ -239,14 +267,19 @@ export function recover(data){
  if((s.phase==='ready'&&s.left===0)||(s.phase==='chance'&&s.left!==0))return baseline
  if(s.prev){
   const b=s.prev.before
-  if(!b||Object.keys(b).some(k=>!['bank','left','boost','last','hit','turn','heat','mask','seen','landed'].includes(k))||!valid(b.bank)||!valid(b.left,1,6)||!valid(b.boost,0,2)||!valid(b.last,-1,2)||!valid(b.heat,0,5)||!valid(b.mask,0,6)
+  if(!b||Object.keys(b).some(k=>!['idx','bank','left','boost','last','hit','turn','heat','mask','seen','landed'].includes(k))||!valid(b.bank)||!valid(b.left,1,6)||!valid(b.boost,0,2)||!valid(b.last,-1,2)||!valid(b.heat,0,5)||!valid(b.mask,0,6)
     ||!valid(b.seen,0,15)||!valid(b.landed,-1,3)||!valid(b.turn,0,5)||!valid(s.prev.points)||s.prev.points+b.bank!==s.bank)return baseline
   if(s.prev.base!==undefined||!s.classic){
-   const recalc=evaluate({...s,...b},s.idx,s.prev.nudged)
+   if(s.rules===2&&!valid(b.idx,0,15))return baseline
+   const before={...s,...b,prev:null}
+   const lethal=!s.prev.nudged&&skullAt(before,s.idx)
+   if(!!s.prev.skull!==lethal||lethal&&!['escape','lost'].includes(s.phase))return baseline
+   const recalc=lethal?trapResult(before,s.idx):evaluate(before,s.idx,s.prev.nudged)
    if(b.left-recalc.cost!==s.left||recalc.points!==s.prev.points||b.turn+1!==s.turn)return baseline
    s.prev={...recalc,before:b}
   }else s.prev={points:s.prev.points,n:nums[s.idx],i:s.idx,nudged:!!s.prev.nudged,before:b,boost:b.boost,hit:!!s.prev.hit,details:[]}
  }
- if(s.phase==='chance'&&(!canNudge(s)||![-1,1].some(d=>preview(s,d).valid)))s.phase='lost'
+ if(s.phase==='escape'&&!s.prev?.skull)return baseline
+ if(threatened(s)&&(!canNudge(s)||![-1,1].some(d=>preview(s,d).valid)))s.phase='lost'
  return s
 }

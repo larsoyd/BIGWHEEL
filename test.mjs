@@ -1,3 +1,4 @@
+import './danger-test.mjs'
 import './pack-test.mjs'
 import './overtime-test.mjs'
 import './sequence-test.mjs'
@@ -6,7 +7,7 @@ import assert from 'node:assert/strict'
 for(let i=0;i<16;i++){
  let s=newRun()
  earn(s,i)
- assert.equal(s.bank,nums[i]*(i%3===1?2:1))
+ assert.equal(s.bank,i===13?0:nums[i]*(i%3===1?2:1))
  if(canNudge(s)){
  let n=preview(s,-1); if(!n.valid){assert.throws(()=>earn(s,wrap(i-1),true));continue} earn(s,wrap(i-1),true)
  assert.equal(n.bank,s.bank);assert.equal(s.left,4);assert(!canNudge(s))
@@ -50,7 +51,7 @@ for(const strategy of ['casual','strategic']){
  earn(s,Math.floor(rand()*16))
  if(canNudge(s)){
  let d=preview(s,1).delta>preview(s,-1).delta?1:-1,t=preview(s,d)
- if(t.valid&&(t.bank>=goals[s.floor]||t.delta>=(strategy==='casual'?1:s.left<s.nudges?1:115)))earn(s,t.i,true)
+ if(s.phase==='escape'||t.valid&&(t.bank>=goals[s.floor]||t.delta>=(strategy==='casual'?1:s.left<s.nudges?1:115)))earn(s,t.i,true)
  }
  if(n===59)throw Error('stuck')
  }

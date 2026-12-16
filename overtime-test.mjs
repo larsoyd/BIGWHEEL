@@ -22,17 +22,17 @@ assert(preview(second,1).valid)
 earn(second,4,true)
 assert.equal(second.bank,750)
 assert.equal(second.left,3)
-assert.equal(guarantee(second),1)
+assert.equal(guarantee(second),0)
 cashOut(second)
 assert(!secured(second))
 assert.throws(()=>cashOut(second));assert.throws(()=>earn(second,5))
 draft(second)
-assert(Math.max(...second.choices.map(rarity))>=1)
+assert(second.choices.length===3&&second.choices.every(id=>tiers[rarity(id)]))
 pick(second,second.choices[0])
 assert.equal(second.total,750)
 assert.equal(second.floor,1)
 for(const early of [false,true]){
- let s={...newRun(),floor:5,bank:2950,total:20000,rel:['cherry','clover','eclipse','moon','top']}
+ let s={...newRun(),floor:5,bank:3210,total:20000,rel:['cherry','clover','eclipse','moon','top']}
  earn(s,0)
  assert(secured(s))
  assert.equal(s.wins,0)
@@ -42,7 +42,7 @@ for(const early of [false,true]){
  s=reload(s)
  assert(secured(s))
  if(early)cashOut(s)
- else while(s.left>0)earn(s,3)
+ else while(s.left>0)earn(s,1)
  assert.equal(s.phase,'won')
  assert.equal(s.wins,1)
  assert.equal(reload(s).wins,1)
@@ -53,7 +53,7 @@ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const histogram=tiers.map(()=>0)
 for(let i=0;i<12000;i++){
  const min=i%3
- const s={...newRun(),phase:'clear',bank:[500,750,1000][min]}
+ const s={...newRun(),phase:'clear',bank:[500,825,1125][min]}
  draft(s,rand)
  if(!min)for(const id of s.choices)histogram[rarity(id)]++
  const old=s.choices

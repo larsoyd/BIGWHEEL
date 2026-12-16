@@ -25,11 +25,11 @@ function shader(mode){
  return new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{time:{value:0},tint:{value:new T.Vector3()},mode:{value:mode}},side:T.DoubleSide})
 }
 export function attachNumbers(rotor){
- const ivory=shader(2),burgundy=shader(3)
+ const groups=[],ivory=shader(2),burgundy=shader(3)
  for(let i=0;i<16;i++){
   const symbols=Array.from(String(nums[i]),Number)
   const span=symbols.reduce((x,k)=>x+meta[k][1]+.051,0)-.051,f=Math.min(.536,.715/span)
-  const group=new T.Group();rotor.add(group);group.rotation.z=-i*step
+  const group=new T.Group();rotor.add(group);groups.push(group);group.rotation.z=-i*step
   let x=-span*.5
   for(const k of symbols){
    const w=meta[k][1],cx=f*(x+w*.5)
@@ -42,6 +42,7 @@ export function attachNumbers(rotor){
    x+=w+.051
   }
  }
+ return groups
 }
 const colors=[[1,.004,.191],[0,.55,1],[.48,.04,1],[1,.505,.005]]
 export function globePass(){

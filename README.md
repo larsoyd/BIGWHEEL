@@ -1,6 +1,6 @@
 # Big Wheel · Neon Royale
 
-A six-floor, single-player wheel roguelike built with Three.js, Blender and Web Audio. Pick a suit, bend the odds with relics, and keep spinning after a clear to raise your run score and improve your next pack. The game uses play chips only. Your run, best score and settings save locally in your browser when storage is available.
+A six-floor, single-player wheel roguelike built with Three.js, Blender and Web Audio. Pick a suit, bend the odds with relics, and decide whether to bank a clear or face more skulls for a better pack. The game uses play chips only. Your run, best score and settings save locally in your browser when storage is available.
 
 ## Start the game
 
@@ -10,21 +10,33 @@ Press **Escape** and choose **Legendary pack** for a replayable three-card demo.
 
 ## Play
 
-Select a suit with 1, 2 or 3, then use Space or click Spin. A matching suit starts at double. Aim for 500 chips in five spins. Use A or D after a spin to move to a higher-paying neighboring wedge, once per floor. The two buttons show how many chips the swap adds. A nudge keeps the original suit choice. Reaching the target secures the floor. Keep spinning to add to your run score, or click Pick relic or press F to finish early. All unused spins expire when you leave. The final floor uses the same controls and counts the win when you finish. One reroll is available in each six-floor run. Use the Relics panel to view the full collection. M toggles audio. Escape opens settings for music, effects and faster spins.
+Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at double. Aim for 500 chips in five spins, then 950, 1,400, 1,875, 2,425 and 3,250. The score at the top counts the whole run. Each floor has its own target.
 
-Press S before the first spin of a floor to select your playstyle. Overdrive builds up to three stacks of heat. Prism collects sets of three suits for 22% of the target, with gold as a wildcard. Burnout spends two spins at double value, then a lone spin at 1.25×. Mirror adds the opposite number and 100 chips when you switch picks and match. Select the score to see the last payout. Draft from 36 relics, including six pairs with extra bonuses. Runs already in progress keep their original targets.
+**Save a nudge or spend it.** A and D swap the result for a higher-paying neighbor. The original suit pick stays locked. Every floor starts with a fresh nudge. A skull ends the run unless you can spend a nudge to move off it. Pick a side or use Space to take the higher payout. On the last spin you still need to clear the floor. Skulls pay zero to effects that read neighboring or opposite wedges.
+
+**Bank or risk it.** Press F once you hit the target to take a relic or finish the sixth floor. Unused spins expire. To chase a better pack or score, hit Risk It or press Space instead. Extra skulls are active immediately. A skull can end your run even after you reach the target. All 16 wedges have equal odds. The wheel and the counter under Nudge show the danger on your next spin.
+
+| Floors | Skulls before target | Skulls after target |
+| --- | --- | --- |
+| 1 to 3 | 1 of 16 | 2 of 16 |
+| 4 | 1 of 16 | 3 of 16 |
+| 5 to 6 | 2 of 16 | 4 of 16 |
+
+You have one reroll per six-floor run. Open Relics for the collection. M toggles audio. Escape opens settings for music, effects, faster spins and starting over.
+
+Press S before the first spin of a floor to select your playstyle. Overdrive builds up to three stacks of heat. Prism collects sets of three suits for 22% of the target, with gold as a wildcard. Burnout spends two spins at double value, then a lone spin at 1.25×. Mirror adds the opposite number and 100 chips when you switch picks and match. Select the score to see the last payout. Draft from 36 relics, including six pairs with extra bonuses. Saves from previous editions finish their current floor under its original rules. The new rules take effect on the next floor.
 
 ## Relic drafts
 
 Three face-down cards arrive together and turn over one at a time. A Legendary pauses the deal for its own buildup, gold rays, flying foil and crowd response. Press Space or Enter during a reveal to skip to the choice. A reroll deals another full pack.
 
-Each slot rolls a grade, then a random unowned relic in that grade. The baseline weights are 51% Common, 29% Rare, 15% Epic and 5% Legendary. No relic appears twice in one draft. Rerolls exclude the previous three. At 150% of the target one random slot is guaranteed at least Rare. At 200% that minimum rises to Epic. A guaranteed slot uses the same relative weights among eligible grades. You keep the guarantee on a reroll. The gallery filters by grade. Press 1, 2 or 3 to pick the corresponding draft card.
+Each slot rolls a grade, then a random unowned relic in that grade. The baseline weights are 51% Common, 29% Rare, 15% Epic and 5% Legendary. No relic appears twice in one draft. Rerolls exclude the previous three. At 165% of the target one random slot is guaranteed at least Rare. At 225% that minimum rises to Epic. A guaranteed slot uses the same relative weights among eligible grades. You keep the guarantee on a reroll. The gallery filters by grade. Press 1, 2 or 3 to pick the corresponding draft card.
 
 ## Sound and effects
 
 The large counter follows your total for the run. The smaller counter tracks the current floor against its target. The music builds on the total at 400, 1,500, 3,600 and 7,200 chips. Reeds, brass, voices and the upper melody share the same 160 BPM clock as the 32-bar theme. All percussion stays in that theme. The four eight-bar layers fade in on the same sixteenth-note grid, including when a file finishes decoding late.
 
-Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
+The Spin switch depresses on contact and springs back on release. Its three impact variations combine a short handclap, a low cabinet thud and a mechanical click. Devices that support browser vibration also get a short pulse with effects and sound on. Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
 
 Press Escape and select Relic chain to try Bottoms Up, Opening Act and Crown Jewel. The 50-chip wedge gains 100, doubles to 300 and triples to 900. Each step lights its relic, plays its own sound and shows the running total. The 3,200 test previews the highest count tier. Previews temporarily animate the balance, then restore it without spending a spin or adding chips.
 
@@ -34,7 +46,7 @@ With Hyper effects off, the transfer uses a short fade. Music, sound, choir, Hyp
 
 ## Work on the game
 
-Run `npm test` to check the wheel, relic combinations, payout timing, saved runs, score thresholds, all 256 pack order and speed combinations, and exported mesh indices. Run `node balance.mjs` to compare seeded playstyles. Run `npm run build` for the self-contained output/index.html. For separate assets use `node build.mjs dist --site`. All runtime assets are present under art. Source code is in src. The WebGL path uses Three.js with custom GLSL materials and indexed geometry. The fallback uses pre-rendered Blender parts and multi-angle animation sheets. The game logic and probabilities are the same in both modes.
+Run `npm test` to check the wheel, relic combinations, payout timing, saved runs, score thresholds, all 256 pack order and speed combinations, and exported mesh indices. Run `node balance.mjs` to compare seeded playstyles. Run `node risk.mjs` for 10,000 seeded runs per banking strategy, including the always-spin and nudge-reserve tests. These are simulated outcomes for specific decision rules. Run `npm run build` for the self-contained output/index.html. For separate assets use `node build.mjs dist --site`. All runtime assets are present under art. Source code is in src. The WebGL path uses Three.js with custom GLSL materials and indexed geometry. The fallback uses pre-rendered Blender parts and multi-angle animation sheets. The game logic and probabilities are the same in both modes.
 
 ## Blender
 
@@ -62,3 +74,5 @@ The included editable Blender scenes and exported game assets are ready to use. 
 * Run `python sound/chain.py` to rebuild the 50 stereo samples for relics, fusions, styles, suit matches and rising accents. The sequence tests run with `npm test`.
 * RelicChain.mp4 shows a scripted three-relic spin and another spin during the count, with a simplified score panel. After generating the audio banks and Wheel-Mechanism.wav, run `node chain-reel.mjs`, then `python sound/reel.py`. Combine the numbered frames from ../tests/chain/%03d.jpg at 30 fps with ../proof/RelicChain.wav using FFmpeg.
 * Run `python sound/crescendo.py` after rebuilding the music to generate the interaction cues, four non-percussive layers and a twelve-second comparison. Run `python sound/foil.py` to regenerate the pack samples, Legendary flourish and crowd clips. The browser schedules each clip from src/deal.js and plays its tail through a separate gain envelope.
+
+* Run `python sound/press.py` to rebuild the plunger and skull samples. The handclap comes from the CC0 recording listed in sound/CREDITS.txt.

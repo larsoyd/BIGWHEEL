@@ -7,7 +7,7 @@ export function makeFX(){
  hue.addColorStop(0,'#ffffcd');hue.addColorStop(.22,'#ffb128cc');hue.addColorStop(.51,'#ff670068');hue.addColorStop(1,'#ff5e0000')
  gc.fillStyle=hue;gc.fillRect(0,0,100,100)
  const colors=['#ffde41','#ffffad','#ff3a98','#fff','#40eeff','#d886ff']
- const dots=Array.from({length:94},()=>[r()*TAU,r(),r()*5+1,r()*2])
+ const dots=Array.from({length:42},()=>[r()*TAU,r(),r()*5+1,r()*2])
  function resize(){
   w=innerWidth;h=innerHeight
   const b=document.querySelector('#wheel').getBoundingClientRect()
@@ -30,25 +30,25 @@ export function makeFX(){
   for(let i=0;i<dots.length;i++){
     const [angle,j,s,k]=dots[i],a=angle+t*.055,prog=(j+t*.088)%1,dist=rad*(.8+prog*1.53)
     let xp=x+Math.sin(a)*dist,yp=y+Math.cos(a)*dist,L=1+heat*rad*.22*(s/6)
-    bg.globalAlpha=(.17+Math.pow(Math.cos(k+t*s*.45),4)*.7)*Math.sin(prog*3.14)
+    bg.globalAlpha=(.03+Math.pow(Math.cos(k+t*s*.45),4)*.37)*Math.sin(prog*3.14)
     bg.strokeStyle=colors[i%6];bg.lineWidth=s*.51;bg.beginPath();bg.moveTo(xp,yp);bg.lineTo(xp+Math.sin(a)*L,yp+Math.cos(a)*L);bg.stroke()
   }
   bg.globalCompositeOperation='source-over';bg.globalAlpha=1
   if(heat+beat>.025){
    for(let i=0;i<3;i++){
     bg.strokeStyle=['#fd2388','#19ddff','#ffc45c'][i]
-    bg.globalAlpha=(heat*.47+beat*.24)*(1-i*.22)
+    bg.globalAlpha=(heat*.38+beat*.083)*(1-i*.22)
     bg.lineWidth=rad*(.01+.009*i)
     bg.beginPath();bg.arc(x,y,rad*(1.017+.044*i+beat*.024),t*(2+i),t*(2+i)+5.7);bg.stroke()
    }
   }
   // Paired searchlights follow the kick. They stay behind the cabinet and HUD.
   const energy=amount?Math.max(0,1-Math.max(0,t-start)/1.44)*Math.min(1,amount*.38):0
-  const mix=Math.min(1,.17+.5*beat+.75*heat+energy)
+  const mix=Math.min(1,.08*beat+.46*heat+energy)
   bg.save();bg.globalCompositeOperation='lighter'
   for(let sign of [-1,1]){
    const ox=x+sign*rad*.72,oy=y+rad*.86
-   for(let i=0;i<5;i++){
+   for(let i=0;i<3;i++){
     let a=sign*(.056+i*.25+.26*Math.sin(t*1.52+i*.25))
     bg.save();bg.translate(ox,oy);bg.rotate(a)
     bg.globalAlpha=(i%2?.28:.49)*mix

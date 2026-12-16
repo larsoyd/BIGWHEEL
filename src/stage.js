@@ -1,3 +1,4 @@
+import {bakedDanger,engrave} from './skull.js'
 import * as T from 'three'
 import layout from '../art/parts.json'
 import bytes from '../art/geometry.bin'
@@ -74,9 +75,11 @@ function baked(host){
  const plates=[frame,rotor,center,tab].map((src,i)=>{
   let node=new Image();node.src=src;node.className='plate p'+i;host.appendChild(node);return node
  })
+ const danger=bakedDanger(plates[1])
  host.dataset.renderer='blender'
- return (t,a,k,s,flash,win,mouse)=>{
+ return (t,a,k,s,flash,win,mouse,spots)=>{
    plates[1].style.transform='rotate('+(-a)+'rad)'
+   danger(spots,plates[1].style.transform)
    plates[2].style.transform='rotate('+(.04*Math.sin(t*1.4)+s*.23)+'rad)'
    plates[3].style.transform='rotate('+k+'rad)'
    plates[1].style.filter=flash>.02?'brightness('+(1+.32*flash)+')':''
@@ -119,7 +122,7 @@ export function display(host){
   materials[material]??=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...uniforms,kind:{value:slots.indexOf(material)}},side:T.DoubleSide})
   const m=new T.Mesh(geometry,materials[material]);parts[part].add(m)
  }
- attachNumbers(parts.rotor)
+ const danger=engrave(parts.rotor,attachNumbers(parts.rotor))
  parts.flipper.position.y=3.318
  // Light halos are a single instanced draw call, positioned on the actual lamp sockets.
  const lampMat=new T.ShaderMaterial({
@@ -139,8 +142,9 @@ export function display(host){
  for(let i=0;i<48;i++){let a=Math.PI*i/24;bulbs.setMatrixAt(i,new T.Matrix4().makeTranslation(3.038*Math.sin(a),3.038*Math.cos(a),.234))}
  parts.cabinet.add(bulbs)
  let prevAngle=Infinity
- return (t,a,k,s,flash,win,mouse)=>{
-  if(backup)return backup(t,a,k,s,flash,win,mouse)
+ return (t,a,k,s,flash,win,mouse,spots)=>{
+  if(backup)return backup(t,a,k,s,flash,win,mouse,spots)
+  if(danger(spots))dirty=true
   if(resized){
    const size=Math.max(1,Math.min(1900,Math.round(host.clientWidth*Math.max(1.24,devicePixelRatio))))
    renderer.setSize(size,size,false);resized=false;dirty=true

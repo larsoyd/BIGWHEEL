@@ -20,7 +20,7 @@ for(let st=0;st<=4;st++){
  earn(s,Math.floor(rand()*16))
  if(canNudge(s)){
  let d=preview(s,1).delta>preview(s,-1).delta?1:-1,t=preview(s,d)
- if(t.valid&&(t.bank>=goals[s.floor]||t.delta>=(s.left<s.nudges?1:115)))earn(s,t.i,true)
+ if(s.phase==='escape'||t.valid&&(t.bank>=goals[s.floor]||t.delta>=(s.left<s.nudges?1:115)))earn(s,t.i,true)
  }
  }
  }

@@ -161,3 +161,39 @@
  .ex.grade .badge{font-size:1.62em}
  .ex.grade b{font-size:2.14em}
 }
+/* Hold the outer bezel in place. The red plunger and its lettering move together. */
+#spin,#spin:hover:enabled,#spin:active:enabled{transform:none;touch-action:manipulation}
+#spin:before{content:"";display:block;position:absolute;inset:0;background:#260309;clip-path:ellipse(41.9% 36.9% at 50% 45%);pointer-events:none}
+#spin .cap{position:absolute;inset:0;display:grid;place-items:center;clip-path:ellipse(41.8% 36.6% at 50% 45.15%);background:var(--push) center /100% 100% no-repeat;pointer-events:none}
+#spin .ripple{position:absolute;inset:7% 1% 0;border:.26em solid #fff0a4;border-radius:50%;opacity:0;box-shadow:0 0 .9em #ff711c,inset 0 0 1.3em #ff8e36;pointer-events:none}
+#spin.pressed .cap{transform:translateY(10%) scale(.97,.9);filter:brightness(1.45) saturate(1.12)}
+#spin.pressed span{text-shadow:0 .047em #7c2106;color:#fff6cc}
+#spin.pressed{filter:drop-shadow(0 .28em .94em #ff572181)}
+#spin:disabled{filter:saturate(.77) brightness(.93)}
+#game.soft #spin.pressed .cap{transform:none}
+#game.secured #spin span{font-size:4.33em}
+#game.secured #cash{background-image:var(--panelArt);filter:drop-shadow(0 0 .8em #ffb83191)}
+#cash b{color:#ffe6a1}
+#danger:not([hidden]){display:flex;align-items:center;justify-content:center;gap:.38em;font:2.06em/1 Tall;color:#f8db94;letter-spacing:.04em;text-transform:uppercase;margin-top:.65em;text-shadow:0 .085em .13em #000}
+#danger svg{width:1.38em;height:1.38em;color:#ffdebd;filter:drop-shadow(0 .08em .08em #95001a)}
+#danger.exposed,#danger.exposed svg{color:#ff7f79}
+#warning:not([hidden]){display:flex;position:absolute;z-index:4;top:calc(50% - 6em);left:50%;translate:-50% -50%;background:var(--case) center/100% 100% no-repeat;filter:drop-shadow(0 1.6em 3em #200311);flex-direction:column;justify-content:center;align-items:center;width:38em;padding:3em;pointer-events:none;animation:alarmIn .26s ease-out}
+#warning svg{width:7.6em;height:7.6em;color:#ffe6c0;filter:drop-shadow(0 .3em #c33228)}
+#warning b{font:6em/1.22 Head;color:#ff806a;letter-spacing:.03em;text-transform:uppercase;margin:.13em 0}
+#warning small{font:2.87em Tall;color:#ffe6ac}
+#game.trapped #wheel{filter:saturate(.74) drop-shadow(0 0 1.32em #f83938)}
+#game.trapped .nudge.good{filter:brightness(1.36) drop-shadow(0 .06em .79em #28fddd99)}
+@keyframes alarmIn{from{opacity:0;transform:scale(.87)}to{opacity:1;transform:none}}
+@media(max-aspect-ratio:11/10){
+ #danger:not([hidden]){position:absolute;top:-3.95em;left:0;width:13.8em;margin:0;font-size:2.72em}
+ #warning:not([hidden]){top:calc(50% - 11.6em);font-size:1.27em}
+ #game.secured #spin span{font-size:6em}
+}
+/* The city lives in the distance. Keep the high-contrast light on the wheel. */
+body{background:#060d1b}
+#sky{filter:saturate(.64) blur(.21em);transform:scale(1.012);opacity:.71}
+#sky:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,#060d1b07 15%,#09122820 45%,#060e2182 71%,#070c1eca 100%)}
+.rays{opacity:calc(.018 + var(--heat)*.143)}
+.aura{opacity:calc(.27 + var(--heat)*.46)}
+#nudges .nudge.good{background:var(--panelArt) center/100% 100% no-repeat;border:0}
+#nudges .nudge.good b{color:#aeffdf}
