@@ -53,11 +53,17 @@ def write_table(dest, rows):
 
 def main(before, after, dest):
     dest.mkdir(parents=True, exist_ok=True)
-    rows, attacks, playlist, highlights = [], [], [], []
+    rows, attacks, playlist, highlights, original = [], [], [], [], []
+    gains = []
     gap = np.zeros((round(.48*R),2))
     for case in ['neon-dry','neon-music','blacktide-dry','blacktide-music']:
         meta = [json.loads((p/(case+'.json')).read_text()) for p in (before, after)]
         assert meta[0]['scenes'] == meta[1]['scenes']
+        for label, m in zip(('A','B'), meta):
+            gains.append(dict(mix=case, version=label, low=m['musicMin'], high=m['musicMax']))
+        target_gain = .47*.85 if case.endswith('-music') else 0
+        assert abs(meta[1]['musicMin']-target_gain)<1e-6
+        assert abs(meta[1]['musicMax']-target_gain)<1e-6
         mixes = [np.fromfile(p/(case+'.f32'),'<f4').reshape(-1,2).astype(float) for p in (before, after)]
         for m,x in zip(meta,mixes):
             assert m['rate']==R and len(x)==m['frames'] and np.isfinite(x).all()
@@ -109,7 +115,10 @@ def main(before, after, dest):
                 playlist.append(dict(file=case+'/'+filename, start=sum(len(a) for a in highlights)/R,
                                      seconds_per_version=length))
                 highlights.extend([data,gap])
+                original.extend([pair[0],gap,pair[1],gap])
     sf.write(dest/'BigWheel-Register-AB.flac',np.vstack(highlights),R,subtype='PCM_24')
+    sf.write(dest/'BigWheel-Native-AB.flac',np.vstack(original),R,subtype='PCM_24')
+    write_table(dest/'Music-gain.csv', gains)
     write_table(dest/'Levels.csv', rows)
     write_table(dest/'Transients.csv', attacks)
     write_table(dest/'Listening-order.csv', playlist)

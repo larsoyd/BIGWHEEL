@@ -14,18 +14,18 @@ export function payoutCues(plan,chain,show,variation=0,sea=false){
   return list
  }
  const leads=list.filter(c=>c.lead)
- leads.forEach(({at},i)=>list.push({bank:'impact',sample:'punch',at,gain:.47+.045*Math.min(i,5),rate:1,pan:0}))
+ leads.forEach(({at},i)=>list.push({bank:'impact',sample:'punch',at,gain:.55+.056*Math.min(i,5),rate:1,pan:0}))
  const burst=novaTime(plan)
  if(Number.isFinite(burst)){
-  add('impact','unlock',0,.56)
-  add('impact','nova',burst,1.08)
- }else if(big||kind==='royal')add('impact','vault',0,jackpot?.91:.73+.018*plan.rank)
- else if(match||plan.rank>=2)add('impact','punch',0,.64)
- else add('impact','key',0,.51)
- if(kind==='royal'&&choir)add('anthem',0,0,Number.isFinite(burst)?.2:.244,rate)
+  add('impact','unlock',0,.70)
+  add('impact','nova',burst,1.35)
+ }else if(big||kind==='royal')add('impact','vault',0,jackpot?1.04:.88+.019*plan.rank)
+ else if(match||plan.rank>=2)add('impact','punch',0,.83)
+ else add('impact','key',0,.69)
+ if(kind==='royal'&&choir)add('anthem',0,0,Number.isFinite(burst)?.292:.321,rate)
  else if(match)add('match',0,0,.36,plan.fast?1.1:1)
  else if(big)add('deck','jack',0,.37,jackpot?1:1.04)
- if(kind==='royal'&&big)add('foil',jackpot?'hall':'claps',.132,Number.isFinite(burst)?.082:jackpot?.116:.106)
+ if(kind==='royal'&&big)add('foil',jackpot?'hall':'claps',.132,Number.isFinite(burst)?.082:jackpot?.148:.127)
  if(scratch)add('scratch',0,0,.34)
  // Let the floor, diamond bells or choir-off melody carry the climb if present.
  // Otherwise answer the choir on three or four accelerating ratchet teeth.

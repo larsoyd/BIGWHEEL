@@ -6,7 +6,7 @@ import subprocess
 import numpy as np
 from scipy.signal import resample_poly
 from fractions import Fraction
-from forge import R, band, clock, filt, put, save, stereo, unity
+from forge import R, band, filt, put, save, stereo, unity
 from finish import finish
 
 TILL = 452572
@@ -56,15 +56,6 @@ def take(number, start, span, speed=1, low=85, high=9400):
 
 def layer(out, number, start, span, at, level, speed=1, pan=0, low=85, high=9400):
     put(out, take(number, start, span, speed, low, high), at, level, pan)
-
-
-def weight(out, at, level, freq=74, decay=.05):
-    """Keep the recorded drawer's low mids. Support them with a short mono mode."""
-    layer(out, TILL, 25.112, .215, at, level, .88, low=94, high=380)
-    t = clock(decay*5)
-    p = 2*np.pi*freq*t
-    x = (np.sin(p)+.28*np.sin(2*p)+.13*np.sin(3*p))*np.exp(-t/decay)
-    put(out, x*np.minimum(1, t/.004), at, level*.67)
 
 
 def ring(out, at, level, hz, span, pan=0, ship=False):

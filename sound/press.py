@@ -1,6 +1,7 @@
 """Mechanical switch, sprung return and the two outcomes of a skull landing."""
 from forge import *
-from cabinet import BUTTON, SWITCH, FLIP, CATCH, layer, weight, pack
+from cabinet import BUTTON, SWITCH, FLIP, CATCH, layer, pack
+from chassis import engage
 
 
 def slam(j):
@@ -8,7 +9,7 @@ def slam(j):
  layer(out, BUTTON, [3.008, 5.166, 7.316][j], .08, 0, .69)
  layer(out, SWITCH, [1.384, 5.599, 7.717][j], .128, .003, .56, .94)
  layer(out, FLIP, [.158, 2.529, 6.746][j], .164, .008, .76, .89)
- weight(out, .014, .51, 84, .033)
+ engage(out, .004, .98, 'button')
  layer(out, CATCH, .143, .162, .031, .31, .88, .15)
  return out
 

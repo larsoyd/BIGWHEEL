@@ -165,8 +165,8 @@ for(const fast of [true,false])for(const soft of [true,false])for(const amount o
  assert.equal(plan.ticks.length,new Set(plan.ticks.map(e=>e.value)).size)
  const hits=sounds(plan).filter(e=>e.sample<8)
  assert.deepEqual(hits.map(e=>e.at),plan.ticks.map(e=>e.at))
- assert(sounds(plan).every(e=>e.at>=plan.arrive||e.sample===13))
- assert(sounds(plan).every(e=>e.sample>=0&&e.sample<=15&&e.rate>0))
+ assert(sounds(plan).every(e=>e.at>=plan.arrive||[13,22,23].includes(e.sample)))
+ assert(sounds(plan).every(e=>e.sample>=0&&e.sample<=25&&e.rate>0))
  assert(sounds(plan).length<100)
 }
 const [vertCount,inds]=new Uint32Array(read('art/logo.bin').slice(0,8).buffer.slice(0,8))
@@ -176,7 +176,7 @@ for(let i=0;i<206;i++)assert(punch(i/100,'royal').scale<1.3)
 console.log('Tally ladder, cue timing, camera and Blender logo buffers passed.')
 import {path as flightPath} from './src/flight.js'
 const samples=JSON.parse(read('art/counter.json'))
-assert.equal(samples.length,16)
+assert.equal(samples.length,26)
 for(const [start,len] of samples)assert(start>=0&&len>0)
 for(const target of [{x:160,y:350},{x:390,y:120}]){
  const origin={x:390,y:420,r:145}

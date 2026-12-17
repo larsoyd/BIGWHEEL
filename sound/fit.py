@@ -9,9 +9,9 @@ from forge import R
 
 # Design targets for this cabinet. No physiological quantity is inferred here.
 TRAIN = ('impact-stop', 'press-push1', 'impact-diamond0', 'impact-diamond3',
-         'counter-0', 'counter-5', 'counter-11', 'counter-12', 'impact-punch',
+         'counter-0', 'counter-5', 'counter-11', 'counter-12', 'counter-18', 'counter-20', 'impact-punch',
          'impact-vault', 'impact-sea-nova', 'milestones-floor3')
-CHECK = ('impact-sea-diamond1', 'impact-diamond2', 'counter-3', 'counter-15',
+CHECK = ('impact-sea-diamond1', 'impact-diamond2', 'counter-3', 'counter-15', 'counter-16', 'counter-19', 'counter-21',
          'impact-key', 'impact-sea-vault', 'impact-nova', 'milestones-clear', 'press-push0')
 KEYS = ('body','presence','air','wet','decay')
 LIMITS = [(0,2.8),(-4.5,0),(-5,0),(.065,.2),(.135,.365)]
@@ -25,7 +25,7 @@ def features(x):
         return 10*np.log10(1e-12+power[round(a*n/R):round(b*n/R)].sum())
     mid = level(540,1900)
     crest = 20*np.log10(abs(x).max()/np.sqrt(np.mean(x*x)))
-    return np.array([level(110,310)-mid,level(2650,5100)-mid,level(5500,11000)-mid,crest])
+    return np.array([level(75,310)-mid,level(2650,5100)-mid,level(5500,11000)-mid,crest])
 
 
 def load(root, names):
@@ -45,10 +45,10 @@ def score(samples, params):
         weight = 0 if short or f[0]<-24 else 1
         # Prefer a slightly warmer cabinet, damp the brittle upper modes and
         # keep the metallic detail. Penalise loss of crest and change of onset.
-        cost = weight*(body-1.65)**2+(metal+2.7)**2+(air+3.45)**2*.7
+        cost = weight*(body-1.26)**2+(metal+2.3)**2+(air+3.0)**2*.7
         cost += 3*max(0,-crest-.9)**2
         ratio = np.sqrt(np.sum(wet**2)/np.sum(x**2))
-        cost += ((ratio-(.055 if short else .132))/.035)**2
+        cost += ((ratio-(.055 if short else .154))/.035)**2
         early = round(.02*R)
         if abs(x[:early]).max()>.25:
             cost += 2*max(0, .81-abs(y[:early]).max()/abs(x[:early]).max())**2
@@ -56,7 +56,7 @@ def score(samples, params):
     # Aim for a fast, audible falloff with no pitched slap on the next tick.
     ir = space(params[-1],False)
     late = np.sum(ir[round(.07*R):]**2)/np.sum(ir**2)
-    return float(np.mean(costs)+((late-.028)/.02)**2)
+    return float(np.mean(costs)+((late-.043)/.02)**2)
 
 
 def fit(root, log):

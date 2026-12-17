@@ -52,7 +52,7 @@ big_splash    qubodup         https://freesound.org/people/qubodup/sounds/442773
 
 Register and cabinet recordings (v1.5.0)
 
-All 20 Freesound tracks below are Creative Commons Zero 1.0 (CC0).
+All 22 Freesound tracks below are Creative Commons Zero 1.0 (CC0).
 https://creativecommons.org/publicdomain/zero/1.0/
 sound/foley contains the unmodified high-quality MP3 previews served by
 Freesound. File numbers are Freesound IDs. The uploaded WAV, AIFF and FLAC
@@ -142,3 +142,13 @@ https://cdn.freesound.org/previews/737/737421_5287430-hq.mp3
 776506.mp3   nicoproson   Coins in a metal box
 https://freesound.org/people/nicoproson/sounds/776506/
 https://cdn.freesound.org/previews/776/776506_457982-hq.mp3
+
+Additional payout and lock recordings (v1.5.1), CC0 1.0
+
+361346.mp3   jack126guy   slot machine payout.wav
+https://freesound.org/people/jack126guy/sounds/361346/
+https://cdn.freesound.org/previews/361/361346_5506271-hq.mp3
+
+637646.mp3   kyles   latch lock old antique chest flip up and down metal rattle or front door knocker.flac
+https://freesound.org/people/kyles/sounds/637646/
+https://cdn.freesound.org/previews/637/637646_612689-hq.mp3

@@ -84,8 +84,20 @@ for(const sea of [false,true])for(const fast of [true,false])for(const soft of [
    const deposits=cues.filter(c=>Math.abs(c.at-at)<.001)
    assert.equal(deposits.length,1)
    assert.equal(deposits[0].bank,'meter')
-   assert.equal(deposits[0].sample,drawerSample(variation,sea))
+   assert.equal(deposits[0].sample,drawerSample(variation,sea,plan.rank))
    assert.equal(deposits[0].rate,1)
+   const slides=cues.filter(c=>c.bank==='meter'&&[13,22,23].includes(c.sample))
+   assert.equal(slides.length,Number(!soft))
+   for(const slide of slides){
+    assert(slide.rate>.80&&slide.rate<1.21)
+    assert(Math.abs(slide.at+meter[slide.sample][1]/slide.rate-chain.length-plan.arrive)<.0001)
+   }
+   const runs=cues.filter(c=>c.bank==='meter'&&c.sample>=24)
+   assert.equal(runs.length,Number(amount>=500))
+   for(const run of runs){
+    assert(run.rate>=.9&&run.rate<=1.16)
+    assert(run.at+meter[run.sample][1]/run.rate<=chain.length+plan.end+.0001)
+   }
    const teeth=cues.filter(c=>c.bank==='meter'&&c.sample<8)
    assert.equal(teeth.length,plan.ticks.length)
    assert.equal(new Set(teeth.slice(0,8).map(c=>c.sample)).size,Math.min(8,teeth.length))
@@ -96,8 +108,23 @@ for(const sea of [false,true])for(const fast of [true,false])for(const soft of [
    assert.equal(cues.some(c=>c.bank==='anthem'),amount>=500)
    assert(!payoutCues(plan,chain,{...show,choir:false}).some(c=>c.bank==='anthem'))
    assert(!payoutCues(plan,chain,{kind:'out'}).some(c=>c.bank==='meter'))
-   assert(sounds(plan,variation,sea).length<=plan.ticks.length+Math.ceil(plan.ticks.length/4)+4)
+   assert(sounds(plan,variation,sea).length<=plan.ticks.length+Math.ceil(plan.ticks.length/4)+5)
   }
  }
 }
 console.log('CC0 source integrity, eight teeth, bounded counting rates and single final drawer passed on both stages.')
+
+// Prize size must change the actual throw, independently of the choir and
+// of the two small drawer variations. A louder copy cannot pass this test.
+for(const sea of [false,true]){
+ const throws=[25,150,500,3200].map(amount=>{
+  const plan=tally(amount)
+  const last=sounds(plan,0,sea).at(-1)
+  assert.equal(last.at,drawerTime(plan))
+  assert.equal(last.sample,drawerSample(0,sea,plan.rank))
+  assert(meter[last.sample])
+  return last.sample
+ })
+ assert.equal(new Set(throws).size,4)
+ for(let i=1;i<throws.length;i++)assert(meter[throws[i]][1]>meter[throws[i-1]][1])
+}

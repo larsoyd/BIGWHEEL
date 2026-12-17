@@ -1,5 +1,5 @@
 """Wheel pins, cabinet movement and a choir-off jackpot phrase for forge.pack."""
-from cabinet import (GEARS, DRAWER, TILL, COINS, TRAY, layer, ring, spill, stereo)
+from cabinet import (GEARS, DRAWER, TILL, COINS, TRAY, FLIP, layer, ring, spill, stereo)
 from forge import put, shouts, rumble, whoosh, unity
 from impact import wheel, key
 
@@ -10,6 +10,8 @@ def objects():
         pin = stereo(.087)
         layer(pin, GEARS, start, .075, 0, .72, .82, low=190, high=5700)
         layer(pin, DRAWER, 8.103+i*.061, .052, .004, .38, .78, low=150, high=4100)
+        layer(pin, FLIP, [.175,.699,1.0,2.53,3.233,5.328,6.746,8.273,4.228,8.635][i],
+              .079, .001, .51, .83, low=151, high=980)
         deck['pin'+str(i)] = pin
     motor = rumble()
     layer(motor, DRAWER, 8.057, .69, .01, .49, .89, low=110, high=3100)

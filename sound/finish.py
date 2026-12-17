@@ -59,7 +59,37 @@ def settings():
     return json.loads(CONFIG.read_text())
 
 
+def density(bank, key, x):
+    # Shape the low frame independently. A zero-phase crossover keeps
+    # the leading edge and coin detail aligned with the original sample.
+    carriage = bank=='counter' and (key in (11,12) or key>=15)
+    slam = bank=='impact' or carriage or (bank=='press' and key.startswith('push'))
+    if not slam:
+        return x
+    t = np.arange(len(x))/R
+    split = signal.butter(3, 680, fs=R, output='sos')
+    core = signal.sosfiltfilt(split, x, axis=0)
+    direct = x-core
+    recovery = np.clip((t-.006)/.012,0,1)[:,None]
+    support = core + recovery*.215*np.tanh(4.8*core)
+    frame = .58*support+.42*np.tanh(support*1.9)
+    # Metal against metal has an audible leading edge. The shoulder on
+    # extreme peaks keeps the narrow spike from setting the whole level.
+    attack = (1+.27*np.maximum(0, 1-t/.033))[:,None]
+    metal = 1.55*np.tanh(1.28*direct)*attack
+    mix = frame+metal
+    mix = mix*.42+.58*np.tanh(mix*1.36)
+    if bank=='impact' and key in ('nova','sea-nova'):
+        # Keep the leading bolt on the visual burst even when the later
+        # structural resonance peaks higher than the raw strike.
+        mix += .29*np.tanh(5*core)*np.clip((t-.018)/.055,0,1)[:,None]
+        crest = np.max(abs(mix[:round(.006*R)]))
+        mix *= (1+max(0,1.08*np.max(abs(mix))/crest-1)*np.clip((.013-t)/.007,0,1))[:,None]
+    return mix*(.91/np.max(abs(mix)))
+
+
 def finish(bank, key, x):
+    x = density(bank, key, x)
     if os.getenv('BW_DRY'):
         np.save(Path(os.environ['BW_DRY'])/f'{bank}-{key}.npy', x)
     short = (bank=='counter' and key<=10) or str(key).startswith('pin')

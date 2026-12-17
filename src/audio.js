@@ -6,7 +6,7 @@ import chimes from '../art/milestones.mp3'
 import chimeMap from '../art/milestones.json'
 import impacts from '../art/impact.mp3'
 import impactMap from '../art/impact.json'
-import {drawerTime,drawerSample} from './tally.js'
+import {drawerTime,drawerSample,drawerGain} from './tally.js'
 import {thresholds} from './milestones.js'
 import press from '../art/press.mp3'
 import pressMap from '../art/press.json'
@@ -32,25 +32,22 @@ import score from '../art/neon-royale.mp3'
 import cues from '../art/cues.json'
 export function audio(){
  const config={enabled:true,music:true}
- const contacts=[.45,.583,.738,.865]
+ const contacts=[.57,.73,.90,1.08]
  let shipBus,audition,throws=0,deposit=-Infinity,drawerDemo=0
  let sea=false,version=0,players=[],voyageLoop,decode
  let opening,energy=0,stems=[],entered=false
- let ctx,fx,band,focus,bed,master,zero=null,armed=false,loop,rollup,award,banks
+ let ctx,fx,band,master,zero=null,armed=false,loop,rollup,award,banks
  try{
   ctx=new AudioContext({latencyHint:'interactive'})
   master=ctx.createGain();fx=ctx.createGain();band=ctx.createGain()
   const safety=ctx.createDynamicsCompressor(),trim=ctx.createGain()
-  safety.threshold.value=-4.5;safety.knee.value=3;safety.ratio.value=4;safety.attack.value=.006;safety.release.value=.09
-  trim.gain.value=.44
+  safety.threshold.value=-2.75;safety.knee.value=2;safety.ratio.value=6;safety.attack.value=.004;safety.release.value=.055
+  trim.gain.value=.635
   // Only the general effects bus needs a top cut. The Foley is equalized offline.
   const shelf=ctx.createBiquadFilter()
   shelf.type='highshelf';shelf.frequency.value=3450;shelf.gain.value=-2.9
-  // The goal and diamond contacts bypass the duck, but still obey mute and compression.
-  bed=ctx.createGain()
-  fx.connect(shelf);shelf.connect(bed);bed.connect(master)
-  // Independent music envelope so a stop never replaces mute or payout automation.
-  focus=ctx.createGain();band.connect(focus);focus.connect(bed)
+  // The score stays at a fixed level during play. No shared ducking bus.
+  fx.connect(shelf);shelf.connect(master);band.connect(master)
   master.connect(safety);safety.connect(trim);trim.connect(ctx.destination)
   decode=async uri=>{
    try{
@@ -70,14 +67,10 @@ export function audio(){
   if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(t)
   else{const v=g.value;g.cancelScheduledValues(t);g.setValueAtTime(v,t)}
  }
- function music(level,time=.084){
-  const g=band.gain,t=ctx.currentTime
-  hold(g,t);g.setTargetAtTime(config.music?level:0,t,time)
- }
  function set(){
   if(!ctx)return
   master.gain.setTargetAtTime(config.enabled?.85:0,ctx.currentTime,.028)
-  music(.47,.108)
+  band.gain.setTargetAtTime(config.music?.47:0,ctx.currentTime,.045)
  }
  function channel(output=fx){
   const bus=ctx.createGain();bus.connect(output)
@@ -93,7 +86,6 @@ export function audio(){
  }
  function cancelMeter(duration=.29){
   release(rollup,duration);rollup=null;deposit=-Infinity
-  music(.47,.118)
  }
  function shot(bank,sample,at,gain,rate=1,pan=0,group){
   // Blacktide has its own bell tuning. The latch and drawer keep their speed.
@@ -114,7 +106,7 @@ export function audio(){
    const when=Math.max(at,ctx.currentTime)
    // Keep the entire metal attack if decoding finished a few frames late.
    const attackFirst=bank==='chimes'||bank==='ship'||bank==='impact'||bank==='switch'||
-    (bank==='meter'&&(sample===11||sample===12||sample===15))
+    (bank==='meter'&&(sample===11||sample===12||(sample>=15&&sample<=21)))
    if(bank==='ship'&&when-at>.5)return
    const skip=attackFirst&&(bank==='ship'||when-at<.35)?0:(when-at)*rate
    const length=(dur-skip)/rate
@@ -138,12 +130,6 @@ export function audio(){
    player.start(when,start+skip,dur-skip)
  }
  function deck(...args){shot('deck',...args)}
- function duck(at,level,duration,recovery){
-  const g=bed.gain
-  hold(g,at)
-  g.linearRampToValueAtTime(level,at+.006)
-  g.setTargetAtTime(1,at+duration,recovery)
- }
  function diamond(index,at,group){
   shot('impact','diamond'+index,at,contacts[index],1,0,group)
  }
@@ -152,21 +138,13 @@ export function audio(){
  }
  function counter(plan,chain,show){
   release(rollup);release(award)
-  const group=rollup=channel(bed),start=ctx.currentTime+.019
+  const group=rollup=channel(master),start=ctx.currentTime+.019
   deposit=show.kind==='out'?-Infinity:start+chain.length+drawerTime(plan)
   for(const {bank,sample,at,gain,rate,pan} of payoutCues(plan,chain,show,throws++,sea)){
    shot(bank,sample,start+at,gain,rate,pan,group)
   }
-  const peak=start+chain.length,finish=peak+plan.end
-  const bandGain=band.gain
-  music(chain.length?.21:.27,.042)
-  if(config.music){
-   if(show.kind==='royal'&&show.choir)bandGain.setTargetAtTime(.066,peak,.038)
-   bandGain.setTargetAtTime(.24,peak+plan.arrive,.116)
-   bandGain.setTargetAtTime(.47,finish+.07,.159)
-  }
-  // Fade the last cash-drawer hit, voices and any room tails together.
-  group.bus.gain.setTargetAtTime(0,finish+(plan.fast?.49:.65),.14)
+  // The sprite owns its natural decay. A following payout can still release
+  // the group, but spin-up alone never cuts off the falling coins.
   return ()=>ctx.state==='running'?ctx.currentTime-start:null
  }
  // Release the entire crew mix on returning to Neon Royale, even when a
@@ -185,17 +163,8 @@ export function audio(){
  function spin(times,d){
   release(award,.225)
   const t=ctx.currentTime+.012
-  const g=focus.gain
-  hold(g,t)
-  g.linearRampToValueAtTime(1,t+.04)
-  if(d>1){
-   g.setValueAtTime(1,t+d-.48)
-   g.linearRampToValueAtTime(.52,t+d-.24)
-   g.setValueAtTime(.52,t+d-.038)
-   g.linearRampToValueAtTime(1,t+d+.09)
-  }
   if(sea)aboard('hoist',.31,Math.max(1,1.03/d),-.18)
-  deck('motor',t,sea?.19:.31,3.45/d);deck('launch',t+.044,.164,.97)
+  deck('motor',t,sea?.24:.37,3.45/d);deck('launch',t+.044,.164,.97)
   if(d>2)deck('wind',t+.51,.16,1.08)
   const offset=Math.floor(Math.random()*10)
   times.forEach((s,j)=>{
@@ -203,7 +172,7 @@ export function audio(){
    deck('pin'+((j*7+offset)%10),t+s,.32+.18*v,.96+.043*Math.sin(j*13.9)+.043*(1-v),.21*Math.sin(.56*j))
   })
   // One stop at the old lock point, before land() fires the payout.
-  shot('impact','stop',t+d-.038,.81,.992+.002*offset)
+  shot('impact','stop',t+d-.038,.97,.992+.002*offset)
  }
  let pressNumber=0
  const events={
@@ -224,7 +193,6 @@ export function audio(){
   milestone({kind,repeat,excess=0},delay=0,floor=0,preview){
    if(!config.enabled)return
    const clear=kind==='clear',at=ctx.currentTime+delay+.004
-   duck(at,clear?.72:repeat?.84:.76,clear?.106:.064,.079)
    const bell=floor?'floor'+(floor+1):'clear'
    const sample=clear?bell:repeat?'lock':'over'
    const pitch=clear?(sea?.74+.033*floor:1):Math.min(1.09,.89+.04*Math.log2(1+excess/150))
@@ -232,27 +200,27 @@ export function audio(){
    // When a mark coincides with the last tick, let the scheduled drawer
    // supply the mechanism. The floor's own bell still strikes on the mark.
    const shared=!preview&&Math.abs(at-deposit)<.155
-   if(!shared)shot('impact',clear?'clear':repeat?'key':'punch',at,clear?.9:repeat?.46:.65,1,0,preview)
+   if(!shared)shot('impact',clear?'clear':repeat?'key':'punch',at,clear?1.04:repeat?.62:.78,1,0,preview)
    shot('chimes',sample,at,clear?(sea?.32:.42):repeat?.24:.32,pitch,0,preview)
    if(!clear&&!repeat&&excess>=500)shot('deck','rain',at+.26,.33,1.14)
   },
   lamp(index){
    if(!config.enabled)return
    const at=ctx.currentTime+.004
-   duck(at,.76,.043,.047)
    diamond(index,at)
   },
   testStop(){
    if(!config.enabled)return
    stopTest()
    audition=channel(master)
-   shot('impact','stop',ctx.currentTime+.008,.81,1,0,audition)
+   shot('impact','stop',ctx.currentTime+.008,.97,1,0,audition)
   },
   testDrawer(){
    if(!config.enabled)return
    stopTest()
    audition=channel(master)
-   shot('meter',drawerSample(drawerDemo++,sea),ctx.currentTime+.008,.86,1,0,audition)
+   const rank=[0,3,5,7][drawerDemo%4]
+   shot('meter',drawerSample(drawerDemo++,sea,rank),ctx.currentTime+.008,drawerGain(rank),1,0,audition)
   },
   testDiamonds(){
    if(!config.enabled)return
@@ -269,34 +237,26 @@ export function audio(){
   accent(sample,gain=.44,rate=1,pan=0){
    if(config.enabled)shot('chimes',sample,ctx.currentTime+.005,gain*.76,rate*.92,pan)
   },
-  switchDown(){shot('switch','push'+(pressNumber++%3),ctx.currentTime+.003,.81)},
-  switchUp(){shot('switch','up',ctx.currentTime+.003,.36,1)},
+  switchDown(){shot('switch','push'+(pressNumber++%3),ctx.currentTime+.003,.88)},
+  switchUp(){shot('switch','up',ctx.currentTime+.003,.47,1)},
   skull(fatal){
    const t=ctx.currentTime
    aboard(fatal?'wreck':'danger',fatal?.58:.41)
    shot('switch',fatal?'death':'escape',t+.005,.83)
-   music(.105,.034)
-   if(config.music)band.gain.setTargetAtTime(.47,t+(fatal?1.13:.44),.171)
   },
   spin,counter,cancelMeter,
   deal(plan){
    release(opening);release(rollup,.32)
    const group=opening=channel(),origin=ctx.currentTime+.033
-   music(.252,.081)
    for(const cue of plan.cues){
     const {sample,at,gain,rate,pan}=cue
     shot('foil',sample,origin+at,gain*.83,rate,pan,group)
     if(sample==='gold')shot('impact','vault',origin+at,.92,1,0,group)
     if(sample==='epic'||sample==='rare')shot('impact','punch',origin+at,sample==='epic'?.61:.4,1,0,group)
-    if(sample==='gold'&&config.music){
-     band.gain.setTargetAtTime(.052,origin+at-.245*plan.scale,.054)
-     band.gain.setTargetAtTime(.201,origin+at+.283,.115)
-    }
    }
-   if(config.music)band.gain.setTargetAtTime(.47,origin+plan.unlock,.298)
    return ()=>ctx.state==='running'?ctx.currentTime-origin:null
   },
-  endDeal(){if(opening){release(opening,.435);opening=null;music(.47,.172)}},
+  endDeal(){if(opening){release(opening,.435);opening=null}},
   collect(grants=[]){
    release(award)
    const t=ctx.currentTime,group=award=channel()
@@ -312,7 +272,7 @@ export function audio(){
    deck('pin7',t+.17,.78,.91+dir*.1,.36*dir)
   }
  }
- // Layer gains change independently of the payout duck. All players share one
+ // Only score progression changes the arrangement. All players share one
  // musical origin, even when their MP3 files finish decoding on separate beats.
  function level(next){
   if(next===energy)return

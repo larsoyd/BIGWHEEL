@@ -27,22 +27,38 @@ export function readout(plan,time){
  return {time,phase,flight:clamp((time-plan.hold)/plan.flight),value:last?.value??0,pulse,progress:i/plan.ticks.length,done,index:i}
 }
 export const drawerTime=plan=>plan.end+.018
-export const drawerSample=(variation,sea)=>sea?15:11+(variation&1)
+// A larger award physically runs the dispenser longer. Preserve the old
+// small-throw positions, followed by three pairs of Neon and ship drawers.
+export const drawerSample=(variation,sea,rank=0)=>{
+ if(rank<3)return sea?15:11+(variation&1)
+ return (rank>=7?20:rank>=5?18:16)+Number(sea)
+}
+export const drawerGain=rank=>.84+.038*rank
 export function sounds(plan,variation=0,sea=false){
  const {rank,ticks,end,hold,flight,arrive,soft}=plan,t=[]
  const emit=(sample,at,gain,rate=1,pan=0)=>t.push({sample,at,gain,rate,pan})
- if(!soft)emit(13,hold,.21+rank*.012,.51/flight,-.12)
- emit(14,arrive,.32+rank*.018,1,-.06)
+ if(!soft){
+  const sample=plan.fast?23:rank>=4?13:22
+  const duration=plan.fast?.26:sample===13?.51:.39
+  emit(sample,hold,.39+rank*.014,duration/flight,-.12)
+ }
+ emit(14,arrive,.39+rank*.022,1,-.06)
  // A full cycle visits eight separate teeth. Change the starting tooth and
  // direction on subsequent throws without transposing the whole mechanism.
  for(const {at,accent,index:i} of ticks){
   const u=(i+1)/ticks.length
   const tooth=(i*(variation&1?3:5)+rank+variation)&7
-  emit(tooth,at,(accent?.34:.265)+.044*u,.973+.05*u+.003*(tooth-3),Math.sin(i*2.17)*.21)
+  emit(tooth,at,(accent?.36:.25)+.092*u,.973+.05*u+.003*(tooth-3),Math.sin(i*2.17)*.21)
   if(i%4===2&&i<ticks.length-1)emit(8+((i>>2)&1),at+.007,.135+.035*u,.97+.04*u,i%8===2?-.33:.33)
  }
- if(rank>=3)emit(10,end-Math.min(.41,end-arrive),.109+.009*rank,1)
+ if(rank>=5){
+  const span=end-arrive
+  const length=plan.fast?.55:.82
+  const rate=Math.max(.9,length/span)
+  emit(plan.fast?25:24,arrive+Math.max(0,(span-length/rate)*.56),.205+.024*(rank-5),rate)
+ }
+ if(rank>=3)emit(10,end-Math.min(.41,end-arrive),.15+.013*rank,1)
  // One rendered key, drawer, bill carriage, bell and tray. No parallel slam.
- emit(drawerSample(variation,sea),drawerTime(plan),.77+.028*rank)
+ emit(drawerSample(variation,sea,rank),drawerTime(plan),drawerGain(rank))
  return t
 }

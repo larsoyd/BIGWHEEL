@@ -38,6 +38,15 @@ window.captureMix=async (sea,music,floorIndex)=>{
   pending.push(p)
   return p
  }
+ // Read the actual gains between the base score's channel and safety.
+ // Following connections catches a new shared attenuator anywhere on that path.
+ const routes=new WeakMap(),connect=AudioNode.prototype.connect
+ let track
+ AudioNode.prototype.connect=function(destination,...args){
+  routes.set(this,destination)
+  if(this instanceof AudioBufferSourceNode&&this.loop&&!track)track=destination
+  return connect.call(this,destination,...args)
+ }
  let compressor
  const create=ctx.createDynamicsCompressor.bind(ctx)
  ctx.createDynamicsCompressor=()=>compressor=create()
@@ -101,7 +110,7 @@ window.captureMix=async (sea,music,floorIndex)=>{
   pay('chips25',5.5,3,25)
   pay('chips150',10,3,150)
   pay('jackpot500',14.5,4,500)
-  pay('supernova3200',20,4.5,3200)
+  pay('supernova3200',20,5,3200)
   const diamonds=scene('diamonds',26,3)
   for(let i=0;i<4;i++){
    const at=.24+i*.61
@@ -110,12 +119,23 @@ window.captureMix=async (sea,music,floorIndex)=>{
   }
   pay('floor',30.5,4.5,500,{floor:true})
   pay('overlap',36.5,5,150,{overlap:true})
-  pay('no-choir',43,3,500,{choir:false})
+  pay('no-choir',43,4,500,{choir:false})
   pay('spin-and-clear',47.5,7,sea?750:500,{floor:true,full:true})
  }
  // Read the live compressor at 20 ms intervals without inserting any nodes.
- let reduction=0,reductionTrace=[]
- for(let t=.01;t<seconds;t+=.02)on(t,()=>{reductionTrace.push([ctx.currentTime-pre,compressor.reduction]);reduction=Math.min(reduction,compressor.reduction)})
+ let reduction=0,reductionTrace=[],musicMin=Infinity,musicMax=-Infinity
+ for(let t=.01;t<seconds;t+=.02)on(t,()=>{
+  reductionTrace.push([ctx.currentTime-pre,compressor.reduction])
+  reduction=Math.min(reduction,compressor.reduction)
+  let gain=1
+  if(!track)throw Error('The score did not start')
+  for(let node=routes.get(track);node!==compressor;node=routes.get(node)){
+   if(!node)throw Error('Score routing is incomplete')
+   if(node instanceof GainNode)gain*=node.gain.value
+  }
+  musicMin=Math.min(musicMin,gain)
+  musicMax=Math.max(musicMax,gain)
+ })
  const pauses=[...queue].sort(([a],[b])=>a-b).map(([frame,actions])=>
   ctx.suspend((frame+.5)/rate).then(async()=>{
    for(const f of actions)f()
@@ -124,7 +144,8 @@ window.captureMix=async (sea,music,floorIndex)=>{
  const mix=await ctx.startRendering()
  pcm={length:frames,getChannelData:c=>mix.getChannelData(c).subarray(pre*rate)}
  await Promise.all(pauses)
- return {scenes,rate,frames,reduction,reductionTrace,decoded:pending.length}
+ AudioNode.prototype.connect=connect
+ return {scenes,rate,frames,reduction,reductionTrace,musicMin,musicMax,decoded:pending.length}
 }
 
 // 12 x 150 s. Deliberately exercise overlap, score layers and every floor
