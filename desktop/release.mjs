@@ -23,10 +23,12 @@ const name=id=>game.executable+'-'+tag+'-'+suffix[id]
 const run=(bin,args,cwd=out)=>execFileSync(bin,args,{cwd,stdio:'inherit'})
 const [task,target]=process.argv.slice(2)
 if(task==='archive'){
-  if(!Object.hasOwn(suffix,target)||target!==process.platform+'-'+process.arch) throw Error('Expected native runner for '+target)
+  const mac=process.platform==='darwin',win=process.platform==='win32'
+  const host=process.platform+'-'+process.arch
+  const macArm=mac&&target==='darwin-arm64'
+  if(!Object.hasOwn(suffix,target)||(target!==host&&!macArm)) throw Error('Unsupported build host for '+target)
   const folder=game.name+'-'+target
   const bundle=path.join(releases,folder)
-  const mac=process.platform==='darwin',win=process.platform==='win32'
   const app=path.join(bundle,game.name+'.app')
   const contents=path.join(app,'Contents')
   const exe=mac?path.join(contents,'MacOS',game.executable):path.join(bundle,game.executable+(win?'.exe':''))
@@ -38,6 +40,9 @@ if(task==='archive'){
   const archive=path.join(out,name(target))
   await rm(archive,{force:true})
   if(mac){
+    const arch=macArm?'arm64':'x86_64'
+    const framework=path.join(contents,'Frameworks','Electron Framework.framework','Electron Framework')
+    for(const binary of [exe,framework]) run('lipo',[binary,'-verify_arch',arch])
     // Local ad hoc signatures only. Developer ID and notarization require a publisher identity.
     run('codesign',['--force','--deep','--sign','-',app])
     run('codesign',['--verify','--deep',app])
