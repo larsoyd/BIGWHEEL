@@ -10,15 +10,15 @@ A two-stage, twelve-floor single-player wheel roguelike built with Three.js, Ble
 
 **Blacktide** begins when you clear Neon Royale’s sixth floor. Press **F** to bank a clear, or use the last spin. Select **Set sail** to choose your first pirate treasure. If your last saved run was a six-floor victory in v1.3, use **Continue** to board with that build. Existing wins and high scores stay on your profile.
 
-**Debug · Blacktide** on the title screen jumps straight into Smuggler’s Bay. Open **Settings → Debug · Blacktide** to practise any pirate floor with a starter build. Practice uses a separate score and inventory. Main menu returns to the original run. Your normal save, best score and wins survive even if you quit during practice. Sound and graphics preferences apply across modes.
+Open **Settings → Debug → Blacktide floors** from the title screen or during a run to practise any pirate floor with a starter build. Practice uses a separate score and inventory. Main menu returns to the original run. Your normal save, best score and wins survive even if you quit during practice. Sound and graphics preferences apply across modes.
 
-**Neon Artifacts** adds three animated hidden bonuses and six fusion models. Open **Relics → Artifacts** to see all nine and how they activate. In Settings, use **Preview jackpot**, **3,200 test** or **Relic chain** to try the new Hyper effects.
+**Neon Artifacts** adds three animated hidden bonuses and six fusion models. Open **Relics → Artifacts** to see all nine and how they activate. In **Settings → Debug**, use **Preview jackpot**, **3,200 test** or **Relic chain** to try the new Hyper effects.
 
 **Start a run** from New Run, or use Play Again after a win or loss. Select Overdrive, Prism, Burnout or Mirror with the mouse, arrow keys or 1 to 4, then confirm with Start Run or Enter. Escape backs out. Continue resumes an existing run. Opening the picker leaves a saved run intact until you start a replacement. Escape during play opens Settings, where you can return to the main menu or start a new run.
 
 **Build from source** with Node.js 22.12 or newer and `npm ci`. Use `npm run desktop:setup` once and `npm run desktop` for Electron. For a single offline HTML file, use `npm run build` and open `output/index.html` in a current browser.
 
-Press **Escape** and choose **Legendary pack** for a replayable three-card demo. The preview leaves your inventory, reroll and score untouched.
+Press **Escape** and choose **Debug → Legendary pack** for a replayable three-card demo. The preview leaves your inventory, reroll and score untouched.
 
 **Measure gameplay** with `npm run perf` after installing Chromium and the desktop dependencies. The [benchmark guide](perf/README.md) covers the graphics checks, full production runs, trace files, comparison commands and visual tests.
 
@@ -26,7 +26,7 @@ Press **Escape** and choose **Legendary pack** for a replayable three-card demo.
 
 Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at double. In Neon Royale, aim for 500 chips in five spins, then 950, 1,400, 1,875, 2,425 and 3,250. The score at the top counts the whole run. Each floor has its own target.
 
-**Follow the lights.** Choose a suit to flash its live wedges. Four lights mark 25%, 50%, 75% and 90% of the floor target. The last pin turns green when you clear the floor. Each floor has its own bell. Pass the target for a rapid double-bell roll. Try **Settings → Test bell** with sound on to audition each floor without spending a spin.
+**Follow the lights.** Choose a suit to flash its live wedges. Four lights mark 25%, 50%, 75% and 90% of the floor target. The last pin turns green when you clear the floor. Each floor has its own bell. Pass the target for a rapid double-bell roll. In **Settings → Debug**, use **Test diamonds** to hear the rising notes and **Test bell** to cycle through the six clears without spending a spin.
 
 **Save a nudge or spend it.** A and D swap the result for a higher-paying neighbor. The original suit pick stays locked. Every floor starts with a fresh nudge. A skull ends the run unless you can spend a nudge to move off it. Pick a side or use Space to take the higher payout. On the last spin you still need to clear the floor. Skulls pay zero to effects that read neighboring or opposite wedges.
 
@@ -69,6 +69,10 @@ Each slot rolls a grade, then a random unowned relic in that grade. The baseline
 
 ## Sound and effects
 
+The four diamonds play a rising phrase over a centered bass hit. The tune starts on F in Neon Royale and E in Blacktide. Each strike briefly lowers the music and counter. When a single tick or slow frame crosses several lights, only the highest eligible note plays. The floor bell gets priority on a clear.
+
+The wheel stop, relics, payouts and pack reveals use short drum hits. The jackpot adds a low brass swell. At 2,500 chips or more, the deepest hit lands as the Supernova chips burst outward. The choir switch leaves these impacts on.
+
 At the target, a brass chime and a teal winged badge confirm the clear. If the same payout takes you higher, the gold counter and a second rising flourish show how many chips you are above the goal. The number is the full surplus on that floor, so it is already included in your run score. Each further payout updates it with a shorter celebration. The next spin is available from the first scoring tick.
 
 The large counter follows your total for the run. The smaller counter tracks the current floor against its target. In Neon Royale, the music builds on the total at 400, 1,500, 3,600 and 7,200 chips. Reeds, brass, voices and the upper melody share the same 160 BPM clock as the 32-bar theme. All percussion stays in that theme. The four eight-bar layers fade in on the same sixteenth-note grid, including when a file finishes decoding late.
@@ -77,9 +81,9 @@ When the ship departs, the band fades into a 60-second, 128 BPM instrumental arr
 
 The Spin switch depresses on contact and springs back on release. Its three impact variations combine a short handclap, a low cabinet thud and a mechanical click. Devices that support browser vibration also get a short pulse with effects and sound on. Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
 
-Press Escape and select Relic chain to try Bottoms Up, Opening Act and Crown Jewel. The 50-chip wedge gains 100, doubles to 300 and triples to 900. Each step lights its relic, plays its own sound and shows the running total. The 3,200 test previews the highest count tier. Previews temporarily animate the balance, then restore it without spending a spin or adding chips.
+Press Escape and select **Debug → Relic chain** to try Bottoms Up, Opening Act and Crown Jewel. The 50-chip wedge gains 100, doubles to 300 and triples to 900. Each step lights its relic, plays its own sound and shows the running total. The 3,200 test previews the highest count tier. Previews temporarily animate the balance, then restore it without spending a spin or adding chips.
 
-The final amount flies into your score. Press Space or click Spin as soon as the counter starts rising. The next wheel spin and the payout can run together. Spinning during a preview starts a real turn. Each real result is saved before the wheel moves. If the goal is secure and spins remain, Space keeps spinning. When you are out of spins, Space continues during the count. A nudge shows only the additional chips. At normal speed the score ramps through eight sound tiers from seven impacts for 25 chips to 38 at 2,500 and above.
+The final amount flies into your score. Press Space or click Spin as soon as the counter starts rising. The next wheel spin and the payout can run together. During a run, spinning during a preview starts a real turn. Title screen previews return to Debug automatically. Press Escape to end one early. Each real result is saved before the wheel moves. If the goal is secure and spins remain, Space keeps spinning. When you are out of spins, Space continues during the count. A nudge shows only the additional chips. At normal speed the score ramps through eight sound tiers from seven impacts for 25 chips to 38 at 2,500 and above.
 
 With Hyper effects off, the transfer uses a short fade. Music, sound, choir, Hyper effects and Fast spins have independent controls. Reduced motion starts with Hyper effects off.
 
@@ -113,7 +117,7 @@ The included editable Blender scenes and exported game assets are ready to use. 
 * The captain is adapted from [Quaternius’s CC0 Skull](https://poly.pizza/m/ExZmhOIjka). See [asset provenance](art/Captain-CREDITS.txt). Run skullcraft.py and then corsair.py in Blender to rebuild Captain.blend and Corsair.blend. Run `python artifact_reel.py --captain` after the treasure sheets and `python logo_bake.py --corsair` to bake the small icons, wheel inlays and pirate badge.
 
 * Run marque.py in Blender to rebuild the modeled title, then logo_bake.py in Python with ModernGL to generate the fallback animation.
-* The choir uses a 1.94-second excerpt of Handel's Hallelujah Chorus performed by the Oratorio Chorus around 1916, available from [Project Gutenberg](https://www.gutenberg.org/ebooks/10277). The trimmed mono source is in sound/chorus.flac. Run sound/remix.py to rebuild the scratch, choir and horns. Run sound/counter.py for the impact bank.
+* The choir uses a 1.94-second excerpt of Handel's Hallelujah Chorus performed by the Oratorio Chorus around 1916, available from [Project Gutenberg](https://www.gutenberg.org/ebooks/10277). The trimmed mono source is in sound/chorus.flac. Run sound/remix.py to rebuild the scratch, choir and horns. Run sound/counter.py for the counter samples. Run `python sound/impact.py` for the four tuned diamond strikes and five cabinet impacts in art/impact.mp3 and art/impact.json.
 * The separate Jackpot movie is a scripted spin with a simplified score panel. It pays 500 chips into a 200-chip balance. Run jackpot.mjs with Node and sound/playback.py with Python after synthesizing the audio, then combine the numbered frames in ../tests/jack at 30 fps with ../proof/prize.wav using FFmpeg. CountUp plays 25, 150, 500 and 3,200 chips in sequence.
 
 * Run `python sound/chain.py` to rebuild the 50 stereo samples for relics, fusions, styles, suit matches and rising accents. The sequence tests run with `npm test`.

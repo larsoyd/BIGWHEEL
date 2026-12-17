@@ -1,9 +1,10 @@
 // Seconds on the existing counter clock. The cursor belongs to one award.
 // The title "Supernova!" remains exclusive to the 3,200 preview in main.
+export const novaTime=plan=>plan.rank===7?plan.hold*.28:Infinity
 export function awardCues(emit,index,plan,steps,loss){
  let cursor=0,revealed=false,burst=false
  const reveal=steps.length?steps.at(-1).at+steps.at(-1).duration:0
- const top=plan.rank===7
+ const burstAt=novaTime(plan)
  return elapsed=>{
   if(loss)return
   while(cursor<steps.length){
@@ -15,9 +16,9 @@ export function awardCues(emit,index,plan,steps,loss){
   if(age<0)return
   if(!revealed){
    revealed=true
-   emit(top?'gather':index===0?'gold':steps.length?'final':'wedge',index,plan.amount)
+   emit(Number.isFinite(burstAt)?'gather':index===0?'gold':steps.length?'final':'wedge',index,plan.amount)
   }
-  if(top&&!burst&&age>=plan.hold*.28){
+  if(!burst&&Number.isFinite(burstAt)&&age>=burstAt){
    burst=true;emit('nova',index,plan.amount)
   }
  }

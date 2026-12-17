@@ -4,6 +4,9 @@ import shanty from '../art/blacktide-shanty.mp3'
 import broadside from '../art/broadside.mp3'
 import chimes from '../art/milestones.mp3'
 import chimeMap from '../art/milestones.json'
+import impacts from '../art/impact.mp3'
+import impactMap from '../art/impact.json'
+import {thresholds} from './milestones.js'
 import press from '../art/press.mp3'
 import pressMap from '../art/press.json'
 import panel from '../art/feedback.mp3'
@@ -28,18 +31,23 @@ import score from '../art/neon-royale.mp3'
 import cues from '../art/cues.json'
 export function audio(){
  const config={enabled:true,music:true}
- let shipBus
+ let shipBus,audition
  let sea=false,version=0,players=[],voyageLoop,decode
  let opening,energy=0,stems=[],entered=false
  let ctx,fx,band,bed,master,zero=null,armed=false,loop,rollup,award,banks
  try{
   ctx=new AudioContext({latencyHint:'interactive'})
   master=ctx.createGain();fx=ctx.createGain();band=ctx.createGain()
-  const safety=ctx.createDynamicsCompressor()
-  Object.assign(safety.threshold,{value:-8});safety.knee.value=5;safety.ratio.value=5;safety.attack.value=.002;safety.release.value=.132
-  // The goal bell bypasses the rest of the mix, but still obeys mute and the limiter.
+  const safety=ctx.createDynamicsCompressor(),trim=ctx.createGain()
+  safety.threshold.value=-9;safety.knee.value=5;safety.ratio.value=7;safety.attack.value=.001;safety.release.value=.115
+  trim.gain.value=.86
+  // Soften stacked coin and pin transients without filtering either soundtrack.
+  const shelf=ctx.createBiquadFilter()
+  shelf.type='highshelf';shelf.frequency.value=2150;shelf.gain.value=-3.8
+  // The goal and diamond contacts bypass the duck, but still obey mute and compression.
   bed=ctx.createGain()
-  fx.connect(bed);band.connect(bed);bed.connect(master);master.connect(safety);safety.connect(ctx.destination)
+  fx.connect(shelf);shelf.connect(bed);band.connect(bed);bed.connect(master)
+  master.connect(safety);safety.connect(trim);trim.connect(ctx.destination)
   decode=async uri=>{
    try{
     if(!uri.startsWith('data:'))return await ctx.decodeAudioData(await (await fetch(uri)).arrayBuffer())
@@ -47,7 +55,7 @@ export function audio(){
     return await ctx.decodeAudioData(arr.buffer)
    }catch{return null}
   }
-  banks={cannon:[decode(broadside)],chimes:[decode(chimes),chimeMap],switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
+  banks={impact:[decode(impacts),impactMap],cannon:[decode(broadside)],chimes:[decode(chimes),chimeMap],switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
    anthem:[decode(choir)],scratch:[decode(rewind)],match:[decode(matchCue)]}
   // Keep the decoded samples available synchronously. A long WebGL
   // submission must not postpone the strike until the next microtask.
@@ -67,8 +75,8 @@ export function audio(){
   master.gain.setTargetAtTime(config.enabled?.85:0,ctx.currentTime,.028)
   music(.47,.108)
  }
- function channel(){
-  const bus=ctx.createGain();bus.connect(fx)
+ function channel(output=fx){
+  const bus=ctx.createGain();bus.connect(output)
   return {bus,nodes:new Set(),closed:false}
  }
  // Let started notes ring under the next action. Drop queued notes before they can fire.
@@ -84,6 +92,8 @@ export function audio(){
   music(.47,.118)
  }
  function shot(bank,sample,at,gain,rate=1,pan=0,group){
+  // The score changes from F minor to E Dorian on boarding.
+  if(bank==='impact'&&sea)rate*=2**(-1/12)
   const entry=banks[bank]
   if(entry.decoded)return schedule(entry.decoded,entry[1],bank,sample,at,gain,rate,pan,group)
   entry[0].then(buffer=>schedule(buffer,entry[1],bank,sample,at,gain,rate,pan,group))
@@ -93,7 +103,7 @@ export function audio(){
    const [start,dur]=index?index[sample]:[0,buffer.duration]
    const when=Math.max(at,ctx.currentTime)
    // Keep the entire metal attack if decoding finished a few frames late.
-   const attackFirst=bank==='chimes'||bank==='ship'
+   const attackFirst=bank==='chimes'||bank==='ship'||bank==='impact'
    if(bank==='ship'&&when-at>.5)return
    const skip=attackFirst&&(bank==='ship'||when-at<.35)?0:(when-at)*rate
    const length=(dur-skip)/rate
@@ -106,7 +116,7 @@ export function audio(){
    env.gain.setValueAtTime(gain,end-fade)
    env.gain.linearRampToValueAtTime(0,end)
    player.connect(env)
-   const output=group?.bus??(bank==='chimes'?master:fx)
+   const output=group?.bus??(bank==='chimes'||bank==='impact'?master:fx)
    if(pan||buffer.numberOfChannels===1){
     const st=ctx.createStereoPanner()
     st.pan.value=pan;env.connect(st);st.connect(output)
@@ -116,6 +126,18 @@ export function audio(){
    player.start(when,start+skip,dur-skip)
  }
  function deck(...args){shot('deck',...args)}
+ function duck(at,level,duration,recovery){
+  const g=bed.gain
+  hold(g,at)
+  g.linearRampToValueAtTime(level,at+.006)
+  g.setTargetAtTime(1,at+duration,recovery)
+ }
+ function diamond(index,at,group){
+  shot('impact','diamond'+index,at,.62+.061*index,1,0,group)
+ }
+ function stopTest(){
+  release(audition,.055);audition=null
+ }
  function counter(plan,chain,show){
   release(rollup);release(award)
   const group=rollup=channel(),start=ctx.currentTime+.019
@@ -141,10 +163,10 @@ export function audio(){
   const entry=banks.ship=[decode(boarding),tracks]
   entry[0].then(buffer=>entry.decoded=buffer)
  }
- function aboard(id,gain,rate=1,pan=0,delay=0){
+ function aboard(id,gain,rate=1,pan=0,delay=0,preview){
   if(!sea||!ctx||!config.enabled||!Object.hasOwn(tracks,id))return
   prepareShip()
-  const group=shipBus??=channel()
+  const group=preview??(shipBus??=channel())
   shot('ship',id,ctx.currentTime+.008+delay,gain,rate,pan,group)
  }
  function spin(times,d){
@@ -156,9 +178,9 @@ export function audio(){
   const offset=Math.floor(Math.random()*10)
   times.forEach((s,j)=>{
    const v=s/d
-   deck('pin'+((j*7+offset)%10),t+s,.46+.24*v,.94+.15*Math.sin(j*13.9)+.17*(1-v),.21*Math.sin(.56*j))
+   deck('pin'+((j*7+offset)%10),t+s,.39+.22*v,.82+.12*Math.sin(j*13.9)+.12*(1-v),.21*Math.sin(.56*j))
   })
-  deck('pin8',t+d-.044,.71,.72);deck('slam',t+d-.038,.39,1.48)
+  deck('pin8',t+d-.044,.63,.72);deck('slam',t+d-.038,.52,1.04)
  }
  let pressNumber=0
  const events={
@@ -170,32 +192,44 @@ export function audio(){
   },
   windfall(kind){
    const t=ctx.currentTime+.006,k=kind==='spin'?1.12:kind==='nudge'?1:.94
+   shot('impact','punch',t+.103,.42)
    shot('foil','flip',t,.44,1.52*k,-.22)
    shot('switch','up',t+.072,.41,1.23*k)
    shot('foil','rare',t+.103,.58,k,.1)
    shot('ui','collect',t+.244,.37,1.22*k,.26)
   },
-  milestone({kind,repeat,excess=0},delay=0,floor=0){
+  milestone({kind,repeat,excess=0},delay=0,floor=0,preview){
    if(!config.enabled)return
    const clear=kind==='clear',at=ctx.currentTime+delay+.004
-   const g=bed.gain
-   // Leave the mechanical strike a brief gap in the cash drawer, ticks and music.
-   // These curves never replace the independent music or payout envelopes.
-   hold(g,at)
-   g.linearRampToValueAtTime(clear?.28:repeat?.72:.48,at+.008)
-   g.setTargetAtTime(1,at+(clear?.168:repeat?.071:.139),.098)
+   duck(at,clear?.24:repeat?.69:.45,clear?.168:repeat?.071:.139,.098)
    const bell=floor?'floor'+(floor+1):'clear'
    const sample=clear?bell:repeat?'lock':'over'
-   const pitch=clear?(sea?.74+.033*floor:1):Math.min(1.19,.97+.044*Math.log2(1+excess/150))
-   if(sea&&clear)aboard('watch',.44,pitch,0,delay)
-   shot('chimes',sample,at,clear?(sea?.49:.95):repeat?.51:.72,pitch)
+   const pitch=clear?(sea?.74+.033*floor:1):Math.min(1.09,.89+.04*Math.log2(1+excess/150))
+   if(sea&&clear)aboard('watch',preview?.22:.44,pitch,0,delay,preview)
+   shot('impact',clear?'clear':repeat?'key':'punch',at,clear?.99:repeat?.51:.83,1,0,preview)
+   shot('chimes',sample,at,clear?(sea?.32:.48):repeat?.33:.4,pitch,0,preview)
    if(!clear&&!repeat&&excess>=500)shot('deck','rain',at+.26,.33,1.14)
   },
   lamp(index){
-   shot('chimes','pip',ctx.currentTime+.004,.25+.042*index,[1,1.26,1.5,2][index],(index-1.5)*.11)
+   if(!config.enabled)return
+   const at=ctx.currentTime+.004
+   duck(at,.53,.049,.044)
+   diamond(index,at)
+  },
+  testDiamonds(){
+   if(!config.enabled)return
+   stopTest()
+   audition=channel(master)
+   const start=ctx.currentTime+.035
+   thresholds.forEach((_,i)=>diamond(i,start+i*(sea?60/128:.375),audition))
+  },
+  testBell(floor){
+   stopTest()
+   audition=channel(master)
+   events.milestone({kind:'clear'},0,floor,audition)
   },
   accent(sample,gain=.44,rate=1,pan=0){
-   if(config.enabled)shot('chimes',sample,ctx.currentTime+.005,gain,rate,pan)
+   if(config.enabled)shot('chimes',sample,ctx.currentTime+.005,gain*.76,rate*.92,pan)
   },
   switchDown(){shot('switch','push'+(pressNumber++%3),ctx.currentTime+.003,.94)},
   switchUp(){shot('switch','up',ctx.currentTime+.003,.243,1.13)},
@@ -213,7 +247,9 @@ export function audio(){
    music(.252,.081)
    for(const cue of plan.cues){
     const {sample,at,gain,rate,pan}=cue
-    shot('foil',sample,origin+at,gain,rate,pan,group)
+    shot('foil',sample,origin+at,gain*.83,rate,pan,group)
+    if(sample==='gold')shot('impact','vault',origin+at,.92,1,0,group)
+    if(sample==='epic'||sample==='rare')shot('impact','punch',origin+at,sample==='epic'?.61:.4,1,0,group)
     if(sample==='gold'&&config.music){
      band.gain.setTargetAtTime(.052,origin+at-.245*plan.scale,.054)
      band.gain.setTargetAtTime(.201,origin+at+.283,.115)
@@ -226,7 +262,8 @@ export function audio(){
   collect(grants=[]){
    release(award)
    const t=ctx.currentTime,group=award=channel()
-   deck('launch',t,.41,1.41,0,group);deck('small',t+.087,.67,1.18,0,group);deck('rain',t+.11,.29,1.47,0,group)
+   shot('impact','punch',t+.087,.58,1,0,group)
+   deck('launch',t,.36,1.23,0,group);deck('small',t+.087,.51,1.03,0,group);deck('rain',t+.11,.24,1.17,0,group)
    for(const [j,g] of grants.entries())shot('chain',g.sample,t+g.at,.76,1+.11*j,0,group)
   },
   click(i=0){deck('pin'+(i%10),ctx.currentTime,.32,1.25);deck('chip',ctx.currentTime,.33,1.12+.05*i)},
@@ -295,7 +332,10 @@ export function audio(){
   if(ctx.state!=='running')ctx.resume().catch(()=>{})
   entered=true
   if(!armed){
-   armed=true;set()
+   // Apply saved mute states before the first decoded source can play.
+   master.gain.value=config.enabled?.85:0
+   band.gain.value=config.music?.47:0
+   armed=true
    scoreStage()
   }
   return events
@@ -310,12 +350,15 @@ export function audio(){
    if(ctx.currentTime-lastReject<.156)return
    lastReject=ctx.currentTime;start()
   }else start()
-  shot('ui',id,ctx.currentTime+.006+delay,volume,pitch*(1+Math.random()*.038-.019),pan)
+  const at=ctx.currentTime+.006+delay
+  if(id==='bank'||id==='win')shot('impact',id==='win'?'vault':'punch',at,.78)
+  if(id==='hearts'||id==='diamonds'||id==='spades')shot('impact','key',at,.28)
+  shot('ui',id,at,volume,pitch*(.92+Math.random()*.038-.019),pan)
  }
  document.addEventListener('visibilitychange',()=>{
    if(!ctx||!armed)return
    if(document.hidden)ctx.suspend().catch(()=>{})
    else ctx.resume().catch(()=>{})
  })
- return {config,set,start,ui,level,voyage,beat:()=>zero!==null&&config.enabled&&config.music?Math.max(0,(ctx.currentTime-zero)/(sea?60/128:.375)):null}
+ return {config,set,start,ui,level,voyage,stopTest,beat:()=>zero!==null&&config.enabled&&config.music?Math.max(0,(ctx.currentTime-zero)/(sea?60/128:.375)):null}
 }

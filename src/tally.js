@@ -26,6 +26,7 @@ export function readout(plan,time){
  const phase=done?'landed':time>=plan.arrive?'count':time>=plan.hold?'flight':'reveal'
  return {time,phase,flight:clamp((time-plan.hold)/plan.flight),value:last?.value??0,pulse,progress:i/plan.ticks.length,done,index:i}
 }
+export const drawerTime=plan=>plan.end+.018
 export function sounds(plan){
  const {rank,ticks,end,hold,flight,arrive,soft}=plan,t=[]
  const emit=(sample,at,gain,rate=1,pan=0)=>t.push({sample,at,gain,rate,pan})
@@ -33,13 +34,13 @@ export function sounds(plan){
  emit(14,arrive,.47+rank*.044,1.11-rank*.031,-.16)
  for(const {at,pitch,accent,index:i} of ticks){
   const u=(i+1)/ticks.length
-  emit((i*5+rank)%8,at,(accent?.68:.49)+.11*u,pitch,Math.sin(i*2.17)*.23-.13)
-  if(rank>=3&&accent)emit(8,at,.235+.084*u,.82+u*.36)
-  if(i%2===0)emit(15,at,.55+.19*u,.83+u*.46,-.08)
-  if(rank>=4&&u>.52)emit(9,at+.009,.17+.14*u,pitch*.84,i%2?-.44:.44)
+  emit((i*5+rank)%8,at,(accent?.63:.44)+.1*u,pitch*.86,Math.sin(i*2.17)*.23-.13)
+  if(rank>=3&&accent)emit(8,at,.26+.084*u,.82+u*.15)
+  if(i%2===0)emit(15,at,.59+.19*u,.8+u*.29,-.08)
+  if(rank>=4&&u>.52)emit(9,at+.009,.11+.085*u,pitch*.72,i%2?-.44:.44)
  }
  if(rank>=3)emit(10,arrive,.19+rank*.023,1.79/(end-arrive))
- emit(11,end+.018,.51+.042*rank,1.19-rank*.031)
+ emit(11,drawerTime(plan),.4+.03*rank,1.02-rank*.021)
  if(rank>=4)emit(12,end+.133,.54+(rank-4)*.085,1.16-(rank-4)*.043)
  return t
 }

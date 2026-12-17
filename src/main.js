@@ -270,6 +270,10 @@ function paintBank(sum){
  if(anim)$('stats').style.setProperty('--center','0px')
 }
 function resetMeter(){
+ if(screenName&&foyer.hidden){
+  foyer.hidden=false
+  $('game').dataset.lobby=screenName
+ }
  const hud=$('stats')
  for(const name of ['--hit','--focus','--active'])hud.style.setProperty(name,0)
  hud.classList.remove('counting','preview')
@@ -365,7 +369,8 @@ function finish(){
   react.hit(.53,'#ffac29')
   for(const arrow of $('nudges').querySelectorAll('button:enabled'))react.touch(arrow)
  }
- if(pending&&!spin)show(state.phase)
+ if(screenName)show('debug')
+ else if(pending&&!spin)show(state.phase)
 }
 function advance(t){
  const a=anim,{plan,chain,room,outro}=a
@@ -487,6 +492,7 @@ function btn(text,act,css='action'){
  return '<button class="'+css+'" data-action="'+act+'">'+text+'</button>'}
 function show(what){
  if(spin||bustAt)return
+ if(dialog==='debug')audioBus.stopTest()
  if(anim){
   if(!anim.previewOnly&&!anim.unlocked)return
   announce(anim,Infinity,now(),playAward)
@@ -553,7 +559,7 @@ function show(what){
    body='<div class="hand">'+hand.map(id=>{
     const combo=sample?'':combos(s,id).map(f=>'<strong class="combo"><em>'+f[2]+'</em>'+f[3]+'</strong>').join('')
     return '<div class="pocket"><div class="turn"><div class="reverse" aria-hidden="true"></div><button class="face'+grade(id)+'" data-action="take-'+id+'" disabled aria-hidden="true">'+badge(id)+relic(id)+'<b>'+gift(id)[1]+'</b><span>'+gift(id)[2]+'</span>'+combo+'</button></div></div>'
-   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','settings'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+'<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1))+' chips</p>')
+   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','debug'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+'<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1))+' chips</p>')
    break
   }
   case 'lost':case 'won':
@@ -586,12 +592,26 @@ function show(what){
    body=(s.rules===2?'<p>A skull ends your run if you have no nudge left. After you reach the target, press F to bank safely. Spinning again adds extra skulls.</p>':'')+'<p>After a spin, move the pointer one wedge to the left or right. Use a nudge before your next spin or save it for later this floor.</p><p>Only moves that improve your payout are enabled. The last spin offers a rescue if a neighbor can clear the floor.</p>'+btn('Got it','close')
    break
   case 'debug':
+   head='Debug';sub='Settings'
+   body='<section class="checks"><h3>Sound</h3>'+
+    (audioBus.config.enabled?'<div>'+btn('Test diamonds','testDiamonds','sub')+btn('Test bell','testBell','sub')+'</div>':'<p>Press M to enable sound tests.</p>')+
+    '<h3>Previews</h3><div>'+btn('Preview jackpot','demo','sub')+btn('3,200 test','maxdemo','sub')+
+    btn('Legendary pack','sample','sub')+btn('Relic chain','chain','sub')+'</div>'+
+    '<h3>Practice</h3>'+btn('Blacktide floors','ports','sub')+'</section>'+btn('Back','settings')
+   break
+  case 'ports':
    head='Blacktide';sub='Debug · Stage II'
-   body='<p>Choose a floor to practise with a ready-made build. Your run, wins and records stay separate.</p><div class="ports">'+charts.map((chart,i)=>btn((i+1)+' · '+chart.name+'<span>'+fmt(chart.goal)+'</span>','debug-'+i,'toggle')).join('')+'</div>'+btn('Back','settings','sub')
+   body='<p>Choose a floor to practise with a ready-made build. Your run, wins and records stay separate.</p><div class="ports">'+charts.map((chart,i)=>btn((i+1)+' · '+chart.name+'<span>'+fmt(chart.goal)+'</span>','debug-'+i,'toggle')).join('')+'</div>'+btn('Back','debug','sub')
    break
   case 'settings':
    head='Settings';sub='Best run · '+fmt(s.best)
-   body=[['Sound','mute',audioBus.config.enabled],['Music','music',audioBus.config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]].map(([k,id,on])=>btn(k+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+ (screenName?'':btn('Legendary pack','sample','demo')+btn('Relic chain','chain','demo')+btn('Preview jackpot','demo','demo')+btn('3,200 test','maxdemo','demo'))+'<div>'+btn('Debug · Blacktide','debug','sub')+'</div><p>'+(parked?'Debug · Progress will be discarded':'Play chips only · Progress saves on this device')+'</p>'+(audioBus.config.enabled?btn('Test bell','testBell','sub testBell'):'')+btn('Credits','credits','sub')+(screenName?btn('Back','close'):btn('Main menu','home','sub')+btn('New run','restart','sub')+btn('Resume','close'));break
+   body=[['Sound','mute',audioBus.config.enabled],['Music','music',audioBus.config.music],['Hyper effects','effects',!soft],
+    ['Jackpot choir','choir',choir],['Fast spins','speed',fast]]
+    .map(([k,id,on])=>btn(k+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+
+    '<p>'+(parked?'Practice progress will be discarded':'Play chips only · Progress saves on this device')+'</p>'+
+    '<div>'+btn('Debug','debug','sub')+btn('Credits','credits','sub')+'</div>'+
+    (screenName?btn('Back','close'):'<div>'+btn('Main menu','home','sub')+btn('New run','restart','sub')+'</div>'+btn('Resume','close'))
+   break
   case 'credits':
    head='Credits';sub='Big Wheel'
    body='<p>CC0 models from Quaternius and Kenney. Captain sculpt adapted from Quaternius’s <em>Skull</em> and <em>Captain Barbarossa</em>. Pirate effects mix CC0 Freesound recordings and Kenney’s <em>RPG Audio</em>.</p><p>Blacktide features a new instrumental arrangement of the traditional shanty <em>Drunken Sailor</em>.</p><p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
@@ -626,6 +646,7 @@ function take(id){
  audioBus.start()?.collect(grantsNow.map(g=>({...g,at:cards.findIndex(c=>c.id===g.id)*span+.16})))
 }
 function close(cue=true){
+ if(dialog==='debug')audioBus.stopTest()
  if(pack){pack.cancel();pack=null}
  if(cue)sound('close',.39)
  dialog='';$('modal').hidden=true;$('modal').classList.remove('crossing')
@@ -700,7 +721,6 @@ function endPractice(){
 function door(action,pick){
  if(!screenName||dialog)return
  if(action==='select')selectCard(+pick)
- else if(action==='blacktide')practice(0)
  else if(action==='choose')lobby('choose','home')
  else if(action==='back'){
   if(returnTo==='settings'){enterGame(false);show('settings')}
@@ -741,10 +761,14 @@ document.addEventListener('click',e=>{
  }
  if(action==='skip'){pack?.skip();return}
  if(action==='reroll'&&dialog==='draft'&&pack?.ready){sound('reroll',.54);draft(state);show('draft');return}
- if(action==='testBell'){
+ if(dialog==='debug'&&action==='testDiamonds'){
+  audioBus.start()?.testDiamonds()
+  return
+ }
+ if(dialog==='debug'&&action==='testBell'){
   if(b.disabled)return
   const floor=(state.floor+bellDemo++)%goals.length
-  audioBus.start()?.milestone({kind:'clear'},0,floor)
+  audioBus.start()?.testBell(floor)
   b.textContent='Floor '+(floor+1)+' bell'
   react.touch(b)
   b.disabled=true
@@ -752,7 +776,7 @@ document.addEventListener('click',e=>{
   return
  }
  if(action==='close'){close();return}
- if(dialog==='debug'&&/^debug-[0-5]$/.test(action)){practice(+action.at(-1));return}
+ if(dialog==='ports'&&/^debug-[0-5]$/.test(action)){practice(+action.at(-1));return}
  if(action==='retry'&&parked){practice(state.floor);return}
  if(action==='restart'||action==='home'){
   const from=dialog
@@ -760,8 +784,11 @@ document.addEventListener('click',e=>{
   const origin=parked?'home':from
   endPractice();lobby(action==='restart'?'choose':'home',origin);return
  }
- if(['demo','maxdemo','chain'].includes(action)){
+ if(dialog==='debug'&&['demo','maxdemo','chain'].includes(action)){
   close(false);sound('preview',.33)
+  // Reveal the cabinet from the title screen, keeping game input inert.
+  // screenName stays set so a demo cannot start a spin or replace a save.
+  if(screenName){foyer.hidden=true;delete $('game').dataset.lobby}
   const amount=action==='demo'?500:3200
   const r=action==='chain'?example():{points:amount,i:0,base:amount,mult:1,details:[]}
   payout(now(),state.bank,r,r.points,true)
@@ -786,11 +813,19 @@ $('wheel').addEventListener('click',()=>roll())
 addEventListener('keydown',e=>{
  if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return
  let k=e.key.toLowerCase()
- if(k==='m'){mute();if(dialog==='settings')show('settings');return}
+ if(k==='m'){mute();if(dialog==='settings'||dialog==='debug')show(dialog);return}
+ if(screenName&&anim?.previewOnly){
+  if(k==='escape')show('debug')
+  return
+ }
  if(dialog){
   if(dialog==='passage'&&(k===' '||k==='enter')){e.preventDefault();$('sheet').querySelector('[data-action=sail]').click();return}
   if(pack&&!pack.ready&&(k===' '||k==='enter')){e.preventDefault();pack.skip();return}
-  if(k==='escape'&&!['draft','passage','lost','won'].includes(dialog))close()
+  if(k==='escape'){
+   if(dialog==='ports'||dialog==='sample')show('debug')
+   else if(dialog==='debug')show('settings')
+   else if(!['draft','passage','lost','won'].includes(dialog))close()
+  }
   if(dialog==='draft'&&pack?.ready&&['1','2','3'].includes(k)){take(state.choices[+k-1])}
   return
  }

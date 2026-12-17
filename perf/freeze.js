@@ -97,6 +97,7 @@
    }
    const chain=id==='chain'
    clock(chain?17600:13300);click('#settings')
+   if($('[data-action=debug]'))click('[data-action=debug]')
    click(chain?'[data-action=chain]':'[data-action=maxdemo]')
    await settle();clock(t+20);await settle()
    return snap(t+(chain?398:731))

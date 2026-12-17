@@ -200,7 +200,9 @@
   mark('overlap');spin(2);await wait(done)
   if($('#bank').textContent!=='700')throw Error('Expected 700 chips, got '+$('#bank').textContent)
   for(const [name,id] of [['supernova','maxdemo'],['chain','chain']]){
-   mark('');click('#settings');await frame()
+   mark('');click('#settings')
+   if($('[data-action=debug]'))click('[data-action=debug]')
+   await frame()
    mark(name)
    const t=now()
    click('[data-action='+id+']')
