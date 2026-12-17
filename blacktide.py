@@ -7,14 +7,16 @@ exec(compile(source.split('# 01.')[0],'relics.py','exec'))
 names=['Doubloon','Dead Man’s Chest','Broadside','True North','Helmsman','Kraken Pearl','Cutlass','Sea Anchor','Red Rum']
 unit=(1,1,1)
 shared=Path("skullcraft.py").read_text()
-exec(shared[shared.index("def captain("):shared.index("if __name__")])
+exec(shared[shared.index("def tricorn("):shared.index("if __name__")])
 def skull(z):
  for item in captain(False):
   item.location=Vector((0,-.041,z)) + Vector((item.location.x*.59,item.location.y*.59,item.location.z*.355))
   item.scale.x*=.59;item.scale.y*=.59;item.scale.z*=.355
- slab([(-.46,.35),(-.344,.29),(0,.526),(.344,.29),(.46,.35),(.387,.14),(-.387,.14)],.12,16,(0,0,z+.092),.027)
- box(.362,.033,.046,3,(0,.157,z+.15),.014)
- jewel(shrink(star,.121),[(1,0),(.85,.016),(.05,.06)],1,(0,.316,z+.164))
+ verts,faces,trim=tricorn()
+ hat=obj('Barbarossa',[(x*.527,y*.545-.05,z+.02+d*.41) for x,y,d in verts],faces,16,True)
+ hat.data.materials.append(materials[0])
+ for f,edge in zip(hat.data.polygons,trim):f.material_index=int(edge)
+ jewel(shrink(star,.094),[(1,0),(.85,.016),(.05,.06)],1,(0,.225,z+.201))
 def studs(r,z,n):
  for i in range(n):
   a=tau*i/n

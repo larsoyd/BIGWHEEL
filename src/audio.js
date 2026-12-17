@@ -1,3 +1,5 @@
+import boarding from '../art/boarding.mp3'
+import tracks from '../art/boarding.json'
 import shanty from '../art/blacktide-shanty.mp3'
 import broadside from '../art/broadside.mp3'
 import chimes from '../art/milestones.mp3'
@@ -26,6 +28,7 @@ import score from '../art/neon-royale.mp3'
 import cues from '../art/cues.json'
 export function audio(){
  const config={enabled:true,music:true}
+ let shipBus
  let sea=false,version=0,players=[],voyageLoop,decode
  let opening,energy=0,stems=[],entered=false
  let ctx,fx,band,bed,master,zero=null,armed=false,loop,rollup,award,banks
@@ -90,7 +93,10 @@ export function audio(){
    const [start,dur]=index?index[sample]:[0,buffer.duration]
    const when=Math.max(at,ctx.currentTime)
    // Keep the entire metal attack if decoding finished a few frames late.
-   const skip=bank==='chimes'&&when-at<.35?0:(when-at)*rate,length=(dur-skip)/rate
+   const attackFirst=bank==='chimes'||bank==='ship'
+   if(bank==='ship'&&when-at>.5)return
+   const skip=attackFirst&&(bank==='ship'||when-at<.35)?0:(when-at)*rate
+   const length=(dur-skip)/rate
    if(length<.002)return
    const player=ctx.createBufferSource(),env=ctx.createGain()
    player.buffer=buffer;player.playbackRate.value=rate
@@ -128,10 +134,24 @@ export function audio(){
   group.bus.gain.setTargetAtTime(0,finish+(plan.fast?.17:.31),plan.fast?.115:.17)
   return ()=>ctx.state==='running'?ctx.currentTime-start:null
  }
+ // Release the entire crew mix on returning to Neon Royale, even when a
+ // delayed sample is decoding or a long shipwreck tail is still playing.
+ function prepareShip(){
+  if(banks.ship)return
+  const entry=banks.ship=[decode(boarding),tracks]
+  entry[0].then(buffer=>entry.decoded=buffer)
+ }
+ function aboard(id,gain,rate=1,pan=0,delay=0){
+  if(!sea||!ctx||!config.enabled||!Object.hasOwn(tracks,id))return
+  prepareShip()
+  const group=shipBus??=channel()
+  shot('ship',id,ctx.currentTime+.008+delay,gain,rate,pan,group)
+ }
  function spin(times,d){
   release(award,.225)
   const t=ctx.currentTime+.012
-  deck('motor',t,.46,3.45/d);deck('launch',t+.044,.275,.97)
+  if(sea)aboard('hoist',.31,Math.max(1,1.03/d),-.18)
+  deck('motor',t,sea?.24:.46,3.45/d);deck('launch',t+.044,.275,.97)
   if(d>2)deck('wind',t+.51,.29,1.08)
   const offset=Math.floor(Math.random()*10)
   times.forEach((s,j)=>{
@@ -142,8 +162,11 @@ export function audio(){
  }
  let pressNumber=0
  const events={
+  aboard,
   cannon(volume=.63){
-   if(config.enabled)shot('cannon',0,ctx.currentTime+.008,volume)
+   if(!config.enabled)return
+   aboard('broadside',volume*.93)
+   shot('cannon',0,ctx.currentTime+.008,sea?volume*.58:volume,1,0,sea?shipBus:null)
   },
   windfall(kind){
    const t=ctx.currentTime+.006,k=kind==='spin'?1.12:kind==='nudge'?1:.94
@@ -164,7 +187,8 @@ export function audio(){
    const bell=floor?'floor'+(floor+1):'clear'
    const sample=clear?bell:repeat?'lock':'over'
    const pitch=clear?(sea?.74+.033*floor:1):Math.min(1.19,.97+.044*Math.log2(1+excess/150))
-   shot('chimes',sample,at,clear?.95:repeat?.51:.72,pitch)
+   if(sea&&clear)aboard('watch',.44,pitch,0,delay)
+   shot('chimes',sample,at,clear?(sea?.49:.95):repeat?.51:.72,pitch)
    if(!clear&&!repeat&&excess>=500)shot('deck','rain',at+.26,.33,1.14)
   },
   lamp(index){
@@ -177,6 +201,7 @@ export function audio(){
   switchUp(){shot('switch','up',ctx.currentTime+.003,.243,1.13)},
   skull(fatal){
    const t=ctx.currentTime
+   aboard(fatal?'wreck':'danger',fatal?.58:.41)
    shot('switch',fatal?'death':'escape',t+.005,.83)
    music(.105,.034)
    if(config.music)band.gain.setTargetAtTime(.47,t+(fatal?1.13:.44),.171)
@@ -207,6 +232,7 @@ export function audio(){
   click(i=0){deck('pin'+(i%10),ctx.currentTime,.32,1.25);deck('chip',ctx.currentTime,.33,1.12+.05*i)},
   nudge(dir){
    const t=ctx.currentTime
+   aboard('helm',.44,1+.07*dir,dir*.32)
    deck('pin0',t,.6,1,-.28*dir);deck('launch',t,.35,1.75)
    deck('pin7',t+.17,.78,.91+dir*.1,.36*dir)
   }
@@ -259,6 +285,9 @@ export function audio(){
  function voyage(on){
   if(sea===on)return
   sea=on
+  if(!ctx)return
+  if(on)prepareShip()
+  else{release(shipBus,.14);shipBus=null}
   if(armed)scoreStage()
  }
  function start(){

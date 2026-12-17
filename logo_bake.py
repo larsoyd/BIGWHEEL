@@ -12,7 +12,7 @@ f='#version 330\nout vec4 color;\n'+open('src/'+name+'.frag').read().replace('va
 p=ctx.program(vertex_shader=v,fragment_shader=f)
 vao=ctx.vertex_array(p,[(ctx.buffer(vertices.tobytes()),'3f 3f 1f','position','normal','finish')],ctx.buffer(raw[8+n*14:]),index_element_size=2)
 ctx.enable(gl.DEPTH_TEST)
-w,h=(1120,780) if name=="corsair" else (960,606)
+w,h=(1400,280) if name=="corsair" else (960,606)
 aa=ctx.simple_framebuffer((w,h),components=4,samples=4)
 out=ctx.simple_framebuffer((w,h),components=4)
 def frame(i):

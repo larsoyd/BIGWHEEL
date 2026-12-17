@@ -20,3 +20,32 @@ Blacktide (v1.4.1)
 The shanty is a new instrumental arrangement of the traditional melody
 Drunken Sailor. All instruments, broadside effects and bells in
 blacktide-shanty.mp3 and broadside.mp3 are synthesized by sound/blacktide.py, sound/club.py and sound/forge.py.
+
+Blacktide effects (v1.4.2)
+
+sound/boarding.py edits the source recordings in sound/boarding into twelve
+stereo cues. It crops, repitches, filters, pans, mixes and fades the recordings
+before encoding them as one MP3 with a time index. All source clips below
+are CC0 1.0. https://creativecommons.org/publicdomain/zero/1.0/
+
+Kenney Vleugels, RPG Audio
+https://kenney.nl/assets/rpg-audio
+drawKnife1, drawKnife2, handleCoins, handleCoins2, knifeSlice and metalLatch
+https://github.com/Zcrafting34/telefono-descompuesto/tree/b2a42938a39c7ac6901dd94fa9fa66240b552db5/src/assets/kenney_rpg-audio
+
+Freesound recordings via Tidewater and Kraken Isles
+The source Ogg excerpts and their recording credits come from
+https://github.com/DanWahlin/kraken-isles/blob/be42561892e06b31e1c2c857a1168229529cb721/public/audio/CREDITS.md
+
+cannon_boom   t-man95         https://freesound.org/people/t-man95/sounds/553240/
+cannon_far    Andykub         https://freesound.org/people/Andykub/sounds/415293/
+timber_creak_groan odilonmarcenaro https://freesound.org/people/odilonmarcenaro/sounds/271578/
+rope_hoist    mikewest        https://freesound.org/people/mikewest/sounds/394222/
+gondola_bell  steffcaffrey    https://freesound.org/people/steffcaffrey/sounds/452379/
+hull_slap     kyles           https://freesound.org/people/kyles/sounds/637206/
+surf_crash    YevgVerh        https://freesound.org/people/YevgVerh/sounds/827530/
+              straget         https://freesound.org/people/straget/sounds/412308/
+gull          squashy555      https://freesound.org/people/squashy555/sounds/353416/
+              Soojay          https://freesound.org/people/Soojay/sounds/462462/
+big_splash    qubodup         https://freesound.org/people/qubodup/sounds/442773/
+              roboroo         https://freesound.org/people/roboroo/sounds/436792/

@@ -15,6 +15,9 @@ export function logo(){
  // transparent glints stay on the original 736 x 464 surface, pixel for pixel.
  face.className='logoFace'
  canvas.replaceWith(face);face.appendChild(canvas)
+ // The title is the same asset, shader, camera and aspect in both stages.
+ // The expansion badge has its own viewport below the protected artwork.
+ const w=920,h=580,offset=176
  const sheet=new Image();sheet.src=plate
  const target=document.createElement('canvas'),gl=target.getContext('webgl2',{alpha:true,antialias:true})
  const seaFace=new Image();seaFace.src=relief
@@ -37,16 +40,25 @@ export function logo(){
   return a=>{uniforms.angle.value=a;renderer.render(scene,camera)}
   }
   const neon=build(mesh,vertexShader,fragmentShader)
+  renderer.autoClear=false
   let sea
   target.setAttribute('aria-hidden','true')
   target.className='logoMetal'
   face.prepend(target)
   target.addEventListener('webglcontextlost',()=>{live=null;stamp=-1;target.remove()})
   live=(a,pirate)=>{
-   if(pirate)sea??=isolated(()=>build(corsair,pirateVert,pirateFrag))
-   ;(pirate?sea:neon)(a)
+   renderer.clear()
+   if(pirate){
+    sea??=isolated(()=>build(corsair,pirateVert,pirateFrag))
+    renderer.setViewport(40,offset,w,h)
+   }else renderer.setViewport(0,0,736,464)
+   neon(a)
+   if(pirate){
+    renderer.setViewport(0,0,1000,200)
+    sea(a)
+   }
   }
-  live.size=pirate=>renderer.setSize(pirate?1000:736,pirate?696:464,false)
+  live.size=pirate=>renderer.setSize(pirate?1000:736,pirate?756:464,false)
  }
  return (t,dt,heat,win,soft,pirate=false,hero=null)=>{
   const host=hero??document.getElementById('brand')
@@ -54,19 +66,20 @@ export function logo(){
   if(pirate!==wasSea){
    wasSea=pirate;stamp=-1
    canvas.setAttribute('aria-label',pirate?'Big Wheel · Blacktide':'Big Wheel')
-   if(live){
-    live.size(pirate)
-   }
+   canvas.width=pirate?1000:736;canvas.height=pirate?756:464
+   live?.size(pirate)
   }
   if(!soft)clock+=dt*(1.75+heat*2.39+win*5.7)
-  const a=soft?.16:pirate?clock*.66:clock
+  const a=soft?.16:clock
   const mark=live?Math.floor(a*17):Math.floor(a*32/(2*Math.PI))
-  if(mark===stamp||(!live&&!(pirate?seaFace:sheet).naturalWidth))return
+  if(mark===stamp||(!live&&(!sheet.naturalWidth||pirate&&!seaFace.naturalWidth)))return
   stamp=mark
-  c.clearRect(0,0,736,464)
+  c.resetTransform()
+  c.clearRect(0,0,canvas.width,canvas.height)
   if(live)live(a,pirate)
-  else if(pirate)c.drawImage(seaFace,0,0,736,464)
-  else c.drawImage(sheet,mark%8*448,Math.floor(mark%32/8)*282,448,282,0,0,736,464)
+  else if(pirate)c.drawImage(seaFace,0,556,1000,200)
+  if(pirate){c.translate(40,0);c.scale(w/736,h/464)}
+  if(!live)c.drawImage(sheet,mark%8*448,Math.floor(mark%32/8)*282,448,282,0,0,736,464)
   const amp=soft?0:win*.115+.04*heat
   face.style.transform='scale('+(1+amp)+')'
   if(soft)return

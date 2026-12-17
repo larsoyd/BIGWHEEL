@@ -1,0 +1,66 @@
+{
+ "Ship_Large": [
+  23917,
+  59880
+ ],
+ "Environment_House1": [
+  15226,
+  35634
+ ],
+ "Environment_House2": [
+  5889,
+  14874
+ ],
+ "Environment_Cliff1": [
+  4752,
+  25788
+ ],
+ "Environment_PalmTree_1": [
+  2675,
+  9624
+ ],
+ "Environment_PalmTree_2": [
+  2600,
+  8772
+ ],
+ "Prop_Chest_Gold": [
+  7872,
+  22104
+ ],
+ "Prop_Barrel": [
+  768,
+  1920
+ ],
+ "Prop_Cannon": [
+  2277,
+  7086
+ ],
+ "Environment_Dock": [
+  1972,
+  5736
+ ],
+ "tower-complete-large": [
+  828,
+  2022
+ ],
+ "flag-high-pennant": [
+  164,
+  354
+ ],
+ "rocks-a": [
+  332,
+  792
+ ],
+ "Prop_Coins": [
+  2112,
+  6072
+ ],
+ "Enemy_Tentacle": [
+  3658,
+  11622
+ ],
+ "Prop_Bottle_2": [
+  400,
+  612
+ ]
+}

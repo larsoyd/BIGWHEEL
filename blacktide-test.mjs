@@ -184,3 +184,31 @@ for(const id of ['captain','corsair','inlay','blacktide','kraken']){
  assert.equal(read('art/'+id+'.webp').toString('ascii',8,12),'WEBP')
 }
 console.log('All six debug starts, pirate crest, 3D captain and suit meshes passed.')
+
+// Every imported mesh uses the same vertex layout. Offsets are shared by
+// both the offline edition and the desktop bundle.
+const harbour=read('art/anchorage.bin')
+const models=JSON.parse(read('art/anchorage.json'))
+let cursor=0
+for(const [name,[vertices,indices]] of Object.entries(models)){
+ assert(vertices>0&&vertices<65536&&indices>0&&indices%3===0,name)
+ for(let i=0;i<vertices;i++){
+  const off=cursor+i*14
+  assert(harbour[off+12]<=8&&harbour[off+13]>=64,name)
+ }
+ cursor+=vertices*14
+ for(let i=0;i<indices;i++)assert(harbour.readUInt16LE(cursor+2*i)<vertices,name)
+ cursor+=indices*2
+}
+assert.equal(cursor,harbour.length)
+for(const name of ['Ship_Large','Enemy_Tentacle','Prop_Chest_Gold','tower-complete-large'])assert(name in models)
+const foley=JSON.parse(read('art/boarding.json'))
+const sounds=['landfall','hoist','helm','broadside','cache','draw','saber','danger','wreck','kraken','eight','watch']
+assert.deepEqual(Object.keys(foley),sounds)
+let end=0
+for(const [start,duration] of Object.values(foley)){
+ assert(start>=end+.05&&duration>.2&&duration<=4)
+ end=start+duration
+}
+assert(read('art/boarding.mp3').length>=end*192000/8)
+console.log('Harbour geometry, material flags and 12 pirate audio cues passed.')

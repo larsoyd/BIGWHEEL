@@ -1,72 +1,80 @@
-"""Blacktide's carved, hinged marquee. Build after skullcraft.py."""
+"""Model the expansion badge. Both stages use the untouched art/logo.bin above it."""
 from pathlib import Path
 src=Path('marque.py').read_text()
 exec(compile(src[:src.index('for sign in [1,-1]')],'marque.py','exec'))
-root.name='Big Wheel | Blacktide'
-crown.name='Captain hinge'
-for name,h in [('Cutlass',(.46,.78,.94)),('Obsidian',(.014,.026,.043))]:
+root.name='Blacktide | Insignia'
+crown.name='Captain seal'
+for name,h in [('Cutlass',(.46,.78,.94)),('Midnight',(.012,.023,.084))]:
  m=bpy.data.materials.new(name);m.diffuse_color=(*h,1);mats.append(m)
-mats[3].diffuse_color=(.018,.079,.105,1)
-mats[5].diffuse_color=(.012,.61,.57,1)
-# Same recognizable hand-cut contours as the casino cabinet.
-exec(src[src.index("slab('BIG / B"):src.index("slab('Royal crest'")])
-for o in root.children:
- if o.type!='MESH':continue
- upper=o.name.startswith('BIG')
- for v in o.data.vertices:
-  v.co.x*=.836 if upper else .96
-  v.co.y=v.co.y*(.82 if upper else .86)+(.042 if upper else .28)
-  v.co.z+=.39 if upper else .39
-# Rounded wooden transom with gilt rim.
-shield=[(87,235),(105,136),(226,99),(420,88),(614,99),(735,136),(753,235),(818,253),(795,414),(611,475),(420,489),(219,475),(45,414),(22,253)]
-slab('Transom',[shield],2,7,-18,27)
-slab('Teal lacquer',[[(420+(x-420)*.977,280+(y-280)*.946) for x,y in shield]],3,4,-8,15)
+# A bent double rim and swallowtails. Keep the lettering clear of both seals.
 for d in [-1,1]:
- def mirror(profile):return [(420+d*x,y) for x,y in profile]
- slab('Swept silver blade',[mirror([(163,266),(270,194),(337,104),(384,32),(380,133),(337,221),(240,297)])],6,5,-14,22)
- slab('Fuller',[mirror([(274,201),(346,110),(376,53),(338,157),(298,206)])],5,2,-5,8)
- slab('Basket guard',[mirror([(281,137),(338,164),(382,174),(374,200),(314,183),(267,155)])],1,4,12,14)
- slab('Leather grip',[mirror([(314,190),(350,197),(331,257),(290,247)])],3,4,9,12)
- for y in [205,224,243]:
-  x=330-(y-194)*.35
-  slab('Wire wrap',[mirror([(x-17,y-7),(x+20,y),(x+17,y+6),(x-20,y-1)])],1,2,19,7)
- slab('Swallowtail',[mirror([(233,407),(390,429),(365,461),(398,505),(246,491)])],4,4,19,18)
-# Swept ribbon with a custom bevel and raised type.
-border=[(129,405),(420,383),(711,405),(699,497),(420,479),(141,497)]
-slab('Scroll edge',[border],2,5,48,12)
-slab('Scarlet scroll',[[(420+(x-420)*.977,441+(y-441)*.89) for x,y in border]],4,3,55,10)
+ def tail(profile):return [(420+d*x,255+y) for x,y in profile]
+ slab('Gilt tail',[tail([(282,-35),(419,-35),(389,11),(421,62),(265,62)])],1,4,-19,19)
+ slab('Folds',[tail([(282,-31),(409,-31),(379,11),(410,58),(265,58)])],4,3,-11,14)
+ slab('Return',[tail([(281,31),(345,33),(271,61)])],3,3,-4,15)
+def arc(w,h):
+ return [(420+x,255+y+(.000254*x*x-17)) for x,y in
+         [(i,-h) for i in range(-w,w+1,8)]+[(i,h) for i in range(w,-w-1,-8)]]
+slab('Gilt surround',[arc(336,55)],2,5,3,24)
+slab('Carmine velvet',[arc(328,48)],4,2,10,15)
 font=bpy.data.fonts.load(os.path.abspath('art/Anton.ttf'))
 curve=bpy.data.curves.new('Inscription','FONT')
 curve.font=font;curve.align_x='CENTER';curve.align_y='CENTER';curve.body='BLACKTIDE'
-curve.space_character=1.32;curve.extrude=.048;curve.bevel_depth=.009;curve.bevel_resolution=2;curve.resolution_u=5
+curve.space_character=1.29;curve.extrude=.055;curve.bevel_depth=.009;curve.bevel_resolution=2;curve.resolution_u=5
 tmp=add('Letters',curve)
-m=bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()));bpy.data.objects.remove(tmp,do_unlink=True)
+m=bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+bpy.data.objects.remove(tmp,do_unlink=True)
 for mat in mats:m.materials.append(mat)
 for f in m.polygons:f.material_index=0 if f.normal.z>.7 else 3
 for k in [0,1]:
  lo,hi=[fn(v.co[k] for v in m.vertices) for fn in [min,max]]
- for v in m.vertices:v.co[k]=(v.co[k]-(lo+hi)/2)*[4.76,.606][k]/(hi-lo)
-for v in m.vertices:v.co.y-=1.762+.026*v.co.x**2;v.co.z+=.66
+ for v in m.vertices:v.co[k]=(v.co[k]-(lo+hi)/2)*[4.72,.699][k]/(hi-lo)
+for v in m.vertices:
+ v.co.x+=.295;v.co.y+=.17-.0254*v.co.x**2;v.co.z+=.215
 m.update();add('Blacktide',m,root)
-for x in [164,676]:stone('Gilt pin',x,452,64,8,1)
-# Reuse the ivory captain's sculpt and gemwork on a separate hinge.
+def crest(name,coords,faces,indices,smooth):
+ mesh=bpy.data.meshes.new(name)
+ mesh.from_pydata([(-3.02+x*.94,y*.944-.062-.083*x,.37+z*.89) for x,y,z in coords],[],faces)
+ for mat in mats:mesh.materials.append(mat)
+ for f,ink in zip(mesh.polygons,indices):
+  f.material_index=ink;f.use_smooth=smooth
+ mesh.update();add(name,mesh,crown)
+def roundel(name,x,y,r,z,ink):
+ pts=[(x+cos(i*tau/56)*r,y+sin(i*tau/56)*r) for i in range(56)]
+ slab(name,[pts],ink,3,z,10)
+roundel('Seal',118,262,76,18,2)
+roundel('Enamel',118,262,69,23,7)
+# Ivory skull sculpt. The smaller crossbones stay on the actual wheel.
 n,l=json.load(open('art/captain.json'))['meshes'][0][2:4]
 buf=Path('art/captain.bin').read_bytes()
 pts=list(struct.iter_unpack('<7h',buf[:n*14]))
 faces=list(struct.iter_unpack('<3H',buf[n*14:n*14+l*2]))
-mesh=bpy.data.meshes.new('Captain')
-mesh.from_pydata([(x/14000*1.30,y/14000*1.12+2.19,z/14000*.88+.42) for x,y,z,*_ in pts],[],faces)
-for mat in mats:mesh.materials.append(mat)
-for f,tri in zip(mesh.polygons,faces):
- f.material_index={0:1,3:4,8:0,11:1,16:7}[pts[tri[0]][6]]
-mesh.update();add('Captain',mesh,crown)
-def hat(name,points,mat,z):
- slab(name,[[(420+x,231-y) for x,y in points]],mat,3,z,12,crown)
-hat('Gold braid',[(-126,265),(-73,262),(-42,285),(0,292),(42,285),(73,262),(126,265),(93,210),(0,222),(-93,210)],1,78)
-hat('Tricorn',[(-116,259),(-72,255),(-40,279),(0,285),(40,279),(72,255),(116,259),(90,215),(0,226),(-90,215)],7,85)
-hat('Sash',[(-84,217),(0,228),(84,217),(74,206),(0,214),(-74,206)],4,89)
-stone('Emerald',420,-20,96,15,5)
-# Normals use the evaluated Blender mesh. Buffer layout matches logo.js.
+# Grow the two connected components with tips below the chin.
+bone={i for i,p in enumerate(pts) if p[1]<-14000}
+while True:
+ size=len(bone)
+ for tri in faces:
+  if not bone.isdisjoint(tri):bone.update(tri)
+ if len(bone)==size:break
+faces=[f for f in faces if bone.isdisjoint(f)]
+crest('Captain',[(x/14000,y/14000,z/14000) for x,y,z,*_ in pts],faces,
+      [{0:1,3:4,8:0,11:1,16:7}[pts[f[0]][6]] for f in faces],True)
+shared=Path('skullcraft.py').read_text()
+exec(shared[shared.index('def tricorn('):shared.index('def captain(')])
+verts,tris,trim=tricorn()
+crest('Barbarossa tricorn',[(x,y,z+.027) for x,y,z in verts],tris,[2 if edge else 7 for edge in trim],True)
+# Offset red plume and a brass quill above the brim.
+slab('Scarlet plume',[[(65,210),(33,211,14,181),(39,190),(17,169),(41,172,61,192),(58,182),(75,199)]],4,2,43,6,crown)
+slab('Quill',[[(75,212),(51,185,30,178),(52,184,79,210)]],1,1,47,3,crown)
+stone('Hat brooch',121,219,82,10,2)
+stone('Sapphire',121,219,89,7,5)
+# Brass compass rose on the starboard end.
+roundel('Compass',728,262,27,18,2)
+roundel('Lapis',728,262,22,23,7)
+for j in range(4):
+ a=pi*j/2
+ slab('Needle',[[(728+cos(a)*x-sin(a)*y,262+sin(a)*x+cos(a)*y) for x,y in [(0,-6),(22,0),(0,6)]]],1,1,31,6)
 out=src[src.index('# Separate material indices'):]
 out=out.replace('art/logo.bin','art/corsair.bin').replace('BigWheel-Logo.blend\'))','Corsair.blend\'),compress=True)').replace('sc.frame_set(1)','sc.frame_set(1);bpy.ops.file.pack_all()')
+out=out.replace('.095*(1-cos(a*2))','.019*(1-cos(a*2))').replace('.245*sin(a),.045+.023*cos(a)', '.12*sin(a),.012*sin(a)')
 exec(out)

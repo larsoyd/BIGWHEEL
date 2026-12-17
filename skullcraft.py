@@ -4,6 +4,15 @@ Run blender -b -t 4 --python-exit-code 1 -P skullcraft.py from the project root.
 from pathlib import Path
 source=Path('relics.py').read_text()
 exec(compile(source.split('# 01.')[0],'relics.py','exec'))
+def tricorn():
+ # The crown, upturned brim and edge braid are one continuous CC0 hat.
+ verts=[];faces=[];trim=[]
+ for line in Path('art/Barbarossa-Hat.obj').read_text().splitlines():
+  if line.startswith('v '):verts.append(tuple(map(float,line.split()[1:])))
+  if line.startswith('g '):gold=line=='g piping'
+  if line.startswith('f '):
+   faces.append(tuple(int(k)-1 for k in line.split()[1:]));trim.append(gold)
+ return verts,faces,trim
 def captain(bones=True):
  # Untextured CC0 source, already Y-up. Separate material for the deep
  # socket walls so the eyes still read when the cabinet turns into the key.

@@ -10,6 +10,7 @@ void main(){
  float noise=texture2D(mist,u+vec2(.002,-.004)*t).r;
  float ripple=texture2D(mist,u*vec2(1.7,2.68)+vec2(t*.003,.018*t)).r;
  vec3 n=normalize(facet+vec3(noise-.5,0.,(ripple-.5)*.8));
+ float chop=texture2D(mist,world.xz*vec2(.019,.086)+vec2(.008,-.024)*t).r;
  float ridge=smoothstep(.14,.36,n.z+noise*.21);
  vec3 c=mix(vec3(.014,.058,.154),vec3(.02,.45,.55),ridge*.68+.18*noise);
  vec3 eye=normalize(cameraPosition-world);
@@ -17,7 +18,13 @@ void main(){
  float x=(uv.x-.08)*aspect+(noise-.5)*.152;
  float beam=exp(-abs(x)*14.);
  c+=moon*(spec*.37+beam*(.1+.61*smoothstep(.41,.88,ripple+n.z)));
- c+=vec3(1.,.57,.154)*exp(-abs(x-.84*aspect)*20.)*smoothstep(.52,.81,noise-n.z);
+ float wobble=(ripple-.5)*.11+(chop-.5)*.077;
+ float lighthouse=(uv.x-(aspect<2.?.956:.907))*aspect+wobble;
+ float aft=(uv.x-(aspect<2.?.105:.135))*aspect+wobble;
+ float pool=exp(-abs(lighthouse)*11.)+.7*exp(-abs(aft)*16.);
+ c+=vec3(1.,.49,.13)*pool*smoothstep(.36,.89,.42*noise+.65*chop-n.z);
+ c+=vec3(.19,.61,.76)*smoothstep(.71,.95,chop-.54*n.z)*(.27+.52*beam);
+ c*=.84+.18*chop;
  c+=vec3(.23,.44,.416)*smoothstep(.866,.982,ripple*.51+ridge*.49);
  c=mix(c,horizon*.323+vec3(.09,.14,.31),.86*dist);
  gl_FragColor=vec4(c,1.);

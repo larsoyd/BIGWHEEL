@@ -341,7 +341,12 @@ function land(t){
  }
  if(!s.prev.nudged&&s.windfall?.turn===s.turn)surprise(s.windfall.kind,audioBus,react,soft)
  const effects=audioBus.start()
- if(atSea(s)&&(s.idx===0||markAt(chartOf(s),s.idx)==='cannon'))effects?.cannon(.39)
+ if(atSea(s)){
+  const mark=markAt(chartOf(s),s.idx)
+  if(s.idx===0||mark==='cannon')effects?.cannon(.47)
+  else if(mark==='cache')effects?.aboard('cache',.78)
+  else if(mark==='saber')effects?.aboard(s.prev.hit?'saber':'draw',s.prev.hit?.62:.32)
+ }
  if(usedNudge)effects?.accent(escaped?'rescue':'lock',.52)
  else effects?.accent('brake',.36,.96+.034*symbol(s.idx))
  sound('land',.29)
@@ -494,7 +499,8 @@ function show(what){
  if(what==='clear'){draft(s);what='draft'}
  if(what==='passage'){
   medal.clear();sceneFor(s)
-  audioBus.start()?.cannon()
+  audioBus.start()?.cannon(.44)
+  audioBus.start()?.aboard('landfall',.47,1,0,.18)
  }
  $('modal').classList.toggle('crossing',what==='passage')
  const dealing=what==='draft'||what==='sample'
@@ -588,7 +594,7 @@ function show(what){
    body=[['Sound','mute',audioBus.config.enabled],['Music','music',audioBus.config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]].map(([k,id,on])=>btn(k+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+ (screenName?'':btn('Legendary pack','sample','demo')+btn('Relic chain','chain','demo')+btn('Preview jackpot','demo','demo')+btn('3,200 test','maxdemo','demo'))+'<div>'+btn('Debug · Blacktide','debug','sub')+'</div><p>'+(parked?'Debug · Progress will be discarded':'Play chips only · Progress saves on this device')+'</p>'+(audioBus.config.enabled?btn('Test bell','testBell','sub testBell'):'')+btn('Credits','credits','sub')+(screenName?btn('Back','close'):btn('Main menu','home','sub')+btn('New run','restart','sub')+btn('Resume','close'));break
   case 'credits':
    head='Credits';sub='Big Wheel'
-   body='<p>Captain sculpt adapted from <em>Skull</em> by Quaternius (CC0).</p><p>Blacktide features a new instrumental arrangement of the traditional shanty <em>Drunken Sailor</em>.</p><p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
+   body='<p>CC0 models from Quaternius and Kenney. Captain sculpt adapted from Quaternius’s <em>Skull</em> and <em>Captain Barbarossa</em>. Pirate effects mix CC0 Freesound recordings and Kenney’s <em>RPG Audio</em>.</p><p>Blacktide features a new instrumental arrangement of the traditional shanty <em>Drunken Sailor</em>.</p><p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
  }
  dialog=what
  $('sheet').className='glass'+(dealing?' wide deck':what==='gallery'||what==='artifacts'||what==='style'?' wide':'')
@@ -607,7 +613,8 @@ function take(id){
  keys.floor()
  audioBus.start()?.accent('insert',.49,1+.083*rarity(id))
  if(atSea(state))ang=state.idx*step
- if(finalFloor(state))audioBus.start()?.cannon(.53)
+ if(finalFloor(state))audioBus.start()?.aboard('kraken',.57)
+ else if(atSea(state))audioBus.start()?.aboard('eight',.68)
  const grantsNow=grants(state.rel)
  const cards=grantsNow.map(g=>({id:g.id,sign:g.sign}))
  if(!cards.find(g=>g.id===id))cards.unshift({id,sign:''})
@@ -681,6 +688,7 @@ function practice(floor){
  $('secret').hidden=true
  $('result').className='';$('result').textContent=''
  enterGame(false);keys.floor()
+ audioBus.start()?.aboard(floor===5?'kraken':'landfall',.45)
 }
 function endPractice(){
  if(!parked)return
