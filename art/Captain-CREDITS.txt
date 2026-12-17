@@ -1,0 +1,11 @@
+Skull by Quaternius, CC0 1.0 Universal (public domain)
+https://poly.pizza/m/ExZmhOIjka
+https://creativecommons.org/publicdomain/zero/1.0/
+Geometry retrieved from the CC0 asset collection documented at
+https://github.com/marginsystems/the-lost-storm/blob/main/ASSETS.md
+public/models/cave/skull_crossbones.glb
+Git blob 184718de92400ce296c6f616dea235c6c5fcb6ab
+
+Quaternius-Skull.obj stores the decompressed geometry without the texture,
+with merged vertices and separate skull and bone groups. skullcraft.py
+reworks the proportions, sockets, brow, eyes, teeth, hoop and materials.

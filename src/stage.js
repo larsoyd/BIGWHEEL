@@ -1,5 +1,5 @@
-import {seaDial} from './seaDial.js'
-import {helm,kraken} from './prizes.js'
+import {seaDial,inlay} from './seaDial.js'
+import {helm,kraken,ornamentTime} from './prizes.js'
 import {strip} from './sheets.js'
 import {treasureBase} from './chain.js'
 import {bakedDanger,engrave} from './skull.js'
@@ -167,10 +167,17 @@ export function display(host,enabled=true){
  const digits=new T.Group()
  parts.rotor.add(digits)
  let numbers=attachNumbers(digits),chart=null,boss,shipWheel,monster,ink
- const danger=engrave(parts.rotor,spots=>numbers(spots))
+ const emblems=new T.Group()
+ parts.rotor.add(emblems)
+ let reveal
+ const danger=engrave(parts.rotor,spots=>{numbers(spots);reveal?.(spots)})
  function changeDial(next,spots){
   chart=next
   uniforms.sea.value=!!chart
+  for(const obj of emblems.children)obj.geometry.dispose()
+  emblems.clear()
+  reveal=chart?inlay(emblems,chart):null
+  reveal?.(spots)
   parts.hub.visible=!chart
   if(boss)boss.visible=false
   if(chart){
@@ -239,6 +246,7 @@ export function display(host,enabled=true){
   uniforms.time.value=t;uniforms.speed.value=s;uniforms.flash.value=flash;uniforms.win.value=win
   parts.flipper.rotation.z=-k
   parts.rotor.rotation.z=a
+  ornamentTime(t)
   if(chart)boss.userData.tick(t,s)
   parts.hub.rotation.z=.035*Math.sin(t*1.5)-s*.36
   root.rotation.x=-.087-.046*s+mouse.y*.022

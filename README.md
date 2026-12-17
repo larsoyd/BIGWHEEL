@@ -10,6 +10,8 @@ A two-stage, twelve-floor single-player wheel roguelike built with Three.js, Ble
 
 **Blacktide** begins when you clear Neon Royale’s sixth floor. Press **F** to bank a clear, or use the last spin. Select **Set sail** to choose your first pirate treasure. If your last saved run was a six-floor victory in v1.3, use **Continue** to board with that build. Existing wins and high scores stay on your profile.
 
+**Debug · Blacktide** on the title screen jumps straight into Smuggler’s Bay. Open **Settings → Debug · Blacktide** to practise any pirate floor with a starter build. Practice uses a separate score and inventory. Main menu returns to the original run. Your normal save, best score and wins survive even if you quit during practice. Sound and graphics preferences apply across modes.
+
 **Neon Artifacts** adds three animated hidden bonuses and six fusion models. Open **Relics → Artifacts** to see all nine and how they activate. In Settings, use **Preview jackpot**, **3,200 test** or **Relic chain** to try the new Hyper effects.
 
 **Start a run** from New Run, or use Play Again after a win or loss. Select Overdrive, Prism, Burnout or Mirror with the mouse, arrow keys or 1 to 4, then confirm with Start Run or Enter. Escape backs out. Continue resumes an existing run. Opening the picker leaves a saved run intact until you start a replacement. Escape during play opens Settings, where you can return to the main menu or start a new run.
@@ -71,7 +73,7 @@ At the target, a brass chime and a teal winged badge confirm the clear. If the s
 
 The large counter follows your total for the run. The smaller counter tracks the current floor against its target. In Neon Royale, the music builds on the total at 400, 1,500, 3,600 and 7,200 chips. Reeds, brass, voices and the upper melody share the same 160 BPM clock as the 32-bar theme. All percussion stays in that theme. The four eight-bar layers fade in on the same sixteenth-note grid, including when a file finishes decoding late.
 
-When the ship departs, the band fades into a 60-second, 128 BPM instrumental arrangement of the traditional *Drunken Sailor*. Synthesized concertina, pipe, plucked strings, bass, bells and foot percussion carry four variations. The broadside and bell sound effect has its own mix. Music and mute settings apply to both stages.
+When the ship departs, the band fades into a 60-second, 128 BPM instrumental arrangement of the traditional *Drunken Sailor*. The concertina and horn melody rides over a centered sub, stereo bass, kick, claps, rolling toms and ship bells. Both scores share the club synthesizers in sound/club.py. The broadside and bell sound effect has its own mix. Music and mute settings apply to both stages.
 
 The Spin switch depresses on contact and springs back on release. Its three impact variations combine a short handclap, a low cabinet thud and a mechanical click. Devices that support browser vibration also get a short pulse with effects and sound on. Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
 
@@ -106,7 +108,8 @@ The included editable Blender scenes and exported game assets are ready to use. 
 * The run simulation uses seeded policies for repeatability. Browser spins use the device's random number generator.
 * The reference art was generated for this project. The wheel, globe, numerals and animated relics were modeled separately. The font and Three.js license texts are included with the game.
 
-* Run `blender -b -t 4 --python-exit-code 1 -P blacktide.py` to rebuild the nine animated treasures, editable Blacktide.blend scene and mesh buffers. Then run `python artifact_reel.py --blacktide` for the fallback sheets. Run `python sound/blacktide.py` for the shanty and broadside. The generated concept sheet is in art/Blacktide-Reference.png. The cove and Kraken backgrounds are generated illustrations. The dial, raised numbers, rigged objects and animations are rendered separately.
+* Run `blender -b -t 4 --python-exit-code 1 -P blacktide.py` to rebuild the nine animated treasures, editable Blacktide.blend scene and mesh buffers. Then run `python artifact_reel.py --blacktide` for the fallback sheets. Run `python sound/blacktide.py` for the shanty and broadside. The generated concept sheet is in art/Blacktide-Reference.png. The live harbor in src/harbor.js has a perspective camera, grouped ship and island geometry, moving water and sky shaders, and a Kraken in the final port. The non-WebGL version uses two still renders of the same scene. Run `node harbor-bake.mjs` with Chromium available to regenerate them.
+* The captain is adapted from [Quaternius’s CC0 Skull](https://poly.pizza/m/ExZmhOIjka). See [asset provenance](art/Captain-CREDITS.txt). Run skullcraft.py and then corsair.py in Blender to rebuild Captain.blend and Corsair.blend. Run `python artifact_reel.py --captain` after the treasure sheets and `python logo_bake.py --corsair` to bake the small icons, wheel inlays and pirate marquee.
 
 * Run marque.py in Blender to rebuild the modeled title, then logo_bake.py in Python with ModernGL to generate the fallback animation.
 * The choir uses a 1.94-second excerpt of Handel's Hallelujah Chorus performed by the Oratorio Chorus around 1916, available from [Project Gutenberg](https://www.gutenberg.org/ebooks/10277). The trimmed mono source is in sound/chorus.flac. Run sound/remix.py to rebuild the scratch, choir and horns. Run sound/counter.py for the impact bank.

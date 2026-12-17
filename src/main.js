@@ -3,7 +3,7 @@ import {badgeFor} from './seaDial.js'
 import {collection,faces} from './run.js'
 import {treasureBase} from './chain.js'
 import {front,picker} from './lobby.js'
-import {isActive,startRun} from './session.js'
+import {isActive,startRun,practiceRun} from './session.js'
 import {inscription,fitLabels} from './lettering.js'
 import {artifactCase,inspectArtifact} from './artifacts.js'
 import {surprise} from './windfall.js'
@@ -78,9 +78,10 @@ try{
   audioBus.config.enabled=data.config?.enabled!==false;audioBus.config.music=data.config?.music!==false
  }
 }catch{}
+let parked=null
 function save(){
  try{
-  const snapshot=JSON.stringify({started,state:spin?.outcome??state,choir,fast,soft,config:audioBus.config})
+  const snapshot=JSON.stringify({started:parked?.started??started,state:parked?.state??spin?.outcome??state,choir,fast,soft,config:audioBus.config})
   if(snapshot===stored)return
   if(localStorage.getItem(storeKey)!==stored){location.reload();return}
   localStorage.setItem(storeKey,snapshot);stored=snapshot
@@ -152,7 +153,7 @@ function sceneFor(s){
  voyageChart=chart
  $('game').classList.toggle('kraken',!!chart?.kraken)
  if(!chart)return
- markup($('voyageTitle'),'<small>Stage II &nbsp; / &nbsp; Floor '+(s.floor+1)+' of 6</small><b>Blacktide</b><span>'+chart.name+'</span>')
+ markup($('voyageTitle'),'<span>'+chart.name+'</span>')
  markup($('seaKey'),marksAtSea.filter(([id])=>chart[id].length)
   .map(([id,label,desc])=>'<span title="'+label+'">'+badgeFor(id)+desc+'</span>').join(''))
 }
@@ -468,10 +469,11 @@ function frame(ms){
  }
  // Attract mode is visual only. It never advances the player's wheel or RNG.
  if(screenName!=='choose')render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards,!soft&&spin&&!document.hidden?state.style:-1,state.heat,chartOf(state))
- if(!$('game').classList.contains('blacktide'))coast(t,mouse,soft)
+ const pirate=$('game').classList.contains('blacktide')
+ coast(t,mouse,soft,pirate?(atSea(state)?state.floor:0):-1,heat,beat)
  react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
  const camera=surge.tick(t,counter);orb.tick(counter,camera)
- if(screenName||!atSea(state))marquee(t,dt,heat,win,soft)
+ marquee(t,dt,heat,win,soft,pirate,dialog==='passage'?$('landfall'):null)
  prizeFrame(t,soft)
  requestAnimationFrame(frame)
 }
@@ -514,7 +516,7 @@ function show(what){
  switch(what){
   case 'passage':
    back=false;sub='Neon Royale cleared &nbsp; ◆ &nbsp; Stage II';head='Blacktide'
-   body='<div class="landfall">'+prize('Helmsman')+'</div><div class="port">Smuggler’s Bay</div>'+
+   body='<div id="landfall"></div><div class="port">Smuggler’s Bay</div>'+
     '<p>Six pirate floors ahead. Keep your five relics and <strong>'+fmt(s.total+s.bank)+' chips</strong>. Choose a treasure before your first spin.</p>'+
     '<div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+effect+'</span></div>').join('')+'</div>'+
     btn('Set sail','sail')
@@ -551,7 +553,7 @@ function show(what){
   case 'lost':case 'won':
    back=false;sub=what==='lost'?(chartOf(s)?.name??'Floor '+(s.floor+1))+' · '+fmt(s.bank)+' / '+fmt(targetFor(s))+' chips':'Both stages · All 12 floors cleared'
    head=what==='lost'?(s.prev?.skull?'Skull took the run':'Out of spins') :'Seas conquered!'
-   body=(what==='won'?'<div class="captain">'+prize('Dead Man’s Chest')+'</div>':'')+(what==='lost'&&s.prev?.skull?'<p>'+(s.nudges?'Neither neighbor could reach the target.':s.bank>=targetFor(s)?'You risked a clear with no nudges left. Press F to bank next time.':'No nudges left. Keep one in reserve to dodge a skull.')+'</p>':'')+'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p><p>Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong></p>'+btn('Play again','restart')+'<div>'+btn('Main menu','home','sub')+'</div>'
+   body=(what==='won'?'<div class="captain">'+prize('Dead Man’s Chest')+'</div>':'')+(what==='lost'&&s.prev?.skull?'<p>'+(s.nudges?'Neither neighbor could reach the target.':s.bank>=targetFor(s)?'You risked a clear with no nudges left. Press F to bank next time.':'No nudges left. Keep one in reserve to dodge a skull.')+'</p>':'')+'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p>'+(parked?'<p>Debug · Score unranked</p>':'<p>Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong></p>')+(parked?btn('Retry floor','retry'):btn('Play again','restart'))+'<div>'+btn('Main menu','home','sub')+'</div>'
    break
   case 'help':head='How to play';sub='Neon Royale &amp; Blacktide'
    body=['<strong>Beat two stages of six floors.</strong> Reach the target, then press F to bank or spin again for a stronger pack. Each floor starts with a fresh balance.',
@@ -577,12 +579,16 @@ function show(what){
   case 'nudge':head='Nudge';sub=s.nudges+' left on this floor'
    body=(s.rules===2?'<p>A skull ends your run if you have no nudge left. After you reach the target, press F to bank safely. Spinning again adds extra skulls.</p>':'')+'<p>After a spin, move the pointer one wedge to the left or right. Use a nudge before your next spin or save it for later this floor.</p><p>Only moves that improve your payout are enabled. The last spin offers a rescue if a neighbor can clear the floor.</p>'+btn('Got it','close')
    break
+  case 'debug':
+   head='Blacktide';sub='Debug · Stage II'
+   body='<p>Choose a floor to practise with a ready-made build. Your run, wins and records stay separate.</p><div class="ports">'+charts.map((chart,i)=>btn((i+1)+' · '+chart.name+'<span>'+fmt(chart.goal)+'</span>','debug-'+i,'toggle')).join('')+'</div>'+btn('Back','settings','sub')
+   break
   case 'settings':
    head='Settings';sub='Best run · '+fmt(s.best)
-   body=[['Sound','mute',audioBus.config.enabled],['Music','music',audioBus.config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]].map(([k,id,on])=>btn(k+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+ (screenName?'':btn('Legendary pack','sample','demo')+btn('Relic chain','chain','demo')+btn('Preview jackpot','demo','demo')+btn('3,200 test','maxdemo','demo'))+'<p>Play chips only · Progress saves on this device</p>'+(audioBus.config.enabled?btn('Test bell','testBell','sub testBell'):'')+btn('Credits','credits','sub')+(screenName?btn('Back','close'):btn('Main menu','home','sub')+btn('New run','restart','sub')+btn('Resume','close'));break
+   body=[['Sound','mute',audioBus.config.enabled],['Music','music',audioBus.config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]].map(([k,id,on])=>btn(k+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+ (screenName?'':btn('Legendary pack','sample','demo')+btn('Relic chain','chain','demo')+btn('Preview jackpot','demo','demo')+btn('3,200 test','maxdemo','demo'))+'<div>'+btn('Debug · Blacktide','debug','sub')+'</div><p>'+(parked?'Debug · Progress will be discarded':'Play chips only · Progress saves on this device')+'</p>'+(audioBus.config.enabled?btn('Test bell','testBell','sub testBell'):'')+btn('Credits','credits','sub')+(screenName?btn('Back','close'):btn('Main menu','home','sub')+btn('New run','restart','sub')+btn('Resume','close'));break
   case 'credits':
-   head='Sound credits';sub='Neon Royale'
-   body='<p>Blacktide features a new instrumental arrangement of the traditional shanty <em>Drunken Sailor</em>.</p><p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
+   head='Credits';sub='Big Wheel'
+   body='<p>Captain sculpt adapted from <em>Skull</em> by Quaternius (CC0).</p><p>Blacktide features a new instrumental arrangement of the traditional shanty <em>Drunken Sailor</em>.</p><p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
  }
  dialog=what
  $('sheet').className='glass'+(dealing?' wide deck':what==='gallery'||what==='artifacts'||what==='style'?' wide':'')
@@ -665,9 +671,28 @@ function selectCard(i,focus=false){
  sound(['collect','rare','advance','epic'][selection],.41,(selection-1.5)*.24)
  react.hit(.53,styles[selection].tone)
 }
+function practice(floor){
+ if(dialog)close(false)
+ parked??={state,started}
+ state=practiceRun(floor);started=true;ang=0
+ $('game').classList.add('practice')
+ $('stats').querySelector('.runTitle').textContent='Debug score'
+ medal.clear();render.reset?.();keys.stop()
+ $('secret').hidden=true
+ $('result').className='';$('result').textContent=''
+ enterGame(false);keys.floor()
+}
+function endPractice(){
+ if(!parked)return
+ state=parked.state;started=parked.started;parked=null;ang=state.idx*step
+ $('game').classList.remove('practice')
+ $('stats').querySelector('.runTitle').textContent='Run score'
+ update()
+}
 function door(action,pick){
  if(!screenName||dialog)return
  if(action==='select')selectCard(+pick)
+ else if(action==='blacktide')practice(0)
  else if(action==='choose')lobby('choose','home')
  else if(action==='back'){
   if(returnTo==='settings'){enterGame(false);show('settings')}
@@ -719,9 +744,13 @@ document.addEventListener('click',e=>{
   return
  }
  if(action==='close'){close();return}
+ if(dialog==='debug'&&/^debug-[0-5]$/.test(action)){practice(+action.at(-1));return}
+ if(action==='retry'&&parked){practice(state.floor);return}
  if(action==='restart'||action==='home'){
   const from=dialog
-  close(false);lobby(action==='restart'?'choose':'home',from);return
+  close(false)
+  const origin=parked?'home':from
+  endPractice();lobby(action==='restart'?'choose':'home',origin);return
  }
  if(['demo','maxdemo','chain'].includes(action)){
   close(false);sound('preview',.33)

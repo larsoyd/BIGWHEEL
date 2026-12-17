@@ -4,11 +4,12 @@ from PIL import Image,ImageDraw
 ctx=gl.create_standalone_context(backend='egl')
 pirate='--blacktide' in sys.argv
 if pirate:sys.argv.remove('--blacktide')
-stem='treasures' if pirate else 'artifacts'
+captain='--captain' in sys.argv
+stem='captain' if captain else 'treasures' if pirate else 'artifacts'
 root=json.load(open('art/'+stem+'.json'));data=open('art/'+stem+'.bin','rb').read()
 pal=np.array([[int(h[j:j+2],16)/255 for j in (0,2,4)] for h in root['pal']])
 v='#version 330\nuniform mat4 modelViewMatrix,projectionMatrix;uniform mat3 normalMatrix;in vec3 position,normal;\n'+open('src/relic.vert').read().replace('varying','out').replace('attribute','in')
-f='#version 330\nout vec4 color;\n'+open('src/relic.frag').read().replace('varying','in').replace('gl_FragColor','color')
+f='#version 330\nout vec4 color;\n'+open('src/ivory.frag' if captain else 'src/relic.frag').read().replace('varying','in').replace('gl_FragColor','color')
 p=ctx.program(vertex_shader=v,fragment_shader=f)
 entries=[]
 for i,name,n,l,seq in root['meshes']:
@@ -25,7 +26,9 @@ ctx.enable(gl.DEPTH_TEST)
 def frame(j):
  aa.use();aa.viewport=(0,0,w,h);aa.clear(0,0,0,0,depth=1)
  for i,vao,seq in entries:
-  m=seq[j].copy();m[3,2]-=3
+  m=seq[j].copy();
+  if captain and not i:m[3,1]+=.242;m[:3,:3]*=.94
+  m[3,2]-=3
   p['time'].value=j/48*3.695991
   p['modelViewMatrix'].write(m.tobytes());p['normalMatrix'].write(np.linalg.inv(m[:3,:3]).T.copy().tobytes())
   p['projectionMatrix'].write(np.array([[.97,0,0,0],[0,.97,0,0],[0,0,-.27,0],[0,0,-.81,1]],dtype='f4').tobytes())
@@ -42,6 +45,20 @@ def scene(img):
  stage.paste(img,mask=img.getchannel('A'));return stage
 # Bake from evaluated 3D meshes and keyframes, independently of the concept art.
 from pathlib import Path
+if captain:
+ tile=frame(0)
+ tile.crop((0,0,size,size)).save('art/captain.webp',quality=97,method=5)
+ # Bake the same four ivory pips and three loot emblems for non-WebGL players.
+ d=160
+ row=Image.new('RGBA',(7*d,d))
+ for j in range(4):
+  x=(j+1)%3*size;y=(j+1)//3*size
+  row.paste(tile.crop((x,y,x+size,y+size)).resize((d,d),Image.Resampling.LANCZOS),(j*d,0))
+ for j,k in enumerate([1,2,6]):
+  item=Image.open('art/treasure0%d.webp'%k)
+  row.paste(item.crop((0,0,d,d)),((4+j)*d,0))
+ row.save('art/inlay.webp',quality=96,method=5)
+ sys.exit()
 directory=Path(sys.argv[1]) if len(sys.argv)>1 else None
 if directory:directory.mkdir(parents=True,exist_ok=True)
 atlas=[Image.new('RGBA',(160*6,160*4)) for i in range(9)]

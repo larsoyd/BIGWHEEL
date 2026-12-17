@@ -16,7 +16,7 @@ trimmed, filtered, mixed with applause and original effects, and faded for the g
 Hallelujah, Handel, Oratorio Chorus, circa 1916. Excerpt, trimmed and remixed.
 https://www.gutenberg.org/ebooks/10277
 
-Blacktide (v1.4.0)
+Blacktide (v1.4.1)
 The shanty is a new instrumental arrangement of the traditional melody
 Drunken Sailor. All instruments, broadside effects and bells in
-blacktide-shanty.mp3 and broadside.mp3 are synthesized by sound/blacktide.py.
+blacktide-shanty.mp3 and broadside.mp3 are synthesized by sound/blacktide.py, sound/club.py and sound/forge.py.

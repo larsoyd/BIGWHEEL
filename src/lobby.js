@@ -25,6 +25,7 @@ export function front(state,active,icon){
   primary(active?'Continue':'New run',active?'resume':'choose')+
   '<nav>'+(active?link('New run','choose'):'')+link('How to play','help')+link('Settings','settings')+'</nav>'+
   '</section><footer class="marqueeFoot"><span>Best run <b>'+fmt(state.best)+'</b></span>'+pip+'<span>Wins <b>'+fmt(state.wins)+'</b></span></footer>'+
+  '<button class="ticket seaDebug" data-door="blacktide" title="Practice without changing your saved run">Debug · Blacktide</button>'+
   '<div class="houseKeys"><button data-door="sound" class="houseKey" aria-label="Sound" title="Sound (M)">'+icon+'</button>'+
   (desktop?'<button data-door="quit" class="houseKey" aria-label="Quit game" title="Quit game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg></button>':'')+'</div>'
 }

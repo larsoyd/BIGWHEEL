@@ -92,3 +92,9 @@
  .audition .launch .inscription{font-size:4.9em}
  .audition{font-size:.928em}
 }
+#lobby .seaDebug{position:absolute;bottom:4.7em;right:4.3em;font-size:2em;color:#bffff2;padding:.78em 1.37em}
+.practice #stats .runTitle{color:#ffd85e}
+#sheet .ports .toggle{width:100%}
+@media(max-aspect-ratio:11/10){
+ #lobby .seaDebug{top:3.3em;left:2.5em;right:auto;bottom:auto;font-size:2.85em}
+}

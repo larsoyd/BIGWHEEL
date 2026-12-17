@@ -6,13 +6,12 @@ source=Path('relics.py').read_text()
 exec(compile(source.split('# 01.')[0],'relics.py','exec'))
 names=['Doubloon','Dead Man’s Chest','Broadside','True North','Helmsman','Kraken Pearl','Cutlass','Sea Anchor','Red Rum']
 unit=(1,1,1)
+shared=Path("skullcraft.py").read_text()
+exec(shared[shared.index("def captain("):shared.index("if __name__")])
 def skull(z):
- bead(0,.02,z,.354,1,(1,.87,.4),24)
- box(.207,.115,.078,1,(0,-.222,z+.037),.055)
- for s in [-1,1]:
-  bead(.146*s,.017,z+.115,.092,16,(1,1,.4))
-  box(.014,.061,.017,2,(s*.069,-.30,z+.114),.009)
- slab([(-.052,-.184),(.052,-.184),(0,-.10)],.041,2,(0,0,z+.12),.009)
+ for item in captain(False):
+  item.location=Vector((0,-.041,z)) + Vector((item.location.x*.59,item.location.y*.59,item.location.z*.355))
+  item.scale.x*=.59;item.scale.y*=.59;item.scale.z*=.355
  slab([(-.46,.35),(-.344,.29),(0,.526),(.344,.29),(.46,.35),(.387,.14),(-.387,.14)],.12,16,(0,0,z+.092),.027)
  box(.362,.033,.046,3,(0,.157,z+.15),.014)
  jewel(shrink(star,.121),[(1,0),(.85,.016),(.05,.06)],1,(0,.316,z+.164))

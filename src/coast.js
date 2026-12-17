@@ -1,3 +1,5 @@
+import {harbor} from './harbor.js'
+import {isolated} from './visualRandom.js'
 import * as T from 'three'
 import city from '../art/City.bin'
 import palms from '../art/Palms.bin'
@@ -40,17 +42,27 @@ export function waterfront(host){
   uniforms:{city:{value:film.texture},clock,shift},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:night
  }))
  final.add(surface)
- let last=-2,resize=true,dead=false
+ let last=-2,resize=true,dead=false,port,previous=-1
  addEventListener('resize',()=>resize=true)
  canvas.addEventListener('webglcontextlost',()=>{dead=true;canvas.remove()})
  renderer.setClearColor(0,0)
- return (t,m,soft)=>{
-  if(dead||(!resize&&((soft&&last===0)||(!soft&&t-last<1/30))))return
+ return (t,m,soft,index=-1,heat=0,beat=0)=>{
+  const changed=index!==previous
+  previous=index
+  if(dead||(!changed&&!resize&&((soft&&last===0)||(!soft&&t-last<1/30))))return
   if(resize){
    const w=Math.min(2280,Math.round(innerWidth*Math.min(devicePixelRatio,1.6))),h=Math.min(1370,Math.round(innerHeight*Math.min(devicePixelRatio,1.6)))
    renderer.setSize(w,h,false);film.setSize(w,h);resize=false
   }
   last=clock.value=soft?0:t
+  if(index>=0){
+   port??=isolated(harbor)
+   if(!canvas.parentElement)host.appendChild(canvas)
+   port(renderer,canvas,clock.value,m,index,soft?0:heat,beat)
+   if(changed)canvas.dataset.stage='blacktide'
+   return
+  }
+  if(changed)canvas.dataset.stage='neon'
   travel.value.set(soft?0:m.x*.014,soft?0:m.y*.009)
   shift.value.set(soft?0:m.x*.002,soft?0:m.y*.001)
   renderer.setRenderTarget(film);renderer.render(scene,camera)

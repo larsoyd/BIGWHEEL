@@ -219,10 +219,10 @@
 }
 #danger:not([hidden]){display:flex;align-items:center;justify-content:center;gap:.38em;font:2.06em/1 Tall;color:#f8db94;letter-spacing:.04em;text-transform:uppercase;margin-top:.65em;text-shadow:0 .085em .13em #000}
 #danger b{font-family:Head;font-size:1.07em;color:#fff9df;margin-right:.31em}
-#danger svg{width:1.38em;height:1.38em;color:#ffdebd;filter:drop-shadow(0 .08em .08em #95001a)}
-#danger.exposed,#danger.exposed svg{color:#ff7f79}
+#danger .captainIcon{width:1.38em;height:1.38em;color:#ffdebd;filter:drop-shadow(0 .08em .08em #95001a)}
+#danger.exposed,#danger.exposed .captainIcon{color:#ff7f79}
 #warning:not([hidden]){display:flex;position:absolute;z-index:4;top:calc(50% - 6em);left:50%;translate:-50% -50%;background:var(--case) center/100% 100% no-repeat;filter:drop-shadow(0 1.6em 3em #200311);flex-direction:column;justify-content:center;align-items:center;width:38em;padding:3em;pointer-events:none;animation:alarmIn .26s ease-out}
-#warning svg{width:7.6em;height:7.6em;color:#ffe6c0;filter:drop-shadow(0 .3em #c33228)}
+#warning .captainIcon{width:7.6em;height:7.6em;color:#ffe6c0;filter:drop-shadow(0 .3em #c33228)}
 #warning b{font:6em/1.22 Head;color:#ff806a;letter-spacing:.03em;text-transform:uppercase;margin:.13em 0}
 #warning small{font:2.87em Tall;color:#ffe6ac}
 #game.trapped #wheel{filter:saturate(.74) drop-shadow(0 0 1.32em #f83938)}
@@ -236,7 +236,7 @@
  #suitTitle .heading:before,#suitTitle .heading:after{display:none}
  #suithint{font-size:3.22em;letter-spacing:.01em}
  #danger:not([hidden]){grid-area:1/2;font-size:3.08em;letter-spacing:.03em;margin:0;padding-right:.31em;gap:.3em;white-space:nowrap;pointer-events:none}
- #danger svg{width:1.36em;height:1.36em}
+ #danger .captainIcon{width:1.36em;height:1.36em}
  #danger.exposed b{color:#ffb19c}
  #suits{grid-area:2/1/3/-1}
  #warning:not([hidden]){top:calc(50% - 11.6em);font-size:1.27em}
@@ -332,3 +332,5 @@ body{background:#060d1b}
 .artcase button:focus-visible{outline:.36em solid #fff8b4}
 .artifactModel{margin:1.4em auto;width:fit-content;padding:1.6em 4em}
 .artifactModel .art{font-size:min(27em,31dvh)}
+
+.captainIcon{display:block;background:url(SKIN_captain) center/contain no-repeat;flex:none}

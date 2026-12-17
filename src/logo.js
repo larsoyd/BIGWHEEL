@@ -1,3 +1,8 @@
+import corsair from '../art/corsair.bin'
+import pirateVert from './corsair.vert'
+import pirateFrag from './corsair.frag'
+import relief from '../art/corsair.webp'
+import {isolated} from './visualRandom.js'
 import * as T from 'three'
 import mesh from '../art/logo.bin'
 import vertexShader from './logo.vert'
@@ -12,10 +17,12 @@ export function logo(){
  canvas.replaceWith(face);face.appendChild(canvas)
  const sheet=new Image();sheet.src=plate
  const target=document.createElement('canvas'),gl=target.getContext('webgl2',{alpha:true,antialias:true})
- let live,clock=0,stamp=-1
+ const seaFace=new Image();seaFace.src=relief
+ let live,clock=0,stamp=-1,wasSea=false
  if(gl){
   const renderer=new T.WebGLRenderer({canvas:target,context:gl,alpha:true,antialias:true})
   renderer.setSize(736,464,false);renderer.setClearColor(0,0)
+  function build(mesh,vertexShader,fragmentShader){
   const [n,l]=new Uint32Array(mesh.buffer,mesh.byteOffset,2)
   const all=new Int16Array(mesh.buffer,mesh.byteOffset+8,n*7)
   const g=new T.BufferGeometry(),scene=new T.Scene(),camera=new T.Camera()
@@ -27,20 +34,38 @@ export function logo(){
   g.setIndex(new T.BufferAttribute(new Uint16Array(mesh.buffer,mesh.byteOffset+8+n*14,l),1))
   const uniforms={angle:{value:0}},obj=new T.Mesh(g,new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide}))
   obj.frustumCulled=false;scene.add(obj)
+  return a=>{uniforms.angle.value=a;renderer.render(scene,camera)}
+  }
+  const neon=build(mesh,vertexShader,fragmentShader)
+  let sea
   target.setAttribute('aria-hidden','true')
   target.className='logoMetal'
   face.prepend(target)
   target.addEventListener('webglcontextlost',()=>{live=null;stamp=-1;target.remove()})
-  live=a=>{uniforms.angle.value=a;renderer.render(scene,camera)}
+  live=(a,pirate)=>{
+   if(pirate)sea??=isolated(()=>build(corsair,pirateVert,pirateFrag))
+   ;(pirate?sea:neon)(a)
+  }
+  live.size=pirate=>renderer.setSize(pirate?1000:736,pirate?696:464,false)
  }
- return (t,dt,heat,win,soft)=>{
+ return (t,dt,heat,win,soft,pirate=false,hero=null)=>{
+  const host=hero??document.getElementById('brand')
+  if(face.parentElement!==host)host.prepend(face)
+  if(pirate!==wasSea){
+   wasSea=pirate;stamp=-1
+   canvas.setAttribute('aria-label',pirate?'Big Wheel · Blacktide':'Big Wheel')
+   if(live){
+    live.size(pirate)
+   }
+  }
   if(!soft)clock+=dt*(1.75+heat*2.39+win*5.7)
-  const a=soft?.16:clock
+  const a=soft?.16:pirate?clock*.66:clock
   const mark=live?Math.floor(a*17):Math.floor(a*32/(2*Math.PI))
-  if(mark===stamp||(!live&&!sheet.naturalWidth))return
+  if(mark===stamp||(!live&&!(pirate?seaFace:sheet).naturalWidth))return
   stamp=mark
   c.clearRect(0,0,736,464)
-  if(live)live(a)
+  if(live)live(a,pirate)
+  else if(pirate)c.drawImage(seaFace,0,0,736,464)
   else c.drawImage(sheet,mark%8*448,Math.floor(mark%32/8)*282,448,282,0,0,736,464)
   const amp=soft?0:win*.115+.04*heat
   face.style.transform='scale('+(1+amp)+')'

@@ -2,20 +2,69 @@ import {markAt} from './blacktide.js'
 import {symbol} from './run.js'
 import {step} from './motion.js'
 
-// Shared by the dial and the on-screen key. The small, high-contrast brass
-// silhouettes remain legible even when the WebGL drawing surface is absent.
-const emblems={
- cache:'M-42 -6V-18Q-42 -32 -28 -32H28Q42 -32 42 -18V-6H9V-12H-9V-6Z M-42 0H-9V10H9V0H42V31H-42Z',
- cannon:'M-38 9L-45 -6L26 -33L37 -10L-32 13Z M26 -37L36 -41L48 -11L39 -7Z M-36 16H38V25H-36Z M-36 28A11 11 0 1 1 -14 28A11 11 0 1 1 -36 28 M12 28A11 11 0 1 1 34 28A11 11 0 1 1 12 28',
- saber:'M-9 14L-20 3Q16 -10 34 -44Q36 -14 -9 14 M-37 -5L1 26L-5 33L-21 20L-38 40L-46 33L-29 13L-42 2Z'
+import {ornament,prize} from './prizes.js'
+import {Group,BufferGeometry,Float32BufferAttribute,Mesh,Vector3,Matrix3} from 'three'
+import atlas from '../art/inlay.webp'
+const models={cache:'Dead Man’s Chest',cannon:'Broadside',saber:'Cutlass'}
+export const badgeFor=id=>prize(models[id])
+
+// Numbers, pips and treasure figures share the same rotor and occlusion.
+export function inlay(rotor,chart){
+ const figures=[],jewel=[],treasure=[]
+ const vertex=new Vector3(),normal=new Vector3(),lighting=new Matrix3()
+ // Only two draw calls, one per finish. Keep a contiguous index range
+ // per wedge so overtime skulls can hide its raised pips instantly.
+ function batch(pieces){
+  const pos=[],nor=[],ink=[],indices=[],ranges=[]
+  for(const [i,node] of pieces){
+   const start=indices.length
+   node.updateWorldMatrix(true,true)
+   for(const mesh of node.children){
+    const g=mesh.geometry,a=g.attributes,base=pos.length/3
+    lighting.getNormalMatrix(mesh.matrixWorld)
+    for(let k=0;k<a.position.count;k++){
+     vertex.fromBufferAttribute(a.position,k).applyMatrix4(mesh.matrixWorld).toArray(pos,pos.length)
+     normal.fromBufferAttribute(a.normal,k).applyMatrix3(lighting).normalize().toArray(nor,nor.length)
+    }
+    for(const x of a.pigment.array)ink.push(x)
+    for(const k of g.index.array)indices.push(k+base)
+   }
+   ranges.push([i,start,indices.length])
+  }
+  const geom=new BufferGeometry()
+  for(const [name,a] of Object.entries({position:pos,normal:nor,pigment:ink}))geom.setAttribute(name,new Float32BufferAttribute(a,3))
+  geom.setIndex(indices)
+  const all=geom.index.array.slice()
+  rotor.add(new Mesh(geom,pieces[0][1].children[0].material))
+  figures.push(spots=>{
+   let count=0
+   for(const [i,start,end] of ranges)if(!spots.includes(i)){
+    geom.index.array.set(all.subarray(start,end),count)
+    count+=end-start
+   }
+   geom.setDrawRange(0,count)
+   geom.index.needsUpdate=true
+  })
+ }
+ for(let i=0;i<16;i++){
+  const mount=new Group(),mark=markAt(chart,i)
+  const gem=ornament(1+symbol(i))
+  gem.scale.setScalar(mark?.221:.297)
+  gem.position.set(0,mark?1.697:1.526,.139)
+  mount.add(gem);jewel.push([i,gem])
+  if(mark){
+   const loot=ornament(mark)
+   loot.scale.setScalar(mark==='saber'?.236:.22)
+   loot.position.set(0,1.24,.183)
+   mount.add(loot);treasure.push([i,loot])
+  }
+  mount.rotation.z=-i*step
+ }
+ batch(jewel);batch(treasure)
+ return spots=>figures.forEach(show=>show(spots))
 }
-const suits=[
- 'M0 39C-12 29 -44 6 -44 -15C-44 -44 -11 -48 0 -24C11 -48 44 -44 44 -15C44 6 12 29 0 39Z',
- 'M0 -46L36 0L0 46L-36 0Z',
- 'M0 -45C17 -25 42 -12 42 7Q38 34 8 19L19 42H-19L-8 19Q-38 34 -42 7C-42 -12 -17 -25 0 -45Z',
- 'M0 -46L11 -14L45 -13L18 9L27 43L0 22L-27 43L-18 9L-45 -13L-11 -14Z'
-]
-export const badgeFor=id=>'<svg viewBox="-52 -52 104 104" aria-hidden="true"><path fill="currentColor" d="'+emblems[id]+'"/></svg>'
+
+let stamps
 export function seaDial(chart,baked=false){
  const cv=document.createElement('canvas')
  cv.width=cv.height=baked?1560:1536
@@ -30,11 +79,22 @@ export function seaDial(chart,baked=false){
   const a=-Math.PI/2,b=step*.5-offset
   c.beginPath();c.arc(0,0,r,a-b,a+b);c.arc(0,0,inside,a+b,a-b,true);c.closePath()
  }
- function gem(path,y,size,color,edge){
-  c.save();c.translate(0,-y);c.scale(size/100,size/100)
-  const p=new Path2D(path)
-  c.lineJoin='round';c.lineWidth=7;c.strokeStyle=edge;c.stroke(p)
-  c.fillStyle=color;c.fill(p);c.restore()
+ if(baked){
+  stamps??=new Image()
+  if(!stamps.src)stamps.src=atlas
+ }
+ function gem(i,r,width){
+  const draw=()=>{
+   c.save()
+   c.setTransform(scale,0,0,scale,cv.width/2,cv.height/2)
+   c.rotate(i*step)
+   const y=markAt(chart,i)?1.697:1.526
+   c.drawImage(stamps,symbol(i)*160,0,160,160,-width/2,-y-width/2,width,width)
+   if(r)c.drawImage(stamps,r*160,0,160,160,-.236,-1.476,.472,.472)
+   c.restore()
+  }
+  if(stamps.naturalWidth)draw()
+  else stamps.addEventListener('load',draw,{once:true})
  }
  const colors=[
   ['#fb6a40','#c72228','#7d1229','#381123'],
@@ -58,16 +118,14 @@ export function seaDial(chart,baked=false){
    c.beginPath();c.moveTo(.435*sign,-2.67);c.lineTo(.18*sign,-1.09);c.lineTo(.259*sign,-1.87)
    c.fillStyle='#fff5c837';c.fill()
   }
-  const pearl=c.createLinearGradient(0,-1.93,0,-1.25)
-  pearl.addColorStop(0,'#ffffff');pearl.addColorStop(.48,'#fff0c1');pearl.addColorStop(1,'#ed9a38')
-  gem(suits[suit],mark?1.707:1.552,mark?.409:.556,pearl,'#281223')
   if(mark){
    circle(.208,'#ffc456',0,-1.247);circle(.186,'#121726',0,-1.247)
-   gem(emblems[mark],1.247,.339,'#ffdf75','#281223')
+
   }else{
    circle(.037,'#ffee90',0,-1.135)
   }
   if(baked){
+   gem(i,({cache:4,cannon:5,saber:6})[mark],mark?.45:.6)
    c.font='bold 96px Arial';c.textAlign='center';c.textBaseline='middle'
    c.save();c.translate(0,-2.24);c.scale(.005,.0066)
    c.strokeStyle='#320f19';c.lineWidth=13;c.lineJoin='round'

@@ -1,3 +1,6 @@
+import captain from '../art/captain.json'
+import bones from '../art/captain.bin'
+import ivory from './ivory.frag'
 import * as T from 'three'
 import {isolated} from './visualRandom.js'
 import artifacts from '../art/artifacts.json'
@@ -39,6 +42,35 @@ function loadMeshes(source,buffer,groups,base,material,only=-1){
   }
 }
 
+// Cache the base geometries. Each instance gets its own transform, never
+// its own texture or draw surface. The original animation data stays intact.
+const cast=new Map()
+const clock={value:0}
+export function ornament(id){
+ if(!cast.has(id))isolated(()=>{
+  const lootId={cache:1,cannon:2,saber:6}[id]
+  const isLoot=lootId!==undefined
+  const i=isLoot?lootId:id
+  const mat=new T.ShaderMaterial({vertexShader,fragmentShader:isLoot?fragmentShader:ivory,side:T.DoubleSide,uniforms:{time:clock}})
+  const group=new T.Group()
+  loadMeshes(isLoot?loot:captain,isLoot?lootBytes:bones,[group],-i,mat,i)
+  for(const mesh of group.children){
+   if(isLoot)mesh.matrix.fromArray(mesh.userData.poses[1])
+   else mesh.matrix.identity()
+   mesh.matrixWorldNeedsUpdate=true
+  }
+  cast.set(id,group)
+ })
+ const out=new T.Group()
+ // Leave the 48 animation matrices on the rig. Dial pieces only need one pose.
+ for(const src of cast.get(id).children){
+  const part=new T.Mesh(src.geometry,src.material)
+  part.matrixAutoUpdate=false;part.matrix.copy(src.matrix)
+  out.add(part)
+ }
+ return out
+}
+export function ornamentTime(t){clock.value=t}
 // A fixed, embossed coin in front of the turning eight-spoke wheel.
 export function helm(){
  const hub=new T.Group(),parts=Array.from({length:5},()=>new T.Group())
@@ -119,7 +151,7 @@ export function animatePrizes(){
  }
 
  // New cards or inventory invalidate the list. Counter text changes do not.
- const roots=['slots','sheet','style','result','lobby','secret'].map(id=>document.getElementById(id))
+ const roots=['seaKey','slots','sheet','style','result','lobby','secret'].map(id=>document.getElementById(id))
  let marks
  const changes=new MutationObserver(()=>{marks=null})
  for(const root of roots)changes.observe(root,{childList:true})

@@ -12,3 +12,11 @@ export function startRun(previous,choice){
  setStyle(next,choice)
  return next
 }
+
+// Practice is always an ephemeral run. Use a plausible carry and the actual
+// floor rules, including Encore and Skeleton Key, with no score preloaded.
+export function practiceRun(floor=0){
+ if(!Number.isInteger(floor)||floor<0||floor>5)throw RangeError('Invalid practice floor')
+ const rel=['extra','key','double','echo','scarab','coin','gun','helm','blade','anchor','pearl'].slice(0,6+floor)
+ return {...newRun(),stage:2,floor,rel,left:6,nudges:2}
+}

@@ -144,3 +144,43 @@ for(const [id,name,n,len,poses] of art.meshes){
 assert.equal(offset,data.length)
 for(let j=0;j<9;j++)assert.equal(read('art/treasure0'+j+'.webp').toString('ascii',8,12),'WEBP')
 console.log('Both crossings, all six pirate dials, rescues, 6,000 loot drafts, nine rigs, final win and reset passed.')
+
+import {practiceRun} from './src/session.js'
+for(let i=0;i<6;i++){
+ const trial=practiceRun(i)
+ resume(trial)
+ assert.equal(trial.stage,2)
+ assert.equal(trial.floor,i)
+ assert.equal(trial.left,6)
+ assert.equal(trial.nudges,2)
+ assert.equal(trial.rel.length,i+6)
+ const again=practiceRun(i)
+ trial.rel.pop()
+ assert.equal(again.rel.length,i+6)
+}
+assert.throws(()=>practiceRun(6))
+assert.throws(()=>practiceRun(-1))
+
+const crest=read('art/corsair.bin')
+const count=crest.readUInt32LE(0),indexCount=crest.readUInt32LE(4)
+assert(count>1000&&count<65536&&indexCount%3===0)
+assert.equal(crest.length,8+14*count+2*indexCount)
+for(let i=0;i<indexCount;i++)assert(crest.readUInt16LE(8+14*count+i*2)<count)
+const captain=JSON.parse(read('art/captain.json'))
+const ivory=read('art/captain.bin')
+assert.equal(captain.meshes.length,5)
+assert.deepEqual(captain.pal,art.pal)
+let at=0
+for(const [id,name,n,len] of captain.meshes){
+ assert.equal(name,captain.names[id])
+ assert(n>0&&len>0&&len%3===0)
+ for(let j=0;j<n;j++)assert(ivory.readUInt16LE(at+j*14+12)<art.pal.length)
+ at+=14*n
+ for(let j=0;j<len;j++)assert(ivory.readUInt16LE(at+2*j)<n)
+ at+=2*len
+}
+assert.equal(at,ivory.length)
+for(const id of ['captain','corsair','inlay','blacktide','kraken']){
+ assert.equal(read('art/'+id+'.webp').toString('ascii',8,12),'WEBP')
+}
+console.log('All six debug starts, pirate crest, 3D captain and suit meshes passed.')
