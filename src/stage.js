@@ -4,6 +4,7 @@ import layout from '../art/parts.json'
 import bytes from '../art/geometry.bin'
 import paint from '../art/blank.webp'
 import {attachNumbers} from './numbers.js'
+import {pace} from './motion.js'
 import frame from '../art/cabinet.webp'
 import center from '../art/hub.webp'
 import tab from '../art/flipper.webp'
@@ -84,7 +85,7 @@ function baked(host){
  })
  const danger=bakedDanger(plates[1])
  host.dataset.renderer='blender'
- return (t,a,k,s,flash,win,mouse,spots)=>{
+ return (t,a,k,s,flash,win,beat,mouse,spots)=>{
    plates[1].style.transform='rotate('+(-a)+'rad)'
    danger(spots,plates[1].style.transform)
    plates[2].style.transform='rotate('+(.04*Math.sin(t*1.4)+s*.23)+'rad)'
@@ -101,7 +102,7 @@ export function display(host){
  scene.add(root);root.position.y=-.087
  const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
  renderer.setClearColor(0,0)
- let resized=true,dirty=true,lastRender=-999,backup
+ let resized=true,dirty=true,backup
  new ResizeObserver(()=>resized=true).observe(host)
  host.appendChild(canvas)
  host.dataset.renderer='three'
@@ -148,16 +149,17 @@ export function display(host){
  const bulbs=new T.InstancedMesh(new T.PlaneGeometry(.745,.745),lampMat,48)
  for(let i=0;i<48;i++){let a=Math.PI*i/24;bulbs.setMatrixAt(i,new T.Matrix4().makeTranslation(3.038*Math.sin(a),3.038*Math.cos(a),.234))}
  parts.cabinet.add(bulbs)
- let prevAngle=Infinity
- return (t,a,k,s,flash,win,mouse,spots)=>{
-  if(backup)return backup(t,a,k,s,flash,win,mouse,spots)
+ const due=pace()
+ return (t,a,k,s,flash,win,beat,mouse,spots)=>{
+  if(backup)return backup(t,a,k,s,flash,win,beat,mouse,spots)
   if(danger(spots))dirty=true
   if(resized){
    const size=Math.max(1,Math.min(1900,Math.round(host.clientWidth*Math.max(1.24,devicePixelRatio))))
    renderer.setSize(size,size,false);resized=false;dirty=true
   }
-  if(!dirty&&Math.abs(prevAngle-a)<.00001&&!flash&&!win&&t-lastRender<1/30)return
-  prevAngle=a;lastRender=t;dirty=false
+  if(!due(t,a,flash,win,beat,dirty))return
+  dirty=false
+  win+=beat*.18
   uniforms.time.value=t;uniforms.speed.value=s;uniforms.flash.value=flash;uniforms.win.value=win
   parts.flipper.rotation.z=-k
   parts.rotor.rotation.z=a

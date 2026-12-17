@@ -2,7 +2,7 @@ const TAU=Math.PI*2,r=Math.random
 export function makeFX(){
  const back=document.querySelector('#skyFX'),front=document.querySelector('#effects'),bg=back.getContext('2d'),fg=front.getContext('2d')
  const wheel=document.querySelector('#wheel')
- const particles=[],free=[],bulbs=[],beams=[]
+ const particles=[],free=[],bulbs=[],beams=[],rings=[]
  let w,h,x,y,rad,start=0,amount=0
  const glow=document.createElement('canvas');glow.width=glow.height=100
  const gc=glow.getContext('2d'),hue=gc.createRadialGradient(50,50,0,50,50,50)
@@ -49,12 +49,24 @@ export function makeFX(){
    const a=i*TAU/48
    bulbs[i]={phase:6*a,x:x+Math.sin(a)*rad*.918,y:y-Math.cos(a)*rad*.918}
   }
-  // Gradients live in beam-local coordinates. Only a resize changes the cone.
+  // cones and rings are drawn once here and stamped, a path on these layers multisamples the whole screen
   for(let i=0;i<3;i++){
-   const W=rad*(i%2?.27:.064),color=i?'#1dbdff':'#fe1b94'
-   const g=bg.createLinearGradient(-W,0,W,0)
+   const W=rad*(i%2?.27:.064),L=rad*2.35,color=i?'#1dbdff':'#fe1b94'
+   const cone=beams[i]?.cone??document.createElement('canvas'),c=cone.getContext('2d')
+   cone.width=Math.ceil(2*W);cone.height=Math.ceil(L)
+   c.scale(cone.width/(2*W),cone.height/L);c.translate(W,L)
+   const g=c.createLinearGradient(-W,0,W,0)
    g.addColorStop(0,color+'00');g.addColorStop(.38,color+'64');g.addColorStop(.5,i%2?color:'#d9eaff');g.addColorStop(.62,color+'64');g.addColorStop(1,color+'00')
-   beams[i]={W,g}
+   c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.lineTo(-W,-L);c.lineTo(W,-L);c.fill()
+   beams[i]={W,L,cone}
+  }
+  for(let i=0;i<3;i++){
+   const radius=rad*(1.017+.044*i),width=rad*(.01+.009*i),half=Math.ceil(radius+width/2+1)
+   const ring=rings[i]?.ring??document.createElement('canvas'),c=ring.getContext('2d')
+   ring.width=ring.height=2*half
+   c.strokeStyle=['#fd2388','#19ddff','#ffc45c'][i];c.lineWidth=width
+   c.beginPath();c.arc(half,half,radius,0,5.7);c.stroke()
+   rings[i]={radius,half,ring}
   }
  }
  resize();addEventListener('resize',resize)
@@ -76,18 +88,22 @@ export function makeFX(){
   bg.globalCompositeOperation='lighter'
   for(let i=0;i<dots.length;i++){
     const [angle,j,s,k]=dots[i],a=angle+t*.055,prog=(j+t*.088)%1,dist=rad*(.8+prog*1.53)
-    let xp=x+Math.sin(a)*dist,yp=y+Math.cos(a)*dist,L=1+heat*rad*.22*(s/6)
+    const sin=Math.sin(a),cos=Math.cos(a),width=s*.51
     bg.globalAlpha=(.03+Math.pow(Math.cos(k+t*s*.45),4)*.37)*Math.sin(prog*3.14)
-    bg.strokeStyle=colors[i%6];bg.lineWidth=s*.51;bg.beginPath();bg.moveTo(xp,yp);bg.lineTo(xp+Math.sin(a)*L,yp+Math.cos(a)*L);bg.stroke()
+    // a butt-capped streak is a rect laid along its spoke
+    bg.setTransform(sin,cos,-cos,sin,x+sin*dist,y+cos*dist)
+    bg.fillStyle=colors[i%6];bg.fillRect(0,-width/2,1+heat*rad*.22*(s/6),width)
   }
+  bg.setTransform(1,0,0,1,0,0)
   bg.globalCompositeOperation='source-over';bg.globalAlpha=1
   if(heat+beat>.025){
    for(let i=0;i<3;i++){
-    bg.strokeStyle=['#fd2388','#19ddff','#ffc45c'][i]
+    const {radius,half,ring}=rings[i],k=1+rad*beat*.024/radius,a=t*(2+i)
     bg.globalAlpha=(heat*.38+beat*.083)*(1-i*.22)
-    bg.lineWidth=rad*(.01+.009*i)
-    bg.beginPath();bg.arc(x,y,rad*(1.017+.044*i+beat*.024),t*(2+i),t*(2+i)+5.7);bg.stroke()
+    bg.setTransform(k*Math.cos(a),k*Math.sin(a),-k*Math.sin(a),k*Math.cos(a),x,y)
+    bg.drawImage(ring,-half,-half)
    }
+   bg.setTransform(1,0,0,1,0,0)
   }
   // Paired searchlights follow the kick. They stay behind the cabinet and HUD.
   const energy=amount?Math.max(0,1-Math.max(0,t-start)/1.44)*Math.min(1,amount*.38):0
@@ -99,8 +115,8 @@ export function makeFX(){
     let a=sign*(.056+i*.25+.26*Math.sin(t*1.52+i*.25))
     bg.save();bg.translate(ox,oy);bg.rotate(a)
     bg.globalAlpha=(i%2?.28:.49)*mix
-    const L=rad*2.35,{W,g}=beams[i]
-    bg.fillStyle=g;bg.beginPath();bg.moveTo(0,0);bg.lineTo(-W,-L);bg.lineTo(W,-L);bg.fill();bg.restore()
+    const {W,L,cone}=beams[i]
+    bg.drawImage(cone,-W,-L,2*W,L);bg.restore()
    }
   }
   bg.restore()
@@ -121,7 +137,8 @@ export function makeFX(){
     fg.fillStyle='#fffdc8'
     for(let n=0;n<2;n++){
      fg.rotate(Math.PI/2);const u=size*(n?.87:.65)
-     fg.beginPath();fg.moveTo(-u,0);fg.lineTo(0,-size*.081);fg.lineTo(u,0);fg.lineTo(0,size*.081);fg.fill()
+     // the diamond is a square turned 45 degrees and squashed
+     fg.save();fg.scale(u,size*.081);fg.rotate(Math.PI/4);fg.fillRect(-Math.SQRT1_2,-Math.SQRT1_2,Math.SQRT2,Math.SQRT2);fg.restore()
     }
     fg.restore()
    }

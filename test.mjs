@@ -202,3 +202,30 @@ Object.assign(globalThis,{innerWidth:390,innerHeight:844,addEventListener:()=>{}
 const late=makeFX()
 late.burst(1.34,1.3,false);late.paint(1,.03,0,0,false);late.paint(1.42,.09,0,0,false)
 console.log('Payout hold, flight, 38-hit count, nudge delta and delayed pickup frame passed.')
+import {pace} from './src/motion.js'
+// At rest with the music playing, the wheel must not redraw on every 180 Hz frame
+{
+ const due=pace(),kick=t=>Math.exp(-9*(t%(60/128)))
+ let draws=0
+ for(let f=0;f<360;f++)if(due(f/180,1.2,0,0,kick(f/180)+.004*Math.sin(f*7.3),false))draws++
+ assert(draws>=60&&draws<=120,'wheel redraws '+draws+' times in 2 s at rest')
+ const fresh=pace();fresh(0,1.2,0,0,.1,false)
+ assert(fresh(1/180,1.2,0,0,.95,false),'a kick redraws the lamps at once')
+ for(let f=1;f<30;f++)assert(fresh(1/180+f/180,1.2+f*.01,0,0,.95,false),'a turning wheel redraws every frame')
+}
+// Paths on the full-screen layers multisample the whole canvas every frame
+{
+ const paths=[]
+ const layer=name=>{
+  const canvas=createCanvas(390,844),ctx=canvas.getContext('2d')
+  for(const k of ['stroke','fill'])ctx[k]=(...a)=>{paths.push(name+'.'+k)}
+  return {get width(){return canvas.width},set width(v){canvas.width=v},get height(){return canvas.height},set height(v){canvas.height=v},getContext:()=>ctx}
+ }
+ const layers={'#skyFX':layer('sky'),'#effects':layer('front')}
+ const query=document.querySelector
+ document.querySelector=id=>layers[id]??query(id)
+ const fx=makeFX()
+ for(const [t,heat,beat] of [[3.1,0,0],[7.37,0,.9],[11.2,.6,.35],[19.9,1,1],[23.45,.25,.05]])for(let f=0;f<40;f++)fx.paint(t+f/60,1/60,heat,beat,false)
+ assert.deepEqual([...new Set(paths)],[],'path draws on full-screen layers')
+}
+console.log('Wheel redraw pacing and full-screen effect layers passed.')

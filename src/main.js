@@ -433,7 +433,7 @@ function frame(ms){
   previousBeat=intensity;$('wheel').style.setProperty('--beat',intensity)
  }
  // Attract mode is visual only. It never advances the player's wheel or RNG.
- if(screenName!=='choose')render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win+beat*.18,mouse,screenName?[]:hazards)
+ if(screenName!=='choose')render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards)
  coast(t,mouse,soft);react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
  const camera=surge.tick(t,counter);orb.tick(counter,camera);marquee(t,dt,heat,win,soft)
  prizeFrame(t,soft)
