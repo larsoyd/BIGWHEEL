@@ -302,7 +302,7 @@ function payout(t,old,r,award,previewOnly=false){
  const tag=r.link||r.flash||(chain.length?chain.steps.length+' HIT'+(chain.steps.length>1?'S':''):jackpot?'Gold star':victory?'Floor clear':r.hit?'Match ×'+r.mult:'')
  const title=previewOnly&&award===3200?'Supernova!':!previewOnly&&s.phase==='won'?'Seas conquered!':!previewOnly&&atSea(s)&&jackpot?'Treasure!':!previewOnly&&s.phase==='passage'?'Set sail!':jackpot?'Jackpot!':victory?'Floor clear!':r.nudged?'Nudged!':r.hit?'Suit match!':r.points>=500?'Mega win!':big?'Big win!':'Chips!'
  const line=previewOnly?'PREVIEW':r.nudged?fmt(r.points)+' − '+fmt(r.points-award):fmt(r.base)+' × '+r.mult+(r.bonus?' + '+fmt(r.bonus):'')
- const show={kind,big,jackpot,choir,match:!!(r.hit||r.flash),scratch:kind==='match'&&!!r.flash}
+ const show={kind,big,jackpot,choir,marked:!!(marks.length||lamps.length),match:!!(r.hit||r.flash),scratch:kind==='match'&&!!r.flash}
  const room=exitDuration(plan.fast,previewOnly)
  const hud=$('stats')
  hud.classList.add('counting');hud.classList.toggle('preview',previewOnly)
@@ -352,8 +352,7 @@ function land(t){
   else if(mark==='saber')effects?.aboard(s.prev.hit?'saber':'draw',s.prev.hit?.62:.32)
  }
  if(usedNudge)effects?.accent(escaped?'rescue':'lock',.52)
- else effects?.accent('brake',.36,.96+.034*symbol(s.idx))
- sound('land',.29)
+ // spin() has already scheduled the physical brake against the wheel clock.
  payout(t,old,s.prev,s.bank-old)
 }
 function finish(){
@@ -594,7 +593,7 @@ function show(what){
   case 'debug':
    head='Debug';sub='Settings'
    body='<section class="checks"><h3>Sound</h3>'+
-    (audioBus.config.enabled?'<div>'+btn('Test diamonds','testDiamonds','sub')+btn('Test bell','testBell','sub')+'</div>':'<p>Press M to enable sound tests.</p>')+
+    (audioBus.config.enabled?'<div>'+btn('Test diamonds','testDiamonds','sub')+btn('Test bell','testBell','sub')+btn('Test drawer','testDrawer','sub')+btn('Test stop','testStop','sub')+'</div>':'<p>Press M to enable sound tests.</p>')+
     '<h3>Previews</h3><div>'+btn('Preview jackpot','demo','sub')+btn('3,200 test','maxdemo','sub')+
     btn('Legendary pack','sample','sub')+btn('Relic chain','chain','sub')+'</div>'+
     '<h3>Practice</h3>'+btn('Blacktide floors','ports','sub')+'</section>'+btn('Back','settings')
@@ -761,6 +760,14 @@ document.addEventListener('click',e=>{
  }
  if(action==='skip'){pack?.skip();return}
  if(action==='reroll'&&dialog==='draft'&&pack?.ready){sound('reroll',.54);draft(state);show('draft');return}
+ if(dialog==='debug'&&action==='testStop'){
+  audioBus.start()?.testStop()
+  return
+ }
+ if(dialog==='debug'&&action==='testDrawer'){
+  audioBus.start()?.testDrawer()
+  return
+ }
  if(dialog==='debug'&&action==='testDiamonds'){
   audioBus.start()?.testDiamonds()
   return

@@ -27,20 +27,22 @@ export function readout(plan,time){
  return {time,phase,flight:clamp((time-plan.hold)/plan.flight),value:last?.value??0,pulse,progress:i/plan.ticks.length,done,index:i}
 }
 export const drawerTime=plan=>plan.end+.018
-export function sounds(plan){
+export const drawerSample=(variation,sea)=>sea?15:11+(variation&1)
+export function sounds(plan,variation=0,sea=false){
  const {rank,ticks,end,hold,flight,arrive,soft}=plan,t=[]
  const emit=(sample,at,gain,rate=1,pan=0)=>t.push({sample,at,gain,rate,pan})
- if(!soft)emit(13,hold,.54+rank*.034,.51/flight,-.12)
- emit(14,arrive,.47+rank*.044,1.11-rank*.031,-.16)
- for(const {at,pitch,accent,index:i} of ticks){
+ if(!soft)emit(13,hold,.21+rank*.012,.51/flight,-.12)
+ emit(14,arrive,.32+rank*.018,1,-.06)
+ // A full cycle visits eight separate teeth. Change the starting tooth and
+ // direction on subsequent throws without transposing the whole mechanism.
+ for(const {at,accent,index:i} of ticks){
   const u=(i+1)/ticks.length
-  emit((i*5+rank)%8,at,(accent?.63:.44)+.1*u,pitch*.86,Math.sin(i*2.17)*.23-.13)
-  if(rank>=3&&accent)emit(8,at,.26+.084*u,.82+u*.15)
-  if(i%2===0)emit(15,at,.59+.19*u,.8+u*.29,-.08)
-  if(rank>=4&&u>.52)emit(9,at+.009,.11+.085*u,pitch*.72,i%2?-.44:.44)
+  const tooth=(i*(variation&1?3:5)+rank+variation)&7
+  emit(tooth,at,(accent?.34:.265)+.044*u,.973+.05*u+.003*(tooth-3),Math.sin(i*2.17)*.21)
+  if(i%4===2&&i<ticks.length-1)emit(8+((i>>2)&1),at+.007,.135+.035*u,.97+.04*u,i%8===2?-.33:.33)
  }
- if(rank>=3)emit(10,arrive,.19+rank*.023,1.79/(end-arrive))
- emit(11,drawerTime(plan),.4+.03*rank,1.02-rank*.021)
- if(rank>=4)emit(12,end+.133,.54+(rank-4)*.085,1.16-(rank-4)*.043)
+ if(rank>=3)emit(10,end-Math.min(.41,end-arrive),.109+.009*rank,1)
+ // One rendered key, drawer, bill carriage, bell and tray. No parallel slam.
+ emit(drawerSample(variation,sea),drawerTime(plan),.77+.028*rank)
  return t
 }

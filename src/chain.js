@@ -50,7 +50,7 @@ export function chainCues(plan){
   const hit=at+duration*.156
   cues.push({sample,at:hit,gain:.81+.19*strength,rate,pan,lead:true})
   cues.push({sample:gifts.length+fusions.length+4,at,gain:.26+.15*strength,rate:.38/duration,pan:-pan})
-  if(j>0)cues.push({sample:gifts.length+fusions.length+5,at:hit,gain:.28+.25*strength,rate:.9+j*.047,pan:0})
+  // Slot 47 was the duplicate sub hit. payoutCues supplies a recorded latch on the lead.
   if(j>1)cues.push({sample:gifts.length+fusions.length+6,at:hit+.023,gain:.34+.21*strength,rate,pan:-pan})
   if(j===plan.steps.length-1)cues.push({sample:gifts.length+fusions.length+7,at:at+duration*.47,gain:.31+.24*strength,rate:.37/(duration*.53),pan:0})
  }

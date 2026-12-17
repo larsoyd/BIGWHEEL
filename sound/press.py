@@ -1,24 +1,18 @@
 """Mechanical switch, sprung return and the two outcomes of a skull landing."""
 from forge import *
-# Cut just the leading edge of a real handclap, without the audience tail.
-source=band(concert('ovation.flac'),320,9900)
-at=np.argmax(np.abs(source[R//2:-R]).max(axis=1))+R//2
-palm=source[at-130:at-130+len(clock(.118))]
-palm=unity(palm)*np.exp(-clock(.118)*27)[:,None]
+from cabinet import BUTTON, SWITCH, FLIP, CATCH, layer, weight, pack
+
+
 def slam(j):
- t=clock(.39);out=stereo(.39)
- pitch=1+j*.025
- # Fast initial contact, stop against the cabinet, then a small latch rebound.
- put(out,clack(3+j),0,.38)
- for delay,amp,pan in [(.010,.92,0),(.014,.71,-.35),(.020,.43,.36)]:
-  put(out,palm,delay,amp,pan)
-  put(out,unity(band(N(t),682,4940))*np.exp(-t*95),delay,amp*.71,pan)
- body=osc(pitch*(66+120*np.exp(-50*t)),t)*np.exp(-17.5*t)*.78
- body+=.52*osc(pitch*(149+67*np.exp(-132*t)),t)*np.exp(-35*t)
- body+=.26*osc(pitch*337,t)*np.exp(-48*t)
- put(out,body*np.minimum(1,t/.0012),.009,.95)
- put(out,clack(j),.039,.14,.13)
- return room(clip(out,1.55),.24,.159,.009)
+ out = stereo(.295)
+ layer(out, BUTTON, [3.008, 5.166, 7.316][j], .08, 0, .69)
+ layer(out, SWITCH, [1.384, 5.599, 7.717][j], .128, .003, .56, .94)
+ layer(out, FLIP, [.158, 2.529, 6.746][j], .164, .008, .76, .89)
+ weight(out, .014, .51, 84, .033)
+ layer(out, CATCH, .143, .162, .031, .31, .88, .15)
+ return out
+
+
 def skull(fatal):
  d=1.6 if fatal else .97;t=clock(d);x=stereo(d)
  put(x,clack(5),0,.76)
@@ -31,12 +25,10 @@ def skull(fatal):
   put(x,clack(2),.164,.4)
   put(x,bell(880),.19,.28,-.1)
  return room(clip(x,1.17),.49,.29)
-release=stereo(.24);put(release,clack(9),.002,.9);put(release,clack(13),.019,.42)
-samples={'push0':slam(-1),'push1':slam(0),'push2':slam(1),'up':release,'escape':skull(False),'death':skull(True)}
-buf=stereo(.042);index={}
-for name,x in samples.items():
- t=clock(len(x)/R)
- x=unity(x)*.9*np.minimum(1,t/.0007)[:,None]*np.minimum(1,t[::-1]/.069)[:,None]
- index[name]=[len(buf)/R,len(x)/R];buf=np.concatenate([buf,x,stereo(.05)])
-save('art/press',buf)
-json.dump(index,open('art/press.json','w'))
+release = stereo(.181)
+layer(release, BUTTON, 5.283, .12, 0, .69, .96)
+layer(release, SWITCH, 2.985, .15, .006, .45)
+layer(release, FLIP, .335, .13, .013, .56, .94)
+samples = {'push'+str(i): slam(i) for i in range(3)}
+samples.update(up=release, escape=skull(False), death=skull(True))
+pack('press', samples)

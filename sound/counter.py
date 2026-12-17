@@ -1,65 +1,67 @@
-"""Generate original, velocity-layered cash meter samples for the browser and the proof mix."""
-from forge import *
-parts=[]
-for i in range(8):
- t=clock(.142)
- # Thumb impact, hollow brass rail and ratchet release, with independent decay.
- f=U(.976,1.024);b=clock(.009)
- x=osc((149+234*np.exp(-t*117))*f,t)*np.exp(-t*39)
- x+=.47*osc((341+344*np.exp(-t*96))*f,t)*np.exp(-t*47)
- x+=.47*band(N(t),780,10400)*np.exp(-t*155)
- for ratio,amp,decay in [(526,.42,47),(905,.365,66),(1374,.19,65),(2620,.24,69),(3741,.2,91)]:
-  x+=amp*osc(f*ratio*(1+.07*np.exp(-156*t)),t,U(0,5))*np.exp(-t*decay)
- y=stereo(.155)
- put(y,unity(clip(x,1.2)),0,.94)
- put(y,clack(i),.011+.001*i,.51)
- parts.append(y)
-parts.append(bassdrop()[:round(.19*R)]*.85)
-t=clock(.135);x=.28*band(N(t),3000,11900)*np.exp(-t*96)
-for hz in [1542,2495,3971,5138]:x+=osc(hz,t,U(-1,1))*.29*np.exp(-t*U(34,66))
-parts.append(room(unity(x),.169,.27))
-t=clock(1.81);x=t/1.81;y=stereo(1.81)
-# Pressure build, filtered stereo air and a rising electric motor.
-for sign in [-1,1]:
- a=band(N(t),140,3200)*.39
- p=62*(1+sign*.012)*2**(x*2.7+.12*np.sin(6*x))
- for j in [1,2,3,7,9]:
-  a+=.31*osc(j*p,t,U(.1,6))/np.sqrt(j)
- put(y,clip(a,1.78)*np.minimum(1,90*(1-x))*x**1.45,0,1,sign*.91)
-parts.append(y)
-y=stereo(.58)
-put(y,clack(0),0,.87)
-put(y,coins(7,.42),.023,.39)
-put(y,bell(1224),.011,.68)
-put(y,bell(1852),.069,.49)
-parts.append(y)
-y=stereo(.93)
-put(y,bassdrop(),0,.9);put(y,coins(28,.82),.076,.65);put(y,whoosh(.3,True),0,.34)
-put(y,bell(2451),.072,.42)
-parts.append(y)
-# Travel, receptacle impact and tightly gated ratchet motor.
-t=clock(.51);u=t/.51
-y=whoosh(.51)*.82
-for side in [-1,1]:
- a=(.33*osc((108+665*u**2)*(1+side*.015),t)+.19*osc(220+1330*u**2,t))
- a+=.29*band(N(t),350,5600)
- put(y,a*np.sin(np.pi*u**2)**1.4,0,1,side*.77)
-for i in range(6):
- put(y,clack(3)[::2],.03+.067*i,.12+.041*i,.32-.135*i)
-parts.append(clip(y,1.4))
-y=stereo(.32)
-put(y,bassdrop(),0,.72)
-put(y,clack(5),.004,.92)
-put(y,coins(5,.31),.013,.48)
-put(y,bell(896),.012,.35)
-parts.append(clip(y,1.6))
-t=clock(.085);v=np.exp(-t*50)
-x=osc(114+166*np.exp(-124*t),t)+.49*osc(207+544*np.exp(-144*t),t)
-x+=.41*band(N(t),170,1500)+.34*osc(639+247*np.exp(-95*t),t)
-parts.append(room(clip(x,2.1)*v,.068,.12))
-atlas=stereo(.065);offset=[]
-for a in parts:
- a=unity(a)*np.minimum(1,np.arange(len(a))[::-1]/(R*.025))[:,None]
- offset.append([len(atlas)/R,len(a)/R])
- atlas=np.concatenate((atlas,a*.89,stereo(.046)))
-save('art/counter',atlas);json.dump(offset,open('art/counter.json','w'))
+"""Eight different ratchet teeth, coin and slide details, and complete register throws."""
+from finish import bell_filter
+from forge import put
+from cabinet import (take, GEARS, TILL, MANUAL, DRAWER, COINS, TRAY, CHEST, CHAIN, OAK,
+                     layer, pack, ring, stereo, weight)
+
+# The clicks are separate physical turns in the adding machine take.
+TEETH = [2.159, 4.660, 5.045, 16.213, 19.631, 20.978, 22.829, 25.426]
+
+
+def drawer(variant):
+    out = stereo(1.08)
+    # Strike the key right on drawerTime. The spring runs to the hard stop,
+    # then the hammer hits the register bell. Don't retrigger a separate impact.
+    layer(out, MANUAL, 1.545, .174, 0, .84, .98)
+    layer(out, DRAWER, 8.527, .237, .017, .38, 1.06, -.19, 210, 6700)
+    # Dampen only the two ringing modes on the actual register take. The
+    # unfiltered key and coins keep their leading edges on small speakers.
+    alt = variant == 1
+    bell = take(TILL, 49.313 if alt else .368, .86 if alt else .884,
+                .93, 92, 4300 if alt else 5700)
+    bell = bell_filter(bell, 4035, 10, -6 if alt else -3)
+    bell = bell_filter(bell, 7095, 7, -2.5)
+    put(out, bell, .02 if alt else .017, .78 if alt else .91, .06)
+    if alt:
+        layer(out, MANUAL, 10.668, .47, .025, .61, 1, -.12, 110, 5600)
+        layer(out, TILL, 57.544, .216, .114, .69, .96)
+    else:
+        layer(out, MANUAL, 2.224, .558, .059, .52, .95, -.13, 170, 5800)
+        layer(out, TILL, 25.112, .269, .104, .78, .91)
+    weight(out, .114 if variant == 1 else .102, .61, 73, .052)
+    layer(out, COINS, 1.249, .61, .246, .43, .91, .37, 480, 8000)
+    layer(out, TRAY, 1.375, .534, .357, .37, .87, -.42, 560, 7400)
+    layer(out, COINS, 13.757, .26, .57, .19, .84, .28, 510, 7300)
+    if variant == 2:
+        layer(out, CHEST, .231, .43, .021, .52, .89, -.23)
+        layer(out, OAK, 3.014, .36, .111, .64, .93)
+        layer(out, CHAIN, .302, .52, .172, .4, .82, .49)
+        ring(out, .16, .38, 1318.51, .89, -.18, True)
+    return out
+
+
+def render():
+    parts = {}
+    for i, start in enumerate(TEETH):
+        tick = stereo(.061)
+        layer(tick, GEARS, start, .059, 0, .73, .84, low=270, high=4500)
+        layer(tick, DRAWER, 8.155+i*.061, .042, .006, .5, .79, low=290, high=3100)
+        parts[i] = tick
+    for i, start in enumerate([13.76, 1.257]):
+        parts[8+i] = stereo(.087)
+        layer(parts[8+i], COINS, start, .081, 0, .82, .93, low=690, high=7400)
+    # A short run of pawls under the last few teeth. No sweeping tone or drum.
+    parts[10] = stereo(.41)
+    layer(parts[10], GEARS, 4.681, .437, 0, .66, 1.08, low=390, high=5900)
+    parts[11], parts[12] = drawer(0), drawer(1)
+    parts[13] = stereo(.51)
+    layer(parts[13], DRAWER, 8.178, .523, 0, .59, 1.04, -.13, 190, 4700)
+    layer(parts[13], TILL, 43.268, .289, .204, .62, 1.02, .23, 220, 3400)
+    parts[14] = stereo(.147)
+    layer(parts[14], DRAWER, 8.779, .173, 0, .9, 1.02, low=160, high=5700)
+    parts[15] = drawer(2)
+    pack('counter', parts)
+
+
+if __name__ == '__main__':
+    render()

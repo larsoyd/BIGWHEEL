@@ -69,9 +69,9 @@ Each slot rolls a grade, then a random unowned relic in that grade. The baseline
 
 ## Sound and effects
 
-The four diamonds play a rising phrase over a centered bass hit. The tune starts on F in Neon Royale and E in Blacktide. Each strike briefly lowers the music and counter. When a single tick or slow frame crosses several lights, only the highest eligible note plays. The floor bell gets priority on a clear.
+Each diamond closes a heavier latch and sounds the next note on a recorded bell. Neon Royale climbs through F, A flat, C and E flat. Blacktide uses E, G, B and D. On a slow frame, only the highest eligible note plays. The floor bell gets priority on a clear.
 
-The wheel stop, relics, payouts and pack reveals use short drum hits. The jackpot adds a low brass swell. At 2,500 chips or more, the deepest hit lands as the Supernova chips burst outward. The choir switch leaves these impacts on.
+The last wheel pins come forward as the music dips. A pinball stop locks the wheel, then an antique register counts the award into a coin tray. Listen for a second lock, wood, chain and a ship bell in Blacktide. Supernova releases the vault on the chip burst. Turning off the choir keeps the mechanism and plays the jackpot melody. Try **Settings → Debug → Test drawer** or **Test stop**.
 
 At the target, a brass chime and a teal winged badge confirm the clear. If the same payout takes you higher, the gold counter and a second rising flourish show how many chips you are above the goal. The number is the full surplus on that floor, so it is already included in your run score. Each further payout updates it with a shorter celebration. The next spin is available from the first scoring tick.
 
@@ -79,11 +79,11 @@ The large counter follows your total for the run. The smaller counter tracks the
 
 When the ship departs, the band fades into a 60-second, 128 BPM instrumental arrangement of the traditional *Drunken Sailor*. The concertina and horn melody rides over a centered sub, stereo bass, kick, claps, rolling toms and ship bells. Both scores share the club synthesizers in sound/club.py. The broadside and bell sound effect has its own mix. Music and mute settings apply to both stages.
 
-The Spin switch depresses on contact and springs back on release. Its three impact variations combine a short handclap, a low cabinet thud and a mechanical click. Devices that support browser vibration also get a short pulse with effects and sound on. Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
+The Spin switch depresses on contact and springs back on release. Its three variations combine a recorded arcade button, microswitch and plunger. Devices that support browser vibration also get a short pulse with effects and sound on. Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
 
 Press Escape and select **Debug → Relic chain** to try Bottoms Up, Opening Act and Crown Jewel. The 50-chip wedge gains 100, doubles to 300 and triples to 900. Each step lights its relic, plays its own sound and shows the running total. The 3,200 test previews the highest count tier. Previews temporarily animate the balance, then restore it without spending a spin or adding chips.
 
-The final amount flies into your score. Press Space or click Spin as soon as the counter starts rising. The next wheel spin and the payout can run together. During a run, spinning during a preview starts a real turn. Title screen previews return to Debug automatically. Press Escape to end one early. Each real result is saved before the wheel moves. If the goal is secure and spins remain, Space keeps spinning. When you are out of spins, Space continues during the count. A nudge shows only the additional chips. At normal speed the score ramps through eight sound tiers from seven impacts for 25 chips to 38 at 2,500 and above.
+The final amount flies into your score. Press Space or click Spin as soon as the counter starts rising. The next wheel spin and the payout can run together. During a run, spinning during a preview starts a real turn. Title screen previews return to Debug automatically. Press Escape to end one early. Each real result is saved before the wheel moves. If the goal is secure and spins remain, Space keeps spinning. When you are out of spins, Space continues during the count. A nudge shows only the additional chips. At normal speed the score ramps through eight sound tiers from seven ticks for 25 chips to 38 at 2,500 and above. Eight different adding-machine clicks alternate. The last tick releases a single drawer, bell and coin sequence.
 
 With Hyper effects off, the transfer uses a short fade. Music, sound, choir, Hyper effects and Fast spins have independent controls. Reduced motion starts with Hyper effects off.
 
@@ -117,13 +117,13 @@ The included editable Blender scenes and exported game assets are ready to use. 
 * The captain is adapted from [Quaternius’s CC0 Skull](https://poly.pizza/m/ExZmhOIjka). See [asset provenance](art/Captain-CREDITS.txt). Run skullcraft.py and then corsair.py in Blender to rebuild Captain.blend and Corsair.blend. Run `python artifact_reel.py --captain` after the treasure sheets and `python logo_bake.py --corsair` to bake the small icons, wheel inlays and pirate badge.
 
 * Run marque.py in Blender to rebuild the modeled title, then logo_bake.py in Python with ModernGL to generate the fallback animation.
-* The choir uses a 1.94-second excerpt of Handel's Hallelujah Chorus performed by the Oratorio Chorus around 1916, available from [Project Gutenberg](https://www.gutenberg.org/ebooks/10277). The trimmed mono source is in sound/chorus.flac. Run sound/remix.py to rebuild the scratch, choir and horns. Run sound/counter.py for the counter samples. Run `python sound/impact.py` for the four tuned diamond strikes and five cabinet impacts in art/impact.mp3 and art/impact.json.
+* The choir uses a 1.94-second excerpt of Handel's Hallelujah Chorus performed by the Oratorio Chorus around 1916, available from [Project Gutenberg](https://www.gutenberg.org/ebooks/10277). The trimmed mono source is in sound/chorus.flac. Run `python3 sound/rebuild.py` for all six cabinet banks. See [the audio guide](sound/CABINET.md) for the recordings, mix, listening tests and reproducible gameplay comparisons.
 * The separate Jackpot movie is a scripted spin with a simplified score panel. It pays 500 chips into a 200-chip balance. Run jackpot.mjs with Node and sound/playback.py with Python after synthesizing the audio, then combine the numbered frames in ../tests/jack at 30 fps with ../proof/prize.wav using FFmpeg. CountUp plays 25, 150, 500 and 3,200 chips in sequence.
 
 * Run `python sound/chain.py` to rebuild the 50 stereo samples for relics, fusions, styles, suit matches and rising accents. The sequence tests run with `npm test`.
 * RelicChain.mp4 shows a scripted three-relic spin and another spin during the count, with a simplified score panel. After generating the audio banks and Wheel-Mechanism.wav, run `node chain-reel.mjs`, then `python sound/reel.py`. Combine the numbered frames from ../tests/chain/%03d.jpg at 30 fps with ../proof/RelicChain.wav using FFmpeg.
 * Run `python sound/crescendo.py` after rebuilding the music to generate the interaction cues, four non-percussive layers and a twelve-second comparison. Run `python sound/foil.py` to regenerate the pack samples, Legendary flourish and crowd clips. The browser schedules each clip from src/deal.js and plays its tail through a separate gain envelope.
 
-* Run `python sound/press.py` to rebuild the plunger and skull samples. The handclap comes from the CC0 recording listed in sound/CREDITS.txt.
+* Run `python3 sound/press.py` to regenerate the spin switch, plunger and skull samples individually.
 
 See [Neon Artifacts](perf/README.md#neon-artifacts) for the hidden bonuses, fusion models, effect triggers, Blender exports and performance comparison.

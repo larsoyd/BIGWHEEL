@@ -49,3 +49,96 @@ gull          squashy555      https://freesound.org/people/squashy555/sounds/353
               Soojay          https://freesound.org/people/Soojay/sounds/462462/
 big_splash    qubodup         https://freesound.org/people/qubodup/sounds/442773/
               roboroo         https://freesound.org/people/roboroo/sounds/436792/
+
+Register and cabinet recordings (v1.5.0)
+
+All 20 Freesound tracks below are Creative Commons Zero 1.0 (CC0).
+https://creativecommons.org/publicdomain/zero/1.0/
+sound/foley contains the unmodified high-quality MP3 previews served by
+Freesound. File numbers are Freesound IDs. The uploaded WAV, AIFF and FLAC
+masters are not distributed here. The sidequesting track combines public
+domain sounds. The other register takes are by kyles and clubmydia+.
+
+The offline tools trim, filter, retune, pan and layer the recordings, with
+a short mono bass mode under selected impacts. See sound/CABINET.md for
+the event map, source offsets in the Python files and rebuild instructions.
+
+170240.mp3   LuttoAudio   Tumbling Coins.wav
+https://freesound.org/people/LuttoAudio/sounds/170240/
+https://cdn.freesound.org/previews/170/170240_3147897-hq.mp3
+
+17972.mp3   cognito perceptu   safe.wav
+https://freesound.org/people/cognito%20perceptu/sounds/17972/
+https://cdn.freesound.org/previews/17/17972_57789-hq.mp3
+
+188194.mp3   SpliceSound   Heavy metal light switch, flipping.wav
+https://freesound.org/people/SpliceSound/sounds/188194/
+https://cdn.freesound.org/previews/188/188194_1480854-hq.mp3
+
+242138.mp3   HarryPeeks   Arcade Change
+https://freesound.org/people/HarryPeeks/sounds/242138/
+https://cdn.freesound.org/previews/242/242138_2979316-hq.mp3
+
+271378.mp3   OverlookHotelRecords   Opening Antique Trunk - Latches and Opening.wav
+https://freesound.org/people/OverlookHotelRecords/sounds/271378/
+https://cdn.freesound.org/previews/271/271378_4709749-hq.mp3
+
+331676.mp3   nicola_ariutti   brass_bell_01_take7
+https://freesound.org/people/nicola_ariutti/sounds/331676/
+https://cdn.freesound.org/previews/331/331676_1433145-hq.mp3
+
+353233.mp3   Sojan   Ship Bell Single Ring
+https://freesound.org/people/Sojan/sounds/353233/
+https://cdn.freesound.org/previews/353/353233_5477651-hq.mp3
+
+386174.mp3   ldezem   Chain pulley 750kg - Chain pull
+https://freesound.org/people/ldezem/sounds/386174/
+https://cdn.freesound.org/previews/386/386174_1655965-hq.mp3
+
+445100.mp3   lezaarth   vault
+https://freesound.org/people/lezaarth/sounds/445100/
+https://cdn.freesound.org/previews/445/445100_2023214-hq.mp3
+
+450270.mp3   schafferdavid   pinball-flipper hits.wav
+https://freesound.org/people/schafferdavid/sounds/450270/
+https://cdn.freesound.org/previews/450/450270_98337-hq.mp3
+
+452572.mp3   kyles   cash register old antique open close drawer with bell ring various combinations.wav
+https://freesound.org/people/kyles/sounds/452572/
+https://cdn.freesound.org/previews/452/452572_612689-hq.mp3
+
+481789.mp3   Crinkem   Metallic latch release.wav
+https://freesound.org/people/Crinkem/sounds/481789/
+https://cdn.freesound.org/previews/481/481789_3544425-hq.mp3
+
+542568.mp3   sidequesting   cash register.wav
+https://freesound.org/people/sidequesting/sounds/542568/
+https://cdn.freesound.org/previews/542/542568_10247258-hq.mp3
+
+573653.mp3   The_Frisbee_of_Peace   Wooden Chest Lid Latches Open.wav
+https://freesound.org/people/The_Frisbee_of_Peace/sounds/573653/
+https://cdn.freesound.org/previews/573/573653_6614920-hq.mp3
+
+584168.mp3   clubmydia+   old cash register open and close with a bing
+https://freesound.org/people/clubmydia%2B/sounds/584168/
+https://cdn.freesound.org/previews/584/584168_11720717-hq.mp3
+
+637736.mp3   kyles   old adding machine mechanism ratchet click turns like washing machine or dry mode knob1.flac
+https://freesound.org/people/kyles/sounds/637736/
+https://cdn.freesound.org/previews/637/637736_612689-hq.mp3
+
+669701.mp3   vestibule-door   two knocks on metal safe.wav
+https://freesound.org/people/vestibule-door/sounds/669701/
+https://cdn.freesound.org/previews/669/669701_14100561-hq.mp3
+
+734641.mp3   Vrymaa   Lock - strong door
+https://freesound.org/people/Vrymaa/sounds/734641/
+https://cdn.freesound.org/previews/734/734641_13973196-hq.mp3
+
+737421.mp3   Sadiquecat   Arcade button presses
+https://freesound.org/people/Sadiquecat/sounds/737421/
+https://cdn.freesound.org/previews/737/737421_5287430-hq.mp3
+
+776506.mp3   nicoproson   Coins in a metal box
+https://freesound.org/people/nicoproson/sounds/776506/
+https://cdn.freesound.org/previews/776/776506_457982-hq.mp3

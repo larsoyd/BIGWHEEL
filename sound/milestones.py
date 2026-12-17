@@ -1,28 +1,9 @@
-"""Original bell, ratchet and lamp contacts for the Big Wheel cabinet."""
-from forge import *
-
-def dome(hz, seconds, hardness=1):
-    """Split vibration modes of a metal bell, excited by a sprung striker."""
-    t=clock(seconds)
-    body=stereo(seconds)
-    # Opposite sides of the casting ring at slightly different frequencies.
-    # A short felt strike excites the high modes without a synth key attack.
-    for i,(multiple,weight,decay) in enumerate([
-        (.501,.11,.25),(1,1,.62),(1.489,.21,.38),(2.035,.42,.33),
-        (2.711,.25,.185),(3.926,.19,.108),(5.186,.15,.074),(6.45,.08,.04)
-    ]):
-        pitch=multiple*hz
-        angle=U(0,6.28)
-        a=osc(pitch,t,angle)
-        b=osc(pitch+3.1+1.31*i,t,angle+.27)
-        env=np.exp(-t/decay)*weight*(hardness if i>=3 else 1)
-        body[:,0]+=env*(a+.45*b)
-        body[:,1]+=env*(a+.61*b)
-    body*=np.minimum(1,t/.0013)[:,None]
-    hammer=unity(band(N(t),1500,12400)*np.exp(-t*205))
-    put(body,hammer,0,1.66*hardness)
-    put(body,hammer,.009,.32)
-    return unity(body)
+"""Preserve each floor's timing and notes, played on the real register bell."""
+import numpy as np
+from club import hz
+from cabinet import (GEARS, TILL, MANUAL, CATCH, LOCK, COINS, FLIP,
+                     layer, ring, stereo, pack, spill)
+from forge import R, put, audience
 
 def clear(floor):
     # Distinct hammer patterns and resonators for each stop in the climb.
@@ -37,70 +18,50 @@ def clear(floor):
     ]
     x=stereo([1.86,1.72,1.92,2.1,2.06,2.32][floor])
     for i,(at,hz,gain) in enumerate(patterns[floor]):
-        put(x,dome(hz,len(x)/R-at,1 if i==0 else .7),at,gain,0 if i==0 else (-1)**i*.19)
-    put(x,clack(4),.002,.43)
-    put(x,bassdrop(),.004,.34+floor*.028)
-    if floor in [1,4,5]:put(x,coins(15+floor*3,1.12),.191,.32)
-    if floor in [3,5]:put(x,audience(1.43,floor%3),.202,.32)
-    return room(clip(x,1.81),.83+floor*.046,.178)
+        ring(x, at, gain, hz, min(.88, len(x)/R-at), 0 if i==0 else (-1)**i*.19)
+    if floor in [3,5]:
+        put(x, audience(1.43, floor%3), .202, .24)
+    return x
 
-def lever(id):
-    # Wind, spring and ratchet sounds share the same cabinet as the wheel.
-    x=stereo(.66)
-    if id=='risk':
-        put(x,bassdrop(),0,.47);put(x,clack(7),.002,.82)
-        put(x,clack(3),.084,.46);put(x,dome(392,.45),.086,.57)
-    elif id=='lock':
-        put(x,clack(9),0,.56);put(x,dome(1568,.43),.031,.54)
-        put(x,coins(12,.53),.046,.36);put(x,dome(2093,.39),.104,.44)
-    elif id=='brake':
-        put(x,clack(1),0,.88);put(x,clack(4),.032,.5)
-        put(x,dome(523,.29),.014,.36);put(x,whoosh(.16),.011,.2)
-    elif id=='rescue':
-        put(x,whoosh(.17,True),0,.41);put(x,clack(4),.08,.67)
-        put(x,dome(1175,.42),.095,.61);put(x,dome(1568,.33),.193,.61)
-    elif id=='insert':
-        put(x,whoosh(.136),0,.34);put(x,clack(5),.016,.86)
-        put(x,clack(2),.092,.63);put(x,dome(659,.405),.094,.56)
-    return room(clip(x,2),.37,.13)
 
-def spill():
-    # Rapid mechanical BRRING. Vary impact, pan and timing as the striker
-    # accelerates. The final unmuted hit rings above the coin spill.
-    x=stereo(1.54)
-    for i,at in enumerate([0,.058,.108,.151,.189,.223,.253,.28]):
-        ring=dome(1318.51 if i%2==0 else 1567.98,.32)
-        ring*=np.exp(-clock(.32)*26)[:,None]
-        put(x,ring,at,.86+i*.055,(-1)**i*.26)
-        put(x,clack(i),at,.23)
-    put(x,dome(2093,1.19),.311,.81,-.12)
-    put(x,dome(1046.5,1.18),.314,.78,.12)
-    put(x,coins(34,.85),.315,.27)
-    return room(clip(x,2),.62,.21)
+def lever(name):
+    x = stereo(.56)
+    if name in ('risk', 'brake'):
+        layer(x, FLIP, .155, .23, 0, .76, .94)
+        layer(x, CATCH, .147, .22, .032, .57)
+    elif name == 'pip':
+        layer(x, GEARS, 2.146, .12, 0, .64)
+        ring(x, .006, .54, 784, .188)
+    elif name in ('latch', 'lock'):
+        layer(x, LOCK, .94, .38, 0, .86, .9)
+        layer(x, COINS, 13.76, .3, .072, .46, .87)
+        ring(x, .074, .38, 1318 if name == 'latch' else 1568, .44)
+    else:
+        layer(x, MANUAL, 1.545, .19, 0, .84)
+        layer(x, GEARS, 2.145, .24, .05, .48)
+        ring(x, .092, .43, 659 if name == 'insert' else 1175, .44)
+        if name == 'rescue':
+            ring(x, .194, .35, 1568, .36)
+    return x
 
-def pip():
-    x=stereo(.224)
-    put(x,clack(1),0,.41)
-    put(x,dome(784,.2),.004,.81)
-    return clip(x*np.exp(-clock(.224)[:,None]*11),1.6)
 
-def latch():
-    x=stereo(.43)
-    put(x,clack(1),0,.66)
-    put(x,clack(6),.046,.51)
-    put(x,dome(1318.5,.36),.065,.76)
-    return room(clip(x,1.85),.42,.12)
+def overflow():
+    x = stereo(1.54)
+    layer(x, GEARS, 4.65, .47, .003, .53)
+    layer(x, TILL, 49.225, .91, .018, .71, 1.02, -.16, 180, 5100)
+    spill(x, .315, .51)
+    return x
 
-buf=stereo(.043)
-index={}
-samples=[('clear',clear(0)),('over',spill()),('pip',pip()),('latch',latch())]
-samples += [('floor'+str(i+1),clear(i)) for i in range(1,6)]
-samples += [(name,lever(name)) for name in ['risk','lock','brake','rescue','insert']]
-for name,x in samples:
-    t=clock(len(x)/R)
-    x=unity(x)*.92*np.minimum(t/.0008,1)[:,None]*np.minimum(t[::-1]/min(.2,len(t)/R*.29),1)[:,None]
-    index[name]=[len(buf)/R,len(x)/R]
-    buf=np.concatenate([buf,x,stereo(.07)])
-save('art/milestones',buf)
-with open('art/milestones.json','w') as f:
-    json.dump(index,f)
+
+samples = {'clear': clear(0), 'over': overflow()}
+samples.update({'floor'+str(i+1): clear(i) for i in range(1,6)})
+samples.update({name: lever(name) for name in ('pip','latch','risk','lock','brake','rescue','insert')})
+# Resonate the higher octave of each progress bell without the latch.
+# The scheduler selects already timed teeth instead of starting a new clock.
+for sea in (False, True):
+    for i, midi in enumerate([77, 80, 84, 87]):
+        x = stereo(.39)
+        ring(x, .002, 1, hz(midi-int(sea)), .345, ship=sea)
+        x *= np.exp(-np.maximum(np.arange(len(x))/R-.012, 0)/.115)[:, None]
+        samples[('sea-' if sea else '')+'rise'+str(i)] = x
+pack('milestones', samples)

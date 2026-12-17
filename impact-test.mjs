@@ -40,3 +40,64 @@ for(const fast of [true,false])for(const soft of [true,false]){
  }
 }
 console.log('Impact bank, chain strikes, choir independence and Supernova sync passed.')
+
+import {createHash} from 'node:crypto'
+import {drawerTime,drawerSample,sounds} from './src/tally.js'
+const bells=JSON.parse(readFileSync('art/milestones.json'))
+const meter=JSON.parse(readFileSync('art/counter.json'))
+const credits=readFileSync('sound/CREDITS.txt','utf8')
+const takes=readFileSync('sound/foley/SHA256SUMS.txt','utf8').trim().split('\n')
+assert(takes.length>=20)
+for(const line of takes){
+ const [hash,path]=line.split('  ')
+ assert.match(path,/^sound\/foley\/\d+\.mp3$/)
+ assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),hash)
+ assert(credits.includes('/sounds/'+path.split('/').pop().split('.')[0]+'/'))
+}
+for(const id of [452572,584168,542568,637736,450270,353233])assert(takes.some(line=>line.endsWith('/'+id+'.mp3')))
+for(const name of ['key','punch','vault','nova','clear','diamond0','diamond1','diamond2','diamond3']){
+ assert(clips['sea-'+name])
+}
+assert(clips.stop&&clips.unlock)
+assert(clips.nova[1]>clips.vault[1]&&clips.vault[1]>clips.punch[1])
+assert(meter.slice(0,8).every(([,d])=>d<.08))
+assert.equal(new Set(meter.slice(0,8).map(([a])=>a)).size,8)
+for(const sea of [false,true])for(const fast of [true,false])for(const soft of [true,false]){
+ for(const amount of [1,25,150,500,3200]){
+  const plan=tally(amount,fast,soft)
+  const chain=chainPlan(example(),fast)
+  const show={big:amount>=300,kind:amount>=500?'royal':'',jackpot:amount===500,choir:true}
+  for(const variation of [0,1,2]){
+   const cues=payoutCues(plan,chain,show,variation,sea)
+   const answer=cues.filter(c=>c.bank==='chimes')
+   assert.equal(answer.length,amount===3200?4:amount===500?3:0)
+   for(const [i,note] of answer.entries()){
+    assert.equal(note.sample,(sea?'sea-':'')+'rise'+i)
+    assert(bells[note.sample]&&note.rate===1&&note.gain<.5)
+    assert(plan.ticks.some(t=>Math.abs(chain.length+t.at-note.at)<1e-6))
+    if(i)assert(note.gain>answer[i-1].gain&&note.at>answer[i-1].at)
+   }
+   for(const override of [{marked:true},{choir:false},{kind:'out'}]){
+    assert(!payoutCues(plan,chain,{...show,...override},variation,sea).some(c=>c.bank==='chimes'))
+   }
+   const at=chain.length+drawerTime(plan)
+   const deposits=cues.filter(c=>Math.abs(c.at-at)<.001)
+   assert.equal(deposits.length,1)
+   assert.equal(deposits[0].bank,'meter')
+   assert.equal(deposits[0].sample,drawerSample(variation,sea))
+   assert.equal(deposits[0].rate,1)
+   const teeth=cues.filter(c=>c.bank==='meter'&&c.sample<8)
+   assert.equal(teeth.length,plan.ticks.length)
+   assert.equal(new Set(teeth.slice(0,8).map(c=>c.sample)).size,Math.min(8,teeth.length))
+   assert(teeth.every((c,i)=>c.at===chain.length+plan.ticks[i].at&&c.rate>=.95&&c.rate<=1.05))
+   assert(cues.every(c=>c.bank!=='meter'||meter[c.sample]))
+   assert(!cues.some(c=>c.bank==='impact'&&c.at>=chain.length+plan.arrive))
+   assert(!cues.some(c=>c.bank==='deck'&&['slam','small','rain'].includes(c.sample)))
+   assert.equal(cues.some(c=>c.bank==='anthem'),amount>=500)
+   assert(!payoutCues(plan,chain,{...show,choir:false}).some(c=>c.bank==='anthem'))
+   assert(!payoutCues(plan,chain,{kind:'out'}).some(c=>c.bank==='meter'))
+   assert(sounds(plan,variation,sea).length<=plan.ticks.length+Math.ceil(plan.ticks.length/4)+4)
+  }
+ }
+}
+console.log('CC0 source integrity, eight teeth, bounded counting rates and single final drawer passed on both stages.')

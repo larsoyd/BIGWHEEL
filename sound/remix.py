@@ -37,17 +37,15 @@ def horn():
    out+=np.sin(2*np.pi*i*reed+U(0,6))*(.62+np.exp(-((i-4)/2)**2))/i**.79
  return unity(room(clip(out,1.08)*curve(t,[0,.022,.105,.27,.39,.51],[0,1,.79,.76,.04,0]),.41,.28))
 mix=choir.copy()
-put(mix,drag,0,.62)
-put(mix,bassdrop(),.133,.51)
+put(mix,drag,0,.16)
+
 for i in range(3):
  y=horn()
  if i<2:y*=np.clip((.083-clock(len(y)/R))*68,0,1)[:,None]
  put(mix,y,[1.52,1.616,1.713][i],.18+.042*i,[-.71,.71,.13][i])
-put(mix,coins(33,1.44),1.025,.33)
+
 put(mix,shouts(1.09),1.22,.41)
-put(mix,bassdrop(),1.25,.84)
-put(mix,whoosh(.36),.88,.42)
-for i in range(3):
- put(mix,clack(i),1.24+.099*i,.38,.55*(-1)**i)
+
+put(mix,whoosh(.36),.88,.2)
 mix*=np.minimum(1,clock(2.62)[::-1]*4.35)[:,None]
 save('art/hallelujah',peak(clip(mix,1.27)))

@@ -92,8 +92,10 @@ try{
  if(!quick){
   await click('#settings')
   const before=await read()
-  assert.equal(await ev('document.querySelectorAll("#sheet [data-action=sample],#sheet [data-action=testBell],#sheet [data-action=ports]").length'),0)
+  assert.equal(await ev('document.querySelectorAll("#sheet [data-action=sample],#sheet [data-action=testBell],#sheet [data-action=testDrawer],#sheet [data-action=testStop],#sheet [data-action=ports]").length'),0)
   await action('debug')
+  await action('testStop')
+  await action('testDrawer')
   await action('testDiamonds')
   const strikes=await ev('bench.cues.slice(-4)')
   const clips=JSON.parse(await readFile('art/impact.json','utf8'))

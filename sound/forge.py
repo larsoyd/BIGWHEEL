@@ -125,28 +125,20 @@ def bell(f):
  for mul,d,v in [(.5,.19,.096),(1,.34,.42),(1.004,.34,.33),(1.48,.045,.095),(2.09,.21,.23),(2.727,.078,.164),(3.72,.092,.116),(4.415,.037,.14),(5.1,.043,.19),(6.88,.023,.09)]:
   x+=osc(mul*f,t)*v*np.exp(-t/d)
  return unity(room(clip(x,1.34),.75,.39))
-def prize(big):
- d=3 if big else 1.24
- a=stereo(d);put(a,bassdrop(),0,.72)
- if big:
-  put(a,shouts(),.014,.65);put(a,coins(84,2.1),.23,.56)
-  for i in range(3):
-   put(a,bell([1046,1318,1567][i]),.065+.174*i,.52,-.4+.4*i)
-   put(a,bassdrop(),.53+.25*i,.42)
-  for i in range(8):put(a,bell([783,1046,1318,1568][i%4]),.712+i*.097,.265,U(-.75,.75))
-  put(a,whoosh(1.61,True),.44,.36)
- else:
-  put(a,coins(19,.82),.077,.56);put(a,bell(1319),.012,.47,-.25);put(a,bell(1568),.085,.45,.25)
- return peak(clip(a,1.56))
-def pack():
- objects={'pin'+str(i):clack(i) for i in range(10)}
- objects.update(motor=rumble(),slam=bassdrop(),launch=whoosh(.87,True),wind=whoosh(1.94),small=prize(False),jack=prize(True),rain=coins(97,2.41),fail=whoosh(1.4,True),chip=coins(6,.42))
- objects={k:unity(v) for k,v in objects.items()};atlas={};s=stereo(.06)
+def pack(proof=True):
+ from mechanism import objects as build_deck
+ from finish import finish
+ objects=build_deck()
+ atlas={};s=stereo(.06)
  for name,x in objects.items():
   atlas[name]=[round(len(s)/R,6),len(x)/R]
-  s=np.concatenate([s,.935*x,stereo(.05)])
+  sample=.9*x
+  if name not in ('motor','launch','wind','fail'):
+   sample=finish('deck',name,sample)
+  s=np.concatenate([s,sample,stereo(.05)])
  save('art/cabinet-fx',s)
  json.dump(atlas,open('art/cues.json','w'))
+ if not proof:return
  def spin(d,span):
   out=stereo(d+.34)
   def shot(name,at,v,rate=1,pan=0):
