@@ -32,6 +32,10 @@ function track(ctx,key){
  for(const prop of ['fillRect','drawImage','stroke','save','createLinearGradient','createRadialGradient','fill','fillText','rotate','translate','scale','setTransform']){
   const fn=ctx[prop]
   ctx[prop]=function(...args){
+   // Count confetti by the actual particle primitives. A diamond lamp
+   // glint also uses fillRect, and the 48 light sprites are not coins.
+   if(key==='confetti'&&((prop==='fillRect'&&args[2]===.92&&args[3]===1.5)||
+      (prop==='drawImage'&&args[3]===3&&args[4]===3)))calls.tokens=(calls.tokens||0)+1
    const id=key+'.'+prop
    calls[id]=(calls[id]||0)+1
    return fn.apply(ctx,args)
@@ -88,9 +92,9 @@ for(const t of [.09,.35,.72,1.32,1.87,2.1]){
 }
 for(let i=0;i<165;i++){
  if(i===0||i===33||i===146)fx.burst(i/60,4,false)
- const planes=delta('confetti.fillRect'),sprites=delta('confetti.drawImage')
+ const emitted=delta('tokens')
  fx.paint(i/60,1/60,.36,.19,false)
- audit.particles.push(planes()+sprites()-48)
+ audit.particles.push(emitted())
  if([0,21,34,76,108,149,164].includes(i)){
   shots['flash-'+i]=digest(fg);shots['lights-'+i]=digest(bg)
  }

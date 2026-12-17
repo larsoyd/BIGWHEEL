@@ -1,6 +1,7 @@
 import {front,picker} from './lobby.js'
 import {isActive,startRun} from './session.js'
 import {inscription,fitLabels} from './lettering.js'
+import {artifactCase,inspectArtifact} from './artifacts.js'
 import {surprise} from './windfall.js'
 import {awardDisplay} from './award.js'
 import {cabinet} from './cabinet.js'
@@ -25,7 +26,8 @@ import {animatePrizes,prize} from './prizes.js'
 import {canNudge,preview,earn,wrap,suits,symbol,nums,newRun,goals,turnCount,boostMult,draft,pick,gift,gifts} from './run.js'
 import {motion,step,ease} from './motion.js'
 import {audio} from './audio.js'
-import {makeFX} from './fx.js'
+import {makeFX,cabinetWave} from './fx.js'
+import {awardCues} from './awardCues.js'
 import {display} from './stage.js'
 const $=id=>document.getElementById(id)
 const icons={
@@ -61,7 +63,7 @@ function playAward(cue,delay){
  medal.show(cue,delay,state.floor+1,soft)
 
 }
-const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(),storeKey='BigWheel.Neon.3'
+const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(cabinetWave),storeKey='BigWheel.Neon.3'
 let started=false,screenName='home',selection=0
 let choir=true,state=newRun(),soft=matchMedia('(prefers-reduced-motion: reduce)').matches,fast=false,stored=null
 try{
@@ -80,7 +82,9 @@ function save(){
   localStorage.setItem(storeKey,snapshot);stored=snapshot
  }catch{}
 }
-let render=display($('wheel')),ang=state.idx*step,lastTime=0,spin=null,settle=-3,dialog='',lastWin=0,anim=null
+let render=display($('wheel'),!soft),ang=state.idx*step,lastTime=0,spin=null,settle=-3,dialog='',lastWin=0,anim=null
+const accent=(...args)=>{if(!soft&&!document.hidden)render.cue?.(...args)}
+document.addEventListener('visibilitychange',()=>render.reset?.())
 let pack=null,hazards=[],bustAt=0
 const coast=waterfront($('sky'))
 const react=reactions(audioBus,()=>soft)
@@ -279,6 +283,7 @@ function payout(t,old,r,award,previewOnly=false){
  const auto=['clear','won'].includes(s.phase)
  const tail=auto&&marks.length?Math.max(room,marks[0].at+marks.reduce((v,m)=>v+m.span,0)-plan.end-.14):room
  anim={old,plan,chain,t,clock,marks,lamps,goal,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+tail,room}
+ anim.light=awardCues(accent,r.i,plan,chain.steps,kind==='out')
  anim.reveal=(stamp)=>{
   settle=stamp;lastWin=big?1:.58
   react.hit(kind==='royal'?1.04:.56,'#ffcb3d')
@@ -299,6 +304,8 @@ function land(t){
  const usedNudge=spin.nudge
  const escaped=usedNudge&&threatened(state)
  const s=state=spin.outcome;spin=null
+ if(s.prev.skull||s.phase==='lost')render.reset?.()
+ else accent('stop')
  if(s.prev.skull){
   const fatal=s.phase==='lost'
   if(fatal)bustAt=t+(fast?.61:.99)
@@ -316,6 +323,7 @@ function land(t){
 }
 function finish(){
  announce(anim,Infinity,now(),playAward)
+ render.reset?.()
  const pending=!anim.previewOnly&&!['ready','chance'].includes(state.phase)
  const rescue=!anim.previewOnly&&state.phase==='chance'&&!spin
  anim=null;resetMeter()
@@ -334,6 +342,7 @@ function advance(t){
  const elapsed=a.elapsed=outro?outro.from+(a.stop-outro.from)*unit((t-outro.t)/outro.duration):Math.max(a.elapsed??0,base)
  const time=elapsed-chain.length
  if(elapsed>=a.stop){finish();return null}
+ a.light(elapsed)
  const ctr=readout(plan,time)
  ctr.elapsed=elapsed;ctr.outro=outro?unit((t-outro.t)/outro.duration):0
  if(chain.length&&time<.15){
@@ -433,7 +442,7 @@ function frame(ms){
   previousBeat=intensity;$('wheel').style.setProperty('--beat',intensity)
  }
  // Attract mode is visual only. It never advances the player's wheel or RNG.
- if(screenName!=='choose')render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards)
+ if(screenName!=='choose')render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards,!soft&&spin&&!document.hidden?state.style:-1,state.heat)
  coast(t,mouse,soft);react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
  const camera=surge.tick(t,counter);orb.tick(counter,camera);marquee(t,dt,heat,win,soft)
  prizeFrame(t,soft)
@@ -447,7 +456,7 @@ function show(what){
  if(anim){
   if(!anim.previewOnly&&!anim.unlocked)return
   announce(anim,Infinity,now(),playAward)
-  anim=null;resetMeter();audioBus.start()?.cancelMeter();update()
+  render.reset?.();anim=null;resetMeter();audioBus.start()?.cancelMeter();update()
  }
  $('result').className='';$('result').textContent=''
  surge.clear();orb.clear()
@@ -465,7 +474,16 @@ function show(what){
    head=gift(id)[1];sub=s.rel.includes(id)?'Active this run':'Relic collection'
    body='<div class="showroom'+grade(id)+'">'+badge(id)+relic(id)+'</div><p>'+gift(id)[2]+'</p>'+btn('All relics','gallery','sub')+btn('Resume','close')
  }
+ if(what.startsWith('artifact-')){
+  const item=inspectArtifact(+what.slice(9),s)
+  head=item.head;sub=item.sub
+  body=item.body+btn('All artifacts','artifacts','sub')+btn('Resume','close')
+ }
  switch(what){
+  case 'artifacts':
+   sub='Hidden bonuses · Relic pairs';head='Artifacts'
+   body=artifactCase(s)+btn('Back','relics','sub')
+   break
   case 'stats':{
    const r=s.prev
    head='Score breakdown';sub='Floor '+(s.floor+1)+' · '+fmt(s.bank)+' chips'
@@ -504,11 +522,11 @@ function show(what){
    '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You start with one reroll per run. At '+(s.rules===2?165:150)+'% of the target, one choice is Rare or better. At '+(s.rules===2?225:200)+'%, one is Epic or better.'].map(x=>'<div class="line"><p>'+x+'</p></div>').join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin</p>'+btn('Got it','close')
    break
   case 'relics':head='Your relics';sub='Run score · '+fmt(s.total+s.bank)
-   body=(s.rel.length?s.rel.map(id=>'<div class="line owned'+grade(id)+'">'+relic(id)+'<p><strong>'+gift(id)[1]+'</strong> · '+tiers[rarity(id)]+'<br>'+gift(id)[2]+'</p></div>').join(''):'<p>Clear a floor to draft your first relic. Combine up to five powers in a run.</p>')+combos(s).map(f=>'<p><strong>'+f[2]+'</strong> · '+f[3]+'</p>').join('')+btn('All '+gifts.length+' relics','gallery','sub')+btn('Pairs','pairs','sub')+btn('Back','close')
+   body=(s.rel.length?s.rel.map(id=>'<div class="line owned'+grade(id)+'">'+relic(id)+'<p><strong>'+gift(id)[1]+'</strong> · '+tiers[rarity(id)]+'<br>'+gift(id)[2]+'</p></div>').join(''):'<p>Clear a floor to draft your first relic. Combine up to five powers in a run.</p>')+combos(s).map(f=>'<div class="line">'+prize(f[2])+'<p><strong>'+f[2]+'</strong> · '+f[3]+'</p></div>').join('')+btn('All '+gifts.length+' relics','gallery','sub')+btn('Artifacts','artifacts','sub')+btn('Pairs','pairs','sub')+btn('Back','close')
    break
   case 'pairs':
    sub='Collect both to activate';head='Relic pairs'
-   body=fusions.map(([a,b,n,desc])=>'<div class="line">'+relic(a)+relic(b)+'<p><strong>'+n+'</strong> · '+gift(a)[1]+' + '+gift(b)[1]+'<br>'+desc+'</p></div>').join('')+btn('Back','relics')
+   body=fusions.map(([a,b,n,desc])=>'<div class="line">'+relic(a)+relic(b)+prize(n)+'<p><strong>'+n+'</strong> · '+gift(a)[1]+' + '+gift(b)[1]+'<br>'+desc+'</p></div>').join('')+btn('Back','relics')
    break
   case 'gallery':
    sub='Collection · '+s.rel.length+' in this run';head='Relic gallery'
@@ -525,7 +543,7 @@ function show(what){
    body='<p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
  }
  dialog=what
- $('sheet').className='glass'+(dealing?' wide deck':what==='gallery'||what==='style'?' wide':'')
+ $('sheet').className='glass'+(dealing?' wide deck':what==='gallery'||what==='artifacts'||what==='style'?' wide':'')
  $('sheet').innerHTML=(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+'<h3>'+sub+'</h3><h2 class="heading" id="modalHeading">'+head+'</h2>'+body
  $('modal').hidden=false;fitLabels()
  focusLayer()
@@ -569,6 +587,7 @@ function refreshSound(){
  if(key){key.innerHTML=icon(audioBus.config.enabled?'sound':'muted');key.setAttribute('aria-pressed',String(audioBus.config.enabled))}
 }
 function lobby(name,from=''){
+ render.reset?.()
  keys.stop()
  screenName=name;returnTo=from
  medal.clear()
@@ -666,7 +685,7 @@ document.addEventListener('click',e=>{
  }
  if(['effects','choir','music','mute','speed'].includes(action)){
   if(action==='choir')choir=!choir
-  if(action==='effects')soft=!soft
+  if(action==='effects'){soft=!soft;render.enable?.(!soft)}
   if(action==='speed')fast=!fast
   if(action==='music')audioBus.config.music=!audioBus.config.music
   if(action==='mute')mute()

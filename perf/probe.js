@@ -14,7 +14,7 @@
  let phase='',rows=[],previous,serial=0,cycle=-1,contexts=0,stems=0
  const prototypes=[HTMLCanvasElement.prototype]
  if(typeof OffscreenCanvas!=='undefined')prototypes.push(OffscreenCanvas.prototype)
- let measuring=null,current=null
+ let measuring=null,current=null,active=null
  for(const proto of prototypes){
   const raw=proto.getContext
   proto.getContext=function(type,...args){
@@ -23,19 +23,35 @@
     const debug=gl.getExtension('WEBGL_debug_renderer_info')
     const info={id:contexts++,renderer:gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),
      vendor:gl.getParameter(debug?.UNMASKED_VENDOR_WEBGL??gl.VENDOR),attributes:gl.getContextAttributes(),lost:false}
+    info.disjoint=info.skipped=0
     const item={gl,info,ext:gl.getExtension('EXT_disjoint_timer_query_webgl2'),pending:[]}
     gls.push(item)
+    // Count actual wheel submissions in both builds. No GPU reads or stalls.
+    if(args[0]?.powerPreference==='high-performance'){
+     for(const fn of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','blitFramebuffer']){
+      const native=gl[fn]
+      gl[fn]=function(...a){
+       if(active&&gl.canvas.parentNode?.id==='wheel'){
+        if(fn==='blitFramebuffer')active.resolves++
+        else {active.draws++;if(fn.endsWith('Instanced'))active.instances.push(a.at(-1))}
+       }
+       return native.apply(this,a)
+      }
+     }
+    }
     if(item.ext){
      // All production THREE passes auto-clear. Bound each timer to its own
      // context, ending on the next pass or transfer, not the entire frame.
      const clear=gl.clear
      gl.clear=function(mask){
       if(measuring){
+       // A composer resolve and composite belong to the same wheel window.
+       if(current===item&&gl.canvas.parentNode?.id==='wheel')return clear.call(this,mask)
        closeTimer()
        if(item.pending.length<12){
         current=item
         item.q=gl.createQuery();gl.beginQuery(item.ext.TIME_ELAPSED_EXT,item.q)
-       }
+       }else info.skipped++
       }
       return clear.call(this,mask)
      }
@@ -78,6 +94,7 @@
    const {gl,ext,pending}=item
    if(!ext||gl.isContextLost())continue
    const disjoint=gl.getParameter(ext.GPU_DISJOINT_EXT)
+   if(disjoint)item.info.disjoint+=pending.length
    while(pending.length){
     const {q,row}=pending[0]
     if(!disjoint&&!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))break
@@ -111,10 +128,11 @@
    if(fn!==gameFrame||!phase){try{return fn(ts)}finally{inside=null}}
    const row={n:serial++,phase,ts,dt:previous===null?null:ts-previous,gpu:[]}
    previous=ts
+   active=row;row.draws=row.resolves=0;row.instances=[]
    if(window.bench.timers)begin(row)
    const t=now()
    try{fn(ts)}finally{
-    row.js=now()-t;row.start=t;inside=null
+    row.js=now()-t;active=null;row.start=t;inside=null
     if(window.bench.timers)end()
     row.bank=$('#bank').textContent;row.score=$('#score').textContent
     row.haul=!$('#haul').hidden;row.cut=!$('#cut').hidden
@@ -148,7 +166,7 @@
  const done=()=>$('#haul').hidden&&!$('#spin').disabled
  const snap=()=>({
   viewport:[innerWidth,innerHeight],screen:[screen.width,screen.height],dpr:devicePixelRatio,
-  hidden:document.hidden,renderer:$('#wheel')?.dataset.renderer,
+  enhancement:$('#wheel')?.dataset.enhancement,hidden:document.hidden,renderer:$('#wheel')?.dataset.renderer,
   gl:gls.map(({info,gl,ext})=>({...info,size:[gl.drawingBufferWidth,gl.drawingBufferHeight],timer:!!ext})),
   canvases:[...document.querySelectorAll('canvas')].map(c=>[c.id||c.parentNode.id,c.width,c.height]),
   errors,stems,settings:JSON.parse(localStorage.getItem('BigWheel.Neon.3')||'{}')
@@ -188,6 +206,7 @@
    click('[data-action='+id+']')
    inputs.push({phase,t,handler:now()-t,first:rows.length})
    await wait(done)
+   if($('#bank').textContent!=='700'||JSON.parse(localStorage.getItem('BigWheel.Neon.3')).state.bank!==700)throw Error(name+' modified balance')
   }
   mark('');restore?.();const meta=snap()
   for(const input of inputs)input.nextCallback=(rows[input.first]?.start??NaN)-input.t

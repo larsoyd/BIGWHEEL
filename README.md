@@ -6,6 +6,10 @@ A six-floor, single-player wheel roguelike built with Three.js, Blender and Web 
 
 **Desktop players** can [download a release](https://github.com/larsoyd/BIGWHEEL/releases/latest), unpack the full folder and open `BigWheel` on Linux, `BigWheel.exe` on Windows or `Big Wheel.app` on macOS. Chromium, Node.js, music, models and fonts are included. F11 or Alt+Enter toggles fullscreen. See [desktop builds and reuse](desktop/README.md) for building and distribution.
 
+**Offline browser players** can download the HTML file from the same release and open it locally. Keep the file at a stable path if you want to continue a saved browser run.
+
+**Neon Artifacts** adds three animated hidden bonuses and six fusion models. Open **Relics → Artifacts** to see all nine and how they activate. In Settings, use **Preview jackpot**, **3,200 test** or **Relic chain** to try the new Hyper effects.
+
 **Start a run** from New Run, or use Play Again after a win or loss. Select Overdrive, Prism, Burnout or Mirror with the mouse, arrow keys or 1 to 4, then confirm with Start Run or Enter. Escape backs out. Continue resumes an existing run. Opening the picker leaves a saved run intact until you start a replacement. Escape during play opens Settings, where you can return to the main menu or start a new run.
 
 **Build from source** with Node.js 22.12 or newer and `npm ci`. Use `npm run desktop:setup` once and `npm run desktop` for Electron. For a single offline HTML file, use `npm run build` and open `output/index.html` in a current browser.
@@ -90,3 +94,5 @@ The included editable Blender scenes and exported game assets are ready to use. 
 * Run `python sound/crescendo.py` after rebuilding the music to generate the interaction cues, four non-percussive layers and a twelve-second comparison. Run `python sound/foil.py` to regenerate the pack samples, Legendary flourish and crowd clips. The browser schedules each clip from src/deal.js and plays its tail through a separate gain envelope.
 
 * Run `python sound/press.py` to rebuild the plunger and skull samples. The handclap comes from the CC0 recording listed in sound/CREDITS.txt.
+
+See [Neon Artifacts](perf/README.md#neon-artifacts) for the hidden bonuses, fusion models, effect triggers, Blender exports and performance comparison.

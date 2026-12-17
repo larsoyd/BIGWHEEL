@@ -64,3 +64,47 @@ Read `*-summary.json` first. The runner also preserves system information, bundl
 * **CPU and graphics** include wall time in the game callback, which can include driver waits, renderer thread CPU counters, raster and compositor work, GC, WebGL submissions and readbacks. Trace durations can overlap. Do not add them. Open the gzip traces in a Chromium trace viewer and filter user timing marks by `bw:`. Lost trace data is flagged.
 * **GPU** uses nonblocking disjoint timer queries when exposed. Elapsed windows begin at a Three.js clear and end at a transfer, next pass or callback boundary. They can include submission gaps. Disjoint samples are discarded. A bounded queue avoids waiting for the GPU. Empty samples indicate unavailable timing. GPU process wall time is not a GPU execution timer.
 * **Sound and memory** include buffer starts, scheduling lead, five music loops, AudioHandlers, DOM nodes, heap and process snapshots. Zero lead includes deliberately immediate cues. Never infer audible dropouts from it alone. Linux RSS and high-water marks come from readable process status files after a cycle. Shared pages can be counted in more than one process. These are not VRAM figures.
+
+## Neon Artifacts
+
+During a run, **Relics → Artifacts** opens the nine-piece collection. Select a piece to see its animation and activation condition. Hidden rewards use Nudge, Spin and Reroll. Pair bonuses keep their two original sources and gain Skeleton Crew, Black Hole, Supernova, Showtime, Arc Flash and Aurora. They use the existing rules and save fields. All 36 draft entries keep their indices. In the collection grid, the game draws compact animation sheets. Individual pieces and reward toasts use the shared 3D icon renderer when available. Reduced motion holds a still pose.
+
+With **Settings → Hyper effects** on, spin to see a trail keyed to the selected style and an accent on landing. A gold wedge starts 14 brass chips, sparks and a localized pulse. A payout of 2,500 or more gathers sparks at the hub, then launches a single 18-chip cascade. Only **Settings → 3,200 test** uses the Supernova payout title. Try **Preview jackpot** and **Relic chain** for the other cues. The original score and audio clock drives the transitions. The effects stop on reset, visibility changes or Hyper shutdown. They never write the save.
+
+The wheel has one WebGL renderer. A shared Quarks sprite batch and ribbon batch sit outside the rotor. One instanced draw follows a bounded Matter world at 60 steps per second. A ShaderPass copies a 35.6% wide square from the resolved wheel surface and composites back into that patch. The remainder of the UI stays outside the effect. The first two Hyper draws prepare the shaders. The wheel element's data-enhancement attribute reports ready, partial or disabled status. A context loss uses the original baked wheel.
+
+### Comparison on the target PC
+
+Use the same desktop and displays for all four blocks. From the extracted source bundle's BIGWHEEL folder, run one command with Node.js 22.12 or newer, npm and Chromium in PATH.
+
+```console
+node perf/target.mjs
+```
+
+This creates a temporary results directory and prints its path. It uses the hashed original files in the adjacent reference folder, performs two clean installs, then runs both engines in original, new, new, original order. Each block gets a new profile, one cold cycle, ten warm cycles and two sample traces per engine. Finish by reviewing the immediate gold test, screenshots and measured display data. If the reference folder is absent, give the command a path to a separate clean checkout of c73c5620f8568125006b65c60031f2eedf961543. BW_BUILD_ONLY=1 stops after both web builds. BW_SOFTWARE=1 selects a separate software diagnostic.
+
+For additional diagnostics use the individual commands below from a checkout with npm ci and npm run desktop:setup completed. Replace BASE and SITE with the two built site directories. Append --software to browser checks only when diagnosing without a native display.
+
+```console
+npm test
+node effects-bench.mjs
+node perf/first.mjs BASE SITE perf-results/immediate
+node perf/celebration.mjs SITE perf-results/replay
+node perf/saves.mjs BASE SITE perf-results/saves
+node perf/variants.mjs perf-results/variants
+node perf/inspect.mjs perf-results/variants perf-results/inspection
+node perf/visual.mjs BASE perf-results/variants/original perf-results/bypass
+```
+
+The first-spin test goes straight from Start to the gold wedge. The save fixtures use real storage in an isolated profile, including a forced texture copy error. The variants are disposable compiled sites for attribution. They expose private instrumentation and must never be shipped. Inspect compares an untouched direct draw, zero-strength pass, individual effects and the combination. It also runs 100 cleanup cycles and checks the same 360 callbacks at 180 Hz on both sides of the stress run. These submission times include possible driver stalls.
+
+The CPU parity check counts confetti using the actual rectangle and token dimensions so the lamp glints cannot change that count. It retains the original 172 and 344 assertions and standalone Skia ring fixture. The live cabinet uses a radial gradient and four rectangles in place of a path stroke during its flash. Review the live changes separately in perf:visual.
+
+### Art sources
+
+The two reference sheets in art/ guided the new meshes. Open art/NeonArtifacts.blend for the keyframed scene. To regenerate the committed export from code use Blender 4.3 with the repository root as working directory. The second command needs Python with NumPy, Pillow, ModernGL and a working EGL context. It also writes 48 preview frames into the supplied directory. Both steps overwrite the corresponding artwork.
+
+```console
+blender -b -t 4 --python-exit-code 1 -P artifacts.py
+python3 artifact_reel.py perf-results/art-frames
+```

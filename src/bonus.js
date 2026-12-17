@@ -53,6 +53,7 @@ export function bonus(){
  function show(data,sequence,order){
   chain=order;layout=null;visible=false;empty=false
   slots=order.steps.map(step=>{
+   if(step.artifact!==undefined)images[step.artifact]??=strip(step.artifact)
    for(const id of step.icon)images[id]??=strip(id)
    for(const id of step.source){
     const node=document.querySelector('.slot[data-relic="'+id+'"]')

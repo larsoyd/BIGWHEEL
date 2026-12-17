@@ -1,7 +1,7 @@
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
-import {mkdir,readFile,stat,writeFile,rm} from 'node:fs/promises'
+import {mkdir,readFile,stat,writeFile,rm,copyFile} from 'node:fs/promises'
 import path from 'node:path'
 import policy from './policy.cjs'
 
@@ -18,6 +18,7 @@ const suffix={
 }
 const releases=path.join(root,'releases')
 const out=path.join(releases,'archives')
+const offline=game.executable+'-'+tag+'.html'
 const name=id=>game.executable+'-'+tag+'-'+suffix[id]
 const run=(bin,args,cwd=out)=>execFileSync(bin,args,{cwd,stdio:'inherit'})
 const [task,target]=process.argv.slice(2)
@@ -49,9 +50,16 @@ if(task==='archive'){
     run('tar',['-czf',archive,folder],releases)
     run('gzip',['-t',archive])
   }
+  // The Linux job already uploads every BigWheel-* file in archives.
+  // Build the self-contained browser edition once on that runner.
+  if(target==='linux-x64'){
+    const web=path.join(releases,'offline')
+    run(process.execPath,['build.mjs',web],path.dirname(root))
+    await copyFile(path.join(web,'index.html'),path.join(out,offline))
+  }
   console.log(archive)
 }else if(task==='publish'||task==='verify'){
-  const files=Object.keys(suffix).map(name)
+  const files=[...Object.keys(suffix).map(name),offline]
   const hashes=[]
   for(const file of files){
     const src=path.join(out,file)
@@ -65,12 +73,18 @@ if(task==='archive'){
   if(task==='publish'){
     const {GITHUB_REF,GITHUB_SHA,GITHUB_REPOSITORY,GH_TOKEN}=process.env
     if(GITHUB_REF!=='refs/heads/main'||!GH_TOKEN||!GITHUB_REPOSITORY||!/^[a-f0-9]{40}$/.test(GITHUB_SHA)) throw Error('Publish from main with GitHub Actions')
+    const highlights=await readFile(path.join(root,'notes',tag+'.md'),'utf8').catch(e=>{
+      if(e.code!=='ENOENT')throw e
+      return ''
+    })
     const notes=[
+      highlights.trim(),
+      'For offline browser play, download `'+offline+'` and open it in a current browser. Browser and desktop saves are separate.',
       'Download the archive for your platform, extract the whole folder and open BigWheel on Linux, BigWheel.exe on Windows or Big Wheel.app on macOS.',
       'Chromium, Node.js, the music and the game assets are bundled for offline play. F11 or Alt+Enter toggles fullscreen.',
       'Windows and macOS builds have no publisher signature. macOS builds are ad hoc signed and have not been notarized. Your OS may warn or block launching them.',
       'Use SHA256SUMS.txt to check downloads.'
-    ].join('\n\n')
+    ].filter(Boolean).join('\n\n')
     run('gh',['release','create',tag,...files,'SHA256SUMS.txt','--repo',GITHUB_REPOSITORY,'--target',GITHUB_SHA,
       '--title',game.name+' '+tag,'--notes',notes,'--generate-notes'])
   }

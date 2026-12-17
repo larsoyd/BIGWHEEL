@@ -317,3 +317,18 @@ body{background:#060d1b}
  #suits .bet b{font-size:2.99em;letter-spacing:0;text-align:center}
  #suits .bet .odds{font-size:3.05em}
 }
+
+/* Physical prizes use the same camera as the live relics. */
+#secret i{font-size:1em;width:10.2em;height:10.2em;background:radial-gradient(ellipse,#29efce42,transparent 70%);flex:none}
+#secret .art{font-size:10.1em;filter:drop-shadow(0 .033em .02em #170121) drop-shadow(0 0 .046em #fff4b377)}
+#secret:not([hidden]){width:39em;gap:1.05em}
+.artcase{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em;margin:1.4em auto;width:min(100%,63em)}
+.artcase button,.artifactModel{background:radial-gradient(ellipse at 50% 45%,#205066,#0b1d32 63%,#090c1d);border:1px solid #af8750;border-radius:1em;box-shadow:inset 0 0 0 .26em #091a28,inset 0 0 0 .34em #a57d4966}
+.artcase button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.28em;color:#ffe3a2;padding:.74em .2em;font-size:1em;position:relative}
+.artcase small{font:1.58em/1 Tall;letter-spacing:.15em;text-transform:uppercase;color:#90e6d7}
+.artcase b{font:2.18em/1.14 Tall;letter-spacing:.025em}
+.artcase .art{font-size:min(10em,9.6dvh)}
+.artcase button.found{border-color:#64ffce;background:radial-gradient(ellipse,#16715d,#102333 72%)}
+.artcase button:focus-visible{outline:.36em solid #fff8b4}
+.artifactModel{margin:1.4em auto;width:fit-content;padding:1.6em 4em}
+.artifactModel .art{font-size:min(27em,31dvh)}

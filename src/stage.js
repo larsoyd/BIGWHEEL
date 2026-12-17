@@ -4,6 +4,7 @@ import layout from '../art/parts.json'
 import bytes from '../art/geometry.bin'
 import paint from '../art/blank.webp'
 import {attachNumbers} from './numbers.js'
+import {isolated} from './visualRandom.js'
 import {pace} from './motion.js'
 import frame from '../art/cabinet.webp'
 import center from '../art/hub.webp'
@@ -93,10 +94,10 @@ function baked(host){
    plates[1].style.filter=flash>.02?'brightness('+(1+.32*flash)+')':''
  }
 }
-export function display(host){
+export function display(host,enabled=true){
  const canvas=document.createElement('canvas')
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'})
- if(!gl)return baked(host)
+ if(!gl){host.dataset.enhancement='WebGL2 unavailable';return baked(host)}
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29.46,1,.1,60),root=new T.Group()
  camera.position.z=14
  scene.add(root);root.position.y=-.087
@@ -106,7 +107,10 @@ export function display(host){
  new ResizeObserver(()=>resized=true).observe(host)
  host.appendChild(canvas)
  host.dataset.renderer='three'
- canvas.addEventListener('webglcontextlost',()=>{backup=baked(host)})
+ canvas.addEventListener('webglcontextlost',()=>{
+  enabled=false;extra?.dispose();extra=null
+  host.dataset.enhancement='WebGL context lost';backup=baked(host)
+ })
  const parts={},tex=new T.TextureLoader().load(paint,()=>dirty=true)
  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
  const uniforms={time:{value:0},speed:{value:0},flash:{value:0},win:{value:0},dialMap:{value:tex}}
@@ -150,13 +154,29 @@ export function display(host){
  for(let i=0;i<48;i++){let a=Math.PI*i/24;bulbs.setMatrixAt(i,new T.Matrix4().makeTranslation(3.038*Math.sin(a),3.038*Math.cos(a),.234))}
  parts.cabinet.add(bulbs)
  const due=pace()
- return (t,a,k,s,flash,win,beat,mouse,spots)=>{
+ let extra,size=0,failed=false
+ function fail(e){
+  failed=true;extra?.dispose();extra=null;dirty=true
+  host.dataset.enhancement='disabled: '+e.message
+ }
+ function prepare(){
+  if(!enabled||failed||backup||extra)return
+  try{
+   // esbuild resolves this lazy module inside the offline bundle. Its
+   // static Three geometries are constructed inside the private RNG scope.
+   extra=isolated(()=>require('./celebration.js').celebration(scene,root,camera,renderer,host))
+   if(size)isolated(()=>extra.resize(size))
+  }catch(e){fail(e)}
+ }
+ function draw(t,a,k,s,flash,win,beat,mouse,spots,style=-1,heat=0){
   if(backup)return backup(t,a,k,s,flash,win,beat,mouse,spots)
   if(danger(spots))dirty=true
   if(resized){
-   const size=Math.max(1,Math.min(1900,Math.round(host.clientWidth*Math.max(1.24,devicePixelRatio))))
+   size=Math.max(1,Math.min(1900,Math.round(host.clientWidth*Math.max(1.24,devicePixelRatio))))
    renderer.setSize(size,size,false);resized=false;dirty=true
+   if(extra)isolated(()=>extra.resize(size))
   }
+  if(enabled&&(style>=0||extra?.needsDraw()))dirty=true
   if(!due(t,a,flash,win,beat,dirty))return
   dirty=false
   win+=beat*.18
@@ -167,6 +187,25 @@ export function display(host){
   root.rotation.x=-.087-.046*s+mouse.y*.022
   root.rotation.y=mouse.x*.059+.019*Math.sin(.63*t)+s*.027*Math.sin(t*4)
   root.position.z=s*.48+flash*.27+win*.15
-  renderer.render(scene,camera)
+  if(enabled){
+   prepare()
+   try{extra?.tick(t,a,s,style,heat)}catch(e){fail(e)}
+  }
+  try{renderer.render(scene,camera)}catch(e){
+   if(!extra)throw e
+   fail(e)
+   renderer.render(scene,camera)
+  }
+  if(enabled&&extra){
+   try{isolated(extra.after)}catch(e){fail(e)}
+  }
  }
+ draw.reset=()=>{if(extra){extra.reset();dirty=true}}
+ draw.enable=on=>{draw.reset();enabled=on;if(on)prepare()}
+ draw.cue=(...args)=>{
+  if(!enabled)return
+  prepare()
+  try{extra?.cue(...args)}catch(e){fail(e)}
+ }
+ return draw
 }

@@ -2,7 +2,7 @@ import {gifts,fusions,newRun,evaluate} from './run.js'
 export const piece=id=>gifts.findIndex(r=>r[0]===id)
 const items=new Map()
 gifts.forEach(([id,name],sample)=>items.set(id,{name,sample,icon:[piece(id)],source:[id]}))
-fusions.forEach(([a,b,name],i)=>items.set('pair'+i,{name,sample:gifts.length+i,icon:[piece(a),piece(b)],source:[a,b]}))
+fusions.forEach(([a,b,name],i)=>items.set('pair'+i,{name,sample:gifts.length+i,icon:[piece(a),piece(b)],artifact:gifts.length+3+i,source:[a,b]}))
 for(const [i,name] of ['Match','Prism','Burnout','Mirror'].entries()){
  items.set(name.toLowerCase(),{name:i?name:'Suit match',sample:gifts.length+fusions.length+i,icon:[[0],[11],[17],[0]][i],source:[]})
 }

@@ -229,3 +229,20 @@ import {pace} from './src/motion.js'
  assert.deepEqual([...new Set(paths)],[],'path draws on full-screen layers')
 }
 console.log('Wheel redraw pacing and full-screen effect layers passed.')
+
+// Live renderer, including the expanding payout ring.
+{
+ const {cabinetWave}=await import('./src/fx.js')
+ const query=document.querySelector
+ const layers={}
+ for(const id of ['#skyFX','#effects']){
+  const target=createCanvas(390,844),ctx=target.getContext('2d')
+  ctx.fill=ctx.stroke=()=>assert.fail('live path on '+id)
+  layers[id]=target
+ }
+ document.querySelector=id=>layers[id]??query(id)
+ const live=makeFX(cabinetWave)
+ live.burst(1,4,false)
+ for(let i=0;i<120;i++)live.paint(1+i/120,1/120,.25,.19,false)
+ document.querySelector=query
+}

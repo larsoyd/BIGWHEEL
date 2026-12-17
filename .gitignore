@@ -15,3 +15,6 @@ desktop/.stage/
 desktop/releases/
 desktop/.icons/
 perf-results/
+
+!art/Secret-Reference.png
+!art/Fusion-Reference.png

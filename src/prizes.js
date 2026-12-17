@@ -1,11 +1,15 @@
 import * as T from 'three'
+import {isolated} from './visualRandom.js'
+import artifacts from '../art/artifacts.json'
+import models from '../art/artifacts.bin'
 import rig from '../art/rig.json'
 import bytes from '../art/relics.bin'
 import vertexShader from './relic.vert'
 import fragmentShader from './relic.frag'
 import {strip} from './sheets.js'
+const names=rig.names.concat(artifacts.names)
 export function prize(id){
- const i=rig.names.indexOf(id)
+ const i=names.indexOf(id)
  return '<canvas class="art" width="192" height="192" data-model="'+i+'" aria-hidden="true"></canvas>'
 }
 export function animatePrizes(){
@@ -34,9 +38,11 @@ export function animatePrizes(){
   const groups=rig.names.map(()=>new T.Scene())
   const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{time:{value:0}}})
   const palette=rig.pal.map(h=>h.match(/../g).map(s=>parseInt(s,16)/255))
+  function loadMeshes(source,buffer,base,only=-1){
   let offset=0
-  for(const [id,name,n,l,poses] of rig.meshes){
-   const data=new Int16Array(bytes.buffer,bytes.byteOffset+offset,n*7)
+  for(const [id,name,n,l,poses] of source.meshes){
+   if(only>=0&&id!==only){offset+=n*14+2*l;continue}
+   const data=new Int16Array(buffer.buffer,buffer.byteOffset+offset,n*7)
    let pos=new Float32Array(3*n),nor=new Float32Array(3*n),tint=new Float32Array(3*n)
    for(let j=0;j<n;j++){
     for(let k=0;k<3;k++){
@@ -50,12 +56,21 @@ export function animatePrizes(){
    geom.setAttribute('position',new T.BufferAttribute(pos,3))
    geom.setAttribute('normal',new T.BufferAttribute(nor,3))
    geom.setAttribute('pigment',new T.BufferAttribute(tint,3))
-   geom.setIndex(new T.BufferAttribute(new Uint16Array(bytes.buffer,bytes.byteOffset+offset,l),1));offset+=2*l
+   geom.setIndex(new T.BufferAttribute(new Uint16Array(buffer.buffer,buffer.byteOffset+offset,l),1));offset+=2*l
    const obj=new T.Mesh(geom,material)
-   obj.name=name;obj.userData.poses=poses;obj.matrixAutoUpdate=false;groups[id].add(obj)
+   obj.name=name;obj.userData.poses=poses;obj.matrixAutoUpdate=false;groups[base+id].add(obj)
+  }
+  }
+  loadMeshes(rig,bytes,0)
+  // Keep the original 36 entries stable. Only materialize artifact meshes
+  // when one is requested, using the original icon renderer and shader.
+  function loadArtifact(id){
+   groups[id]=new T.Scene()
+   loadMeshes(artifacts,models,rig.names.length,id-rig.names.length)
   }
   canvas.addEventListener('webglcontextlost',()=>live=null)
   live=(id,f,hover,ctx)=>{
+   if(!groups[id])isolated(()=>loadArtifact(id))
    const scene=groups[id]
    scene.rotation.y=hover?.25*Math.sin(f/48*Math.PI*2):0
    material.uniforms.time.value=f/48*3.695991
@@ -67,13 +82,14 @@ export function animatePrizes(){
  }
 
  // New cards or inventory invalidate the list. Counter text changes do not.
- const roots=['slots','sheet','style','result','lobby'].map(id=>document.getElementById(id))
+ const roots=['slots','sheet','style','result','lobby','secret'].map(id=>document.getElementById(id))
  let marks
  const changes=new MutationObserver(()=>{marks=null})
  for(const root of roots)changes.observe(root,{childList:true})
  return (t,soft)=>{
   const clock=Math.floor(t*24)
-  if(last===clock)return
+  if(changes.takeRecords().length)marks=null
+  if(last===clock&&marks)return
   last=clock
   marks??=document.querySelectorAll('canvas[data-model]')
   if(!marks.length)return
@@ -82,9 +98,9 @@ export function animatePrizes(){
    if(node.closest('[inert],[hidden]'))continue
    const id=Number(node.dataset.model)
    const hover=!soft&&!!node.closest('button:hover')
-   const f=soft?2:(clock+(id*3)%23)%48
+   const f=soft?2:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(id*3)%23)%48
    if(node.lastPaint===f)continue
-   const useMesh=live&&!node.closest('.exhibit')
+   const useMesh=live&&!node.closest('.exhibit,.artcase')
    let ctx=node.paintContext
    if(!ctx){
     if(transfer&&useMesh)ctx=node.getContext('bitmaprenderer')

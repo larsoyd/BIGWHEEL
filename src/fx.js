@@ -1,5 +1,29 @@
 const TAU=Math.PI*2,r=Math.random
-export function makeFX(){
+// The stand-alone CPU artwork/export tools keep their exact Skia stroke.
+// For live canvases the game supplies a ring painter with no stroked paths.
+function strokeWave(c,x,y,r,width){
+ c.lineWidth=width;c.strokeStyle='#ffec85'
+ c.beginPath();c.arc(x,y,r,0,TAU);c.stroke()
+}
+export function cabinetWave(c,x,y,r,width){
+ const a=r-width*.5,b=r+width*.5
+ const right=c.canvas.width,bottom=c.canvas.height
+ const far=Math.hypot(Math.max(x,right-x),Math.max(y,bottom-y))
+ if(a>=far+1)return
+ // Alpha falls over one backing pixel on each edge. Skip the transparent
+ // central square to keep the number of shaded pixels bounded.
+ const g=c.createRadialGradient(x,y,a-.5,x,y,b+.5)
+ const edge=Math.min(.5,1/(width+1))
+ g.addColorStop(0,'#ffec8500');g.addColorStop(edge,'#ffec85')
+ g.addColorStop(1-edge,'#ffec85');g.addColorStop(1,'#ffec8500')
+ c.fillStyle=g
+ const outer=Math.ceil(b+1),inner=Math.floor((a-1)*Math.SQRT1_2)
+ const l=Math.floor(x-inner),t=Math.floor(y-inner),w=Math.floor(2*inner)
+ const X=Math.floor(x-outer),Y=Math.floor(y-outer),d=outer*2+2
+ c.fillRect(X,Y,d,t-Y);c.fillRect(X,t+w,d,Y+d-t-w)
+ c.fillRect(X,t,l-X,w);c.fillRect(l+w,t,X+d-l-w,w)
+}
+export function makeFX(paintWave=strokeWave){
  const back=document.querySelector('#skyFX'),front=document.querySelector('#effects'),bg=back.getContext('2d'),fg=front.getContext('2d')
  const wheel=document.querySelector('#wheel')
  const particles=[],free=[],bulbs=[],beams=[],rings=[]
@@ -147,8 +171,8 @@ export function makeFX(){
   if(t-start<.9&&amount>0){
    // A click can timestamp a burst after this frame started on a busy device.
    const f=Math.max(0,t-start)/.9
-   fg.globalAlpha=(1-f)**3*.88;fg.lineWidth=rad*(.06*(1-f));fg.strokeStyle='#ffec85'
-   fg.beginPath();fg.arc(x,y,rad*(.28+f*2.7),0,TAU);fg.stroke();fg.globalAlpha=1
+   fg.globalAlpha=(1-f)**3*.88
+   paintWave(fg,x,y,rad*(.28+f*2.7),rad*(.06*(1-f)));fg.globalAlpha=1
   }
   const drag=Math.exp(-dt*.6)
   let alive=0
