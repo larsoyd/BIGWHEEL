@@ -6,9 +6,9 @@ for(let st=0;st<=4;st++){
  for(let j=0;j<N;j++){
  let s=newRun();s.style=st%4
  for(let n=0;n<50;n++){
- if(s.phase==='clear'||s.phase==='won'){
+ if(s.phase==='clear'||s.phase==='passage'){
  won[s.floor]++
- if(s.phase==='won')break
+ if(s.phase==='passage')break
  draft(s,rand)
  let priority='scarab oracle slide magnet gravity double elixir house extra drum echo end small moon rise blue top sand velvet seven key hunt purple hot wild vip change twin switch storm replay rainbow clover cherry loop eclipse'.split(' ')
  let choices=[...s.choices].sort((a,b)=>priority.indexOf(a)-priority.indexOf(b))

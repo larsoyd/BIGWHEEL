@@ -1,3 +1,7 @@
+import {seaDial} from './seaDial.js'
+import {helm,kraken} from './prizes.js'
+import {strip} from './sheets.js'
+import {treasureBase} from './chain.js'
 import {bakedDanger,engrave} from './skull.js'
 import * as T from 'three'
 import layout from '../art/parts.json'
@@ -26,11 +30,12 @@ varying vec2 coord;
 uniform float time,speed,flash,win;
 uniform sampler2D dialMap;
 uniform int kind;
+uniform bool sea;
 float shine(float x,float b,float w){return exp(-pow(abs((x-b)/w),2.));}
 void main(){
  // These materials never consume the metal specular lobes or gold palette.
  // The branch is uniform for each draw, including the full rotating dial.
- if(kind==8){gl_FragColor=vec4(1.,.037,.43,1.);return;}
+ if(kind==8){gl_FragColor=sea?vec4(.04,.85,.82,1.):vec4(1.,.037,.43,1.);return;}
  if(kind==6){
  float a=atan(P.x,P.y+0.076);
  vec3 c=texture2D(dialMap,coord).rgb;
@@ -71,6 +76,8 @@ void main(){
  if(kind==5)c=mix(vec3(.66,.002,.055),vec3(1.,.103,.19),z)+vec3(.85,.58,.55)*spec+vec3(.49,.08,.08)*bands;
  if(kind==7)c=vec3(1.,.74,.19)+vec3(.25,.36,.78)*z;
 
+ if(sea&&kind==2)c=vec3(.015,.08,.10)+vec3(.02,.28,.32)*z+.2*spec;
+ if(sea&&kind==1)c=gold*vec3(.57,.28,.13)+.085*spec;
  if(kind==9){
  float u=clamp(.50+.45*n.y-.47*n.x+.095*sin(time*1.7)+bands*.32,0.,1.);
  c=mix(vec3(.92,.26,.008),vec3(1.,.87,.059),u);
@@ -86,7 +93,30 @@ function baked(host){
  })
  const danger=bakedDanger(plates[1])
  host.dataset.renderer='blender'
- return (t,a,k,s,flash,win,beat,mouse,spots)=>{
+ let current,face,boss,steering,coin
+ return (t,a,k,s,flash,win,beat,mouse,spots,style,heat,chart=null)=>{
+   if(current!==chart){
+    current=chart
+    plates[1].hidden=plates[2].hidden=!!chart
+    face?.remove();boss?.remove();boss=face=null
+    if(chart){
+     face=seaDial(chart,true);plates[1].after(face)
+     boss=document.createElement('canvas');boss.width=boss.height=1560;plates[2].after(boss)
+     steering=strip(treasureBase+(chart.kraken?5:4));coin=strip(treasureBase)
+    }
+   }
+   if(face){
+    face.style.transform='rotate('+(-a)+'rad)'
+    const pose=chart.kraken?Math.floor(t*12)%24:0
+    if(steering.naturalWidth&&coin.naturalWidth&&boss.lastPose!==pose){
+     const c=boss.getContext('2d')
+     c.clearRect(548,548,464,464)
+     c.drawImage(steering,pose%6*160,Math.floor(pose/6)*160,160,160,548,548,464,464)
+     if(!chart.kraken)c.drawImage(coin,0,0,160,160,652,652,256,256)
+     boss.lastPose=pose
+    }
+    boss.style.transform='rotate('+(.17*Math.sin(t*.91)-s*.4)+'rad)'
+   }
    plates[1].style.transform='rotate('+(-a)+'rad)'
    danger(spots,plates[1].style.transform)
    plates[2].style.transform='rotate('+(.04*Math.sin(t*1.4)+s*.23)+'rad)'
@@ -113,7 +143,7 @@ export function display(host,enabled=true){
  })
  const parts={},tex=new T.TextureLoader().load(paint,()=>dirty=true)
  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
- const uniforms={time:{value:0},speed:{value:0},flash:{value:0},win:{value:0},dialMap:{value:tex}}
+ const uniforms={sea:{value:false},time:{value:0},speed:{value:0},flash:{value:0},win:{value:0},dialMap:{value:tex}}
  let offset=0
  const materials={}
  for(const [part,material,n,len] of layout){
@@ -134,7 +164,32 @@ export function display(host,enabled=true){
   materials[material]??=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...uniforms,kind:{value:slots.indexOf(material)}},side:T.DoubleSide})
   const m=new T.Mesh(geometry,materials[material]);parts[part].add(m)
  }
- const danger=engrave(parts.rotor,attachNumbers(parts.rotor))
+ const digits=new T.Group()
+ parts.rotor.add(digits)
+ let numbers=attachNumbers(digits),chart=null,boss,shipWheel,monster,ink
+ const danger=engrave(parts.rotor,spots=>numbers(spots))
+ function changeDial(next,spots){
+  chart=next
+  uniforms.sea.value=!!chart
+  parts.hub.visible=!chart
+  if(boss)boss.visible=false
+  if(chart){
+   boss=chart.kraken?(monster??=kraken()):(shipWheel??=helm())
+   if(!boss.parent)root.add(boss)
+   boss.visible=true
+  }
+  ink?.dispose();ink=null
+  if(chart){
+   ink=new T.CanvasTexture(seaDial(chart))
+   ink.anisotropy=tex.anisotropy
+  }
+  uniforms.dialMap.value=ink??tex
+  for(const obj of digits.children){obj.geometry.dispose();obj.material.dispose()}
+  digits.clear()
+  numbers=attachNumbers(digits,chart?.values)
+  numbers(spots)
+  dirty=true
+ }
  parts.flipper.position.y=3.318
  // Light halos are a single instanced draw call, positioned on the actual lamp sockets.
  const lampMat=new T.ShaderMaterial({
@@ -168,8 +223,9 @@ export function display(host,enabled=true){
    if(size)isolated(()=>extra.resize(size))
   }catch(e){fail(e)}
  }
- function draw(t,a,k,s,flash,win,beat,mouse,spots,style=-1,heat=0){
-  if(backup)return backup(t,a,k,s,flash,win,beat,mouse,spots)
+ function draw(t,a,k,s,flash,win,beat,mouse,spots,style=-1,heat=0,next=null){
+  if(backup)return backup(t,a,k,s,flash,win,beat,mouse,spots,style,heat,next)
+  if(chart!==next)isolated(()=>changeDial(next,spots))
   if(danger(spots))dirty=true
   if(resized){
    size=Math.max(1,Math.min(1900,Math.round(host.clientWidth*Math.max(1.24,devicePixelRatio))))
@@ -183,6 +239,7 @@ export function display(host,enabled=true){
   uniforms.time.value=t;uniforms.speed.value=s;uniforms.flash.value=flash;uniforms.win.value=win
   parts.flipper.rotation.z=-k
   parts.rotor.rotation.z=a
+  if(chart)boss.userData.tick(t,s)
   parts.hub.rotation.z=.035*Math.sin(t*1.5)-s*.36
   root.rotation.x=-.087-.046*s+mouse.y*.022
   root.rotation.y=mouse.x*.059+.019*Math.sin(.63*t)+s*.027*Math.sin(t*4)

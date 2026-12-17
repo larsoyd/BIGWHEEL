@@ -28,7 +28,7 @@ for(let i=0;i<6;i++){
  draft(demo,offer); if(!i){let prev=demo.choices;draft(demo,offer);assert(!demo.choices.some(c=>prev.includes(c)))}
  pick(demo,demo.choices.find(id=>['hunt','scarab','echo','extra','end','clover','rise','oracle','drum'].includes(id))??demo.choices[0])
 }
-assert.equal(demo.phase,'won')
+assert.equal(demo.phase,'passage')
 const plain={...newRun(),floor:5,rel:['hot','velvet','blue','purple','cherry']}
 for(let spin=0;spin<5;spin++)earn(plain,0)
 assert.equal(plain.bank,2500)
@@ -41,9 +41,9 @@ for(const strategy of ['casual','strategic']){
  const s=newRun()
  s.style=run%4
  for(let n=0;n<60;n++){
- if(s.phase==='clear'||s.phase==='won'){
+ if(s.phase==='clear'||s.phase==='passage'){
  survived[s.floor]++
- if(s.phase==='won')break
+ if(s.phase==='passage')break
  draft(s,rand)
  let priority='scarab oracle slide magnet gravity double elixir house extra drum echo end small moon rise blue top sand velvet seven key hunt purple hot wild vip change twin switch storm replay rainbow clover cherry loop eclipse'.split(' ')
  let choices=[...s.choices].sort((a,b)=>priority.indexOf(a)-priority.indexOf(b))
@@ -92,7 +92,7 @@ for(let boost=0;boost<3;boost++)for(let i=0;i<16;i++)for(let id of gifts.map(x=>
  assert.equal(s.left,4)
  }
 }
-console.log('All 256 angular transitions, 36 rigs, nudge previews, loss, last-spin rescue and six-floor win passed.')
+console.log('All 256 angular transitions, 36 rigs, nudge previews, loss, last-spin rescue and six-floor passage passed.')
 import {layout} from './src/globeFx.js'
 const digits=JSON.parse(read('art/numbers.json'))
 assert.equal(digits.length,11)

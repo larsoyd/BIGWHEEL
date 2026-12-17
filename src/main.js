@@ -1,3 +1,7 @@
+import {atSea,chartOf,charts,crossing,finalFloor,seaPack,marksAtSea,markAt} from './blacktide.js'
+import {badgeFor} from './seaDial.js'
+import {collection,faces} from './run.js'
+import {treasureBase} from './chain.js'
 import {front,picker} from './lobby.js'
 import {isActive,startRun} from './session.js'
 import {inscription,fitLabels} from './lettering.js'
@@ -23,7 +27,7 @@ import {tally,readout} from './tally.js'
 import {styles,styleStatus,readyStyle,setStyle,resolveSpin,recover,cost,targetFor,combos,fusions} from './run.js'
 import {bonus} from './bonus.js'
 import {animatePrizes,prize} from './prizes.js'
-import {canNudge,preview,earn,wrap,suits,symbol,nums,newRun,goals,turnCount,boostMult,draft,pick,gift,gifts} from './run.js'
+import {canNudge,preview,wrap,suits,symbol,newRun,goals,turnCount,boostMult,draft,pick,gift} from './run.js'
 import {motion,step,ease} from './motion.js'
 import {audio} from './audio.js'
 import {makeFX,cabinetWave} from './fx.js'
@@ -109,8 +113,8 @@ function updateCash(s){
  cash.hidden=!open
  if(!open)return
  const g=guarantee(s)
- const text=s.floor===5?'Finish run':'Pick relic'
- let perk=s.floor===5?'All six cleared':g===2?'Epic or better':g===1?'Rare · Epic '+fmt(threshold(s,2)):'Rare at '+fmt(threshold(s,1))
+ const text=finalFloor(s)?'Finish run':crossing(s)?'Set sail':atSea(s)?'Take loot':'Pick relic'
+ let perk=finalFloor(s)?'All twelve cleared':crossing(s)?'Stage 2 · Blacktide':g===2?'Epic or better':g===1?'Rare · Epic '+fmt(threshold(s,2)):'Rare at '+fmt(threshold(s,1))
  markup(cash,'<small>'+perk+'</small><b>'+text+' <kbd>F</kbd></b>')
  cash.className='cash'+g
 }
@@ -126,7 +130,7 @@ function risk(s){
  const alert=$('danger'),warning=$('warning')
  const escape=s.phase==='escape'
  $('game').classList.toggle('rescue',!spin&&threatened(s))
- $('wheel').setAttribute('aria-label','16 wedges. Gold scores 500. '+count+(count===1?' skull.':' skulls.')+(count?(exposed?' A skull ends the run.':' Use a nudge to escape a skull.'):''))
+ $('wheel').setAttribute('aria-label','16 wedges. Gold scores '+faces(s)[0]+'. '+count+(count===1?' skull.':' skulls.')+(count?(exposed?' A skull ends the run.':' Use a nudge to escape a skull.'):''))
  alert.hidden=!count
  alert.className=exposed?'exposed':''
  markup(alert,skullIcon+'<span><b>'+count+'/16</b> '+(exposed?'Sudden death':threatened(s)?'Nudge now':'Nudge saves')+'</span>')
@@ -136,9 +140,25 @@ function risk(s){
 }
 $('suits').innerHTML=suits.map((name,i)=>'<button data-id="'+i+'" class="bet">'+suit(i)+'<b>'+name+'</b><span class="odds"></span></button>').join('')
 $('help').innerHTML=icon('help');$('settings').innerHTML=icon('settings')
+let voyageChart
+function sceneFor(s){
+ const boarding=crossing(s)&&['passage','draft'].includes(s.phase)
+ const chart=chartOf(s)
+ const sea=!!chart||boarding
+ $('game').classList.toggle('blacktide',sea)
+ audioBus.voyage(sea)
+ orb.voyage(!!chart)
+ if(chart===voyageChart)return
+ voyageChart=chart
+ $('game').classList.toggle('kraken',!!chart?.kraken)
+ if(!chart)return
+ markup($('voyageTitle'),'<small>Stage II &nbsp; / &nbsp; Floor '+(s.floor+1)+' of 6</small><b>Blacktide</b><span>'+chart.name+'</span>')
+ markup($('seaKey'),marksAtSea.filter(([id])=>chart[id].length)
+  .map(([id,label,desc])=>'<span title="'+label+'">'+badgeFor(id)+desc+'</span>').join(''))
+}
 function update(){
  const s=state
- risk(s);updateCash(s)
+ sceneFor(s);risk(s);updateCash(s)
  if(!anim)react.level(energy(s))
  $('game').classList.toggle('secured',secured(s)&&!spin&&(!anim||anim.unlocked))
  $('game').classList.toggle('soft',soft)
@@ -151,7 +171,7 @@ function update(){
  const loadout=s.rel.join()
  if(loadout!==slotKey){
   slotKey=loadout
-  $('slots').innerHTML=Array.from({length:5},(_,i)=>s.rel[i]?'<span class="slot have'+grade(s.rel[i])+'" data-relic="'+s.rel[i]+'" title="'+gift(s.rel[i])[1]+' · '+tiers[rarity(s.rel[i])]+'">'+relic(s.rel[i])+'</span>':'<span class="slot"></span>').join('')
+  $('slots').innerHTML=Array.from({length:atSea(s)?11:5},(_,i)=>s.rel[i]?'<span class="slot have'+grade(s.rel[i])+'" data-relic="'+s.rel[i]+'" title="'+gift(s.rel[i])[1]+' · '+tiers[rarity(s.rel[i])]+'">'+relic(s.rel[i])+'</span>':'<span class="slot"></span>').join('')
  }
  const mode=styles[s.style]
  $('game').style.setProperty('--tone',mode.tone)
@@ -229,13 +249,13 @@ function roll(dir=0){
 function paintBank(sum){
  const sample=!!anim?.previewOnly
  const goal=targetFor(state)
- const key=sample?'preview':state.floor
+ const key=sample?'preview':state.stage*6+state.floor
  if(key!==floorKey){
   floorKey=key
-  $('floor').innerHTML=sample?'Preview':'Floor '+(state.floor+1)+' <small>/ 6</small>'
+  $('floor').innerHTML=sample?'Preview':(atSea(state)?'II · ':'Floor ')+(state.floor+1)+' <small>/ 6</small>'
  }
  const runScore=state.total+sum
- const size=runScore>=100000?3.45:runScore>=10000?4.12:runScore>=1000?4.33:4.54
+ const size=runScore>=10000000?2.53:runScore>=1000000?2.93:runScore>=100000?3.45:runScore>=10000?4.12:runScore>=1000?4.33:4.54
  if(size!==scoreSize){
   scoreSize=size
   $('score').style.fontSize=size+'em'
@@ -270,8 +290,12 @@ function payout(t,old,r,award,previewOnly=false){
  const last=chain.steps.filter(e=>e.source.length).at(-1)
  const style=r.flash?styleIcons[s.style]:null
  const icons=[style??last?.icon[0]??(jackpot?8:[10,11,12,8][symbol(r.i)]),r.link?16:last&&style!==null?last.icon[0]:victory?8:1]
+ if(atSea(s)&&!previewOnly){
+  icons[0]=treasureBase+(jackpot?1:[6,3,5][symbol(r.i)])
+  icons[1]=finalFloor(s)?treasureBase+5:last?.icon[0]??treasureBase
+ }
  const tag=r.link||r.flash||(chain.length?chain.steps.length+' HIT'+(chain.steps.length>1?'S':''):jackpot?'Gold star':victory?'Floor clear':r.hit?'Match ×'+r.mult:'')
- const title=previewOnly&&award===3200?'Supernova!':!previewOnly&&s.phase==='won'?'House beaten!':jackpot?'Jackpot!':victory?'Floor clear!':r.nudged?'Nudged!':r.hit?'Suit match!':r.points>=500?'Mega win!':big?'Big win!':'Chips!'
+ const title=previewOnly&&award===3200?'Supernova!':!previewOnly&&s.phase==='won'?'Seas conquered!':!previewOnly&&atSea(s)&&jackpot?'Treasure!':!previewOnly&&s.phase==='passage'?'Set sail!':jackpot?'Jackpot!':victory?'Floor clear!':r.nudged?'Nudged!':r.hit?'Suit match!':r.points>=500?'Mega win!':big?'Big win!':'Chips!'
  const line=previewOnly?'PREVIEW':r.nudged?fmt(r.points)+' − '+fmt(r.points-award):fmt(r.base)+' × '+r.mult+(r.bonus?' + '+fmt(r.bonus):'')
  const show={kind,big,jackpot,choir,match:!!(r.hit||r.flash),scratch:kind==='match'&&!!r.flash}
  const room=exitDuration(plan.fast,previewOnly)
@@ -280,7 +304,7 @@ function payout(t,old,r,award,previewOnly=false){
  const clock=audioBus.start()?.counter(plan,chain,show)
  // Auto-open the pack after the award is readable. Player inputs stay
  // unlocked from the very first tick exactly as they do for a regular win.
- const auto=['clear','won'].includes(s.phase)
+ const auto=['clear','passage','won'].includes(s.phase)
  const tail=auto&&marks.length?Math.max(room,marks[0].at+marks.reduce((v,m)=>v+m.span,0)-plan.end-.14):room
  anim={old,plan,chain,t,clock,marks,lamps,goal,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+tail,room}
  anim.light=awardCues(accent,r.i,plan,chain.steps,kind==='out')
@@ -316,6 +340,7 @@ function land(t){
  }
  if(!s.prev.nudged&&s.windfall?.turn===s.turn)surprise(s.windfall.kind,audioBus,react,soft)
  const effects=audioBus.start()
+ if(atSea(s)&&(s.idx===0||markAt(chartOf(s),s.idx)==='cannon'))effects?.cannon(.39)
  if(usedNudge)effects?.accent(escaped?'rescue':'lock',.52)
  else effects?.accent('brake',.36,.96+.034*symbol(s.idx))
  sound('land',.29)
@@ -350,7 +375,7 @@ function advance(t){
   if(step!==a.current){
    a.current=step
    if(step)react.hit(.55+.55*step.strength,accents[(step.sample+1)%4])
-   if(step&&!step.source.length&&step.id!=='match')keys.style()
+   if(step&&!step.slice&&!step.source.length&&step.id!=='match')keys.style()
    for(const node of document.querySelectorAll('.slot.have')){
     const active=!!step?.source.includes(node.dataset.relic)
     node.classList.toggle('proc',active)
@@ -390,7 +415,7 @@ function advance(t){
     sound(next>=3?'secure':'goal',next>=3?.43:.238,-.25,.84+.086*next)
     a.previous=next
    }
-   if(ctr.done&&guarantee(state)>guarantee({...state,bank:a.old})&&state.floor<5){
+   if(ctr.done&&guarantee(state)>guarantee({...state,bank:a.old})&&!finalFloor(state)){
     audioBus.start()?.accent('lock',.28,1.2)
     sound(grades[guarantee(state)],.34,.27,1.08)
     react.touch($('cash'))
@@ -442,9 +467,11 @@ function frame(ms){
   previousBeat=intensity;$('wheel').style.setProperty('--beat',intensity)
  }
  // Attract mode is visual only. It never advances the player's wheel or RNG.
- if(screenName!=='choose')render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards,!soft&&spin&&!document.hidden?state.style:-1,state.heat)
- coast(t,mouse,soft);react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
- const camera=surge.tick(t,counter);orb.tick(counter,camera);marquee(t,dt,heat,win,soft)
+ if(screenName!=='choose')render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards,!soft&&spin&&!document.hidden?state.style:-1,state.heat,chartOf(state))
+ if(!$('game').classList.contains('blacktide'))coast(t,mouse,soft)
+ react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
+ const camera=surge.tick(t,counter);orb.tick(counter,camera)
+ if(screenName||!atSea(state))marquee(t,dt,heat,win,soft)
  prizeFrame(t,soft)
  requestAnimationFrame(frame)
 }
@@ -463,6 +490,11 @@ function show(what){
  let s=state
 
  if(what==='clear'){draft(s);what='draft'}
+ if(what==='passage'){
+  medal.clear();sceneFor(s)
+  audioBus.start()?.cannon()
+ }
+ $('modal').classList.toggle('crossing',what==='passage')
  const dealing=what==='draft'||what==='sample'
  if(pack){pack.cancel();pack=null}
  if(what.startsWith('inspect-')){sound('inspect',.34);react.relic(what.slice(8),.24)}
@@ -480,13 +512,20 @@ function show(what){
   body=item.body+btn('All artifacts','artifacts','sub')+btn('Resume','close')
  }
  switch(what){
+  case 'passage':
+   back=false;sub='Neon Royale cleared &nbsp; ◆ &nbsp; Stage II';head='Blacktide'
+   body='<div class="landfall">'+prize('Helmsman')+'</div><div class="port">Smuggler’s Bay</div>'+
+    '<p>Six pirate floors ahead. Keep your five relics and <strong>'+fmt(s.total+s.bank)+' chips</strong>. Choose a treasure before your first spin.</p>'+
+    '<div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+effect+'</span></div>').join('')+'</div>'+
+    btn('Set sail','sail')
+   break
   case 'artifacts':
    sub='Hidden bonuses · Relic pairs';head='Artifacts'
    body=artifactCase(s)+btn('Back','relics','sub')
    break
   case 'stats':{
    const r=s.prev
-   head='Score breakdown';sub='Floor '+(s.floor+1)+' · '+fmt(s.bank)+' chips'
+   head='Score breakdown';sub=(chartOf(s)?.name??'Floor '+(s.floor+1))+' · '+fmt(s.bank)+' chips'
    body=r?.skull?'<p>Skull · No payout. Spend a nudge to escape.</p>':r?'<div class="value">+'+fmt(r.points)+'</div><p>Last spin · '+r.n+' '+(suits[symbol(r.i)]||'Gold star')+(r.nudged?' · Nudged':'')+'</p>'+
     (r.base?'<p>'+fmt(r.base)+' × '+r.mult+(r.bonus?' + '+fmt(r.bonus):'')+(Math.abs(r.base*r.mult+r.bonus-r.points)>.001?' ≈ ':' = ')+'<strong>'+fmt(r.points)+'</strong></p><p>'+r.details.join(' · ')+'</p>':''):'<p>Spin the wheel to see your last payout here.</p>'
    body+='<p>Run total · '+fmt(s.total+s.bank)+'</p>'+btn('Back','close')
@@ -499,30 +538,33 @@ function show(what){
   }
   case 'sample':case 'draft':{
    const sample=what==='sample',hand=sample?previewHand:s.choices
-   back=sample;head=sample?'Legendary pack':'Pick a relic'
-   sub=sample?'Preview · No chips or relics spent':'Floor '+(s.floor+1)+' cleared · '+fmt(s.bank)+' chips'+(guarantee(s)?' · '+tiers[guarantee(s)]+'+ guaranteed':'')
+   const ship=!sample&&seaPack(s)
+   const next=ship?charts[crossing(s)?0:s.floor+1]:null
+   back=sample;head=sample?'Legendary pack':ship?'Choose your loot':'Pick a relic'
+   sub=sample?'Preview · No chips or relics spent':(crossing(s)?'Neon Royale':chartOf(s)?.name??'Floor '+(s.floor+1))+' cleared · '+fmt(s.bank)+' chips'+(guarantee(s)?' · '+tiers[guarantee(s)]+'+ guaranteed':'')
    body='<div class="hand">'+hand.map(id=>{
     const combo=sample?'':combos(s,id).map(f=>'<strong class="combo"><em>'+f[2]+'</em>'+f[3]+'</strong>').join('')
     return '<div class="pocket"><div class="turn"><div class="reverse" aria-hidden="true"></div><button class="face'+grade(id)+'" data-action="take-'+id+'" disabled aria-hidden="true">'+badge(id)+relic(id)+'<b>'+gift(id)[1]+'</b><span>'+gift(id)[2]+'</span>'+combo+'</button></div></div>'
-   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','settings'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+'<p class="nextfloor">Next floor · '+fmt(targetFor({...s,rules:2,classic:false},s.floor+1))+' chips</p>')
+   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','settings'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+'<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1))+' chips</p>')
    break
   }
   case 'lost':case 'won':
-   back=false;sub=what==='lost'?'Floor '+(s.floor+1)+' · '+fmt(s.bank)+' / '+fmt(targetFor(s))+' chips':'All six floors cleared'
-   head=what==='lost'?(s.prev?.skull?'Skull took the run':'Out of spins'):'House beaten!'
-   body=(what==='lost'&&s.prev?.skull?'<p>'+(s.nudges?'Neither neighbor could reach the target.':s.bank>=targetFor(s)?'You risked a clear with no nudges left. Press F to bank next time.':'No nudges left. Keep one in reserve to dodge a skull.')+'</p>':'')+'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p><p>Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong></p>'+btn('Play again','restart')+'<div>'+btn('Main menu','home','sub')+'</div>'
+   back=false;sub=what==='lost'?(chartOf(s)?.name??'Floor '+(s.floor+1))+' · '+fmt(s.bank)+' / '+fmt(targetFor(s))+' chips':'Both stages · All 12 floors cleared'
+   head=what==='lost'?(s.prev?.skull?'Skull took the run':'Out of spins') :'Seas conquered!'
+   body=(what==='won'?'<div class="captain">'+prize('Dead Man’s Chest')+'</div>':'')+(what==='lost'&&s.prev?.skull?'<p>'+(s.nudges?'Neither neighbor could reach the target.':s.bank>=targetFor(s)?'You risked a clear with no nudges left. Press F to bank next time.':'No nudges left. Keep one in reserve to dodge a skull.')+'</p>':'')+'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p><p>Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong></p>'+btn('Play again','restart')+'<div>'+btn('Main menu','home','sub')+'</div>'
    break
-  case 'help':head='How to play';sub='Neon Royale'
-   body=['<strong>Beat six floors.</strong> Reach the target, then press F to bank or spin again for a stronger pack. Each floor starts with a fresh balance.',
+  case 'help':head='How to play';sub='Neon Royale &amp; Blacktide'
+   body=['<strong>Beat two stages of six floors.</strong> Reach the target, then press F to bank or spin again for a stronger pack. Each floor starts with a fresh balance.',
    ...(s.rules===2?['<strong>Watch the skulls.</strong> A skull is worth zero to relics and ends the run unless you spend a nudge to escape. Press A or D to choose a side, or Space for the higher payout. On the final spin you must still hit the target. More skulls appear after you hit the goal.']:[]),
-   '<strong>Pick a suit.</strong> Matching numbers pay double. Other suits pay the number. The gold star pays 500. All 16 wedges are equally likely.',
+   '<strong>Pick a suit.</strong> Matching numbers pay double. Other suits pay the number. Gold pays 500 in Neon Royale, 750 at sea and 1,000 in Kraken’s Maw. All 16 wedges are equally likely.',
+   '<strong>Set sail.</strong> After the sixth floor, keep your relics and choose pirate loot. A chest adds 250 after multipliers. A cannon adds the opposite wedge before multipliers. A cutlass doubles a suit match again. Skulls cover the whole slice. Press F after the final target to claim the win.',
    '<strong>Use your nudge.</strong> Start each floor with one nudge. Spend it to move one wedge after a spin. The buttons show the change in chips. Spin again to keep your result.',
    '<strong>Choose a style.</strong> Press S before the first spin of each floor. Overdrive builds heat, Prism collects suits, Burnout spends two spins and Mirror rewards switching. Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
    '<strong>Hidden bonuses.</strong> A normal spin can uncover a spare nudge, an extra spin or a pack reroll. One surprise per floor. Only rerolls carry forward.',
    '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You start with one reroll per run. At '+(s.rules===2?165:150)+'% of the target, one choice is Rare or better. At '+(s.rules===2?225:200)+'%, one is Epic or better.'].map(x=>'<div class="line"><p>'+x+'</p></div>').join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin</p>'+btn('Got it','close')
    break
   case 'relics':head='Your relics';sub='Run score · '+fmt(s.total+s.bank)
-   body=(s.rel.length?s.rel.map(id=>'<div class="line owned'+grade(id)+'">'+relic(id)+'<p><strong>'+gift(id)[1]+'</strong> · '+tiers[rarity(id)]+'<br>'+gift(id)[2]+'</p></div>').join(''):'<p>Clear a floor to draft your first relic. Combine up to five powers in a run.</p>')+combos(s).map(f=>'<div class="line">'+prize(f[2])+'<p><strong>'+f[2]+'</strong> · '+f[3]+'</p></div>').join('')+btn('All '+gifts.length+' relics','gallery','sub')+btn('Artifacts','artifacts','sub')+btn('Pairs','pairs','sub')+btn('Back','close')
+   body=(s.rel.length?s.rel.map(id=>'<div class="line owned'+grade(id)+'">'+relic(id)+'<p><strong>'+gift(id)[1]+'</strong> · '+tiers[rarity(id)]+'<br>'+gift(id)[2]+'</p></div>').join(''):'<p>Clear a floor to draft your first relic. Carry up to eleven powers across both stages.</p>')+combos(s).map(f=>'<div class="line">'+prize(f[2])+'<p><strong>'+f[2]+'</strong> · '+f[3]+'</p></div>').join('')+btn('All '+collection.length+' relics','gallery','sub')+btn('Artifacts','artifacts','sub')+btn('Pairs','pairs','sub')+btn('Back','close')
    break
   case 'pairs':
    sub='Collect both to activate';head='Relic pairs'
@@ -530,7 +572,7 @@ function show(what){
    break
   case 'gallery':
    sub='Collection · '+s.rel.length+' in this run';head='Relic gallery'
-   body='<div class="filters" aria-label="Rarity">'+['All',...tiers].map((name,i)=>'<button class="filter grade g'+(i-1)+'" data-filter="'+(i-1)+'" aria-pressed="'+(filter===i-1)+'">'+name+'</button>').join('')+'</div><div class="exhibit">'+gifts.filter(([id])=>filter<0||rarity(id)===filter).map(([id,n])=>'<button class="ex'+grade(id)+(s.rel.includes(id)?' kept':'')+'" data-action="inspect-'+id+'">'+badge(id)+relic(id)+'<b>'+n+'</b></button>').join('')+'</div>'+btn('Back','relics','sub')
+   body='<div class="filters" aria-label="Rarity">'+['All',...tiers].map((name,i)=>'<button class="filter grade g'+(i-1)+'" data-filter="'+(i-1)+'" aria-pressed="'+(filter===i-1)+'">'+name+'</button>').join('')+'</div><div class="exhibit">'+collection.filter(([id])=>filter<0||rarity(id)===filter).map(([id,n])=>'<button class="ex'+grade(id)+(s.rel.includes(id)?' kept':'')+'" data-action="inspect-'+id+'">'+badge(id)+relic(id)+'<b>'+n+'</b></button>').join('')+'</div>'+btn('Back','relics','sub')
    break
   case 'nudge':head='Nudge';sub=s.nudges+' left on this floor'
    body=(s.rules===2?'<p>A skull ends your run if you have no nudge left. After you reach the target, press F to bank safely. Spinning again adds extra skulls.</p>':'')+'<p>After a spin, move the pointer one wedge to the left or right. Use a nudge before your next spin or save it for later this floor.</p><p>Only moves that improve your payout are enabled. The last spin offers a rescue if a neighbor can clear the floor.</p>'+btn('Got it','close')
@@ -540,7 +582,7 @@ function show(what){
    body=[['Sound','mute',audioBus.config.enabled],['Music','music',audioBus.config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]].map(([k,id,on])=>btn(k+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+ (screenName?'':btn('Legendary pack','sample','demo')+btn('Relic chain','chain','demo')+btn('Preview jackpot','demo','demo')+btn('3,200 test','maxdemo','demo'))+'<p>Play chips only · Progress saves on this device</p>'+(audioBus.config.enabled?btn('Test bell','testBell','sub testBell'):'')+btn('Credits','credits','sub')+(screenName?btn('Back','close'):btn('Main menu','home','sub')+btn('New run','restart','sub')+btn('Resume','close'));break
   case 'credits':
    head='Sound credits';sub='Neon Royale'
-   body='<p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
+   body='<p>Blacktide features a new instrumental arrangement of the traditional shanty <em>Drunken Sailor</em>.</p><p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
  }
  dialog=what
  $('sheet').className='glass'+(dealing?' wide deck':what==='gallery'||what==='artifacts'||what==='style'?' wide':'')
@@ -558,6 +600,8 @@ function take(id){
  medal.clear();pick(state,id);close(false);react.relic(id);sound('advance',.37)
  keys.floor()
  audioBus.start()?.accent('insert',.49,1+.083*rarity(id))
+ if(atSea(state))ang=state.idx*step
+ if(finalFloor(state))audioBus.start()?.cannon(.53)
  const grantsNow=grants(state.rel)
  const cards=grantsNow.map(g=>({id:g.id,sign:g.sign}))
  if(!cards.find(g=>g.id===id))cards.unshift({id,sign:''})
@@ -571,7 +615,7 @@ function take(id){
 function close(cue=true){
  if(pack){pack.cancel();pack=null}
  if(cue)sound('close',.39)
- dialog='';$('modal').hidden=true
+ dialog='';$('modal').hidden=true;$('modal').classList.remove('crossing')
  focusLayer()
  update()
 }
@@ -642,7 +686,7 @@ function mute(){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
- if(e.target===$('modal')&&!['draft','won','lost'].includes(dialog)){close();return}
+ if(e.target===$('modal')&&!['draft','passage','won','lost'].includes(dialog)){close();return}
  if(!b)return
  if(b.dataset.door){door(b.dataset.door,b.dataset.pick);return}
  if(b===S){if(!e.detail)switchFX.tap();roll();return}
@@ -659,6 +703,9 @@ document.addEventListener('click',e=>{
  if(action==='gallery'&&dialog==='relics')filter=-1
  if(action.startsWith('mode-')&&readyStyle(state)){setStyle(state,+action.slice(5));close(false);keys.style();sound('collect',.53);react.hit(.826,styles[state.style].tone);audioBus.start()?.collect();return}
  if(action.startsWith('take-')){take(action.slice(5));return}
+ if(action==='sail'&&dialog==='passage'){
+  draft(state);show('draft');return
+ }
  if(action==='skip'){pack?.skip();return}
  if(action==='reroll'&&dialog==='draft'&&pack?.ready){sound('reroll',.54);draft(state);show('draft');return}
  if(action==='testBell'){
@@ -704,8 +751,9 @@ addEventListener('keydown',e=>{
  let k=e.key.toLowerCase()
  if(k==='m'){mute();if(dialog==='settings')show('settings');return}
  if(dialog){
+  if(dialog==='passage'&&(k===' '||k==='enter')){e.preventDefault();$('sheet').querySelector('[data-action=sail]').click();return}
   if(pack&&!pack.ready&&(k===' '||k==='enter')){e.preventDefault();pack.skip();return}
-  if(k==='escape'&&!['draft','lost','won'].includes(dialog))close()
+  if(k==='escape'&&!['draft','passage','lost','won'].includes(dialog))close()
   if(dialog==='draft'&&pack?.ready&&['1','2','3'].includes(k)){take(state.choices[+k-1])}
   return
  }

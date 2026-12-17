@@ -1,11 +1,20 @@
+import {treasures,marksAtSea} from './blacktide.js'
 import {gifts,fusions,newRun,evaluate} from './run.js'
-export const piece=id=>gifts.findIndex(r=>r[0]===id)
+export const treasureBase=gifts.length+3+fusions.length
+export function piece(id){
+ const i=treasures.findIndex(r=>r[0]===id)
+ return i<0?gifts.findIndex(r=>r[0]===id):treasureBase+i
+}
 const items=new Map()
 gifts.forEach(([id,name],sample)=>items.set(id,{name,sample,icon:[piece(id)],source:[id]}))
 fusions.forEach(([a,b,name],i)=>items.set('pair'+i,{name,sample:gifts.length+i,icon:[piece(a),piece(b)],artifact:gifts.length+3+i,source:[a,b]}))
 for(const [i,name] of ['Match','Prism','Burnout','Mirror'].entries()){
  items.set(name.toLowerCase(),{name:i?name:'Suit match',sample:gifts.length+fusions.length+i,icon:[[0],[11],[17],[0]][i],source:[]})
 }
+// Keep the existing audio sprite and artifact offsets stable.
+const tones=[1,8,17,5,14,34,16,3,4]
+treasures.forEach(([id,name],i)=>items.set(id,{name,sample:tones[i],icon:[piece(id)],source:[id]}))
+for(const [id,name,,i] of marksAtSea)items.set(id,{name:name+' slice',sample:tones[i],icon:[treasureBase+i],source:[],slice:true})
 export function example(){
  return evaluate({...newRun(),floor:3,boost:2,rel:['small','echo','hunt']},1)
 }
@@ -15,7 +24,7 @@ export function grants(rel){
 }
 export function chainPlan(r,fast=false){
  const steps=[]
- if(!r?.steps?.some(event=>items.get(event.id)?.source.length))return {steps,length:0}
+ if(!r?.steps?.some(event=>items.get(event.id)?.source.length||items.get(event.id)?.slice))return {steps,length:0}
  // The score engine adds to the base, multiplies, rounds once and then adds independent bonuses.
  const ordered=['add','mul','extra'].flatMap(op=>r.steps.filter(e=>e.op===op))
  const speed=fast?1.64:1

@@ -43,7 +43,16 @@ import sheet41 from '../art/artifact05.webp'
 import sheet42 from '../art/artifact06.webp'
 import sheet43 from '../art/artifact07.webp'
 import sheet44 from '../art/artifact08.webp'
-const urls=[sheet0,sheet1,sheet2,sheet3,sheet4,sheet5,sheet6,sheet7,sheet8,sheet9,sheet10,sheet11,sheet12,sheet13,sheet14,sheet15,sheet16,sheet17,sheet18,sheet19,sheet20,sheet21,sheet22,sheet23,sheet24,sheet25,sheet26,sheet27,sheet28,sheet29,sheet30,sheet31,sheet32,sheet33,sheet34,sheet35,sheet36,sheet37,sheet38,sheet39,sheet40,sheet41,sheet42,sheet43,sheet44]
+import sheet45 from '../art/treasure00.webp'
+import sheet46 from '../art/treasure01.webp'
+import sheet47 from '../art/treasure02.webp'
+import sheet48 from '../art/treasure03.webp'
+import sheet49 from '../art/treasure04.webp'
+import sheet50 from '../art/treasure05.webp'
+import sheet51 from '../art/treasure06.webp'
+import sheet52 from '../art/treasure07.webp'
+import sheet53 from '../art/treasure08.webp'
+const urls=[sheet0,sheet1,sheet2,sheet3,sheet4,sheet5,sheet6,sheet7,sheet8,sheet9,sheet10,sheet11,sheet12,sheet13,sheet14,sheet15,sheet16,sheet17,sheet18,sheet19,sheet20,sheet21,sheet22,sheet23,sheet24,sheet25,sheet26,sheet27,sheet28,sheet29,sheet30,sheet31,sheet32,sheet33,sheet34,sheet35,sheet36,sheet37,sheet38,sheet39,sheet40,sheet41,sheet42,sheet43,sheet44,sheet45,sheet46,sheet47,sheet48,sheet49,sheet50,sheet51,sheet52,sheet53]
 
 // Decode a given strip once, even when both the globe and surge need it.
 const strips=[]

@@ -26,13 +26,13 @@ function shader(mode){
 }
 // Two indexed draws for the whole wheel. Store glyph-space height for the
 // ivory shader and the inverse-transpose normals for the nonuniform extrusion.
-function batch(rotor,shade){
+function batch(rotor,shade,values){
  const positions=[],normals=[],heights=[],indices=[],ranges=[]
  const vertex=new T.Vector3(),normal=new T.Vector3()
  const matrix=new T.Matrix4(),rotation=new T.Matrix4(),lighting=new T.Matrix3()
- for(let i=0;i<nums.length;i++){
+ for(let i=0;i<values.length;i++){
   const start=indices.length
-  const symbols=Array.from(String(nums[i]),Number)
+  const symbols=Array.from(String(values[i]),Number)
   const span=symbols.reduce((x,k)=>x+meta[k][1]+.051,0)-.051,f=Math.min(.536,.715/span)
   rotation.makeRotationZ(-i*step)
   let x=-span*.5
@@ -72,8 +72,8 @@ function batch(rotor,shade){
   geom.index.needsUpdate=true
  }
 }
-export function attachNumbers(rotor){
- const face=batch(rotor,false),rim=batch(rotor,true)
+export function attachNumbers(rotor,values=nums){
+ const face=batch(rotor,false,values),rim=batch(rotor,true,values)
  return spots=>{face(spots);rim(spots)}
 }
 const colors=[[1,.004,.191],[0,.55,1],[.48,.04,1],[1,.505,.005]]

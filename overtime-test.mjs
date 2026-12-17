@@ -43,9 +43,9 @@ for(const early of [false,true]){
  assert(secured(s))
  if(early)cashOut(s)
  else while(s.left>0)earn(s,1)
- assert.equal(s.phase,'won')
- assert.equal(s.wins,1)
- assert.equal(reload(s).wins,1)
+ assert.equal(s.phase,'passage')
+ assert.equal(s.wins,0)
+ assert.equal(reload(s).wins,0)
  assert.throws(()=>cashOut(s));assert.throws(()=>earn(s,1))
 }
 let seed=804721
@@ -81,4 +81,4 @@ assert.equal(used.size,12)
 const ui=JSON.parse(file('art/feedback.json'))
 assert.equal(Object.keys(ui).length,39)
 for(const name of ['press','hover','wheel','toggleOn','toggleOff','hearts','diamonds','spades','rare','epic','legend','gallery','inspect','reroll','secure','win','bank'])assert(ui[name])
-console.log('Overtime, early exit, save recovery, final win, 39 controls and 24,000 drafts passed.',histogram)
+console.log('Overtime, early exit, save recovery, stage transition, 39 controls and 24,000 drafts passed.',histogram)

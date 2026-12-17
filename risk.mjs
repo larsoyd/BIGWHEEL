@@ -10,9 +10,9 @@ for(const ai of ['greed','cash','reserve','push','casual']){
   for(let k=0;k<70;k++){
    if(s.phase==='lost'){bust+=Number(!!s.prev.skull);break}
    if(g.secured(s)&&(ai==='reserve'||ai==='cash'||ai==='push'&&(!s.nudges||s.floor===5||g.guarantee(s)>=2)))g.cashOut(s)
-   if(['clear','won'].includes(s.phase)){
+   if(['clear','passage'].includes(s.phase)){
     floors[s.floor]++
-    if(s.phase==='won')break
+    if(s.phase==='passage')break
     g.draft(s,rand)
     const item=ai==='casual'?s.choices[0]:priority.find(id=>s.choices.includes(id))
     offers++;epic+=Number(g.rarity(item)>=2);g.pick(s,item)

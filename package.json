@@ -1,11 +1,11 @@
 {
   "name": "big-wheel",
-  "version": "1.3.0",
-  "description": "A single-player, six-floor wheel roguelike for the web and desktop",
+  "version": "1.4.0",
+  "description": "A single-player, two-stage, twelve-floor wheel roguelike for the web and desktop",
   "main": "index.js",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test.mjs && node perf/test.mjs && node celebration-test.mjs",
+    "test": "node test.mjs && node perf/test.mjs && node celebration-test.mjs && node blacktide-test.mjs",
     "desktop:setup": "npm ci --prefix desktop",
     "desktop": "node desktop/cli.mjs play",
     "desktop:package": "node desktop/cli.mjs pack",

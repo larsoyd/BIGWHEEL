@@ -2,7 +2,10 @@
 import numpy as np,moderngl as gl,os,subprocess,sys,json
 from PIL import Image,ImageDraw
 ctx=gl.create_standalone_context(backend='egl')
-root=json.load(open('art/artifacts.json'));data=open('art/artifacts.bin','rb').read()
+pirate='--blacktide' in sys.argv
+if pirate:sys.argv.remove('--blacktide')
+stem='treasures' if pirate else 'artifacts'
+root=json.load(open('art/'+stem+'.json'));data=open('art/'+stem+'.bin','rb').read()
 pal=np.array([[int(h[j:j+2],16)/255 for j in (0,2,4)] for h in root['pal']])
 v='#version 330\nuniform mat4 modelViewMatrix,projectionMatrix;uniform mat3 normalMatrix;in vec3 position,normal;\n'+open('src/relic.vert').read().replace('varying','out').replace('attribute','in')
 f='#version 330\nout vec4 color;\n'+open('src/relic.frag').read().replace('varying','in').replace('gl_FragColor','color')
@@ -53,4 +56,4 @@ for j in range(48):
    assert bounds
    if min(bounds[:2])<2 or max(bounds[2:])>size-2:print('bounds',i,j,bounds)
    tile.paste(crop.resize((160,160),Image.Resampling.LANCZOS),(j//2%6*160,j//12*160))
-for i,tile in enumerate(atlas):tile.save('art/artifact%02d.webp'%i,quality=92,method=4)
+for i,tile in enumerate(atlas):tile.save('art/'+('treasure' if pirate else 'artifact')+'%02d.webp'%i,quality=92,method=4)

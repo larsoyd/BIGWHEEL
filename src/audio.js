@@ -1,3 +1,5 @@
+import shanty from '../art/blacktide-shanty.mp3'
+import broadside from '../art/broadside.mp3'
 import chimes from '../art/milestones.mp3'
 import chimeMap from '../art/milestones.json'
 import press from '../art/press.mp3'
@@ -24,6 +26,7 @@ import score from '../art/neon-royale.mp3'
 import cues from '../art/cues.json'
 export function audio(){
  const config={enabled:true,music:true}
+ let sea=false,version=0,players=[],voyageLoop,decode
  let opening,energy=0,stems=[],entered=false
  let ctx,fx,band,bed,master,zero=null,armed=false,loop,rollup,award,banks
  try{
@@ -34,14 +37,14 @@ export function audio(){
   // The goal bell bypasses the rest of the mix, but still obeys mute and the limiter.
   bed=ctx.createGain()
   fx.connect(bed);band.connect(bed);bed.connect(master);master.connect(safety);safety.connect(ctx.destination)
-  const decode=async uri=>{
+  decode=async uri=>{
    try{
     if(!uri.startsWith('data:'))return await ctx.decodeAudioData(await (await fetch(uri)).arrayBuffer())
     const str=atob(uri.split(',')[1]),arr=Uint8Array.from(str,c=>c.charCodeAt(0))
     return await ctx.decodeAudioData(arr.buffer)
    }catch{return null}
   }
-  banks={chimes:[decode(chimes),chimeMap],switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
+  banks={cannon:[decode(broadside)],chimes:[decode(chimes),chimeMap],switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
    anthem:[decode(choir)],scratch:[decode(rewind)],match:[decode(matchCue)]}
   // Keep the decoded samples available synchronously. A long WebGL
   // submission must not postpone the strike until the next microtask.
@@ -139,6 +142,9 @@ export function audio(){
  }
  let pressNumber=0
  const events={
+  cannon(volume=.63){
+   if(config.enabled)shot('cannon',0,ctx.currentTime+.008,volume)
+  },
   windfall(kind){
    const t=ctx.currentTime+.006,k=kind==='spin'?1.12:kind==='nudge'?1:.94
    shot('foil','flip',t,.44,1.52*k,-.22)
@@ -157,7 +163,7 @@ export function audio(){
    g.setTargetAtTime(1,at+(clear?.168:repeat?.071:.139),.098)
    const bell=floor?'floor'+(floor+1):'clear'
    const sample=clear?bell:repeat?'lock':'over'
-   const pitch=clear?1:Math.min(1.19,.97+.044*Math.log2(1+excess/150))
+   const pitch=clear?(sea?.74+.033*floor:1):Math.min(1.19,.97+.044*Math.log2(1+excess/150))
    shot('chimes',sample,at,clear?.95:repeat?.51:.72,pitch)
    if(!clear&&!repeat&&excess>=500)shot('deck','rain',at+.26,.33,1.14)
   },
@@ -218,7 +224,7 @@ export function audio(){
  }
  function install(buffer,index){
   if(!buffer||zero===null)return
-  const source=ctx.createBufferSource(),period=Math.min(index?12:48,buffer.duration)
+  const source=ctx.createBufferSource(),period=Math.min(sea?60:index?12:48,buffer.duration)
   // Remove only the tiny discontinuity at the loop point.
   const n=Math.round(period*buffer.sampleRate),k=Math.min(320,n>>1)
   for(let i=0;i<buffer.numberOfChannels;i++){
@@ -231,7 +237,29 @@ export function audio(){
   channel.gain.setTargetAtTime(index?(index<=energy?gains[index-1]:0):1,at,index?.08:.026)
   if(index)stems[index-1]=channel.gain
   source.connect(channel);channel.connect(band)
+  players.push({source,gain:channel.gain})
   source.start(at,(at-zero)%period)
+ }
+ // Crossfade the whole orchestra at the crossing. A late decoder from
+ // the previous stage cannot attach itself to the new musical clock.
+ function scoreStage(){
+  const id=++version,t=ctx.currentTime
+  for(const {source,gain} of players){
+   hold(gain,t);gain.setTargetAtTime(0,t,.12);source.stop(t+.72)
+  }
+  players=[];stems=[];zero=null
+  const track=sea?(voyageLoop??=decode(shanty)):loop[0]
+  track.then(buffer=>{
+   if(id!==version)return
+   zero=ctx.currentTime+.042
+   install(buffer,0)
+   if(!sea)loop.slice(1).forEach((mp3,j)=>mp3.then(buf=>{if(id===version)install(buf,j+1)}))
+  })
+ }
+ function voyage(on){
+  if(sea===on)return
+  sea=on
+  if(armed)scoreStage()
  }
  function start(){
   if(!ctx)return
@@ -239,11 +267,7 @@ export function audio(){
   entered=true
   if(!armed){
    armed=true;set()
-   loop[0].then(buffer=>{
-    zero=ctx.currentTime+.042
-    install(buffer,0)
-    loop.slice(1).forEach((mp3,j)=>mp3.then(buf=>install(buf,j+1)))
-   })
+   scoreStage()
   }
   return events
  }
@@ -264,5 +288,5 @@ export function audio(){
    if(document.hidden)ctx.suspend().catch(()=>{})
    else ctx.resume().catch(()=>{})
  })
- return {config,set,start,ui,level,beat:()=>zero!==null&&config.enabled&&config.music?Math.max(0,(ctx.currentTime-zero)/.375):null}
+ return {config,set,start,ui,level,voyage,beat:()=>zero!==null&&config.enabled&&config.music?Math.max(0,(ctx.currentTime-zero)/(sea?60/128:.375)):null}
 }

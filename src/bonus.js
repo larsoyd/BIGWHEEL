@@ -1,3 +1,4 @@
+import {treasureBase} from './chain.js'
 import {drawChain} from './chainFx.js'
 import {globePass} from './numbers.js'
 import {drawGlobe} from './globeFx.js'
@@ -29,6 +30,7 @@ export function bonus(){
  stream.width=Math.round(innerWidth*ratio());stream.height=Math.round(innerHeight*ratio())
  const assets={orbs:load(orbs),numerals:load(numerals),coin:strip(1),charms:[10,11,12,8].map(strip)}
  const images=[],faceFor=prizeFaces(first,assets)
+ let sea=false
  let layer,result,plan,chain,layout,slots,visible,empty
  const anchors=[]
  function prepare(){
@@ -110,5 +112,13 @@ export function bonus(){
   }
   drawFlight(ink,stamp,assets.coin,origin,d,plan,count,r)
  }
- return {show,clear,tick}
+ function voyage(on){
+  if(sea===on)return
+  sea=on
+  assets.coin=strip(sea?treasureBase:1)
+  assets.charms=(sea?[6,3,5,1].map(i=>treasureBase+i):[10,11,12,8]).map(strip)
+  if(assets.coin.naturalWidth)prepare()
+  else assets.coin.addEventListener('load',prepare,{once:true})
+ }
+ return {show,clear,tick,voyage}
 }

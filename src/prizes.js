@@ -2,15 +2,74 @@ import * as T from 'three'
 import {isolated} from './visualRandom.js'
 import artifacts from '../art/artifacts.json'
 import models from '../art/artifacts.bin'
+import loot from '../art/treasures.json'
+import lootBytes from '../art/treasures.bin'
 import rig from '../art/rig.json'
 import bytes from '../art/relics.bin'
 import vertexShader from './relic.vert'
 import fragmentShader from './relic.frag'
 import {strip} from './sheets.js'
-const names=rig.names.concat(artifacts.names)
+const names=rig.names.concat(artifacts.names,loot.names)
 export function prize(id){
  const i=names.indexOf(id)
  return '<canvas class="art" width="192" height="192" data-model="'+i+'" aria-hidden="true"></canvas>'
+}
+const palette=rig.pal.map(h=>h.match(/../g).map(s=>parseInt(s,16)/255))
+function loadMeshes(source,buffer,groups,base,material,only=-1){
+  let offset=0
+  for(const [id,name,n,l,poses] of source.meshes){
+   if(only>=0&&id!==only){offset+=n*14+2*l;continue}
+   const data=new Int16Array(buffer.buffer,buffer.byteOffset+offset,n*7)
+   let pos=new Float32Array(3*n),nor=new Float32Array(3*n),tint=new Float32Array(3*n)
+   for(let j=0;j<n;j++){
+    for(let k=0;k<3;k++){
+     pos[j*3+k]=data[j*7+k]/14000
+     nor[j*3+k]=data[j*7+3+k]/32000
+     tint[j*3+k]=palette[data[j*7+6]][k]
+    }
+   }
+   offset+=n*14
+   const geom=new T.BufferGeometry()
+   geom.setAttribute('position',new T.BufferAttribute(pos,3))
+   geom.setAttribute('normal',new T.BufferAttribute(nor,3))
+   geom.setAttribute('pigment',new T.BufferAttribute(tint,3))
+   geom.setIndex(new T.BufferAttribute(new Uint16Array(buffer.buffer,buffer.byteOffset+offset,l),1));offset+=2*l
+   const obj=new T.Mesh(geom,material)
+   obj.name=name;obj.userData.poses=poses;obj.matrixAutoUpdate=false;groups[base+id].add(obj)
+  }
+}
+
+// A fixed, embossed coin in front of the turning eight-spoke wheel.
+export function helm(){
+ const hub=new T.Group(),parts=Array.from({length:5},()=>new T.Group())
+ const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{time:{value:0}}})
+ for(const id of [0,4])loadMeshes(loot,lootBytes,parts,0,material,id)
+ for(const id of [0,4]){
+  for(const mesh of parts[id].children)mesh.matrix.identity()
+  hub.add(parts[id])
+ }
+ parts[0].scale.setScalar(.55);parts[0].position.z=.19
+ hub.position.z=.21
+ hub.userData.tick=(t,s)=>{parts[4].rotation.z=.24*Math.sin(t*.92)-s*.94;material.uniforms.time.value=t}
+ return hub
+}
+// The finale uses the actual articulated arms and pearl from the loot rig.
+export function kraken(){
+ const ring=new T.Group()
+ const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{time:{value:0}}})
+ loadMeshes(loot,lootBytes,[ring],-5,material,5)
+ ring.position.z=.36
+ ring.scale.setScalar(1.08)
+ ring.userData.tick=(t,s)=>{
+  const frame=Math.floor(t*24)%48
+  for(const mesh of ring.children){
+   mesh.matrix.fromArray(mesh.userData.poses[frame])
+   mesh.matrixWorldNeedsUpdate=true
+  }
+  ring.rotation.z=.15*Math.sin(t*1.7)-s*.83
+  material.uniforms.time.value=t
+ }
+ return ring
 }
 export function animatePrizes(){
  let live,last=-1,ready=false,transfer=false
@@ -37,36 +96,14 @@ export function animatePrizes(){
   camera.position.z=3
   const groups=rig.names.map(()=>new T.Scene())
   const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{time:{value:0}}})
-  const palette=rig.pal.map(h=>h.match(/../g).map(s=>parseInt(s,16)/255))
-  function loadMeshes(source,buffer,base,only=-1){
-  let offset=0
-  for(const [id,name,n,l,poses] of source.meshes){
-   if(only>=0&&id!==only){offset+=n*14+2*l;continue}
-   const data=new Int16Array(buffer.buffer,buffer.byteOffset+offset,n*7)
-   let pos=new Float32Array(3*n),nor=new Float32Array(3*n),tint=new Float32Array(3*n)
-   for(let j=0;j<n;j++){
-    for(let k=0;k<3;k++){
-     pos[j*3+k]=data[j*7+k]/14000
-     nor[j*3+k]=data[j*7+3+k]/32000
-     tint[j*3+k]=palette[data[j*7+6]][k]
-    }
-   }
-   offset+=n*14
-   const geom=new T.BufferGeometry()
-   geom.setAttribute('position',new T.BufferAttribute(pos,3))
-   geom.setAttribute('normal',new T.BufferAttribute(nor,3))
-   geom.setAttribute('pigment',new T.BufferAttribute(tint,3))
-   geom.setIndex(new T.BufferAttribute(new Uint16Array(buffer.buffer,buffer.byteOffset+offset,l),1));offset+=2*l
-   const obj=new T.Mesh(geom,material)
-   obj.name=name;obj.userData.poses=poses;obj.matrixAutoUpdate=false;groups[base+id].add(obj)
-  }
-  }
-  loadMeshes(rig,bytes,0)
+  loadMeshes(rig,bytes,groups,0,material)
   // Keep the original 36 entries stable. Only materialize artifact meshes
   // when one is requested, using the original icon renderer and shader.
   function loadArtifact(id){
    groups[id]=new T.Scene()
-   loadMeshes(artifacts,models,rig.names.length,id-rig.names.length)
+   const start=rig.names.length+artifacts.names.length
+   if(id>=start)loadMeshes(loot,lootBytes,groups,start,material,id-start)
+   else loadMeshes(artifacts,models,groups,rig.names.length,material,id-rig.names.length)
   }
   canvas.addEventListener('webglcontextlost',()=>live=null)
   live=(id,f,hover,ctx)=>{

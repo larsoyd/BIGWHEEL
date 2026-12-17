@@ -1,12 +1,14 @@
-# Big Wheel · Neon Royale
+# Big Wheel · Neon Royale & Blacktide
 
-A six-floor, single-player wheel roguelike built with Three.js, Blender and Web Audio. Pick a suit, bend the odds with relics, and decide whether to bank a clear or face more skulls for a better pack. The game uses play chips only. Your run, best score and settings save locally when storage is available. The desktop game and each browser keep separate saves.
+A two-stage, twelve-floor single-player wheel roguelike built with Three.js, Blender and Web Audio. Pick a suit, bend the odds with relics, and decide whether to bank a clear or face more skulls for a better pack. The game uses play chips only. Your run, best score and settings save locally when storage is available. The desktop game and each browser keep separate saves.
 
 ## Start the game
 
 **Desktop players** can [download a release](https://github.com/larsoyd/BIGWHEEL/releases/latest), unpack the full folder and open `BigWheel` on Linux, `BigWheel.exe` on Windows or `Big Wheel.app` on macOS. Chromium, Node.js, music, models and fonts are included. F11 or Alt+Enter toggles fullscreen. See [desktop builds and reuse](desktop/README.md) for building and distribution.
 
 **Offline browser players** can download the HTML file from the same release and open it locally. Keep the file at a stable path if you want to continue a saved browser run.
+
+**Blacktide** begins when you clear Neon Royale’s sixth floor. Press **F** to bank a clear, or use the last spin. Select **Set sail** to choose your first pirate treasure. If your last saved run was a six-floor victory in v1.3, use **Continue** to board with that build. Existing wins and high scores stay on your profile.
 
 **Neon Artifacts** adds three animated hidden bonuses and six fusion models. Open **Relics → Artifacts** to see all nine and how they activate. In Settings, use **Preview jackpot**, **3,200 test** or **Relic chain** to try the new Hyper effects.
 
@@ -20,15 +22,15 @@ Press **Escape** and choose **Legendary pack** for a replayable three-card demo.
 
 ## Play
 
-Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at double. Aim for 500 chips in five spins, then 950, 1,400, 1,875, 2,425 and 3,250. The score at the top counts the whole run. Each floor has its own target.
+Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at double. In Neon Royale, aim for 500 chips in five spins, then 950, 1,400, 1,875, 2,425 and 3,250. The score at the top counts the whole run. Each floor has its own target.
 
 **Follow the lights.** Choose a suit to flash its live wedges. Four lights mark 25%, 50%, 75% and 90% of the floor target. The last pin turns green when you clear the floor. Each floor has its own bell. Pass the target for a rapid double-bell roll. Try **Settings → Test bell** with sound on to audition each floor without spending a spin.
 
 **Save a nudge or spend it.** A and D swap the result for a higher-paying neighbor. The original suit pick stays locked. Every floor starts with a fresh nudge. A skull ends the run unless you can spend a nudge to move off it. Pick a side or use Space to take the higher payout. On the last spin you still need to clear the floor. Skulls pay zero to effects that read neighboring or opposite wedges.
 
-**Bank or risk it.** Press F once you hit the target to take a relic or finish the sixth floor. Unused spins expire. To chase a better pack or score, hit Risk It or press Space instead. Extra skulls are active immediately. A skull can end your run even after you reach the target. All 16 wedges have equal odds. The wheel and the counter under Nudge show the danger on your next spin.
+**Bank or risk it.** Press F once you hit the target to take a relic, cross to Blacktide or finish the run. Unused spins expire. To chase a better pack or score, hit Risk It or press Space instead. Extra skulls are active immediately. A skull can end your run even after you reach the target. All 16 wedges have equal odds. The wheel and the counter under Nudge show the danger on your next spin.
 
-| Floors | Skulls before target | Skulls after target |
+| Neon Royale floors | Skulls before target | Skulls after target |
 | --- | --- | --- |
 | 1 to 3 | 1 of 16 | 2 of 16 |
 | 4 | 1 of 16 | 3 of 16 |
@@ -38,7 +40,24 @@ Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at 
 
 You start each run with one reroll. Unused rerolls carry over between floors. Open Relics for the collection. M toggles audio. Escape opens settings for music, effects, faster spins and starting over.
 
-Press S before the first spin of a floor to select your playstyle. Overdrive builds up to three stacks of heat. Prism collects sets of three suits for 22% of the target, with gold as a wildcard. Burnout spends two spins at double value, then a lone spin at 1.25×. Mirror adds the opposite number and 100 chips when you switch picks and match. Select the score to see the last payout. Draft from 36 relics, including six pairs with extra bonuses. Saves from previous editions finish their current floor under its original rules. The new rules take effect on the next floor.
+Press S before the first spin of a floor to select your playstyle. Overdrive builds up to three stacks of heat. Prism collects sets of three suits for 22% of the target, with gold as a wildcard. Burnout spends two spins at double value, then a lone spin at 1.25×. Mirror adds the opposite number and 100 chips when you switch picks and match. Select the score to see the last payout. Neon Royale has 36 relics, including six pairs with extra bonuses. Blacktide adds nine pirate treasures. Saves from previous editions finish their current floor under its original rules. The new rules take effect on the next floor.
+
+## Stage II · Blacktide
+
+You keep your run score, five relics, style and unused rerolls. Take one treasure on boarding and one after each of the first five pirate floors. That leaves room for eleven relics. Your floor balance and spin allowance reset each time. The win counter advances when you clear Kraken’s Maw.
+
+| Floor | Target | Gold | Skulls before / after goal |
+| --- | ---: | ---: | ---: |
+| Smuggler’s Bay | 4,100 | 750 | 2 / 4 |
+| Cannon Cay | 5,250 | 750 | 2 / 4 |
+| Cutlass Reef | 6,750 | 750 | 2 / 4 |
+| Gallows Reach | 8,600 | 750 | 3 / 5 |
+| Maelstrom | 11,000 | 750 | 3 / 5 |
+| Kraken’s Maw | 14,500 | 1,000 | 3 / 5 |
+
+Check the brass marks below the suits. A **chest** adds 250 after multipliers. A **cannon** adds the opposite face value before multipliers. A **cutlass** doubles the payout multiplier on a match. A skull covers the entire wedge. Nudge previews include the destination mark, and banking safely ends the floor.
+
+A loot pack draws from the nine pirate treasures. If a late reroll or rarity guarantee runs out of eligible treasures, unowned casino relics fill the gap. The first boarding pack always offers three pirate treasures.
 
 ## Relic drafts
 
@@ -50,7 +69,9 @@ Each slot rolls a grade, then a random unowned relic in that grade. The baseline
 
 At the target, a brass chime and a teal winged badge confirm the clear. If the same payout takes you higher, the gold counter and a second rising flourish show how many chips you are above the goal. The number is the full surplus on that floor, so it is already included in your run score. Each further payout updates it with a shorter celebration. The next spin is available from the first scoring tick.
 
-The large counter follows your total for the run. The smaller counter tracks the current floor against its target. The music builds on the total at 400, 1,500, 3,600 and 7,200 chips. Reeds, brass, voices and the upper melody share the same 160 BPM clock as the 32-bar theme. All percussion stays in that theme. The four eight-bar layers fade in on the same sixteenth-note grid, including when a file finishes decoding late.
+The large counter follows your total for the run. The smaller counter tracks the current floor against its target. In Neon Royale, the music builds on the total at 400, 1,500, 3,600 and 7,200 chips. Reeds, brass, voices and the upper melody share the same 160 BPM clock as the 32-bar theme. All percussion stays in that theme. The four eight-bar layers fade in on the same sixteenth-note grid, including when a file finishes decoding late.
+
+When the ship departs, the band fades into a 60-second, 128 BPM instrumental arrangement of the traditional *Drunken Sailor*. Synthesized concertina, pipe, plucked strings, bass, bells and foot percussion carry four variations. The broadside and bell sound effect has its own mix. Music and mute settings apply to both stages.
 
 The Spin switch depresses on contact and springs back on release. Its three impact variations combine a short handclap, a low cabinet thud and a mechanical click. Devices that support browser vibration also get a short pulse with effects and sound on. Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
 
@@ -64,11 +85,11 @@ With Hyper effects off, the transfer uses a short fade. Music, sound, choir, Hyp
 
 The wheel renders the raised numbers in two indexed meshes, one for each finish. Skull changes update just the index lists. The payout renderer warms all 24 coin poses at source resolution and reuses the shadowed prize face. While the cache warms, each missing pose still renders live. No score ticks or particles are skipped. Run `node effects-bench.mjs` to time the individual 2D layers with a fixed particle seed. These software canvas timings exclude display compositing and GPU work.
 
-Run `npm test` to check the wheel, relic combinations, payout timing, saved runs, score thresholds, all 256 pack order and speed combinations, and exported mesh indices. Run `node balance.mjs` to compare seeded playstyles. Run `node risk.mjs` for 10,000 seeded runs per banking strategy, including the always-spin and nudge-reserve tests. These are simulated outcomes for specific decision rules. Run `npm run build` for the self-contained output/index.html. For separate assets use `node build.mjs dist --site`. All runtime assets are present under art. Source code is in src. The WebGL path uses Three.js with custom GLSL materials and indexed geometry. The fallback uses pre-rendered Blender parts and multi-angle animation sheets. The game logic and probabilities are the same in both modes.
+Run `npm test` to check the wheel, relic combinations, payout timing, saved runs, score thresholds, all 256 pack order and speed combinations, and exported mesh indices. Run `node balance.mjs` to compare seeded playstyles in Neon Royale. Run `node risk.mjs` for 10,000 seeded runs per banking strategy, including the always-spin and nudge-reserve tests. These are simulated outcomes for specific decision rules. Run `npm run build` for the self-contained output/index.html. For separate assets use `node build.mjs dist --site`. All runtime assets are present under art. Source code is in src. The WebGL path uses Three.js with custom GLSL materials and indexed geometry. The fallback uses pre-rendered Blender parts and multi-angle animation sheets. The game logic and probabilities are the same in both modes.
 
 ## Blender
 
-Open the six .blend files in art using Blender 4.3 or later. Cabinet.blend includes the embossed card backs, four rarity faces, counter, keys, panels and spin button. Midnight-Strip.blend contains the skyline, palm trees and chip stacks. The new scenes draw on art/Cabinet-Study.png and the original art/sky.webp. The browser uses rendered cabinet parts and animated card transforms, then draws the 3D city with a second shader pass for glowing windows, searchlights and moving reflections. A pre-rendered view of the same waterfront is included for browsers without WebGL 2.
+Open the .blend files in art using Blender 4.3 or later. Cabinet.blend includes the embossed card backs, four rarity faces, counter, keys, panels and spin button. Midnight-Strip.blend contains the skyline, palm trees and chip stacks. The new scenes draw on art/Cabinet-Study.png and the original art/sky.webp. The browser uses rendered cabinet parts and animated card transforms, then draws the 3D city with a second shader pass for glowing windows, searchlights and moving reflections. A pre-rendered view of the same waterfront is included for browsers without WebGL 2.
 
 Press Space in the 3D viewport to play the keyframes. The crown, wings and beveled letters in BigWheel-Logo.blend have a 96-frame show. The wheel has a 120-frame spin, the separate set of 36 unique relics has looping 48-frame animations, and the standalone prize globe has a 60-frame reveal. The browser adds particle effects, a suit emblem, labels, music and synchronized sound. The globe scene is a sample +150 award. In-game digits come from the same numeral library and adapt to the actual total.
 
@@ -84,6 +105,8 @@ The included editable Blender scenes and exported game assets are ready to use. 
 * The Python scripts in sound synthesize and master the audio assets. Run forge.py, score.py and globe.py in that order from the project directory with NumPy, SciPy and FFmpeg available.
 * The run simulation uses seeded policies for repeatability. Browser spins use the device's random number generator.
 * The reference art was generated for this project. The wheel, globe, numerals and animated relics were modeled separately. The font and Three.js license texts are included with the game.
+
+* Run `blender -b -t 4 --python-exit-code 1 -P blacktide.py` to rebuild the nine animated treasures, editable Blacktide.blend scene and mesh buffers. Then run `python artifact_reel.py --blacktide` for the fallback sheets. Run `python sound/blacktide.py` for the shanty and broadside. The generated concept sheet is in art/Blacktide-Reference.png. The cove and Kraken backgrounds are generated illustrations. The dial, raised numbers, rigged objects and animations are rendered separately.
 
 * Run marque.py in Blender to rebuild the modeled title, then logo_bake.py in Python with ModernGL to generate the fallback animation.
 * The choir uses a 1.94-second excerpt of Handel's Hallelujah Chorus performed by the Oratorio Chorus around 1916, available from [Project Gutenberg](https://www.gutenberg.org/ebooks/10277). The trimmed mono source is in sound/chorus.flac. Run sound/remix.py to rebuild the scratch, choir and horns. Run sound/counter.py for the impact bank.

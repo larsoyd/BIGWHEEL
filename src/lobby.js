@@ -1,3 +1,4 @@
+import {atSea,crossing} from './blacktide.js'
 import {styles} from './run.js'
 import {prize} from './prizes.js'
 import {inscription} from './lettering.js'
@@ -19,8 +20,8 @@ const pip='<svg class="pip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 
 const desktop=location.protocol==='game:'
 export function front(state,active,icon){
  return frame+'<section class="billboard" aria-label="Big Wheel main menu">'+
-  '<div class="edition">'+ornament+'Neon Royale'+ornament+'</div>'+
-  (active?'<p class="carry">Floor '+(state.floor+1)+' / 6 &nbsp; ◆ &nbsp; '+fmt(state.total+state.bank)+' chips &nbsp; ◆ &nbsp; '+styles[state.style].name+'</p>':'')+
+  '<div class="edition">'+ornament+(active&&atSea(state)?'Blacktide':'Neon Royale &amp; Blacktide')+ornament+'</div>'+
+  (active?'<p class="carry">'+(crossing(state)&&['draft','passage'].includes(state.phase)?'Set sail for Blacktide':'Stage '+state.stage+' · Floor '+(state.floor+1)+' / 6')+' &nbsp; ◆ &nbsp; '+fmt(state.total+state.bank)+' chips &nbsp; ◆ &nbsp; '+styles[state.style].name+'</p>':'')+
   primary(active?'Continue':'New run',active?'resume':'choose')+
   '<nav>'+(active?link('New run','choose'):'')+link('How to play','help')+link('Settings','settings')+'</nav>'+
   '</section><footer class="marqueeFoot"><span>Best run <b>'+fmt(state.best)+'</b></span>'+pip+'<span>Wins <b>'+fmt(state.wins)+'</b></span></footer>'+
