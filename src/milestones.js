@@ -26,3 +26,27 @@ export function announce(a,time,now,fire){
   a.nextMark=now+delay+cue.span
  }
 }
+
+// Resolve these against the displayed counter, not the already committed spin.
+// If several thresholds share a tick or a slow frame, only strike the highest
+// lamp. Reserve a short gap on either side of the main bell.
+export const thresholds=[.25,.5,.75,.9]
+export function contacts(old,goal,plan){
+ const hit=portion=>plan.ticks.find(t=>old+t.value>=Math.ceil(goal*portion))?.at
+ const end=hit(1)??Infinity
+ let next=end
+ const cues=[]
+ for(let i=thresholds.length-1;i>=0;i--){
+  if(old>=Math.ceil(goal*thresholds[i]))break
+  const at=hit(thresholds[i])
+  if(at===undefined||next-at<(next===end?.14:.095))continue
+  cues.unshift({at,index:i})
+  next=at
+ }
+ return cues
+}
+export function strike(queued,time,full,fire){
+ let last
+ while(queued.length&&queued[0].at<=time)last=queued.shift()
+ if(last&&!full)fire(last.index)
+}

@@ -5,7 +5,7 @@ const rays=Array.from({length:32},(_,i)=>'<path d="M-5-142 0-'+(i%4?162:194)+' 5
 
 // A small retained SVG. The artwork animates with transforms and opacity. The meter and
 // the wheel stay clickable through every phase, including delayed overages.
-export function awardDisplay(){
+export function awardDisplay(onImpact){
  const host=document.getElementById('award'),track=document.getElementById('track')
  host.innerHTML=`<svg viewBox="0 0 660 252" aria-hidden="true">
  <defs>
@@ -41,6 +41,7 @@ export function awardDisplay(){
  }
  function play(cue,floor,soft){
   clear()
+  onImpact(cue,soft)
   const over=cue.kind==='over',duration=cue.span*1000
   host.hidden=false;host.className=cue.kind+(cue.repeat?' extra':'')
   title.textContent=over?'+'+fmt.format(cue.excess):'FLOOR '+floor

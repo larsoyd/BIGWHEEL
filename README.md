@@ -4,7 +4,7 @@ A six-floor, single-player wheel roguelike built with Three.js, Blender and Web 
 
 ## Start the game
 
-**Desktop players** can unpack the full folder and open `BigWheel` on Linux, `BigWheel.exe` on Windows or `Big Wheel.app` on macOS. Chromium, Node.js, music, models and fonts are included. F11 or Alt+Enter toggles fullscreen. See [desktop builds and reuse](desktop/README.md) for building and distribution.
+**Desktop players** can [download a release](https://github.com/larsoyd/BIGWHEEL/releases/latest), unpack the full folder and open `BigWheel` on Linux, `BigWheel.exe` on Windows or `Big Wheel.app` on macOS. Chromium, Node.js, music, models and fonts are included. F11 or Alt+Enter toggles fullscreen. See [desktop builds and reuse](desktop/README.md) for building and distribution.
 
 **Start a run** from New Run, or use Play Again after a win or loss. Select Overdrive, Prism, Burnout or Mirror with the mouse, arrow keys or 1 to 4, then confirm with Start Run or Enter. Escape backs out. Continue resumes an existing run. Opening the picker leaves a saved run intact until you start a replacement. Escape during play opens Settings, where you can return to the main menu or start a new run.
 
@@ -15,6 +15,8 @@ Press **Escape** and choose **Legendary pack** for a replayable three-card demo.
 ## Play
 
 Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at double. Aim for 500 chips in five spins, then 950, 1,400, 1,875, 2,425 and 3,250. The score at the top counts the whole run. Each floor has its own target.
+
+**Follow the lights.** Choose a suit to flash its live wedges. Four lights mark 25%, 50%, 75% and 90% of the floor target. The last pin turns green when you clear the floor. Each floor has its own bell. Pass the target for a rapid double-bell roll. Try **Settings → Test bell** with sound on to audition each floor without spending a spin.
 
 **Save a nudge or spend it.** A and D swap the result for a higher-paying neighbor. The original suit pick stays locked. Every floor starts with a fresh nudge. A skull ends the run unless you can spend a nudge to move off it. Pick a side or use Space to take the higher payout. On the last spin you still need to clear the floor. Skulls pay zero to effects that read neighboring or opposite wedges.
 

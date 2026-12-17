@@ -3,7 +3,9 @@ import {isActive,startRun} from './session.js'
 import {inscription,fitLabels} from './lettering.js'
 import {surprise} from './windfall.js'
 import {awardDisplay} from './award.js'
-import {milestones,announce} from './milestones.js'
+import {cabinet} from './cabinet.js'
+import {goalMeter} from './meter.js'
+import {milestones,announce,contacts,strike} from './milestones.js'
 import {skullIcon} from './skull.js'
 import {skulls,threshold,threatened} from './run.js'
 import {plunger} from './plunger.js'
@@ -45,13 +47,19 @@ const styleIcons=[9,11,17,0]
 const marquee=logo()
 const prizeFrame=animatePrizes()
 const fmt=new Intl.NumberFormat('en-US').format
-const medal=awardDisplay()
+const meter=goalMeter()
+const keys=cabinet(()=>soft)
+const medal=awardDisplay((cue,soft)=>{
+ meter.ring(cue,soft)
+ react.hit(cue.repeat?.4:cue.kind==='clear'?1.04:.75,cue.kind==='clear'?'#38ffd9':'#ffd044')
+ if(!soft&&audioBus.config.enabled&&cue.kind==='clear')navigator.vibrate?.([26,55,17])
+})
 let slotKey,styleKey,floorKey,scoreSize
 const rays=$('game').querySelector('.rays'),aura=$('game').querySelector('.aura')
 function playAward(cue,delay){
- audioBus.start()?.milestone(cue,delay)
+ audioBus.start()?.milestone(cue,delay,state.floor)
  medal.show(cue,delay,state.floor+1,soft)
- if(!delay)react.hit(cue.repeat?.39:.81,cue.kind==='clear'?'#38ffd9':'#ffd044')
+
 }
 const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(),storeKey='BigWheel.Neon.3'
 let started=false,screenName='home',selection=0
@@ -79,7 +87,7 @@ const react=reactions(audioBus,()=>soft)
 const sound=audioBus.ui
 function leaveFloor(){
  if(screenName||dialog||busy()||!secured(state)){sound('reject',.2);return}
- cashOut(state);sound('bank',.53);react.hit(.72,'#ffb800');show(state.phase)
+ audioBus.start()?.accent('latch',.51);cashOut(state);sound('bank',.53);react.hit(.72,'#ffb800');show(state.phase)
 }
 function updateCash(s){
  const open=secured(s)&&!busy()
@@ -103,10 +111,11 @@ function risk(s){
  const count=hazards.length,exposed=s.nudges===0
  const alert=$('danger'),warning=$('warning')
  const escape=s.phase==='escape'
+ $('game').classList.toggle('rescue',!spin&&threatened(s))
  $('wheel').setAttribute('aria-label','16 wedges. Gold scores 500. '+count+(count===1?' skull.':' skulls.')+(count?(exposed?' A skull ends the run.':' Use a nudge to escape a skull.'):''))
  alert.hidden=!count
  alert.className=exposed?'exposed':''
- alert.innerHTML=skullIcon+'<span><b>'+count+'/16</b> '+(exposed?'Sudden death':escape?'Nudge now':'Nudge saves')+'</span>'
+ alert.innerHTML=skullIcon+'<span><b>'+count+'/16</b> '+(exposed?'Sudden death':threatened(s)?'Nudge now':'Nudge saves')+'</span>'
  warning.hidden=!!spin||(!escape&&!bustAt)
  if(!warning.hidden)warning.innerHTML=skullIcon+'<b>'+(escape?'Skull!':'Run over')+'</b><small>'+(escape?'Nudge to escape':s.nudges?'Target out of reach':'No nudges left')+'</small>'
  $('game').classList.toggle('trapped',!warning.hidden)
@@ -160,6 +169,8 @@ function update(){
 function choose(i){
  if(screenName||dialog||busy()||state.phase!=='ready')return
  state.boost=i;sound(['hearts','diamonds','spades'][i],.44,(i-1)*.32);update()
+ keys.suit(i,state.idx,hazards)
+ if(state.style===3&&state.last>=0&&state.last!==i)keys.style()
  react.touch($('suits').children[i]);react.hit(.39,['#ff3589','#31dfff','#da6eff'][i])
 }
 function roll(dir=0){
@@ -173,6 +184,7 @@ function roll(dir=0){
  if(!dir&&state.phase!=='ready'){show(state.phase);return}
  const dice=dir?null:crypto.getRandomValues(new Uint8Array(2))
  const index=dir?wrap(state.idx+dir):dice[0]%16
+ keys.stop()
  const snd=audioBus.start()
  const p=dir?{span:dir,ticks:[.154],duration:soft?.24:.48}:motion(state.idx,index,soft?0:fast?1:2,soft?.61:fast?1.19:2.56)
  spin={...p,outcome:resolveSpin(state,index,!!dir,dice?.[1]),from:ang,to:index,nudge:!!dir,start:now(),idx:0,kick:-2}
@@ -186,11 +198,19 @@ function roll(dir=0){
   }
  }
  react.hit(dir?.54:.95,dir?'#37faff':'#ffb22d')
- if(dir)snd?.nudge();else snd?.spin(p.ticks,p.duration)
+ if(dir)snd?.nudge(dir)
+ else{
+  if(secured(state)){
+   snd?.accent('risk',.54);react.touch($('danger'));react.hit(.72,'#ff4539')
+  }
+  snd?.spin(p.ticks,p.duration)
+ }
  if(spin.outcome.left===0&&!dir)sound('last',.26,0,1,.28)
  if(!anim)resetMeter()
  if($('result').className==='show'){$('result').className='leaving';claimEnd=now()+.15}
  update()
+ if(dir)keys.nudge(dir)
+ else keys.spent(state.left-cost(state),cost(state))
 }
 function paintBank(sum){
  const sample=!!anim?.previewOnly
@@ -211,7 +231,7 @@ function paintBank(sum){
  if($('score').textContent!==text)$('score').textContent=text
  if($('bank').textContent!==balance)$('bank').textContent=balance
  if($('goal').textContent!==target)$('goal').textContent=target
- $('fill').style.width=Math.min(100,sum/goal*100)+'%'
+ meter.paint(sum,goal)
  if(anim)$('stats').style.setProperty('--center','0px')
 }
 function resetMeter(){
@@ -230,7 +250,9 @@ function payout(t,old,r,award,previewOnly=false){
  const kind=tier(r,victory,!previewOnly&&s.phase==='lost')
  const plan=tally(award,previewOnly?false:fast,soft)
  const chain=chainPlan(r,plan.fast)
- const marks=milestones(old,targetFor(s),plan,previewOnly)
+ const goal=targetFor(s)
+ const marks=milestones(old,goal,plan,previewOnly)
+ const lamps=previewOnly?[]:contacts(old,goal,plan)
  const last=chain.steps.filter(e=>e.source.length).at(-1)
  const style=r.flash?styleIcons[s.style]:null
  const icons=[style??last?.icon[0]??(jackpot?8:[10,11,12,8][symbol(r.i)]),r.link?16:last&&style!==null?last.icon[0]:victory?8:1]
@@ -246,7 +268,7 @@ function payout(t,old,r,award,previewOnly=false){
  // unlocked from the very first tick exactly as they do for a regular win.
  const auto=['clear','won'].includes(s.phase)
  const tail=auto&&marks.length?Math.max(room,marks[0].at+marks.reduce((v,m)=>v+m.span,0)-plan.end-.14):room
- anim={old,plan,chain,t,clock,marks,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+tail,room}
+ anim={old,plan,chain,t,clock,marks,lamps,goal,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+tail,room}
  anim.reveal=(stamp)=>{
   settle=stamp;lastWin=big?1:.58
   react.hit(kind==='royal'?1.04:.56,'#ffcb3d')
@@ -264,6 +286,8 @@ function land(t){
  const old=state.bank
  react.hit(.64,'#ff8741')
  ang=spin.to*step
+ const usedNudge=spin.nudge
+ const escaped=usedNudge&&threatened(state)
  const s=state=spin.outcome;spin=null
  if(s.prev.skull){
   const fatal=s.phase==='lost'
@@ -274,15 +298,24 @@ function land(t){
   return
  }
  if(!s.prev.nudged&&s.windfall?.turn===s.turn)surprise(s.windfall.kind,audioBus,react,soft)
+ const effects=audioBus.start()
+ if(usedNudge)effects?.accent(escaped?'rescue':'lock',.52)
+ else effects?.accent('brake',.36,.96+.034*symbol(s.idx))
  sound('land',.29)
  payout(t,old,s.prev,s.bank-old)
 }
 function finish(){
  announce(anim,Infinity,now(),playAward)
  const pending=!anim.previewOnly&&!['ready','chance'].includes(state.phase)
+ const rescue=!anim.previewOnly&&state.phase==='chance'&&!spin
  anim=null;resetMeter()
  $('result').className='';$('result').textContent=''
  update()
+ if(rescue){
+  audioBus.start()?.accent('rescue',.57)
+  react.hit(.53,'#ffac29')
+  for(const arrow of $('nudges').querySelectorAll('button:enabled'))react.touch(arrow)
+ }
  if(pending&&!spin)show(state.phase)
 }
 function advance(t){
@@ -291,7 +324,6 @@ function advance(t){
  const elapsed=a.elapsed=outro?outro.from+(a.stop-outro.from)*unit((t-outro.t)/outro.duration):Math.max(a.elapsed??0,base)
  const time=elapsed-chain.length
  if(elapsed>=a.stop){finish();return null}
- announce(a,time,t,playAward)
  const ctr=readout(plan,time)
  ctr.elapsed=elapsed;ctr.outro=outro?unit((t-outro.t)/outro.duration):0
  if(chain.length&&time<.15){
@@ -299,8 +331,11 @@ function advance(t){
   if(step!==a.current){
    a.current=step
    if(step)react.hit(.55+.55*step.strength,accents[(step.sample+1)%4])
+   if(step&&!step.source.length&&step.id!=='match')keys.style()
    for(const node of document.querySelectorAll('.slot.have')){
-    node.classList.toggle('proc',!!step?.source.includes(node.dataset.relic))
+    const active=!!step?.source.includes(node.dataset.relic)
+    node.classList.toggle('proc',active)
+    if(active)keys.proc(node)
    }
    if(step&&time<0)$('result').textContent=step.name+' '+step.sign+' = '+fmt(step.total)
   }
@@ -312,6 +347,11 @@ function advance(t){
  }
  if(ctr.index&&!a.unlocked){
   a.unlocked=true;update()
+  if(!a.previewOnly&&state.prev){
+   if(state.prev.hit)keys.pop($('suits').children[state.boost].querySelector('.odds'),1.36)
+   if(state.prev.flash||state.prev.hit)keys.style()
+   if(!spin)for(const button of $('nudges').querySelectorAll('button.good'))keys.pop(button,1.065)
+  }
   react.hit(.42+.062*plan.rank,'#ffe26f')
  }
  const hud=$('stats')
@@ -321,6 +361,10 @@ function advance(t){
  if(a.display!==sum){
   a.display=sum;paintBank(sum)
   if(!a.previewOnly&&ctr.index){
+   strike(a.lamps,time,sum>=a.goal,index=>{
+    audioBus.start()?.lamp(index)
+    meter.light(index,soft)
+   })
    const next=energy(state,sum)
    if(next>a.previous){
     react.level(next);react.hit(.42+next*.17,accents[next])
@@ -328,11 +372,14 @@ function advance(t){
     a.previous=next
    }
    if(ctr.done&&guarantee(state)>guarantee({...state,bank:a.old})&&state.floor<5){
+    audioBus.start()?.accent('lock',.28,1.2)
     sound(grades[guarantee(state)],.34,.27,1.08)
     react.touch($('cash'))
    }
   }
  }
+ // The bell, light and award use the same rendered tick including fast-forward.
+ announce(a,time,t,playAward)
  hud.style.setProperty('--veil',1-Math.sin(Math.PI*restore))
  hud.style.setProperty('--active',ctr.index?focus:0)
  hud.style.setProperty('--focus',focus)
@@ -394,7 +441,7 @@ function show(what){
  if(pack){pack.cancel();pack=null}
  if(what.startsWith('inspect-')){sound('inspect',.34);react.relic(what.slice(8),.24)}
  else if(what==='won')sound('win',.75)
- else if(!dealing&&what!=='lost'&&what!==dialog)sound(what==='relics'?'open':what,.42)
+ else if(!dealing&&what!=='lost'&&what!==dialog)sound(['relics','credits'].includes(what)?'open':what,.42)
  let body='',head='',sub='',back=true
  if(what.startsWith('inspect-')){
    const id=what.slice(8)
@@ -455,7 +502,7 @@ function show(what){
    break
   case 'settings':
    head='Settings';sub='Best run · '+fmt(s.best)
-   body=[['Sound','mute',audioBus.config.enabled],['Music','music',audioBus.config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]].map(([k,id,on])=>btn(k+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+ (screenName?'':btn('Legendary pack','sample','demo')+btn('Relic chain','chain','demo')+btn('Preview jackpot','demo','demo')+btn('3,200 test','maxdemo','demo'))+'<p>Play chips only · Progress saves on this device</p>'+btn('Credits','credits','sub')+(screenName?btn('Back','close'):btn('Main menu','home','sub')+btn('New run','restart','sub')+btn('Resume','close'));break
+   body=[['Sound','mute',audioBus.config.enabled],['Music','music',audioBus.config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]].map(([k,id,on])=>btn(k+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+ (screenName?'':btn('Legendary pack','sample','demo')+btn('Relic chain','chain','demo')+btn('Preview jackpot','demo','demo')+btn('3,200 test','maxdemo','demo'))+'<p>Play chips only · Progress saves on this device</p>'+(audioBus.config.enabled?btn('Test bell','testBell','sub testBell'):'')+btn('Credits','credits','sub')+(screenName?btn('Back','close'):btn('Main menu','home','sub')+btn('New run','restart','sub')+btn('Resume','close'));break
   case 'credits':
    head='Sound credits';sub='Neon Royale'
    body='<p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings');break
@@ -470,10 +517,12 @@ function show(what){
  else $('sheet').querySelector('button')?.focus({preventScroll:true})
  save()
 }
-let claimEnd=0,filter=-1
+let claimEnd=0,filter=-1,bellDemo=0
 function take(id){
  if(dialog!=='draft'||!pack?.ready)return
  medal.clear();pick(state,id);close(false);react.relic(id);sound('advance',.37)
+ keys.floor()
+ audioBus.start()?.accent('insert',.49,1+.083*rarity(id))
  const grantsNow=grants(state.rel)
  const cards=grantsNow.map(g=>({id:g.id,sign:g.sign}))
  if(!cards.find(g=>g.id===id))cards.unshift({id,sign:''})
@@ -503,6 +552,7 @@ function refreshSound(){
  if(key){key.innerHTML=icon(audioBus.config.enabled?'sound':'muted');key.setAttribute('aria-pressed',String(audioBus.config.enabled))}
 }
 function lobby(name,from=''){
+ keys.stop()
  screenName=name;returnTo=from
  medal.clear()
  $('secret').hidden=true
@@ -524,6 +574,7 @@ function enterGame(fresh){
  delete $('game').dataset.lobby
  foyer.hidden=true;foyer.textContent=''
  focusLayer();update();fitLabels()
+ if(fresh)keys.floor()
  if(!['ready','chance','escape'].includes(state.phase))show(state.phase)
 }
 function selectCard(i,focus=false){
@@ -570,10 +621,20 @@ document.addEventListener('click',e=>{
  if(spin||(anim&&!anim.previewOnly&&!anim.unlocked))return
  const action=b.dataset.action||b.id
  if(action==='gallery'&&dialog==='relics')filter=-1
- if(action.startsWith('mode-')&&readyStyle(state)){setStyle(state,+action.slice(5));close(false);sound('collect',.53);react.hit(.826,styles[state.style].tone);audioBus.start()?.collect();return}
+ if(action.startsWith('mode-')&&readyStyle(state)){setStyle(state,+action.slice(5));close(false);keys.style();sound('collect',.53);react.hit(.826,styles[state.style].tone);audioBus.start()?.collect();return}
  if(action.startsWith('take-')){take(action.slice(5));return}
  if(action==='skip'){pack?.skip();return}
  if(action==='reroll'&&dialog==='draft'&&pack?.ready){sound('reroll',.54);draft(state);show('draft');return}
+ if(action==='testBell'){
+  if(b.disabled)return
+  const floor=(state.floor+bellDemo++)%goals.length
+  audioBus.start()?.milestone({kind:'clear'},0,floor)
+  b.textContent='Floor '+(floor+1)+' bell'
+  react.touch(b)
+  b.disabled=true
+  setTimeout(()=>{b.disabled=false;b.textContent='Test bell'},720)
+  return
+ }
  if(action==='close'){close();return}
  if(action==='restart'||action==='home'){
   const from=dialog

@@ -122,7 +122,6 @@ def cabinet():
  surround(4.115,1.238,.146,5)
  for d in [-1,1]:
   for e in [-1,1]:rivet(1.841*d,.386*e,.13,.048)
- pl(-.803,0,.159,.025,.75,.039,0)
  start('fascia',4.38,1.72)
  surround(4.32,1.667,.185)
  for d in [-1,1]:

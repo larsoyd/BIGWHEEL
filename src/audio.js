@@ -25,13 +25,15 @@ import cues from '../art/cues.json'
 export function audio(){
  const config={enabled:true,music:true}
  let opening,energy=0,stems=[],entered=false
- let ctx,fx,band,master,zero=null,armed=false,loop,rollup,award,banks
+ let ctx,fx,band,bed,master,zero=null,armed=false,loop,rollup,award,banks
  try{
   ctx=new AudioContext({latencyHint:'interactive'})
   master=ctx.createGain();fx=ctx.createGain();band=ctx.createGain()
   const safety=ctx.createDynamicsCompressor()
   Object.assign(safety.threshold,{value:-8});safety.knee.value=5;safety.ratio.value=5;safety.attack.value=.002;safety.release.value=.132
-  fx.connect(master);band.connect(master);master.connect(safety);safety.connect(ctx.destination)
+  // The goal bell bypasses the rest of the mix, but still obeys mute and the limiter.
+  bed=ctx.createGain()
+  fx.connect(bed);band.connect(bed);bed.connect(master);master.connect(safety);safety.connect(ctx.destination)
   const decode=async uri=>{
    try{
     if(!uri.startsWith('data:'))return await ctx.decodeAudioData(await (await fetch(uri)).arrayBuffer())
@@ -77,7 +79,9 @@ export function audio(){
   promise.then(buffer=>{
    if(!buffer||group?.closed)return
    const [start,dur]=index?index[sample]:[0,buffer.duration]
-   const when=Math.max(at,ctx.currentTime),skip=(when-at)*rate,length=(dur-skip)/rate
+   const when=Math.max(at,ctx.currentTime)
+   // Keep the entire metal attack if decoding finished a few frames late.
+   const skip=bank==='chimes'&&when-at<.35?0:(when-at)*rate,length=(dur-skip)/rate
    if(length<.002)return
    const player=ctx.createBufferSource(),env=ctx.createGain()
    player.buffer=buffer;player.playbackRate.value=rate
@@ -87,7 +91,7 @@ export function audio(){
    env.gain.setValueAtTime(gain,end-fade)
    env.gain.linearRampToValueAtTime(0,end)
    player.connect(env)
-   const output=group?.bus??fx
+   const output=group?.bus??(bank==='chimes'?master:fx)
    if(pan||buffer.numberOfChannels===1){
     const st=ctx.createStereoPanner()
     st.pan.value=pan;env.connect(st);st.connect(output)
@@ -137,9 +141,26 @@ export function audio(){
    shot('foil','rare',t+.103,.58,k,.1)
    shot('ui','collect',t+.244,.37,1.22*k,.26)
   },
-  milestone({kind,repeat},delay){
-   // A separate return lets the chime ring out under the next spin.
-   shot('chimes',kind,ctx.currentTime+delay+.005,repeat?.43:.72,repeat?1.12246:1,kind==='clear'?-.12:.12)
+  milestone({kind,repeat,excess=0},delay=0,floor=0){
+   if(!config.enabled)return
+   const clear=kind==='clear',at=ctx.currentTime+delay+.004
+   const g=bed.gain
+   // Leave the mechanical strike a brief gap in the cash drawer, ticks and music.
+   // These curves never replace the independent music or payout envelopes.
+   hold(g,at)
+   g.linearRampToValueAtTime(clear?.28:repeat?.72:.48,at+.008)
+   g.setTargetAtTime(1,at+(clear?.168:repeat?.071:.139),.098)
+   const bell=floor?'floor'+(floor+1):'clear'
+   const sample=clear?bell:repeat?'lock':'over'
+   const pitch=clear?1:Math.min(1.19,.97+.044*Math.log2(1+excess/150))
+   shot('chimes',sample,at,clear?.95:repeat?.51:.72,pitch)
+   if(!clear&&!repeat&&excess>=500)shot('deck','rain',at+.26,.33,1.14)
+  },
+  lamp(index){
+   shot('chimes','pip',ctx.currentTime+.004,.25+.042*index,[1,1.26,1.5,2][index],(index-1.5)*.11)
+  },
+  accent(sample,gain=.44,rate=1,pan=0){
+   if(config.enabled)shot('chimes',sample,ctx.currentTime+.005,gain,rate,pan)
   },
   switchDown(){shot('switch','push'+(pressNumber++%3),ctx.currentTime+.003,.94)},
   switchUp(){shot('switch','up',ctx.currentTime+.003,.243,1.13)},
@@ -173,7 +194,11 @@ export function audio(){
    for(const [j,g] of grants.entries())shot('chain',g.sample,t+g.at,.76,1+.11*j,0,group)
   },
   click(i=0){deck('pin'+(i%10),ctx.currentTime,.32,1.25);deck('chip',ctx.currentTime,.33,1.12+.05*i)},
-  nudge(){let t=ctx.currentTime;deck('pin0',t,.6);deck('launch',t,.35,1.75);deck('pin7',t+.17,.78,.85)}
+  nudge(dir){
+   const t=ctx.currentTime
+   deck('pin0',t,.6,1,-.28*dir);deck('launch',t,.35,1.75)
+   deck('pin7',t+.17,.78,.91+dir*.1,.36*dir)
+  }
  }
  // Layer gains change independently of the payout duck. All players share one
  // musical origin, even when their MP3 files finish decoding on separate beats.
