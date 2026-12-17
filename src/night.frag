@@ -12,7 +12,21 @@ void main(){
  vec2 uv=v;
  float y=uv.y;float x=uv.x*2.-1.;
  float t=clock;
- vec3 c=mix(vec3(.012,.036,.122),vec3(.016,.233,.317),gauss((y-.51)*3.1));
+ // The water replaces the sky. Fetch the center texel only once
+ // except where refraction moves it. Keep the entire halo kernel.
+ vec4 s=texture2D(city,v);
+ bool chips=s.a>.65&&s.a<.85;
+ vec3 c;
+ if(y<.162){
+  float j=hash(vec2(floor(y*810.),floor(x*17.+t*.32)));
+  float f=(.162-y)/.162;
+  uv.x+=(.003*sin(y*245.+t*1.35)+.004*(j-.5))*f;
+  uv.y+=.007*(j-.5)*f;
+  c=vec3(.047,.031,.116)+vec3(.18,.076,.085)*j*gauss(f*2.);
+  if(chips)uv=v;
+  else s=texture2D(city,uv);
+ }else{
+ c=mix(vec3(.012,.036,.122),vec3(.016,.233,.317),gauss((y-.51)*3.1));
  c+=vec3(.53,.047,.327)*gauss((y-.27)*6.);
  c+=vec3(.55,.21,.128)*gauss((y-.20)*12.);
  c+=stars(uv*vec2(1.8,1.)+shift,64.)*.74;
@@ -24,16 +38,8 @@ void main(){
   float q=x-(f-2.5)*.352-(y-.16)*(.33+.56*sin(t*.31+1.93*f));
   c+=vec3(.45,.32,.16)*gauss(q/(.013+.071*y))*gauss((y-.21)*3.3);
  }
- if(y<.162){
-  float j=hash(vec2(floor(y*810.),floor(x*17.+t*.32)));
-  float f=(.162-y)/.162;
-  uv.x+=(.003*sin(y*245.+t*1.35)+.004*(j-.5))*f;
-  uv.y+=.007*(j-.5)*f;
-  c=vec3(.047,.031,.116)+vec3(.18,.076,.085)*j*gauss(f*2.);
  }
- vec4 base=texture2D(city,v);bool chips=base.a>.65&&base.a<.85;
- if(chips)uv=v;
- vec4 s=texture2D(city,uv);if(chips)s.a=1.;
+ if(chips)s.a=1.;
  vec3 halo=vec3(0.);
  for(int i=0;i<12;i++){
   float a=float(i)*2.39996;float r=(.0011+.000106*float(i*i));

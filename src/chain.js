@@ -48,10 +48,13 @@ export function chainCues(plan){
  return cues
 }
 export function activeSteps(plan,time){
- return plan.steps.flatMap((step,i)=>{
-  const progress=(time-step.at)/step.duration
-  return progress>=0&&progress<1.17?[{step,i,progress}]:[]
- })
+ const active=[]
+ for(let i=0;i<plan.steps.length;i++){
+  const step=plan.steps[i],progress=(time-step.at)/step.duration
+  if(progress<0)break
+  if(progress<1.17)active.push({step,i,progress})
+ }
+ return active
 }
 export const unit=x=>Math.min(1,Math.max(0,x))
 export function smooth(x){x=unit(x);return x*x*(3-2*x)}

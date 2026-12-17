@@ -89,6 +89,16 @@ function leaveFloor(){
  if(screenName||dialog||busy()||!secured(state)){sound('reject',.2);return}
  audioBus.start()?.accent('latch',.51);cashOut(state);sound('bank',.53);react.hit(.72,'#ffb800');show(state.phase)
 }
+// These fragments have no other writers. Preserve their live elements
+// across score ticks, including focus and any in-flight key animation.
+const fragments=new WeakMap()
+function markup(node,html){
+ if(fragments.get(node)===html)return
+ node.innerHTML=html;fragments.set(node,html)
+}
+function labelText(node,value){
+ if(node.textContent!==value)node.textContent=value
+}
 function updateCash(s){
  const open=secured(s)&&!busy()
  const cash=$('cash')
@@ -97,7 +107,7 @@ function updateCash(s){
  const g=guarantee(s)
  const text=s.floor===5?'Finish run':'Pick relic'
  let perk=s.floor===5?'All six cleared':g===2?'Epic or better':g===1?'Rare · Epic '+fmt(threshold(s,2)):'Rare at '+fmt(threshold(s,1))
- cash.innerHTML='<small>'+perk+'</small><b>'+text+' <kbd>F</kbd></b>'
+ markup(cash,'<small>'+perk+'</small><b>'+text+' <kbd>F</kbd></b>')
  cash.className='cash'+g
 }
 const busy=()=>!!bustAt||!!spin||!!(anim&&!anim.unlocked)
@@ -115,9 +125,9 @@ function risk(s){
  $('wheel').setAttribute('aria-label','16 wedges. Gold scores 500. '+count+(count===1?' skull.':' skulls.')+(count?(exposed?' A skull ends the run.':' Use a nudge to escape a skull.'):''))
  alert.hidden=!count
  alert.className=exposed?'exposed':''
- alert.innerHTML=skullIcon+'<span><b>'+count+'/16</b> '+(exposed?'Sudden death':threatened(s)?'Nudge now':'Nudge saves')+'</span>'
+ markup(alert,skullIcon+'<span><b>'+count+'/16</b> '+(exposed?'Sudden death':threatened(s)?'Nudge now':'Nudge saves')+'</span>')
  warning.hidden=!!spin||(!escape&&!bustAt)
- if(!warning.hidden)warning.innerHTML=skullIcon+'<b>'+(escape?'Skull!':'Run over')+'</b><small>'+(escape?'Nudge to escape':s.nudges?'Target out of reach':'No nudges left')+'</small>'
+ if(!warning.hidden)markup(warning,skullIcon+'<b>'+(escape?'Skull!':'Run over')+'</b><small>'+(escape?'Nudge to escape':s.nudges?'Target out of reach':'No nudges left')+'</small>')
  $('game').classList.toggle('trapped',!warning.hidden)
 }
 $('suits').innerHTML=suits.map((name,i)=>'<button data-id="'+i+'" class="bet">'+suit(i)+'<b>'+name+'</b><span class="odds"></span></button>').join('')
@@ -128,12 +138,12 @@ function update(){
  if(!anim)react.level(energy(s))
  $('game').classList.toggle('secured',secured(s)&&!spin&&(!anim||anim.unlocked))
  $('game').classList.toggle('soft',soft)
- $('sound').innerHTML=icon(audioBus.config.enabled?'sound':'muted')
+ markup($('sound'),icon(audioBus.config.enabled?'sound':'muted'))
  $('sound').setAttribute('aria-pressed',String(audioBus.config.enabled))
  if(!anim)paintBank(s.bank)
  const left=spin&&!spin.nudge?s.left-cost(s):s.left
- $('remaining').textContent=left+' spin'+(left===1?'':'s')+' left'
- $('pips').innerHTML=Array.from({length:turnCount(s)},(_,i)=>'<i class="'+(i<left?'':'spent')+'"></i>').join('')
+ labelText($('remaining'),left+' spin'+(left===1?'':'s')+' left')
+ markup($('pips'),Array.from({length:turnCount(s)},(_,i)=>'<i class="'+(i<left?'':'spent')+'"></i>').join(''))
  const loadout=s.rel.join()
  if(loadout!==slotKey){
   slotKey=loadout
@@ -147,23 +157,23 @@ function update(){
   $('style').innerHTML=prize(mode.art)+'<span><small></small><b>'+mode.name+'</b><i></i></span>'
  }
  const label=$('style').lastElementChild
- label.firstElementChild.textContent=readyStyle(s)?'Choose style':'Playstyle'
- label.lastElementChild.textContent=styleStatus(s)
+ labelText(label.firstElementChild,readyStyle(s)?'Choose style':'Playstyle')
+ labelText(label.lastElementChild,styleStatus(s))
  $('style').disabled=$('stats').disabled=busy()
- $('suithint').textContent='Matches pay '+boostMult(s)+'×'
+ labelText($('suithint'),'Matches pay '+boostMult(s)+'×')
  Array.from($('suits').children).forEach((el,i)=>{
-  el.setAttribute('aria-pressed',String(i===s.boost));el.lastElementChild.textContent=(i===s.boost?boostMult(s):s.rel.includes('wild')?'1.5':1)+'×'
+  el.setAttribute('aria-pressed',String(i===s.boost));labelText(el.lastElementChild,(i===s.boost?boostMult(s):s.rel.includes('wild')?'1.5':1)+'×')
   el.disabled=busy()||s.phase!=='ready'
  })
  let steer=canNudge(s)&&!busy()
- $('nudges').innerHTML=steer?'<div class="nudgeRow">'+[-1,1].map(d=>{
+ markup($('nudges'),steer?'<div class="nudgeRow">'+[-1,1].map(d=>{
   let p=preview(s,d)
   return '<button class="nudge '+(p.valid?'good':'')+'" data-nudge="'+d+'" title="'+(p.skull?'Skull':('Move to '+p.n+' for '+fmt(p.points)+' chips'))+'"  '+(!p.valid?'disabled':'')+'><span>'+(d===-1?'Left':'Right')+'</span><b>'+(p.skull?'Skull':(p.delta>0?'+':'')+fmt(p.delta))+'</b></button>'
- }).join('')+'</div><p>'+s.nudges+' nudge'+(s.nudges===1?'':'s')+' left this floor</p>':'<button id="nudgeInfo" data-action="nudge">'+icon('nudge')+'<b>Nudge</b><i>×'+s.nudges+'</i></button>'
+ }).join('')+'</div><p>'+s.nudges+' nudge'+(s.nudges===1?'':'s')+' left this floor</p>':'<button id="nudgeInfo" data-action="nudge">'+icon('nudge')+'<b>Nudge</b><i>×'+s.nudges+'</i></button>')
  let text=spin?(spin.nudge?'NUDGE':'SPINNING'):s.phase==='escape'?'ESCAPE':s.phase==='chance'?'NUDGE':s.phase==='ready'?(hazards.length&&secured(s)?'RISK IT':'SPIN'):'CONTINUE'
  S.disabled=busy()
- S.classList.toggle('long',text.length>6);$('spintext').textContent=text
- $('hint').innerHTML=spin?(spin.nudge?'Shifting':'Good luck'):bustAt?'Skull':busy()?(anim.previewOnly?'Preview · Esc to close':anim.chain.length?'Relic chain':'Collecting chips'):s.phase==='escape'?'A / D to dodge · Space for best':s.phase==='chance'?'Last chance · Take the best nudge':s.phase!=='ready'?'Press Space to continue':secured(s)?(hazards.length?'<kbd>F</kbd> to bank · Extra skulls live':'Floor clear · Spin for more'):'Press <kbd>Space</kbd> to spin'
+ S.classList.toggle('long',text.length>6);labelText($('spintext'),text)
+ markup($('hint'),spin?(spin.nudge?'Shifting':'Good luck'):bustAt?'Skull':busy()?(anim.previewOnly?'Preview · Esc to close':anim.chain.length?'Relic chain':'Collecting chips'):s.phase==='escape'?'A / D to dodge · Space for best':s.phase==='chance'?'Last chance · Take the best nudge':s.phase!=='ready'?'Press Space to continue':secured(s)?(hazards.length?'<kbd>F</kbd> to bank · Extra skulls live':'Floor clear · Spin for more'):'Press <kbd>Space</kbd> to spin')
  save()
 }
 function choose(i){
@@ -387,6 +397,7 @@ function advance(t){
  $('game').classList.toggle('deposit',focus>.16&&!spin)
  return ctr
 }
+let previousHeat,previousBeat
 function frame(ms){
  const t=ms*.001,dt=Math.min(.09,t-lastTime)
  lastTime=t
@@ -413,8 +424,14 @@ function frame(ms){
  mouse.x=soft?0:mouse.x+.08*(target.x-mouse.x);mouse.y=soft?0:mouse.y+.08*(target.y-mouse.y)
  // Keep per-frame style changes local to the three light layers.
  const h=soft?0:heat
- rays.style.setProperty('--heat',h);aura.style.setProperty('--heat',h);$('wheel').style.setProperty('--heat',h)
- $('wheel').style.setProperty('--beat',beat.toFixed(2))
+ if(h!==previousHeat){
+  previousHeat=h
+  rays.style.setProperty('--heat',h);aura.style.setProperty('--heat',h);$('wheel').style.setProperty('--heat',h)
+ }
+ const intensity=beat.toFixed(2)
+ if(previousBeat!==intensity){
+  previousBeat=intensity;$('wheel').style.setProperty('--beat',intensity)
+ }
  // Attract mode is visual only. It never advances the player's wheel or RNG.
  if(screenName!=='choose')render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win+beat*.18,mouse,screenName?[]:hazards)
  coast(t,mouse,soft);react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)

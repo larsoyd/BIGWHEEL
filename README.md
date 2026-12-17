@@ -12,6 +12,8 @@ A six-floor, single-player wheel roguelike built with Three.js, Blender and Web 
 
 Press **Escape** and choose **Legendary pack** for a replayable three-card demo. The preview leaves your inventory, reroll and score untouched.
 
+**Measure gameplay** with `npm run perf` after installing Chromium and the desktop dependencies. The [benchmark guide](perf/README.md) covers the graphics checks, full production runs, trace files, comparison commands and visual tests.
+
 ## Play
 
 Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at double. Aim for 500 chips in five spins, then 950, 1,400, 1,875, 2,425 and 3,250. The score at the top counts the whole run. Each floor has its own target.

@@ -38,7 +38,7 @@ function firework(c,x,y,t,r,seed,color){
   const p=shell[j],dx=r*p.x,dy=r*p.y
   const px=dx*d,py=dy*d+r*.48*t*t
   c.globalAlpha=clamp(1.25-t*1.14)*(.65+.35*Math.cos(p.phase+t*17))
-  c.strokeStyle=j%3?color:'#fff389'
+  if(j%3!==2)c.strokeStyle=j%3?color:'#fff389'
   line(c,dx*last,dy*last+r*.48*old*old,px,py)
   c.fillStyle=j%2?'#ffffff':'#ffffa8';c.fillRect(px,py,r*.021,r*.021)
  }
@@ -56,6 +56,15 @@ function lightning(c,t,r,sign,col){
   c.save();c.strokeStyle=hue;c.lineWidth=r*width;c.globalAlpha*=alpha;c.stroke();c.restore()
  }
  c.restore()
+}
+const banners=new WeakMap()
+function ribbonInk(c,style){
+ let inks=banners.get(c)
+ if(!inks)banners.set(c,inks=[])
+ if(inks[style])return inks[style]
+ const g=c.createLinearGradient(0,-56,0,50)
+ g.addColorStop(0,tint[style]);g.addColorStop(.51,'#4d1258');g.addColorStop(1,'#1b0736')
+ return inks[style]=g
 }
 function charm(c,img,phase,x,y,size,theta){
  if(!img||!img.width)return
@@ -93,12 +102,16 @@ export function drawSurge(c,assets,result,t,w,h){
   const rad=r*(.745+.086*progress+.041*hit)
   c.save()
   c.rotate(t*1.67+progress*.54)
+  c.lineWidth=r*(.014+hit*.008)
+  // Group equal paint states without merging antialiased path edges.
   for(let i=0;i<64;i++){
    c.rotate(tau/64)
    const filled=i<progress*64
-   c.globalAlpha=fade*(filled?.92:.18)
-   c.strokeStyle=filled?(i%4?tint[style]:'#fff9a3'):'#fff6cd'
-   c.lineWidth=r*(.014+hit*.008)
+   if(!i||(!filled&&i-1<progress*64)){
+    c.globalAlpha=fade*(filled?.92:.18)
+    if(!filled)c.strokeStyle='#fff6cd'
+   }
+   if(filled&&i%4<2)c.strokeStyle=i%4?tint[style]:'#fff9a3'
    const len=.022+(filled?.026+.024*Math.sin(t*21+i*.37)+.07*hit:0)
    line(c,0,rad,0,rad+r*len)
   }
@@ -147,8 +160,7 @@ export function drawSurge(c,assets,result,t,w,h){
   const points=[[-285,-44],[-225,-39],[-213,-54],[213,-54],[225,-39],[285,-44],[248,3],[264,47],[188,39],[172,51],[-172,51],[-188,39],[-264,47],[-248,3]]
   for(let p of points)c.lineTo(...p)
   c.closePath();c.lineJoin='round';c.strokeStyle='#350331';c.lineWidth=19;c.stroke();c.strokeStyle='#ffdc59';c.lineWidth=7;c.stroke()
-  const g=c.createLinearGradient(0,-56,0,50);g.addColorStop(0,tint[style]);g.addColorStop(.51,'#4d1258');g.addColorStop(1,'#1b0736')
-  c.fillStyle=g;c.fill()
+  c.fillStyle=ribbonInk(c,style);c.fill()
   c.font='61px Head';c.textAlign='center';c.textBaseline='middle'
   c.fillStyle='#ffcd48';c.fillText(tag.toUpperCase(),0,5,403)
   c.fillStyle='#fff9cc';c.fillText(tag.toUpperCase(),0,0,403)

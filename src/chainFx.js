@@ -19,12 +19,41 @@ function glint(c,x,y,rad){
  }
  c.closePath();c.fillStyle='#fffee3';c.fill()
 }
+// Only paints are immutable. Re-rasterize text, glints, coin models and
+// rotating geometry under the exact animated transform on every frame.
+const ink=new WeakMap()
+function palette(c){
+ let entry=ink.get(c)
+ if(!entry){
+  const metal=c.createLinearGradient(0,-200,0,200)
+  ;['#fffbd2','#ffb22b','#a84614','#fff8b6','#ffac17'].forEach((v,j)=>metal.addColorStop(j*.25,v))
+  entry={metal,titles:new Map(),disks:new Map()}
+  ink.set(c,entry)
+ }
+ return entry
+}
+function diskInk(c,col){
+ const {disks}=palette(c)
+ if(!disks.has(col)){
+  const g=c.createRadialGradient(0,0,124,0,0,359)
+  g.addColorStop(0,col);g.addColorStop(.54,col+'9e');g.addColorStop(1,col+'00')
+  const face=c.createRadialGradient(0,-91,10,0,-48,255)
+  face.addColorStop(0,col);face.addColorStop(.6,'#511155');face.addColorStop(1,'#19002e')
+  disks.set(col,{g,face})
+ }
+ return disks.get(col)
+}
 function title(c,text,x,y,size,limit,tone){
  c.save();c.translate(x,y)
  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
  c.font=size+'px Head'
- const g=c.createLinearGradient(0,-size*.55,0,size*.48)
- for(const [n,col] of [[0,'#fff'],[.46,'#fffbd8'],[.48,'#ffe161'],[1,'#ffb20e']])g.addColorStop(n,col)
+ const {titles}=palette(c)
+ let g=titles.get(size)
+ if(!g){
+  g=c.createLinearGradient(0,-size*.55,0,size*.48)
+  for(const [n,col] of [[0,'#fff'],[.46,'#fffbd8'],[.48,'#ffe161'],[1,'#ffb20e']])g.addColorStop(n,col)
+  titles.set(size,g)
+ }
  c.strokeStyle='#200526';c.lineWidth=size*.165;c.strokeText(text,0,size*.08,limit)
  c.strokeStyle=tone;c.lineWidth=size*.091;c.strokeText(text,0,size*.03,limit)
  c.fillStyle=g;c.fillText(text,0,-size*.02,limit)
@@ -58,8 +87,7 @@ function panel(c,images,step,i,u,time,soft){
  c.translate(0,soft?0:34*(1-pop)-80*smooth((u-.86)/.29))
  const sc=soft?1:(.78+.22*pop+.09*Math.sin(Math.PI*unit((u-.14)/.33))-.19*smooth((u-.892)/.25))
  c.scale(sc,sc)
- const g=c.createRadialGradient(0,0,124,0,0,359)
- g.addColorStop(0,col);g.addColorStop(.54,col+'9e');g.addColorStop(1,col+'00')
+ const {g,face}=diskInk(c,col)
  c.fillStyle=g;c.fillRect(-362,-362,724,724)
  if(!soft)spray(c,unit((u-.13)/.96),i,col)
  c.save();c.rotate((soft?0:.66*time))
@@ -68,11 +96,8 @@ function panel(c,images,step,i,u,time,soft){
   c.beginPath();c.moveTo(-14,-181);c.lineTo(0,-230-(n%3)*16);c.lineTo(14,-181);c.fill()
  }
  c.restore()
- const metal=c.createLinearGradient(0,-200,0,200)
- ;['#fffbd2','#ffb22b','#a84614','#fff8b6','#ffac17'].forEach((v,j)=>metal.addColorStop(j*.25,v))
+ const {metal}=palette(c)
  disk(c,208,'#40082e','#340420',15);disk(c,203,'#270634',metal,12)
- const face=c.createRadialGradient(0,-91,10,0,-48,255)
- face.addColorStop(0,col);face.addColorStop(.6,'#511155');face.addColorStop(1,'#19002e')
  disk(c,177,face,col,5)
  for(let j=0;j<44;j++){
   c.save();c.rotate(j*tau/44);c.translate(0,-187)
