@@ -1,10 +1,10 @@
 import {drawChain} from './chainFx.js'
 import {globePass} from './numbers.js'
 import {drawGlobe} from './globeFx.js'
-import {drawFlight,stampPrize,warmCoins} from './flight.js'
+import {drawFlight,prizeFaces,warmCoins} from './flight.js'
 import orbs from '../art/globes.webp'
 import numerals from '../art/numeric.webp'
-import chart from './sheets.js'
+import {strip} from './sheets.js'
 function load(src){let img=new Image();img.src=src;return img}
 const ratio=()=>Math.min(devicePixelRatio,2560/innerWidth,1660/innerHeight)
 const idle=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:170}):requestAnimationFrame(fn)
@@ -25,38 +25,43 @@ export function bonus(){
  const canvas=document.getElementById('globe'),c=canvas.getContext('2d')
  const game=document.getElementById('game'),score=document.querySelector('#stats .scoreline')
  const stream=document.getElementById('haul'),ink=stream.getContext('2d')
- const stamp=document.createElement('canvas');stamp.width=stamp.height=768
- const assets={orbs:load(orbs),numerals:load(numerals),coin:load(chart[1]),charms:[10,11,12,8].map(i=>load(chart[i]))}
- const images=[]
+ const first=document.createElement('canvas');first.width=first.height=768
+ stream.width=Math.round(innerWidth*ratio());stream.height=Math.round(innerHeight*ratio())
+ const assets={orbs:load(orbs),numerals:load(numerals),coin:strip(1),charms:[10,11,12,8].map(strip)}
+ const images=[],faceFor=prizeFaces(first,assets)
  let layer,result,plan,chain,layout,slots,visible,empty
+ const anchors=[]
  function prepare(){
   if(assets.coin.naturalWidth)warmCoins(assets.coin,ratio(),idle)
  }
- assets.coin.addEventListener('load',prepare,{once:true})
+ if(assets.coin.naturalWidth)prepare()
+ else assets.coin.addEventListener('load',prepare,{once:true})
  addEventListener('resize',()=>{layout=null;prepare()})
  idle(()=>{
   if(layer!==undefined)return
   layer=globePass()
   // Compile both the globe and raised digits before the first payout.
   if(layer){
-   const ctx=stamp.getContext('2d')
+   const ctx=first.getContext('2d')
    layer(ctx,[],0,0)
-   layer(ctx,[{x:0,y:0,z:1,size:.5,id:0,angle:0}],0,0,true)
+   // Prime all 11 glyph buffers and both materials, including '+'.
+   layer(ctx,Array.from({length:11},(_,id)=>({x:(id-5)*.11,y:0,z:1,size:.05,id,angle:0})),0,0,true)
   }
  })
  function clear(){result=null;stream.hidden=canvas.hidden=true;game.classList.remove('celebrate')}
+ let stamp
  function show(data,sequence,order){
   chain=order;layout=null;visible=false;empty=false
   slots=order.steps.map(step=>{
-   for(const id of step.icon)images[id]??=load(chart[id])
+   for(const id of step.icon)images[id]??=strip(id)
    for(const id of step.source){
     const node=document.querySelector('.slot[data-relic="'+id+'"]')
     if(node)return node
    }
   })
-  if(layer===undefined)layer=globePass()
-  result={...data,noDigits:true};plan=sequence
-  stampPrize(stamp.getContext('2d'),assets,result,layer,ratio())
+  result={...data,noDigits:true};plan=sequence;stamp=null
+  // Button handlers only publish the new payout. Resolving a WebGL
+  // surface here would stall input behind the preceding compositor frame.
   c.clearRect(0,0,canvas.width,canvas.height)
   canvas.hidden=stream.hidden=false;game.classList.add('celebrate')
  }
@@ -64,12 +69,18 @@ export function bonus(){
   if(!result||!count||empty)return
   const w=innerWidth,h=innerHeight,r=ratio()
   if(stream.width!==Math.round(w*r)||stream.height!==Math.round(h*r)){
-   stream.width=Math.round(w*r);stream.height=Math.round(h*r)
+   if(stream.width!==Math.round(w*r))stream.width=Math.round(w*r)
+   if(stream.height!==Math.round(h*r))stream.height=Math.round(h*r)
    layout=null
   }
   ink.setTransform(r,0,0,r,0,0);ink.clearRect(0,0,w,h)
   const {time,flight}=count
   if(time>plan.end+.46){empty=true;return}
+  // Resolve on the first render, before any part of the award needs it.
+  if(!stamp){
+   if(layer===undefined)layer=globePass()
+   stamp=faceFor(result,layer,r)
+  }
   let g,d
   if(!layout){
    g=center(canvas);d=center(score)
@@ -80,7 +91,7 @@ export function bonus(){
   const origin={x:g.x,y:g.y+g.size*.016,r:g.size/3.35}
   if(time<.16&&chain.length){
    // Only the relic that is currently leaving its slot needs a moving origin.
-   const anchors=[]
+   anchors.length=0
    if(!plan.soft)for(const [i,step] of chain.steps.entries()){
     if(slots[i]&&count.elapsed>=step.at&&count.elapsed<step.at+step.duration*.36)anchors[i]=center(slots[i])
    }

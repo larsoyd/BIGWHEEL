@@ -2,7 +2,8 @@ const TAU=Math.PI*2,r=Math.random
 export function makeFX(){
  const back=document.querySelector('#skyFX'),front=document.querySelector('#effects'),bg=back.getContext('2d'),fg=front.getContext('2d')
  const wheel=document.querySelector('#wheel')
- let w,h,x,y,rad,particles=[],start=0,amount=0
+ const particles=[],free=[],bulbs=[],beams=[]
+ let w,h,x,y,rad,start=0,amount=0
  const glow=document.createElement('canvas');glow.width=glow.height=100
  const gc=glow.getContext('2d'),hue=gc.createRadialGradient(50,50,0,50,50,50)
  hue.addColorStop(0,'#ffffcd');hue.addColorStop(.22,'#ffb128cc');hue.addColorStop(.51,'#ff670068');hue.addColorStop(1,'#ff5e0000')
@@ -40,7 +41,21 @@ export function makeFX(){
   w=innerWidth;h=innerHeight
   const b=wheel.getBoundingClientRect()
   x=w/2;y=b.top+b.height*.51;rad=b.width*.45
-  for(const canvas of [back,front]){canvas.width=w;canvas.height=h}
+  for(const canvas of [back,front]){
+   if(canvas.width!==w)canvas.width=w
+   if(canvas.height!==h)canvas.height=h
+  }
+  for(let i=0;i<48;i++){
+   const a=i*TAU/48
+   bulbs[i]={phase:6*a,x:x+Math.sin(a)*rad*.918,y:y-Math.cos(a)*rad*.918}
+  }
+  // Gradients live in beam-local coordinates. Only a resize changes the cone.
+  for(let i=0;i<3;i++){
+   const W=rad*(i%2?.27:.064),color=i?'#1dbdff':'#fe1b94'
+   const g=bg.createLinearGradient(-W,0,W,0)
+   g.addColorStop(0,color+'00');g.addColorStop(.38,color+'64');g.addColorStop(.5,i%2?color:'#d9eaff');g.addColorStop(.62,color+'64');g.addColorStop(1,color+'00')
+   beams[i]={W,g}
+  }
  }
  resize();addEventListener('resize',resize)
  function burst(t,size,soft){
@@ -48,12 +63,16 @@ export function makeFX(){
    start=t;amount=size
    for(let i=0;i<Math.floor(43*size);i++){
     let a=r()*TAU,v=(r()*1.95+.42)*rad
-    particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-rad*.86,z:r()*rad*.027+3,angle:r()*TAU,life:1.04+r()*.86,c:colors[i%6],coin:i%4===0,age:0})
+    const p=free.pop()||{}
+    p.x=x;p.y=y;p.vx=Math.cos(a)*v;p.vy=Math.sin(a)*v-rad*.86
+    p.z=r()*rad*.027+3;p.angle=r()*TAU;p.life=1.04+r()*.86
+    p.c=colors[i%6];p.coin=i%4===0;p.age=0
+    particles.push(p)
    }
  }
  function paint(t,dt,heat,beat,soft){
   bg.clearRect(0,0,w,h);fg.clearRect(0,0,w,h)
-  if(soft){particles=[];return}
+  if(soft){while(particles.length)free.push(particles.pop());return}
   bg.globalCompositeOperation='lighter'
   for(let i=0;i<dots.length;i++){
     const [angle,j,s,k]=dots[i],a=angle+t*.055,prog=(j+t*.088)%1,dist=rad*(.8+prog*1.53)
@@ -80,10 +99,7 @@ export function makeFX(){
     let a=sign*(.056+i*.25+.26*Math.sin(t*1.52+i*.25))
     bg.save();bg.translate(ox,oy);bg.rotate(a)
     bg.globalAlpha=(i%2?.28:.49)*mix
-    const L=rad*2.35,W=rad*(i%2?.27:.064)
-    const color=i%3?'#1dbdff':'#fe1b94'
-    const g=bg.createLinearGradient(-W,0,W,0)
-    g.addColorStop(0,color+'00');g.addColorStop(.38,color+'64');g.addColorStop(.5,i%2?color:'#d9eaff');g.addColorStop(.62,color+'64');g.addColorStop(1,color+'00')
+    const L=rad*2.35,{W,g}=beams[i]
     bg.fillStyle=g;bg.beginPath();bg.moveTo(0,0);bg.lineTo(-W,-L);bg.lineTo(W,-L);bg.fill();bg.restore()
    }
   }
@@ -93,9 +109,8 @@ export function makeFX(){
   const baked=wheel.dataset.renderer==='blender'
   const phase=t*3.3+heat*.85
   for(let i=0;i<48;i++){
-   let a=i*TAU/48
-   const ch=Math.max(0,Math.cos(6*a+phase))**3
-   const xx=x+Math.sin(a)*rad*.918,yy=y-Math.cos(a)*rad*.918-(baked?rad*.022:0)
+   const bulb=bulbs[i],ch=Math.max(0,Math.cos(bulb.phase+phase))**3
+   const xx=bulb.x,yy=bulb.y-(baked?rad*.022:0)
    const size=rad*(.09+.037*ch+.04*energy)
    fg.globalAlpha=(baked?.53:.23)*(.27+.6*ch+.33*beat+heat*.42+energy)
    fg.drawImage(glow,xx-size,yy-size,2*size,2*size)
@@ -120,16 +135,22 @@ export function makeFX(){
   }
   const drag=Math.exp(-dt*.6)
   let alive=0
-  for(const p of particles){
-   p.age+=dt;if(p.age>=p.life)continue
+  fg.save()
+  for(let i=0;i<particles.length;i++){
+   const p=particles[i]
+   p.age+=dt
+   if(p.age>=p.life){free.push(p);continue}
    particles[alive++]=p
    p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=rad*2.57*dt;p.vx*=drag
-   fg.save();fg.translate(p.x,p.y);fg.rotate(p.angle+p.age*7);fg.scale(p.z*Math.max(.2,Math.abs(Math.cos(p.angle+p.age*10))),p.z)
+   // Same operation order as translate / rotate / scale. Multiplying
+   // these in JS changes subpixel coverage on Skia.
+   fg.setTransform(1,0,0,1,p.x,p.y)
+   fg.rotate(p.angle+p.age*7);fg.scale(p.z*Math.max(.2,Math.abs(Math.cos(p.angle+p.age*10))),p.z)
    fg.globalAlpha=Math.min(1,(p.life-p.age)*3)
    if(p.coin)fg.drawImage(token,-1.5,-1.5,3,3)
    else{fg.fillStyle=p.c;fg.fillRect(-.46,-.75,.92,1.5)}
-   fg.restore()
   }
+  fg.restore()
   particles.length=alive
  }
  return {burst,paint}

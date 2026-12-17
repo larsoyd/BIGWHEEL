@@ -86,7 +86,7 @@ export function globePass(){
  const face=new T.Scene(),group=new T.Scene(),sphereMat=shader(0),digitMat=shader(1),shadow=shader(3)
  const sphere=new T.Mesh(new T.SphereGeometry(1,96,64),sphereMat)
  face.add(sphere)
- const rows=Array.from({length:10},()=>[digitMat,shadow].map(material=>{let m=new T.Mesh(digits[0],material);group.add(m);return m}))
+ const rows=Array.from({length:digits.length},()=>[digitMat,shadow].map(material=>{let m=new T.Mesh(digits[0],material);group.add(m);return m}))
  return (c,sequence,t,i,type=false)=>{
   if(type){
    digitMat.uniforms.time.value=t
@@ -94,7 +94,8 @@ export function globePass(){
     let v=sequence[j]
     obj.visible=dim.visible=!!(v&&v.size>.001)
     if(!obj.visible)return
-    for(const o of [obj,dim]){
+    for(let k=0;k<2;k++){
+     const o=k?dim:obj
      const back=o===dim
      o.geometry=digits[v.id];o.rotation.y=v.angle
      o.position.set(v.x,v.y-(back?.037:0),v.z-(back?.051:0))

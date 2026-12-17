@@ -50,9 +50,8 @@ export function engrave(rotor,numbers){
  })
  let previous=null
  return spots=>{
-  let key=spots.join()
-  if(previous===key)return false
-  previous=key
+  if(previous&&previous.length===spots.length&&spots.every((id,i)=>previous[i]===id))return false
+  previous=spots.slice()
   numbers(spots)
   for(const [j,b] of badges.entries()){
    b.visible=j<spots.length

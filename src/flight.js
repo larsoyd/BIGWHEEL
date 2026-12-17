@@ -32,12 +32,49 @@ export function stampPrize(c,assets,result,layer,ratio=1){
  ctx.drawImage(c.canvas,pad,pad)
  stamps.set(c.canvas,{plate,ratio})
 }
+// The value pass has no suit-specific lighting. Keep a small, bounded LRU
+// of resolved meshes and their exact shadows. Recycle the oldest surface on
+// a miss, including the shadow plane stored by stampPrize. Fallback sprites
+// may still be decoding, so only remember successful WebGL faces.
+export function prizeFaces(first,assets){
+ const recent=new Map()
+ return (result,layer,ratio)=>{
+  if(!layer){
+   recent.clear()
+   stampPrize(first.getContext('2d'),assets,result,layer,ratio)
+   return first
+  }
+  const key=result.value
+  let face=recent.get(key)
+  if(face){
+   recent.delete(key)
+   recent.set(key,face)
+   if(face.ratio===ratio)return face.canvas
+  }else{
+   let canvas=first
+   if(recent.size===4){
+    const oldest=recent.keys().next().value
+    canvas=recent.get(oldest).canvas
+    recent.delete(oldest)
+   }else if(recent.size){
+    canvas=document.createElement('canvas')
+    canvas.width=canvas.height=first.width
+   }
+   face={canvas}
+   recent.set(key,face)
+  }
+  stampPrize(face.canvas.getContext('2d'),assets,result,layer,ratio)
+  face.ratio=ratio
+  return face.canvas
+ }
+}
 // A flat arc toward the side panel on desktop, bank right toward the top on portrait.
-export function path(a,b,p,spread=0){
+export function path(a,b,p,spread=0,out={}){
  const t=clamp(p),u=t*(.48+.52*t),arc=Math.sin(Math.PI*u)
  const v=Math.abs(a.y-b.y)>Math.abs(a.x-b.x)
- return {x:a.x+(b.x-a.x)*u+(v?.68+spread:.06*spread)*a.r*arc,
- y:a.y+(b.y-a.y)*u+(v?spread*.25:-.68+spread)*a.r*arc}
+ out.x=a.x+(b.x-a.x)*u+(v?.68+spread:.06*spread)*a.r*arc
+ out.y=a.y+(b.y-a.y)*u+(v?spread*.25:-.68+spread)*a.r*arc
+ return out
 }
 function spark(c,x,y,r){
  c.beginPath()
@@ -47,18 +84,19 @@ function spark(c,x,y,r){
  }
  c.closePath();c.fill()
 }
-function ribbon(c,a,b,head,tail,s,gain,width){
+const palette=['#ff42ae','#ff9400','#ffdc3c','#ffffd7']
+const widths=[.23,.117,.066,.021],gains=[.23,.51,.85,.98]
+function ribbon(c,a,b,head,tail,s,gain,width,point){
  if(head<=tail)return
- const palette=['#ff42ae','#ff9400','#ffdc3c','#ffffd7']
  c.save();c.lineCap='round';c.lineJoin='round'
  c.beginPath()
  for(let i=0;i<=24;i++){
-  const p=path(a,b,tail+(head-tail)*i/24,s)
+  const p=path(a,b,tail+(head-tail)*i/24,s,point)
   c.lineTo(p.x,p.y)
  }
  for(let i=0;i<4;i++){
-  c.strokeStyle=palette[i];c.lineWidth=a.r*width*[.23,.117,.066,.021][i]
-  c.globalAlpha=gain*[.23,.51,.85,.98][i];c.stroke()
+  c.strokeStyle=palette[i];c.lineWidth=a.r*width*widths[i]
+  c.globalAlpha=gain*gains[i];c.stroke()
  }
  c.restore()
 }
@@ -124,13 +162,14 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
    const edge=Math.abs(a.y-b.y)>Math.abs(a.x-b.x)?.905:.86
    b=path(a,b,1-(1-edge)*smooth(after/.093))
   }
-  ribbon(c,a,b,f,tail,0,gain,.8)
-  for(const s of [-1,1])ribbon(c,a,b,f,tail,s*(.083+.033*Math.sin(t*21)),.87*gain,.18)
+  const point={}
+  ribbon(c,a,b,f,tail,0,gain,.8,point)
+  for(const s of [-1,1])ribbon(c,a,b,f,tail,s*(.083+.033*Math.sin(t*21)),.87*gain,.18,point)
   const atlas=coinCaches.get(coin),frames=atlas?.ratio===ratio?atlas.frames:null
   for(const tick of plan.ticks){
    const u=1+(t-tick.at)/flight
    if(u<=0||u>=1)continue
-   const j=tick.index,n=path(a,b,u,.28*Math.sin(j*2.9))
+   const j=tick.index,n=path(a,b,u,.28*Math.sin(j*2.9),point)
    const size=r*(.19+.051*Math.cos(j))*clamp(7*u)*clamp((1-u)*7)
    const frame=Math.floor(23*u+j*2)%24
    c.save();c.translate(n.x,n.y);c.rotate(u*5+j*.23)

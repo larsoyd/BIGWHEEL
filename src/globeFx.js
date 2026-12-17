@@ -15,6 +15,20 @@ export function layout(text,t){
  })
 }
 const circ=(c,x,y,r)=>{c.beginPath();c.arc(x,y,r,0,TAU)}
+// Gradient coordinates are evaluated under the current transform at paint time.
+const palettes=new WeakMap()
+function paints(c,suit,col){
+ let list=palettes.get(c)
+ if(!list)palettes.set(c,list=[])
+ if(list[suit])return list[suit]
+ const metal=c.createLinearGradient(-.64,-.91,.73,.92)
+ ;['#ff9b06','#fffed6','#ffa30b','#8b2600','#fff49b','#ffb914','#ffe895'].forEach((v,i)=>metal.addColorStop(i/6,v))
+ const glow=c.createRadialGradient(0,0,.7,0,0,1.57)
+ glow.addColorStop(0,'#000322e6');glow.addColorStop(.33,col+'ee');glow.addColorStop(.68,col+'54');glow.addColorStop(1,col+'00')
+ const g=c.createLinearGradient(0,-286,0,-136)
+ g.addColorStop(0,'#fffbc1');g.addColorStop(.43,'white');g.addColorStop(.48,'#ffec92');g.addColorStop(1,'#ffbe13')
+ return list[suit]={glow,metal,headlineInk:g}
+}
 export function drawGlobe(c,assets,data,t,layer,soft=false){
  const {suit,value,headline,sub}=data,col=hue[suit]
  const w=c.canvas.width,center=w/2,k=w/3.35
@@ -24,8 +38,7 @@ export function drawGlobe(c,assets,data,t,layer,soft=false){
  const size=soft?1:Math.max(.001,(1-(1-u)**2*Math.cos(u*5.77))*(1-leave**3))
  const rise=soft?0:-.19*Math.sin(u*Math.PI)+.038*Math.sin(t*5.3)-.19*leave
  c.save();c.translate(center,center+rise*k);c.scale(k*size,k*size);c.globalAlpha=sat(t*18)*(1-leave**2)
- const glow=c.createRadialGradient(0,0,.7,0,0,1.57)
- glow.addColorStop(0,'#000322e6');glow.addColorStop(.33,col+'ee');glow.addColorStop(.68,col+'54');glow.addColorStop(1,col+'00')
+ const {glow,metal,headlineInk}=paints(c,suit,col)
  c.fillStyle=glow;c.fillRect(-1.6,-1.6,3.2,3.2)
  c.save()
  for(let j=0;j<40;j++){
@@ -37,8 +50,6 @@ export function drawGlobe(c,assets,data,t,layer,soft=false){
   c.fillStyle=g;c.beginPath();c.moveTo(0,-.74);c.lineTo(-.049,-L);c.lineTo(.049,-L);c.fill();c.restore()
  }
  c.restore()
- const metal=c.createLinearGradient(-.64,-.91,.73,.92)
- ;['#ff9b06','#fffed6','#ffa30b','#8b2600','#fff49b','#ffb914','#ffe895'].forEach((v,i)=>metal.addColorStop(i/6,v))
  function orbit(j,front){
   c.save()
   const a=(j===0?1:-1)*(.377+.13*Math.cos(t*3))+1.6*(1-u)**2
@@ -57,7 +68,10 @@ export function drawGlobe(c,assets,data,t,layer,soft=false){
   c.restore()
  }
  orbit(0,false);orbit(1,false)
- const digits=layout(value,t);for(const d of digits)d.size*=1+(data.pulse||0)*.061
+ // Live awards render their digits once on the flight stamp. Only
+ // the standalone globe needs animated glyph geometry in this pass.
+ const digits=data.noDigits?null:layout(value,t)
+ if(digits)for(const d of digits)d.size*=1+(data.pulse||0)*.061
  if(layer)layer(c,digits,t,suit)
  else{
   c.save();c.rotate(-3.17*(1-u)**3)
@@ -94,9 +108,7 @@ export function drawGlobe(c,assets,data,t,layer,soft=false){
   c.strokeStyle='#370329';c.lineWidth=24;c.strokeText(n,0,-204,919)
   c.strokeStyle='#bd2416';c.lineWidth=13;c.strokeText(n,0,-212,919)
   c.fillStyle='#ff8922';c.fillText(n,0,-211,919)
-  let g=c.createLinearGradient(0,-286,0,-136)
-  g.addColorStop(0,'#fffbc1');g.addColorStop(.43,'white');g.addColorStop(.48,'#ffec92');g.addColorStop(1,'#ffbe13')
-  c.fillStyle=g;c.fillText(n,0,-220,919);c.restore()
+  c.fillStyle=headlineInk;c.fillText(n,0,-220,919);c.restore()
   const icon=assets.charms[suit],f=2*Math.floor(t*12)%48
   if(icon&&icon.width>0){
    const q=f/2,sz=.557

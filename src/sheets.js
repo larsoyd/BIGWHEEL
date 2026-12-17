@@ -34,4 +34,15 @@ import sheet32 from '../art/relic32.webp'
 import sheet33 from '../art/relic33.webp'
 import sheet34 from '../art/relic34.webp'
 import sheet35 from '../art/relic35.webp'
-export default [sheet0,sheet1,sheet2,sheet3,sheet4,sheet5,sheet6,sheet7,sheet8,sheet9,sheet10,sheet11,sheet12,sheet13,sheet14,sheet15,sheet16,sheet17,sheet18,sheet19,sheet20,sheet21,sheet22,sheet23,sheet24,sheet25,sheet26,sheet27,sheet28,sheet29,sheet30,sheet31,sheet32,sheet33,sheet34,sheet35]
+const urls=[sheet0,sheet1,sheet2,sheet3,sheet4,sheet5,sheet6,sheet7,sheet8,sheet9,sheet10,sheet11,sheet12,sheet13,sheet14,sheet15,sheet16,sheet17,sheet18,sheet19,sheet20,sheet21,sheet22,sheet23,sheet24,sheet25,sheet26,sheet27,sheet28,sheet29,sheet30,sheet31,sheet32,sheet33,sheet34,sheet35]
+
+// Decode a given strip once, even when both the globe and surge need it.
+const strips=[]
+export function strip(index){
+ if(!strips[index]){
+  const img=new Image()
+  img.src=urls[index];strips[index]=img
+ }
+ return strips[index]
+}
+export default urls

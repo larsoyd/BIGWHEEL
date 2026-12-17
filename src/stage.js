@@ -26,11 +26,33 @@ uniform sampler2D dialMap;
 uniform int kind;
 float shine(float x,float b,float w){return exp(-pow(abs((x-b)/w),2.));}
 void main(){
+ // These materials never consume the metal specular lobes or gold palette.
+ // The branch is uniform for each draw, including the full rotating dial.
+ if(kind==8){gl_FragColor=vec4(1.,.037,.43,1.);return;}
+ if(kind==6){
+ float a=atan(P.x,P.y+0.076);
+ vec3 c=texture2D(dialMap,coord).rgb;
+ float l=length(P.xy);
+ float shadow=smoothstep(.88,1.14,l)*(1.-smoothstep(2.7,2.84,l));
+ c*=.69+.31*shadow;
+ c*=1.-.38*smoothstep(2.39,2.73,P.y)*(1.-smoothstep(.025,.27,abs(P.x-.055)));
+ c+=vec3(.11,.065,.09)*speed*(.5+.5*cos(a*8.+time*9.));
+ c+=.16*shine(P.x+.52*P.y-5.*sin(time*.61),0.,.42)*(.45+speed);
+ c+=vec3(.53,.43,.22)*(1.-smoothstep(.14,.199,abs(a)))*flash;
+ gl_FragColor=vec4(c,1.);return;
+ }
  vec3 n=normalize(N);
  vec3 eye=normalize(vec3(-P.xy,14.-P.z));
  if(dot(eye,n)<0.)n=-n;
- vec3 r=reflect(-eye,n);
+ if(kind==3){
  float a=atan(P.x,P.y+0.076);
+ float cycle=.5+.5*cos(a*8.+time*(3.+speed*6.));
+ float u=clamp(.24+cycle*.9+win,.0,1.);
+ vec3 c=mix(vec3(1.,.55,.114),vec3(1.,1.,.87),u)+max(0.,n.z)*.18;
+ gl_FragColor=vec4(c,1.);return;
+ }
+ vec3 r=reflect(-eye,n);
+
  float sweep=sin(3.*P.x+P.y*1.9+time*1.3);
  float v=0.56*r.y-0.18*r.x+0.41*r.z+0.1*sin(1.9*P.x+0.6*time);
  float d=0.44+0.4*dot(n,normalize(vec3(-.6,.78,.55)));
@@ -43,25 +65,10 @@ void main(){
  vec3 c=gold;
  if(kind==1)c=gold*vec3(.75,.35,.19)+.1*spec;
  if(kind==2)c=vec3(.17,.015,.19)+vec3(.43,.025,.22)*z+.17*spec;
- if(kind==3){
- float cycle=.5+.5*cos(a*8.+time*(3.+speed*6.));
- float u=clamp(.24+cycle*.9+win,.0,1.);
- c=mix(vec3(1.,.55,.114),vec3(1.,1.,.87),u)+max(0.,n.z)*.18;
- }
  if(kind==4)c=vec3(.27,.025,.5)+vec3(.46,.13,.62)*(.12+abs(P.y)*.65+spec)+bands*.32;
  if(kind==5)c=mix(vec3(.66,.002,.055),vec3(1.,.103,.19),z)+vec3(.85,.58,.55)*spec+vec3(.49,.08,.08)*bands;
- if(kind==6){
- c=texture2D(dialMap,coord).rgb;
- float l=length(P.xy);
- float shadow=smoothstep(.88,1.14,l)*(1.-smoothstep(2.7,2.84,l));
- c*=.69+.31*shadow;
- c*=1.-.38*smoothstep(2.39,2.73,P.y)*(1.-smoothstep(.025,.27,abs(P.x-.055)));
- c+=vec3(.11,.065,.09)*speed*(.5+.5*cos(a*8.+time*9.));
- c+=.16*shine(P.x+.52*P.y-5.*sin(time*.61),0.,.42)*(.45+speed);
- c+=vec3(.53,.43,.22)*(1.-smoothstep(.14,.199,abs(a)))*flash;
- }
  if(kind==7)c=vec3(1.,.74,.19)+vec3(.25,.36,.78)*z;
- if(kind==8)c=vec3(1.,.037,.43);
+
  if(kind==9){
  float u=clamp(.50+.45*n.y-.47*n.x+.095*sin(time*1.7)+bands*.32,0.,1.);
  c=mix(vec3(.92,.26,.008),vec3(1.,.87,.059),u);

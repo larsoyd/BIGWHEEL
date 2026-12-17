@@ -43,6 +43,9 @@ export function audio(){
   }
   banks={chimes:[decode(chimes),chimeMap],switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
    anthem:[decode(choir)],scratch:[decode(rewind)],match:[decode(matchCue)]}
+  // Keep the decoded samples available synchronously. A long WebGL
+  // submission must not postpone the strike until the next microtask.
+  for(const entry of Object.values(banks))entry[0].then(buffer=>entry.decoded=buffer)
   loop=[score,reeds,brass,rush,halo].map(decode)
  }catch{ctx=null}
  function hold(g,t){
@@ -75,8 +78,11 @@ export function audio(){
   music(.47,.118)
  }
  function shot(bank,sample,at,gain,rate=1,pan=0,group){
-  const [promise,index]=banks[bank]
-  promise.then(buffer=>{
+  const entry=banks[bank]
+  if(entry.decoded)return schedule(entry.decoded,entry[1],bank,sample,at,gain,rate,pan,group)
+  entry[0].then(buffer=>schedule(buffer,entry[1],bank,sample,at,gain,rate,pan,group))
+ }
+ function schedule(buffer,index,bank,sample,at,gain,rate,pan,group){
    if(!buffer||group?.closed)return
    const [start,dur]=index?index[sample]:[0,buffer.duration]
    const when=Math.max(at,ctx.currentTime)
@@ -99,7 +105,6 @@ export function audio(){
    player.when=when
    if(group){group.nodes.add(player);player.onended=()=>group.nodes.delete(player)}
    player.start(when,start+skip,dur-skip)
-  })
  }
  function deck(...args){shot('deck',...args)}
  function counter(plan,chain,show){

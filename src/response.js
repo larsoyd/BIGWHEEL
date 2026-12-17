@@ -26,7 +26,8 @@ export function reactions(audio,soft){
    return
   }
   const dt=last<0?.016:Math.max(0,t-last);last=t
-  kicks=kicks.filter(k=>t-k.now<.63)
+  // Hits are appended in clock order and capped at eight.
+  while(kicks.length&&t-kicks[0].now>=.63)kicks.shift()
   let dx=0,dy=0,impact=0
   for(const k of kicks){
    const a=Math.max(0,t-k.now),u=Math.min(1,a/.071)

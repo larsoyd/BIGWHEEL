@@ -197,7 +197,9 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #cut{position:absolute;inset:0;pointer-events:none;z-index:5;width:100%;height:100%}
 #sheet .demo{font:2.66em Tall;margin:.5em 0 .11em;background:linear-gradient(180deg,#fd4f9d,#ab147d);border:.092em solid #ffc1e6;border-radius:.51em;box-shadow:0 .135em #590343;letter-spacing:.04em;text-transform:uppercase;padding:.42em 1.24em}
 #brand{width:34em;top:calc(50% - 46.5em);transform:translateX(-50%);pointer-events:none}
-#brand canvas{filter:drop-shadow(.15em .51em .02em #4b0128) drop-shadow(0 0 1.36em #fe470073)}
+#brand .logoMetal{position:absolute;inset:0}
+#brand #marque{position:relative}
+#brand .logoFace{position:relative;filter:drop-shadow(.15em .51em .02em #4b0128) drop-shadow(0 0 1.36em #fe470073)}
 #stats{width:100%;display:block;--hit:0;pointer-events:auto}
 #score{font-variant-numeric:tabular-nums;display:inline-block;transform:scale(calc(1 + .095*var(--hit)));color:color-mix(in srgb,#ffef6d calc(var(--hit)*100%),#fff)}
 #stats.counting #fill{transition:none;position:relative}
@@ -227,7 +229,7 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
  .styles button{padding:1.15em}.styles .art{font-size:8.5em}.styles b{font-size:2.95em;margin-bottom:.05em}
  .styles span span{font-size:2.15em}
 }
-#globe,#wheel{scale:var(--zoom,1);transform-origin:0 0}
+#globe,#wheel{scale:1;transform-origin:0 0}
 #sheet .demo{margin-inline:.2em}
 #haul{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 #stats{--focus:0;--veil:1;--center:0px;transition:box-shadow .2s,filter .15s,transform .15s}

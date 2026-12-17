@@ -5,6 +5,11 @@ import fragmentShader from './logo.frag'
 import plate from '../art/marque.webp'
 export function logo(){
  const canvas=document.getElementById('marque'),c=canvas.getContext('2d')
+ const face=document.createElement('div')
+ // Apply the original shadows and transform to the composited pair. The
+ // transparent glints stay on the original 736 x 464 surface, pixel for pixel.
+ face.className='logoFace'
+ canvas.replaceWith(face);face.appendChild(canvas)
  const sheet=new Image();sheet.src=plate
  const target=document.createElement('canvas'),gl=target.getContext('webgl2',{alpha:true,antialias:true})
  let live,clock=0,stamp=-1
@@ -22,8 +27,11 @@ export function logo(){
   g.setIndex(new T.BufferAttribute(new Uint16Array(mesh.buffer,mesh.byteOffset+8+n*14,l),1))
   const uniforms={angle:{value:0}},obj=new T.Mesh(g,new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide}))
   obj.frustumCulled=false;scene.add(obj)
-  target.addEventListener('webglcontextlost',()=>live=null)
-  live=a=>{uniforms.angle.value=a;renderer.render(scene,camera);c.drawImage(target,0,0)}
+  target.setAttribute('aria-hidden','true')
+  target.className='logoMetal'
+  face.prepend(target)
+  target.addEventListener('webglcontextlost',()=>{live=null;stamp=-1;target.remove()})
+  live=a=>{uniforms.angle.value=a;renderer.render(scene,camera)}
  }
  return (t,dt,heat,win,soft)=>{
   if(!soft)clock+=dt*(1.75+heat*2.39+win*5.7)
@@ -35,7 +43,7 @@ export function logo(){
   if(live)live(a)
   else c.drawImage(sheet,mark%8*448,Math.floor(mark%32/8)*282,448,282,0,0,736,464)
   const amp=soft?0:win*.115+.04*heat
-  canvas.style.transform='scale('+(1+amp)+')'
+  face.style.transform='scale('+(1+amp)+')'
   if(soft)return
   for(let [x,y,d] of [[.285,.2,0],[.79,.215,2],[.106,.71,4],[.88,.8,6]]){
    const f=38*Math.max(0,Math.sin(a*1.7+d))**6

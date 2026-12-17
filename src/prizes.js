@@ -3,17 +3,29 @@ import rig from '../art/rig.json'
 import bytes from '../art/relics.bin'
 import vertexShader from './relic.vert'
 import fragmentShader from './relic.frag'
-import charts from './sheets.js'
+import {strip} from './sheets.js'
 export function prize(id){
  const i=rig.names.indexOf(id)
  return '<canvas class="art" width="192" height="192" data-model="'+i+'" aria-hidden="true"></canvas>'
 }
 export function animatePrizes(){
- let live,last=-1,ready=false
+ let live,last=-1,ready=false,transfer=false
  // A single offscreen WebGL context draws all visible icons. Cards retain their real meshes and animation pivots.
  function setup(){
   ready=true
-  const canvas=document.createElement('canvas'),gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
+  // Move the resolved MSAA buffer to the icon instead of asking the
+  // renderer to read pixels back into a second drawing context per mesh.
+  const attrs={alpha:true,antialias:true}
+  let canvas,gl
+  if(typeof OffscreenCanvas!=='undefined'&&typeof ImageBitmapRenderingContext!=='undefined'){
+   canvas=new OffscreenCanvas(192,192)
+   gl=canvas.getContext('webgl2',attrs)
+   transfer=!!gl
+  }
+  if(!gl){
+   canvas=document.createElement('canvas')
+   gl=canvas.getContext('webgl2',attrs)
+  }
   if(!gl)return
   const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
   renderer.setSize(192,192,false);renderer.setClearColor(0,0)
@@ -49,10 +61,11 @@ export function animatePrizes(){
    material.uniforms.time.value=f/48*3.695991
    for(const obj of scene.children){obj.matrix.fromArray(obj.userData.poses[f]);obj.matrixWorldNeedsUpdate=true}
    renderer.render(scene,camera)
-   ctx.drawImage(canvas,0,0)
+   if(transfer&&ctx.transferFromImageBitmap)ctx.transferFromImageBitmap(canvas.transferToImageBitmap())
+   else ctx.drawImage(canvas,0,0)
   }
  }
- const strips=[]
+
  // New cards or inventory invalidate the list. Counter text changes do not.
  const roots=['slots','sheet','style','result','lobby'].map(id=>document.getElementById(id))
  let marks
@@ -67,18 +80,26 @@ export function animatePrizes(){
   if(!ready)setup()
   for(const node of marks){
    if(node.closest('[inert],[hidden]'))continue
-   const id=Number(node.dataset.model),ctx=node.getContext('2d')
+   const id=Number(node.dataset.model)
    const hover=!soft&&!!node.closest('button:hover')
    const f=soft?2:(clock+(id*3)%23)%48
    if(node.lastPaint===f)continue
-   ctx.clearRect(0,0,192,192)
    const useMesh=live&&!node.closest('.exhibit')
+   let ctx=node.paintContext
+   if(!ctx){
+    if(transfer&&useMesh)ctx=node.getContext('bitmaprenderer')
+    ctx??=node.getContext('2d')
+    node.paintContext=ctx
+   }
+   if(ctx.clearRect)ctx.clearRect(0,0,192,192)
    function paint(index,frame){
     if(useMesh){live(index,frame,hover,ctx);return true}
-    if(!strips[index]){const spr=new Image();spr.src=charts[index];strips[index]=spr}
-    const sheet=strips[index],k=frame>>1
+    const sheet=strip(index),k=frame>>1
     if(!sheet.naturalWidth)return false
-    ctx.drawImage(sheet,k%6*160,Math.floor(k/6)*160,160,160,0,0,192,192)
+    // A context loss can occur after an icon acquired a bitmaprenderer.
+    const dest=ctx.transferFromImageBitmap?new OffscreenCanvas(192,192).getContext('2d'):ctx
+    dest.drawImage(sheet,k%6*160,Math.floor(k/6)*160,160,160,0,0,192,192)
+    if(dest!==ctx)ctx.transferFromImageBitmap(dest.canvas.transferToImageBitmap())
     return true
    }
    if(paint(id,f))node.lastPaint=f
