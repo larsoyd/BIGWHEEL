@@ -1,6 +1,6 @@
 {
   "name": "big-wheel",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A single-player, six-floor wheel roguelike for the web and desktop",
   "main": "index.js",
   "scripts": {
