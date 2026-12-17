@@ -1,8 +1,8 @@
 {
   "id": "com.larsoyd.bigwheel",
   "name": "Big Wheel",
-  "executable": "BigWheel",
   "version": "1.4.1",
+  "executable": "BigWheel",
   "width": 1440,
   "height": 900,
   "externalLinks": [
