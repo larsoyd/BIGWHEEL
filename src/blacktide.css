@@ -59,7 +59,6 @@
 @keyframes crossing{from{clip-path:circle(0% at 50% 44%)}to{clip-path:circle(85% at 50% 44%)}}
 @keyframes arrive{from{opacity:0;transform:translateY(5em)}to{opacity:1;transform:none}}
 #sheet .face[data-action="take-chest"] b{font-size:2.27em}
-.billboard .edition{letter-spacing:.22em}
 @media(max-aspect-ratio:11/10){
  #game.blacktide #sky{background-position:12% center}
  #game.blacktide #seaKey{position:static;grid-area:1/1;width:auto;margin-right:1em;height:6.1em;padding:.32em .6em}

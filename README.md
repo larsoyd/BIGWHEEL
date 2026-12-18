@@ -1,4 +1,4 @@
-# Big Wheel · Neon Royale & Blacktide
+# Big Wheel
 
 A two-stage, twelve-floor single-player wheel roguelike built with Three.js, Blender and Web Audio. Pick a suit, bend the odds with relics, and decide whether to bank a clear or face more skulls for a better pack. The game uses play chips only. Your run, best score and settings save locally when storage is available. The desktop game and each browser keep separate saves.
 

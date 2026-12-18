@@ -16,7 +16,7 @@
 .trim i:nth-child(even){right:-.2em;left:auto;scale:-1 1}
 .trim i:nth-child(n+3){top:auto;bottom:-.2em;transform:scaleY(-1)}
 .billboard,.marqueeFoot{position:absolute;left:calc(50% - var(--house));transform:translateX(-50%);width:65em}
-.billboard{top:calc(50% - 6.3em)}
+.billboard{top:calc(50% - 3em)}
 .edition,.marqueeFoot{display:flex;align-items:center;justify-content:center;text-transform:uppercase;text-shadow:0 .09em .2em #110514}
 .edition{gap:.85em;color:#ffe9b2;font:2.59em/1.25 Tall;letter-spacing:.38em;text-indent:.38em}
 .filigree{height:.42em;width:4em;background:#ffc462;clip-path:polygon(0 47%,81% 32%,90% 0,100% 50%,90% 100%,81% 67%,0 55%)}
@@ -70,8 +70,8 @@
  #game[data-lobby=home] #wheel{width:81em;height:81em;top:calc(50% - 17em)}
  #game[data-lobby=home] .rays{top:calc(50% - 88em)}
  #game[data-lobby=home] .aura{transform:translateY(-11em)}
- .billboard{top:calc(50% + 22em);width:96em}
- .billboard .edition,.audition .edition{font-size:3.46em}
+ .billboard{top:calc(50% + 26.3em);width:96em}
+ .audition .edition{font-size:3.46em}
  .billboard .carry{font-size:3.17em;margin:.6em 0 -.36em}
  .billboard .launch,.audition .launch{width:57em;height:19.4em;margin:2em auto}
  .billboard .launch .inscription,.audition .launch .inscription{font-size:5.7em}

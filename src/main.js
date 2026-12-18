@@ -566,7 +566,7 @@ function show(what){
    head=what==='lost'?(s.prev?.skull?'Skull took the run':'Out of spins') :'Seas conquered!'
    body=(what==='won'?'<div class="captain">'+prize('Dead Man’s Chest')+'</div>':'')+(what==='lost'&&s.prev?.skull?'<p>'+(s.nudges?'Neither neighbor could reach the target.':s.bank>=targetFor(s)?'You risked a clear with no nudges left. Press F to bank next time.':'No nudges left. Keep one in reserve to dodge a skull.')+'</p>':'')+'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p>'+(parked?'<p>Debug · Score unranked</p>':'<p>Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong></p>')+(parked?btn('Retry floor','retry'):btn('Play again','restart'))+'<div>'+btn('Main menu','home','sub')+'</div>'
    break
-  case 'help':head='How to play';sub='Neon Royale &amp; Blacktide'
+  case 'help':head='How to play'
    body=['<strong>Beat two stages of six floors.</strong> Reach the target, then press F to bank or spin again for a stronger pack. Each floor starts with a fresh balance.',
    ...(s.rules===2?['<strong>Watch the skulls.</strong> A skull is worth zero to relics and ends the run unless you spend a nudge to escape. Press A or D to choose a side, or Space for the higher payout. On the final spin you must still hit the target. More skulls appear after you hit the goal.']:[]),
    '<strong>Pick a suit.</strong> Matching numbers pay double. Other suits pay the number. Gold pays 500 in Neon Royale, 750 at sea and 1,000 in Kraken’s Maw. All 16 wedges are equally likely.',
@@ -618,7 +618,8 @@ function show(what){
  }
  dialog=what
  $('sheet').className='glass'+(dealing?' wide deck':what==='gallery'||what==='artifacts'||what==='style'?' wide':'')
- $('sheet').innerHTML=(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+'<h3>'+sub+'</h3><h2 class="heading" id="modalHeading">'+head+'</h2>'+body
+ $('sheet').innerHTML=(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+
+  (sub?'<h3>'+sub+'</h3>':'')+'<h2 class="heading" id="modalHeading">'+head+'</h2>'+body
  $('modal').hidden=false;fitLabels()
  focusLayer()
  $('sheet').scrollTop=0
