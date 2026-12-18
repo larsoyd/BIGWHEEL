@@ -9,10 +9,9 @@ button:focus-visible{outline:3px solid white;outline-offset:4px}button:disabled{
 strong,b,h1,h2{font-weight:normal}
 svg{display:block;width:100%;height:100%;overflow:visible}
 #game{font-size:var(--u);height:100dvh;width:100vw;overflow:clip;position:relative;isolation:isolate;--heat:0;--beat:0;--burst:0}
-#sky,.aura,.rays,#skyFX,#effects{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+#sky,.rays,#skyFX,#effects{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
 #sky{background:linear-gradient(to bottom,#0d00300d,#20004c17 59%,#25002d0a),url(SKYART) center / 100% 100% no-repeat}
-.aura{background:radial-gradient(ellipse 52em 48em at 50% calc(50% - 6em),#6c119a22 63%,#ff22ab6e 73%,#b51cff58 80%,transparent 100%);opacity:calc(.58 + var(--beat)*.3 + var(--heat)*.38)}
-.rays{width:142em;height:142em;inset:auto;left:calc(50% - 71em);top:calc(50% - 77em);background:repeating-conic-gradient(#db64fd00 0deg 5deg,#c940ff6b 6deg,#fff1fcbb 7deg,#8039ff14 8deg 11deg,#a70aff55 14deg 18deg);mask-image:radial-gradient(closest-side,black 54%,transparent 97%);opacity:calc(.21 + var(--beat)*.12 + var(--heat)*.53);mix-blend-mode:screen;animation:rotate 74s linear infinite}
+.rays{width:142em;height:142em;inset:auto;left:calc(50% - 71em);top:calc(50% - 77.7em);background:repeating-conic-gradient(#db64fd00 0deg 5deg,#c940ff6b 6deg,#fff1fcbb 7deg,#8039ff14 8deg 11deg,#a70aff55 14deg 18deg);mask-image:radial-gradient(closest-side,black 54%,transparent 97%);opacity:calc(.21 + var(--beat)*.12 + var(--heat)*.53);mix-blend-mode:screen;animation:rotate 74s linear infinite}
 @keyframes rotate{to{transform:rotate(360deg)}}
 #wheel{position:absolute;left:50%;top:calc(50% - 6.7em);transform:translate(-50%,-50%);width:88em;height:88em;filter:drop-shadow(0 1.7em 1.1em #140025b0) drop-shadow(0 0 .7em #ff5ba0a1);touch-action:manipulation;cursor:pointer}
 #wheel canvas,.plate{width:100%;height:100%;position:absolute;inset:0}
@@ -156,6 +155,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 }
 @media(max-aspect-ratio:11/10){
  #wheel{width:88em;height:88em;top:calc(50% - 11.6em)}
+ .rays{top:calc(50% - 82.6em)}
  #relics{margin-top:0}
  #result{top:calc(50% - 10em)}
  #suitTitle{margin-bottom:1.55em}
@@ -309,11 +309,9 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 .card.grade:active:enabled{transform:scale(.966)}
 #game.soft .grade:after{animation:none!important}
 #lights{inset:0;position:absolute;pointer-events:none;mix-blend-mode:screen;opacity:0;
- background:radial-gradient(ellipse 52em 50em at 50% 44%,transparent 72%,var(--energy) 82%,transparent 94%),
- conic-gradient(from -47deg at 8% 101%,transparent 0deg 68deg,var(--energy) 79deg,transparent 84deg 360deg),
+ background:conic-gradient(from -47deg at 8% 101%,transparent 0deg 68deg,var(--energy) 79deg,transparent 84deg 360deg),
  conic-gradient(from -39deg at 92% 101%,transparent 0deg 2deg,var(--energy) 9deg,transparent 17deg 360deg)}
 #lights:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 13em 3em var(--beam);opacity:var(--pop,0)}
-#game:not(.soft) #wheel:after{content:"";position:absolute;inset:3.4%;border-radius:50%;box-shadow:0 0 3em 1.2em var(--energy);opacity:calc(var(--beat)*.3 + var(--heat)*.45);z-index:-1;pointer-events:none}
 #game.secured #fill{background:linear-gradient(#fffaa2,#ffad12);box-shadow:0 0 1.1em #ffe330}
 #game.secured #hint{color:#ffe883}
 #cash[hidden]{display:none}

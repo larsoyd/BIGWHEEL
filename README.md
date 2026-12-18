@@ -8,7 +8,7 @@ A two-stage, twelve-floor single-player wheel roguelike built with Three.js, Ble
 
 **Offline browser players** can download the HTML file from the same release and open it locally. Keep the file at a stable path if you want to continue a saved browser run.
 
-**Blacktide** begins when you clear Neon Royale’s sixth floor. Press **F** to bank a clear, or use the last spin. Select **Set sail** to choose your first pirate treasure. If your last saved run was a six-floor victory in v1.3, use **Continue** to board with that build. Existing wins and high scores stay on your profile.
+**Blacktide** begins when you clear Neon Royale’s sixth floor. Press **F** to bank a clear, or use the last spin. Choose one of the three treasures on the Blacktide arrival screen. Click a card or its **Take** button, or press **1**, **2** or **3**. Space skips the reveal. If your last saved run was a six-floor victory in v1.3, use **Continue** to board with that build. Existing wins and high scores stay on your profile.
 
 Open **Settings → Debug → Blacktide floors** from the title screen or during a run to practise any pirate floor with a starter build. Practice uses a separate score and inventory. Main menu returns to the original run. Your normal save, best score and wins survive even if you quit during practice. Sound and graphics preferences apply across modes.
 

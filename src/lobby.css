@@ -5,8 +5,8 @@
 #game[data-lobby=home] #brand{width:60em;top:calc(50% - 45.7em);left:calc(50% - var(--house));transform:translateX(-50%) rotate(-5deg);filter:drop-shadow(0 1.6em 1.1em #140014aa) drop-shadow(0 0 2em #ff30594a)}
 #game[data-lobby=home] #wheel{left:calc(50% + var(--table));top:50%;width:96em;height:96em;filter:drop-shadow(0 1em 1.3em #000a) drop-shadow(0 0 1.9em #febb5647)}
 #game[data-lobby=home] .rays{left:calc(50% + var(--table) - 71em);top:calc(50% - 71em);opacity:.163}
-#game[data-lobby=home] .aura{transform:translate(var(--table),6em);opacity:.78}
-#game[data-lobby=choose] :is(#wheel,#brand,.aura){visibility:hidden}
+#game[data-lobby=home] #wheel:before{opacity:.43}
+#game[data-lobby=choose] :is(#wheel,#brand){visibility:hidden}
 #game[data-lobby=choose] #sky:after{background:linear-gradient(#0506206e,#030a1c30,#030419c4)}
 #lobby:not([hidden]){position:absolute;inset:0;z-index:4;color:#fff4d4;isolation:isolate;text-align:center}
 .trim{position:absolute;inset:2em;border:.13em solid #f6ba556d;pointer-events:none;z-index:-1}
@@ -69,7 +69,6 @@
  #game[data-lobby=home] #brand{top:calc(50% - 83em);width:52em;z-index:2}
  #game[data-lobby=home] #wheel{width:81em;height:81em;top:calc(50% - 17em)}
  #game[data-lobby=home] .rays{top:calc(50% - 88em)}
- #game[data-lobby=home] .aura{transform:translateY(-11em)}
  .billboard{top:calc(50% + 26.3em);width:96em}
  .audition .edition{font-size:3.46em}
  .billboard .carry{font-size:3.17em;margin:.6em 0 -.36em}

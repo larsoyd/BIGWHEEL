@@ -3,8 +3,17 @@
 #sky{background-size:100% 100%}
 #sky canvas{display:block;width:100%;height:100%}
 .rays{opacity:calc(.082 + var(--heat)*.24 + var(--beat)*.043)}
-.aura{background:radial-gradient(ellipse 52em 48em at 50% calc(50% - 6em),transparent 66%,#ffc75573 77%,transparent 93%)}
-#wheel{filter:drop-shadow(0 1.65em 1.08em #000a13b5) drop-shadow(0 0 .76em #ff943782)}
+/* The rim spans 90.7% of the square. Its projected center sits lower on the tilted 3D wheel. */
+#wheel{--rim:#ffc755;--hub-y:50%;--zoom:1;filter:drop-shadow(0 1.65em 1.08em #000a13b5) drop-shadow(0 0 .76em #ff943782)}
+#wheel[data-renderer=three]{--hub-y:calc(52.1% + .6% * var(--heat));--zoom:calc(1 + .035 * var(--heat))}
+#game:has(> #wheel[data-renderer=three]) > .rays{translate:0 calc(1.85em + .53em * var(--heat))}
+#wheel:before,#game:not(.soft) #wheel:after{
+ content:"";position:absolute;pointer-events:none;z-index:-1;left:50%;top:var(--hub-y);
+ width:116%;height:116%;transform:translate(-50%,-50%) scale(var(--zoom));
+ background:radial-gradient(closest-side,currentColor 76%,transparent 95%)
+}
+#wheel:before{color:var(--rim);opacity:calc(.21 + var(--heat)*.22)}
+#wheel:after{color:var(--energy);opacity:calc(var(--beat)*.3 + var(--heat)*.4 + var(--impact,0))}
 #brand{top:calc(50% - 47.15em);width:32.7em}
 #left{top:calc(50% - 23.88em);width:31.2em}
 #stats,.glass,#style,#relics,#nudgeInfo,.nudge,#cash,.tools button,#sheet.glass,#sheet .close,#sheet .action,#sheet .sub,#sheet .demo,#sheet .styles button,.claimed,#sheet .line,.ex.grade,.showroom.grade,.slot.have.grade{
@@ -247,7 +256,6 @@ body{background:#060d1b}
 #sky{filter:saturate(.64) blur(.21em);transform:scale(1.012);opacity:.71}
 #sky:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,#060d1b07 15%,#09122820 45%,#060e2182 71%,#070c1eca 100%)}
 .rays{opacity:calc(.018 + var(--heat)*.143)}
-.aura{opacity:calc(.27 + var(--heat)*.46)}
 #nudges .nudge.good{background:var(--panelArt) center/100% 100% no-repeat;border:0}
 #nudges .nudge.good b{color:#aeffdf}
 

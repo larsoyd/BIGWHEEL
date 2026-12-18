@@ -44,7 +44,7 @@ export function goldBurst(c,cx,cy,r,time,w,h){
  }
  c.restore()
 }
-export function openPack(hand,audio,fast,soft,preview){
+export function openPack(hand,audio,fast,soft,preview,boarding=false){
  const plan=dealPlan(hand,fast,soft),{cards,scale}=plan
  const sheet=document.getElementById('sheet'),board=sheet.querySelector('.hand'),skip=sheet.querySelector('[data-action="skip"]')
  const veil=document.getElementById('flare'),c=veil.getContext('2d')
@@ -65,7 +65,7 @@ export function openPack(hand,audio,fast,soft,preview){
   if(reroll)reroll.disabled=false
   if(!preview)buttons[0].focus({preventScroll:true})
   const help=sheet.querySelector('.dealhint')
-  help.textContent=preview?'Preview only · No relics awarded':'Pick one to keep · 1 / 2 / 3'
+  help.textContent=preview?'Preview only · No relics awarded':boarding?'Take one treasure to set sail':'Pick one to keep · 1 / 2 / 3'
   board.classList.add('dealt')
  }
  function draw(forced=false){
@@ -96,6 +96,9 @@ export function openPack(hand,audio,fast,soft,preview){
    if(t>=.5){
     k.classList.add('up');buttons[i].removeAttribute('aria-hidden')
    }
+   // Boarding cards have a visible Take control. A face that has
+   // finished flipping can be claimed while later cards are dealt.
+   if(boarding&&t===1)buttons[i].disabled=false
    if(gold&&!soft&&age>=-.849&&age<1.75){
     const box=k.getBoundingClientRect()
     goldBurst(c,box.left+box.width*.5,box.top+box.height*.414,Math.min(box.width*.54,box.height*.42),age,w,h)

@@ -3,7 +3,7 @@
 #game.blacktide.kraken #sky{background-image:url('SKIN_kraken')}
 #voyageTitle,#seaKey{display:none}
 #game.blacktide #sky:after{background:radial-gradient(ellipse at 50% 50%,#040c28ac 0%,#02091842 54%,transparent 80%),linear-gradient(transparent 69%,#040e215e)}
-.blacktide .aura{background:radial-gradient(ellipse 52em 48em at 50% calc(50% - 6em),transparent 66%,#18fff890 76%,transparent 91%)}
+.blacktide #wheel{--rim:#18fff8}
 .blacktide .rays{background:repeating-conic-gradient(transparent 0deg 5deg,#56fffcb0 6deg,#fffbabcc 7deg,transparent 9deg)}
 .blacktide:not([data-lobby]) #brand{top:calc(50% - 49.3em);width:30.2em;filter:drop-shadow(0 .4em .3em #000)}
 .blacktide #brand .logoFace,#landfall .logoFace{position:relative;filter:drop-shadow(.15em .51em .02em #4b0128) drop-shadow(0 0 1.36em #fe470073)}
@@ -36,28 +36,45 @@
 #seaKey span+span,.seaGuide div+div{border-left:1px solid #eaca7959}
 #seaKey .art,.seaGuide .art{font-size:1em;width:2.78em;height:2.78em;margin-bottom:.12em;filter:drop-shadow(0 .15em .13em #000)}
 .seaGuide .art{width:4.15em;height:4.15em}
+#tide{
+ position:fixed;inset:0;z-index:20;pointer-events:auto;
+ background:radial-gradient(ellipse at 50% 48%,#006777 0%,#00314c 48%,#032039 80%);
+ transform:translateY(128%)
+}
+#tide svg{position:absolute;width:100%;height:27%;left:0;bottom:99.8%;display:block}
+#tide svg:last-child{bottom:auto;top:99.8%;transform:rotate(180deg)}
 #modal.crossing{
- background:radial-gradient(ellipse 43% 83% at center,#021728fa 0%,#02152ee8 42%,#02193333 89%);
- backdrop-filter:none
+ background:radial-gradient(ellipse 56% 90% at center,#021728f5 5%,#02152ecf 55%,#02193342 98%);
+ backdrop-filter:none;padding:0
 }
+#game:has(#modal.crossing) :is(#brand,#wheel,#left,#right,#console,.tools,#cash,#danger,#lights,.rays,#skyFX,#effects){visibility:hidden}
 #modal.crossing #sheet{
- width:min(95vw,79em);background:none;filter:none;padding:1.8em 1.5em;
- color:#fff3c6;animation:none;overflow-x:hidden;border-radius:0
+ font-size:min(.63vw,1dvh);width:151em;max-height:97dvh;
+ background:none;filter:none;padding:3em 3em 3em 56em;
+ color:#fff3c6;animation:none;border-radius:0;text-shadow:0 .15em .4em #001125
 }
-#modal.crossing #sheet h3{color:#7af9e7;font-size:2.52em;letter-spacing:.21em}
-#game:has(#modal.crossing) :is(#brand,#wheel,#left,#right,#console,.tools,#cash,#danger,#lights,.rays,.aura){visibility:hidden}
-#modal.crossing #sheet h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
-#landfall{width:49em;height:37.044em;margin:0 auto 1.1em}
+#modal.crossing #sheet h3{color:#89fff1;letter-spacing:.12em}
+#modal.crossing .arrival{position:absolute;left:1em;top:50%;transform:translateY(-50%);width:49em}
+#landfall{width:100%;aspect-ratio:1000/756;margin:0 auto 1.2em}
 .captain .art{font-size:16em}
-#modal.crossing .port{display:inline-block;font-size:3.2em;margin:-.6em auto .11em;padding-inline:2em;vertical-align:top}
-#modal.crossing #sheet p{font:2.56em/1.28 Barlow;max-width:23em;margin:.56em auto;text-wrap:balance;text-shadow:0 .08em .12em #000}
-.seaGuide{display:flex;justify-content:center;margin:2em auto;width:54em;padding:1.15em .4em;background:#001320cc;border-block:.12em solid #f7d68880}
+#modal.crossing .port{font-size:3.12em;letter-spacing:.045em}
+#modal.crossing .arrival p{font:2.28em/1.25 Barlow;margin:.38em 0 0}
+.bonusTitle{margin-top:2em;color:#89fff1;text-transform:uppercase;letter-spacing:.19em;font:2.05em Tall}
+.seaGuide{display:flex;justify-content:center;margin:1em auto 0;padding:1.15em .4em;background:#001320bd;border-block:.12em solid #f7d68880}
 .seaGuide div{font:2.13em/1.16 Tall}
-.seaGuide strong{text-transform:uppercase;font-size:1.19em;letter-spacing:.07em}
-#game:not(.soft) #modal.crossing{animation:crossing .94s cubic-bezier(.2,.68,.25,1) both}
-#game:not(.soft) #modal.crossing #sheet{animation:arrive .72s .28s cubic-bezier(.25,.68,.25,1) both}
-@keyframes crossing{from{clip-path:circle(0% at 50% 44%)}to{clip-path:circle(85% at 50% 44%)}}
-@keyframes arrive{from{opacity:0;transform:translateY(5em)}to{opacity:1;transform:none}}
+.seaGuide strong{text-transform:uppercase;font-size:1.13em;letter-spacing:.07em}
+#modal.crossing .hand{margin:2.4em 0 9em;text-shadow:none}
+.claim{
+ position:absolute;top:101%;left:9%;width:82%;height:2.98em;padding-bottom:.25em;
+ display:grid;place-items:center;background:var(--push) center/100% 100% no-repeat;
+ font:2.56em/1 Head;letter-spacing:.05em;text-transform:uppercase;color:#fff1b9;text-shadow:0 .1em #750810
+}
+.face:disabled .claim{visibility:hidden}
+#modal.crossing #sheet .face:focus-visible{outline-color:#84fff4}
+#modal.crossing #sheet .dealhint{font-size:2.65em;color:#fff0b8}
+#modal.crossing #sheet .nextfloor{font-size:2.18em;color:#85fff2}
+#game:not(.soft) #modal.crossing .arrival{animation:arrive .75s ease-out both}
+@keyframes arrive{from{opacity:0;translate:0 4em}to{opacity:1;translate:none}}
 #sheet .face[data-action="take-chest"] b{font-size:2.27em}
 @media(max-aspect-ratio:11/10){
  #game.blacktide #sky{background-position:12% center}
@@ -73,8 +90,18 @@
  .blacktide #slots .slot{width:4.33em;height:4.33em}
  .blacktide #slots{max-width:30em;margin:auto}
  .blacktide #stats #floor,.blacktide #stats #bank,.blacktide #stats #goal{font-size:3em}
- #modal.crossing #sheet{font-size:min(1.15vw,1dvh)}
- #landfall{width:45em;height:34.02em}
- #modal.crossing #sheet p{font-size:3.3em}
- .seaGuide{width:100%}.seaGuide div{font-size:2.94em}
+ #modal.crossing #sheet{font-size:min(1vw,.635dvh);width:98em;padding:33em 2em 2em}
+ #modal.crossing .arrival{top:1em;left:2em;width:94em;transform:none;padding:3em 0 0 39em}
+ #landfall{position:absolute;top:0;left:0;width:37em}
+ #modal.crossing .port{font-size:3.55em}
+ #modal.crossing .arrival p{font-size:2.96em}
+ .bonusTitle{margin-top:.67em;font-size:2.47em}
+ .seaGuide{margin-top:.58em;padding:.72em 0}
+ .seaGuide div{font-size:2.43em}
+ .seaGuide .art{width:2.5em;height:2.5em}
+ /* Leave space for the extended card descriptions and the three Take buttons. */
+ #modal.crossing .hand{margin:3em 0 12em}
+ #modal.crossing .claim{top:calc(73.8% + 6.56em);width:100%;left:0;font-size:3.48em}
+ #modal.crossing #sheet .dealhint{font-size:3.72em}
+ #modal.crossing #sheet .nextfloor{font-size:3em}
 }

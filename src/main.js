@@ -1,3 +1,4 @@
+import {crossTide} from './crossing.js'
 import {atSea,chartOf,charts,crossing,finalFloor,seaPack,marksAtSea,markAt} from './blacktide.js'
 import {badgeFor} from './seaDial.js'
 import {collection,faces} from './run.js'
@@ -61,7 +62,7 @@ const medal=awardDisplay((cue,soft)=>{
  if(!soft&&audioBus.config.enabled&&cue.kind==='clear')navigator.vibrate?.([26,55,17])
 })
 let slotKey,styleKey,floorKey,scoreSize
-const rays=$('game').querySelector('.rays'),aura=$('game').querySelector('.aura')
+const rays=$('game').querySelector('.rays')
 function playAward(cue,delay){
  audioBus.start()?.milestone(cue,delay,state.floor)
  medal.show(cue,delay,state.floor+1,soft)
@@ -143,7 +144,7 @@ $('suits').innerHTML=suits.map((name,i)=>'<button data-id="'+i+'" class="bet">'+
 $('help').innerHTML=icon('help');$('settings').innerHTML=icon('settings')
 let voyageChart
 function sceneFor(s){
- const boarding=crossing(s)&&['passage','draft'].includes(s.phase)
+ const boarding=crossing(s)&&s.phase==='draft'
  const chart=chartOf(s)
  const sea=!!chart||boarding
  $('game').classList.toggle('blacktide',sea)
@@ -466,11 +467,11 @@ function frame(ms){
  const beatTime=audioBus.beat(),beat=soft||beatTime===null?0:Math.pow(1-Math.max(0,beatTime%1),4)
  const flash=Math.max(0,1-(t-settle)/.73),win=lastWin*Math.max(0,1-(t-settle)/1.77)
  mouse.x=soft?0:mouse.x+.08*(target.x-mouse.x);mouse.y=soft?0:mouse.y+.08*(target.y-mouse.y)
- // Keep per-frame style changes local to the three light layers.
+ // Both rim lights inherit the wheel's motion and intensity.
  const h=soft?0:heat
  if(h!==previousHeat){
   previousHeat=h
-  rays.style.setProperty('--heat',h);aura.style.setProperty('--heat',h);$('wheel').style.setProperty('--heat',h)
+  rays.style.setProperty('--heat',h);$('wheel').style.setProperty('--heat',h)
  }
  const intensity=beat.toFixed(2)
  if(previousBeat!==intensity){
@@ -482,7 +483,7 @@ function frame(ms){
  coast(t,mouse,soft,pirate?(atSea(state)?state.floor:0):-1,heat,beat)
  react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
  const camera=surge.tick(t,counter);orb.tick(counter,camera)
- marquee(t,dt,heat,win,soft,pirate,dialog==='passage'?$('landfall'):null)
+ marquee(t,dt,heat,win,soft,pirate,dialog==='draft'&&crossing(state)?$('landfall'):null)
  prizeFrame(t,soft)
  requestAnimationFrame(frame)
 }
@@ -503,11 +504,19 @@ function show(what){
 
  if(what==='clear'){draft(s);what='draft'}
  if(what==='passage'){
-  medal.clear();sceneFor(s)
-  audioBus.start()?.cannon(.44)
-  audioBus.start()?.aboard('landfall',.47,1,0,.18)
+  // Keep the last Neon payout on its own stage. A reload during the
+  // crossing resumes here until the exact three offers have been saved.
+  dialog='passage';medal.clear();focusLayer();save()
+  crossTide(soft,()=>{
+   draft(s);sceneFor(s)
+   audioBus.start()?.cannon(.44)
+   audioBus.start()?.aboard('landfall',.47,1,0,.18)
+   show('draft')
+  })
+  return
  }
- $('modal').classList.toggle('crossing',what==='passage')
+ const boarding=what==='draft'&&crossing(s)
+ $('modal').classList.toggle('crossing',boarding)
  const dealing=what==='draft'||what==='sample'
  if(pack){pack.cancel();pack=null}
  if(what.startsWith('inspect-')){sound('inspect',.34);react.relic(what.slice(8),.24)}
@@ -525,13 +534,6 @@ function show(what){
   body=item.body+btn('All artifacts','artifacts','sub')+btn('Resume','close')
  }
  switch(what){
-  case 'passage':
-   back=false;sub='Neon Royale cleared &nbsp; ◆ &nbsp; Stage II';head='Blacktide'
-   body='<div id="landfall"></div><div class="port">Smuggler’s Bay</div>'+
-    '<p>Six pirate floors ahead. Keep your five relics and <strong>'+fmt(s.total+s.bank)+' chips</strong>. Choose a treasure before your first spin.</p>'+
-    '<div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+effect+'</span></div>').join('')+'</div>'+
-    btn('Set sail','sail')
-   break
   case 'artifacts':
    sub='Hidden bonuses · Relic pairs';head='Artifacts'
    body=artifactCase(s)+btn('Back','relics','sub')
@@ -555,10 +557,22 @@ function show(what){
    const next=ship?charts[crossing(s)?0:s.floor+1]:null
    back=sample;head=sample?'Legendary pack':ship?'Choose your loot':'Pick a relic'
    sub=sample?'Preview · No chips or relics spent':(crossing(s)?'Neon Royale':chartOf(s)?.name??'Floor '+(s.floor+1))+' cleared · '+fmt(s.bank)+' chips'+(guarantee(s)?' · '+tiers[guarantee(s)]+'+ guaranteed':'')
-   body='<div class="hand">'+hand.map(id=>{
+   body='<div class="hand">'+hand.map((id,i)=>{
     const combo=sample?'':combos(s,id).map(f=>'<strong class="combo"><em>'+f[2]+'</em>'+f[3]+'</strong>').join('')
-    return '<div class="pocket"><div class="turn"><div class="reverse" aria-hidden="true"></div><button class="face'+grade(id)+'" data-action="take-'+id+'" disabled aria-hidden="true">'+badge(id)+relic(id)+'<b>'+gift(id)[1]+'</b><span>'+gift(id)[2]+'</span>'+combo+'</button></div></div>'
-   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')+(sample?btn('Replay','sample','sub')+btn('Back','debug'):(s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+'<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1))+' chips</p>')
+    const claim=boarding?'<em class="claim">'+(i+1)+' · Take</em>':''
+    return '<div class="pocket"><div class="turn"><div class="reverse" aria-hidden="true"></div><button class="face'+grade(id)+'" data-action="take-'+id+'" aria-keyshortcuts="'+(i+1)+'" disabled aria-hidden="true">'+badge(id)+relic(id)+'<b>'+gift(id)[1]+'</b><span>'+gift(id)[2]+'</span>'+combo+claim+'</button></div></div>'
+   }).join('')+'</div><p class="dealhint">Opening pack</p>'+btn('Skip reveal · Space','skip','sub')
+   if(sample)body+=btn('Replay','sample','sub')+btn('Back','debug')
+   else{
+    if(s.reroll)body+='<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>'
+    if(boarding){
+     head='Choose your treasure'
+     body+='<aside class="arrival"><div id="landfall"></div><div class="port">Stage II · '+next.name+'</div>'+
+      '<p><strong>'+fmt(s.total+s.bank)+' chips</strong> · '+s.rel.length+' relics kept</p>'+
+      '<div class="bonusTitle">Wheel bonuses</div><div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+effect+'</span></div>').join('')+'</div></aside>'
+    }
+    body+='<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1))+' chips</p>'
+   }
    break
   }
   case 'lost':case 'won':
@@ -623,13 +637,18 @@ function show(what){
  $('modal').hidden=false;fitLabels()
  focusLayer()
  $('sheet').scrollTop=0
- if(dealing)pack=openPack(what==='sample'?previewHand:s.choices,audioBus,fast,soft,what==='sample')
+ if(dealing){
+  pack=openPack(what==='sample'?previewHand:s.choices,audioBus,fast,soft,what==='sample',boarding)
+  if(boarding)$('sheet').querySelector('[data-action=skip]').focus({preventScroll:true})
+ }
  else $('sheet').querySelector('button')?.focus({preventScroll:true})
  save()
 }
 let claimEnd=0,filter=-1,bellDemo=0
 function take(id){
- if(dialog!=='draft'||!pack?.ready)return
+ if(dialog!=='draft'||!pack)return
+ if(!pack.ready&&crossing(state))pack.skip()
+ if(!pack.ready)return
  medal.clear();pick(state,id);close(false);react.relic(id);sound('advance',.37)
  keys.floor()
  audioBus.start()?.accent('insert',.49,1+.083*rarity(id))
@@ -757,9 +776,6 @@ document.addEventListener('click',e=>{
  if(action==='gallery'&&dialog==='relics')filter=-1
  if(action.startsWith('mode-')&&readyStyle(state)){setStyle(state,+action.slice(5));close(false);keys.style();sound('collect',.53);react.hit(.826,styles[state.style].tone);audioBus.start()?.collect();return}
  if(action.startsWith('take-')){take(action.slice(5));return}
- if(action==='sail'&&dialog==='passage'){
-  draft(state);show('draft');return
- }
  if(action==='skip'){pack?.skip();return}
  if(action==='reroll'&&dialog==='draft'&&pack?.ready){sound('reroll',.54);draft(state);show('draft');return}
  if(dialog==='debug'&&(action==='testWedge'||action==='testMatch')){
@@ -832,14 +848,17 @@ addEventListener('keydown',e=>{
   return
  }
  if(dialog){
-  if(dialog==='passage'&&(k===' '||k==='enter')){e.preventDefault();$('sheet').querySelector('[data-action=sail]').click();return}
+  if(dialog==='passage'){e.preventDefault();return}
   if(pack&&!pack.ready&&(k===' '||k==='enter')){e.preventDefault();pack.skip();return}
   if(k==='escape'){
    if(dialog==='ports'||dialog==='sample')show('debug')
    else if(dialog==='debug')show('settings')
    else if(!['draft','passage','lost','won'].includes(dialog))close()
   }
-  if(dialog==='draft'&&pack?.ready&&['1','2','3'].includes(k)){take(state.choices[+k-1])}
+  if(dialog==='draft'&&['1','2','3'].includes(k)){
+   const card=$('sheet').querySelectorAll('.face')[+k-1]
+   if(!card.disabled)card.click()
+  }
   return
  }
  if(screenName){
