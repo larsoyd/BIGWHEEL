@@ -9,6 +9,12 @@ export function pace(){
  }
 }
 export const ease=u=>1-Math.pow(1-u,3)*(1+3*u)
+// Use the local floor so boarding Blacktide restarts the same six speeds.
+export function floorTempo({floor},fast=false,soft=false){
+ if(soft)return {turns:0,duration:.61,revealRate:1}
+ const speed=1+.03*floor
+ return {turns:fast?1:2,duration:(fast?1.19:2.56)/speed,revealRate:1+.015*floor}
+}
 export function motion(from,to,turns=3,duration=3.45){
  let span=turns*16+(to-from+16)%16
  let ticks=[]

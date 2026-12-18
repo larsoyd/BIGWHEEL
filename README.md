@@ -26,6 +26,8 @@ Press **Escape** and choose **Debug → Legendary pack** for a replayable three-
 
 Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at double. In Neon Royale, aim for 500 chips in five spins, then 950, 1,400, 1,875, 2,425 and 3,250. The score at the top counts the whole run. Each floor has its own target.
 
+**The wheel picks up speed within each stage.** A normal spin takes 2.56 seconds on floor 1 and 2.23 seconds on floor 6. Fast spins go from 1.19 to 1.03 seconds. Relic chains play a little quicker and the first chip arrives sooner. Blacktide starts back at the opening speed and builds again. Nudges keep their timing, and reduced motion keeps the same pace throughout.
+
 **Follow the lights.** Choose a suit to flash its live wedges. Four lights mark 25%, 50%, 75% and 90% of the floor target. The last pin turns green when you clear the floor. Each floor has its own bell. Pass the target for a rapid double-bell roll. In **Settings → Debug**, use **Test diamonds** to hear the rising notes and **Test bell** to cycle through the six clears without spending a spin.
 
 **Save a nudge or spend it.** A and D swap the result for a higher-paying neighbor. The original suit pick stays locked. Every floor starts with a fresh nudge. A skull ends the run unless you can spend a nudge to move off it. Pick a side or use Space to take the higher payout. On the last spin you still need to clear the floor. Skulls pay zero to effects that read neighboring or opposite wedges.

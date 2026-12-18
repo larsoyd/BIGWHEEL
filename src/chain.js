@@ -22,12 +22,12 @@ export function grants(rel){
  const labels={key:'+1 nudge',vip:'+150',extra:'+1 spin'}
  return rel.filter(id=>labels[id]).map(id=>({...items.get(id),id,sign:labels[id]}))
 }
-export function chainPlan(r,fast=false){
+export function chainPlan(r,fast=false,revealRate=1){
  const steps=[]
  if(!r?.steps?.some(event=>items.get(event.id)?.source.length||items.get(event.id)?.slice))return {steps,length:0}
  // The score engine adds to the base, multiplies, rounds once and then adds independent bonuses.
  const ordered=['add','mul','extra'].flatMap(op=>r.steps.filter(e=>e.op===op))
- const speed=fast?1.64:1
+ const speed=(fast?1.64:1)*revealRate
  let value=r.n,at=0
  for(const [i,event] of ordered.entries()){
   const {op,id,amount}=event,info=items.get(id)

@@ -29,7 +29,7 @@ import {styles,styleStatus,readyStyle,setStyle,resolveSpin,recover,cost,targetFo
 import {bonus} from './bonus.js'
 import {animatePrizes,prize} from './prizes.js'
 import {canNudge,preview,wrap,suits,symbol,newRun,goals,turnCount,boostMult,draft,pick,gift} from './run.js'
-import {motion,step,ease} from './motion.js'
+import {motion,step,ease,floorTempo} from './motion.js'
 import {audio} from './audio.js'
 import {makeFX,cabinetWave} from './fx.js'
 import {awardCues} from './awardCues.js'
@@ -222,7 +222,8 @@ function roll(dir=0){
  const index=dir?wrap(state.idx+dir):dice[0]%16
  keys.stop()
  const snd=audioBus.start()
- const p=dir?{span:dir,ticks:[.154],duration:soft?.24:.48}:motion(state.idx,index,soft?0:fast?1:2,soft?.61:fast?1.19:2.56)
+ const {turns,duration}=floorTempo(state,fast,soft)
+ const p=dir?{span:dir,ticks:[.154],duration:soft?.24:.48}:motion(state.idx,index,turns,duration)
  spin={...p,outcome:resolveSpin(state,index,!!dir,dice?.[1]),from:ang,to:index,nudge:!!dir,start:now(),idx:0,kick:-2}
  // The previous spin is already committed. Leave its deposit running alongside this wheel.
  if(anim){
@@ -286,8 +287,9 @@ function payout(t,old,r,award,previewOnly=false){
  const victory=!previewOnly&&old<targetFor(s)&&s.bank>=targetFor(s)
  const jackpot=r.i===0,big=jackpot||victory||r.points>=300
  const kind=tier(r,victory,!previewOnly&&s.phase==='lost')
- const plan=tally(award,previewOnly?false:fast,soft)
- const chain=chainPlan(r,plan.fast)
+ const revealRate=previewOnly?1:floorTempo(s,fast,soft).revealRate
+ const plan=tally(award,previewOnly?false:fast,soft,revealRate)
+ const chain=chainPlan(r,plan.fast,revealRate)
  const goal=targetFor(s)
  const marks=milestones(old,goal,plan,previewOnly)
  const lamps=previewOnly?[]:contacts(old,goal,plan)
@@ -587,7 +589,7 @@ function show(what){
    body=(what==='won'?'<div class="captain">'+prize('Dead Man’s Chest')+'</div>':'')+(what==='lost'&&s.prev?.skull?'<p>'+(s.nudges?'Neither neighbor could reach the target.':s.bank>=targetFor(s)?'You risked a clear with no nudges left. Press F to bank next time.':'No nudges left. Keep one in reserve to dodge a skull.')+'</p>':'')+'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p>'+(parked?'<p>Debug · Score unranked</p>':'<p>Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong></p>')+(parked?btn('Retry floor','retry'):btn('Play again','restart'))+'<div>'+btn('Main menu','home','sub')+'</div>'
    break
   case 'help':head='How to play'
-   body=['<strong>Beat two stages of six floors.</strong> Reach the target, then press F to bank or spin again for a stronger pack. Each floor starts with a fresh balance.',
+   body=['<strong>Beat two stages of six floors.</strong> Reach the target, then press F to bank or spin again for a stronger pack. Each floor starts with a fresh balance. The wheel speeds up each floor and returns to its starting speed when you board Blacktide.',
    ...(s.rules===2?['<strong>Watch the skulls.</strong> A skull is worth zero to relics and ends the run unless you spend a nudge to escape. Press A or D to choose a side, or Space for the higher payout. On the final spin you must still hit the target. More skulls appear after you hit the goal.']:[]),
    '<strong>Pick a suit.</strong> Matching numbers pay double. Other suits pay the number. Gold pays 500 in Neon Royale, 750 at sea and 1,000 in Kraken’s Maw. All 16 wedges are equally likely.',
    '<strong>Set sail.</strong> After the sixth floor, keep your relics and choose pirate loot. A chest adds 250 after multipliers. A cannon adds the opposite wedge before multipliers. A cutlass doubles a suit match again. Skulls cover the whole slice. Press F after the final target to claim the win.',

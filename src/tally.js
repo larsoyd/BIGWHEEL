@@ -1,8 +1,10 @@
 // One transport for the unchanging prize, its flight and the score it feeds.
-export function tally(amount,fast=false,soft=false){
+export function tally(amount,fast=false,soft=false,revealRate=1){
  const rank=[50,100,150,300,500,1000,2500].filter(v=>amount>=v).length
  const rate=fast?1.66:1
- const hold=(.52+.055*rank)/rate,flight=(soft?.075:.36+.024*rank)/rate
+ // Move the first chip up without losing count ticks or crowding the bells.
+ const reveal=rate*revealRate
+ const hold=(.52+.055*rank)/reveal,flight=(soft?.075:.36+.024*rank)/reveal
  const arrive=hold+flight
  const span=[.295,.346,.422,.525,.65,.79,.925,1.08][rank]/rate,end=arrive+span
  const count=Math.max(1,Math.min(amount,Math.round([7,9,12,16,20,25,31,38][rank]/rate)))

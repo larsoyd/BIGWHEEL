@@ -1,4 +1,5 @@
 import './session-test.mjs'
+import './tempo-test.mjs'
 import './desktop/runtime-test.mjs'
 import './windfall-test.mjs'
 import './digit-test.mjs'
