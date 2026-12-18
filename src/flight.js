@@ -70,7 +70,8 @@ export function prizeFaces(first,assets){
 }
 // A flat arc toward the side panel on desktop, bank right toward the top on portrait.
 export function path(a,b,p,spread=0,out={}){
- const t=clamp(p),u=t*(.48+.52*t),arc=Math.sin(Math.PI*u)
+ // Brake in the last few frames so even a fast payout visibly reaches the digits.
+ const t=clamp(p),u=t*(.48+.52*t)+t**4*(1-t),arc=Math.sin(Math.PI*u)
  const v=Math.abs(a.y-b.y)>Math.abs(a.x-b.x)
  out.x=a.x+(b.x-a.x)*u+(v?.68+spread:.06*spread)*a.r*arc
  out.y=a.y+(b.y-a.y)*u+(v?spread*.25:-.68+spread)*a.r*arc
@@ -156,12 +157,6 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
  if(!soft&&t>=hold){
   const gain=smooth((t-hold)*13)*smooth((end-t+.09)*5)
   const tail=clamp((t-end+flight*.74)/(flight*.74))
-  const origin=b
-  // Keep the stream behind the counter once the score starts moving.
-  if(after>=0){
-   const edge=Math.abs(a.y-b.y)>Math.abs(a.x-b.x)?.905:.86
-   b=path(a,b,1-(1-edge)*smooth(after/.093))
-  }
   const point={}
   ribbon(c,a,b,f,tail,0,gain,.8,point)
   for(const s of [-1,1])ribbon(c,a,b,f,tail,s*(.083+.033*Math.sin(t*21)),.87*gain,.18,point)
@@ -170,7 +165,7 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
    const u=1+(t-tick.at)/flight
    if(u<=0||u>=1)continue
    const j=tick.index,n=path(a,b,u,.28*Math.sin(j*2.9),point)
-   const size=r*(.19+.051*Math.cos(j))*clamp(7*u)*clamp((1-u)*7)
+   const size=r*(.19+.051*Math.cos(j))*clamp(7*u)*clamp((1-u)*16)
    const frame=Math.floor(23*u+j*2)%24
    c.save();c.translate(n.x,n.y);c.rotate(u*5+j*.23)
    if(frames?.[frame])c.drawImage(frames[frame],-size,-size,2*size,2*size)
@@ -182,16 +177,24 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
    }
    c.restore()
   }
-  b=origin
+  // Keep every coin on the same path to the score. Let the lit digits
+  // show through the trail instead of moving the endpoint away from them.
+  if(after>=0&&t<end){
+   const radius=Math.min(r*.59,(b.size??r)*.43)
+   const fade=c.createRadialGradient(b.x,b.y,0,b.x,b.y,radius)
+   fade.addColorStop(0,'#000');fade.addColorStop(.38,'#000e');fade.addColorStop(1,'#0000')
+   c.save();c.globalCompositeOperation='destination-out';c.fillStyle=fade
+   c.fillRect(b.x-radius,b.y-radius,radius*2,radius*2);c.restore()
+  }
   burst(c,b,after,r*.83,false);burst(c,b,t-end,r*(.87+.28*energy),true)
  }
  if(after>=0)return
  const p=soft?a:path(a,b,f)
  const pop=clamp(t/(plan.fast?.095:.158)),wind=clamp((t-hold+.115)/.115)
  const kick=1-.29*Math.cos(pop*5.2)*(1-pop)**2+.078*wind*(1-f)
- const size=r*(1.22+.07*energy)*(soft?1:kick*(1-.82*f**1.82))
+ const size=r*(1.22+.07*energy)*(soft?1:kick*(1-.74*f**1.82))
  c.save();c.translate(p.x,p.y)
- c.globalAlpha=(soft?1-smooth(f):1-smooth((f-.855)/.145))*(.63+.37*smooth(t/.065))
+ c.globalAlpha=(soft?1-smooth(f):1-smooth((f-.95)/.05))*(.63+.37*smooth(t/.065))
  if(!soft)c.rotate(-.048*(1-pop)-.026*Math.sin(t*7)*(1-f)-.145*Math.sin(Math.PI*f))
  const width=size*2.58
  const cache=stamps.get(stamp)

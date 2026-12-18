@@ -152,6 +152,9 @@ for(const fast of [true,false])for(const soft of [true,false])for(const amount o
  assert.equal(readout(plan,0).phase,'reveal')
  assert.equal(readout(plan,plan.hold+.0001).phase,'flight')
  assert.equal(readout(plan,plan.arrive-.00001).value,0)
+ assert.equal(readout(plan,plan.arrive-.00001).impact,0)
+ assert.equal(readout(plan,plan.arrive).impact,soft?0:1)
+ assert.ok(readout(plan,plan.end+.5).impact<.01)
  assert.equal(plan.ticks[0].at,plan.arrive)
  let prev=0
  for(const evt of plan.ticks){
@@ -183,6 +186,11 @@ for(const target of [{x:160,y:350},{x:390,y:120}]){
  const start=flightPath(origin,target,0),end=flightPath(origin,target,1)
  assert.equal(start.x,origin.x);assert.equal(start.y,origin.y)
  assert(Math.hypot(end.x-target.x,end.y-target.y)<1e-8)
+ const remaining=t=>{
+  const p=flightPath(origin,target,t)
+  return Math.hypot(p.x-target.x,p.y-target.y)
+ }
+ assert(remaining(.95)<remaining(.9)/2)
 }
 const jackpot=tally(3200)
 assert.equal(jackpot.ticks.length,38)

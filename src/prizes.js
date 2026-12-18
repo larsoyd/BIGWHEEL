@@ -135,7 +135,11 @@ export function animatePrizes(){
    groups[id]=new T.Scene()
    const start=rig.names.length+artifacts.names.length
    if(id>=start)loadMeshes(loot,lootBytes,groups,start,material,id-start)
-   else loadMeshes(artifacts,models,groups,rig.names.length,material,id-rig.names.length)
+   else{
+    loadMeshes(artifacts,models,groups,rig.names.length,material,id-rig.names.length)
+    const relief=groups[id].getObjectByName('Captain relief')
+    if(relief)relief.material=new T.ShaderMaterial({vertexShader,fragmentShader:ivory,side:T.DoubleSide,uniforms:material.uniforms})
+   }
   }
   canvas.addEventListener('webglcontextlost',()=>live=null)
   live=(id,f,hover,ctx)=>{

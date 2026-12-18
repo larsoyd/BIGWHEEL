@@ -438,7 +438,7 @@ function advance(t){
  hud.style.setProperty('--veil',1-Math.sin(Math.PI*restore))
  hud.style.setProperty('--active',ctr.index?focus:0)
  hud.style.setProperty('--focus',focus)
- hud.style.setProperty('--hit',soft?0:ctr.pulse*(.72+.06*plan.rank))
+ hud.style.setProperty('--hit',ctr.impact)
  $('game').classList.toggle('deposit',focus>.16&&!spin)
  return ctr
 }

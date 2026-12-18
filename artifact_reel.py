@@ -9,15 +9,20 @@ stem='captain' if captain else 'treasures' if pirate else 'artifacts'
 root=json.load(open('art/'+stem+'.json'));data=open('art/'+stem+'.bin','rb').read()
 pal=np.array([[int(h[j:j+2],16)/255 for j in (0,2,4)] for h in root['pal']])
 v='#version 330\nuniform mat4 modelViewMatrix,projectionMatrix;uniform mat3 normalMatrix;in vec3 position,normal;\n'+open('src/relic.vert').read().replace('varying','out').replace('attribute','in')
-f='#version 330\nout vec4 color;\n'+open('src/ivory.frag' if captain else 'src/relic.frag').read().replace('varying','in').replace('gl_FragColor','color')
-p=ctx.program(vertex_shader=v,fragment_shader=f)
+programs={}
+def shader(ivory):
+ if ivory not in programs:
+  f='#version 330\nout vec4 color;\n'+open('src/ivory.frag' if ivory else 'src/relic.frag').read().replace('varying','in').replace('gl_FragColor','color')
+  programs[ivory]=ctx.program(vertex_shader=v,fragment_shader=f)
+ return programs[ivory]
 entries=[]
 for i,name,n,l,seq in root['meshes']:
+ p=shader(captain or name=='Captain relief')
  m=np.frombuffer(data[:n*14],dtype='<i2').reshape((n,7))
  verts=np.concatenate([m[:,:3]/14000,m[:,3:6]/32000,pal[m[:,6]]],axis=1).astype('f4')
  vao=ctx.vertex_array(p,[(ctx.buffer(verts.tobytes()),'3f 3f 3f','position','normal','pigment')],ctx.buffer(data[n*14:n*14+l*2]),index_element_size=2)
  data=data[n*14+l*2:]
- entries.append((i,vao,np.array(seq,dtype='f4').reshape(-1,4,4)))
+ entries.append((i,p,vao,np.array(seq,dtype='f4').reshape(-1,4,4)))
 assert not data
 size=320;w,h=size*3,size*3
 aa=ctx.simple_framebuffer((w,h),components=4,samples=4)
@@ -25,7 +30,7 @@ out=ctx.simple_framebuffer((w,h),components=4)
 ctx.enable(gl.DEPTH_TEST)
 def frame(j):
  aa.use();aa.viewport=(0,0,w,h);aa.clear(0,0,0,0,depth=1)
- for i,vao,seq in entries:
+ for i,p,vao,seq in entries:
   m=seq[j].copy();
   if captain and not i:m[3,1]+=.242;m[:3,:3]*=.94
   m[3,2]-=3

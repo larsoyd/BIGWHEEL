@@ -23,6 +23,23 @@ def sun(n,inner,outer,phi=0):
 def cab(r,m,x,y,z):
  cylinder(r*1.14,.05,0,(x,y,z),n=16)
  gem(x,y,z+.035,r,m)
+def captain_relief(loc,scale):
+ # Use the wheel's actual carving without its crossbones. Keep the ivory
+ # on its own part so the gold mount can still use the metallic shader.
+ global G
+ shared=Path('skullcraft.py').read_text()
+ exec(shared[shared.index('def tricorn('):shared.index('if __name__')],globals())
+ mount=G
+ head=limb('Captain relief')
+ head.location=loc;head.scale=scale
+ captain(False)
+ G=mount
+ verts,faces,trim=tricorn()
+ brim=obj('Barbarossa tricorn',[(x,y,z+.027) for x,y,z in verts],faces,16,True)
+ brim.data.materials.append(materials[0])
+ for f,edge in zip(brim.data.polygons,trim):f.material_index=int(edge)
+ pin=jewel(shrink(star,.118),[(1,0),(.85,.026),(.05,.082)],1,(0,.53,.442))
+ for item in (brim,pin):item.matrix_basis=head.matrix_basis @ item.matrix_basis
 def stand(y,w):
  cylinder(.77*w,.105,0,(0,y,0),True,36)
  cylinder(.73*w,.09,3,(0,y+.079,0),True,36)
@@ -74,17 +91,8 @@ for sign in (-1,1):
  motions[l]=lambda a,s=sign:((s*.319,-s*.251+.065*sin(2*a+s),s*.224),(.4+s*.43*sin(a),-.53+s*a,-s*.25+.13*cos(a)),fixed(a))
 # A brass helm rotates behind the fixed face and hat.
 select(3)
-bead(0,-.044,.092,.432,8,(1,.89,.63),24)
-box(.248,.14,.142,8,(0,-.32,.139),.06)
-for d in [-1,1]:
- bead(.183*d,-.06,.324,.113,16,(.91,1,.47))
- bead(.183*d-.022,-.028,.374,.026,8)
-for j in range(5):box(.036,.047,.025,8,((j-2)*.087,-.353,.299),.01)
-slab([(-.061,-.244),(.061,-.244),(0,-.145)],.025,16,(0,0,.344),.012)
-box(.386,.069,.133,3,(0,.17,.216),.043)
-slab([(-.56,.37),(-.39,.34),(0,.61),(.39,.34),(.56,.37),(.47,.19),(-.47,.19)],.23,0,(0,0,.247),.024)
-slab([(-.497,.326),(-.377,.299),(0,.557),(.377,.299),(.497,.326),(.444,.228),(-.444,.228)],.07,16,(0,0,.375),.015)
-cab(.102,3,0,.363,.412)
+cylinder(.563,.104,16,(0,0,-.102))
+captain_relief((0,-.061,.114),(.86,.86,.75))
 l=limb('Eight spoke helm');ring(.654,.065,0)
 ring(.59,.021,1)
 for j in range(8):

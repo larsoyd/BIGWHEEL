@@ -23,8 +23,10 @@ export function readout(plan,time){
  while(i>0&&plan.ticks[i-1].at>time)i--
  const last=plan.ticks[i-1],done=time>=plan.end
  const pulse=last?Math.exp(-(time-last.at)*(i===plan.ticks.length?10:48)):0
+ // Keep the contact visible between ticks without changing the payout clock.
+ const impact=plan.soft||!last?0:Math.max(Math.exp(-11*(time-plan.arrive)),pulse*(.56+.04*plan.rank))
  const phase=done?'landed':time>=plan.arrive?'count':time>=plan.hold?'flight':'reveal'
- return {time,phase,flight:clamp((time-plan.hold)/plan.flight),value:last?.value??0,pulse,progress:i/plan.ticks.length,done,index:i}
+ return {time,phase,flight:clamp((time-plan.hold)/plan.flight),value:last?.value??0,pulse,impact,progress:i/plan.ticks.length,done,index:i}
 }
 export const drawerTime=plan=>plan.end+.018
 // A larger award physically runs the dispenser longer. Preserve the old

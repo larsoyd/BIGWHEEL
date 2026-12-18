@@ -115,6 +115,11 @@ const art=JSON.parse(readFileSync('art/artifacts.json'))
 const rig=JSON.parse(readFileSync('art/rig.json'))
 assert.deepEqual(rig.pal,art.pal)
 assert.deepEqual(art.names,['Nudge','Spin','Reroll',...fusions.map(x=>x[2])])
+const crew=art.names.indexOf('Skeleton Crew')
+const crewParts=art.meshes.filter(([id])=>id===crew)
+assert(crewParts.some(([,name])=>name==='Captain relief'))
+assert(crewParts.some(([,name])=>name==='Eight spoke helm'))
+assert.deepEqual(rig.meshes.filter(([id])=>id===rig.names.indexOf('Skeleton Key')).map(m=>m[1]),['Skeleton Key'])
 const vertices=readFileSync('art/artifacts.bin')
 let pos=0
 for(const [id,name,n,len,poses] of art.meshes){
