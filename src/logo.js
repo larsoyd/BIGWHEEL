@@ -60,7 +60,7 @@ export function logo(){
   }
   live.size=pirate=>renderer.setSize(pirate?1000:736,pirate?756:464,false)
  }
- return (t,dt,heat,win,soft,pirate=false,hero=null)=>{
+ return (t,dt,heat,win,soft,pirate=false,hero=null,hidden=false)=>{
   const host=hero??document.getElementById('brand')
   if(face.parentElement!==host)host.prepend(face)
   if(pirate!==wasSea){
@@ -70,6 +70,7 @@ export function logo(){
    live?.size(pirate)
   }
   if(!soft)clock+=dt*(1.75+heat*2.39+win*5.7)
+  if(hidden){stamp=-1;return}
   const a=soft?.16:clock
   const mark=live?Math.floor(a*17):Math.floor(a*32/(2*Math.PI))
   if(mark===stamp||(!live&&(!sheet.naturalWidth||pirate&&!seaFace.naturalWidth)))return

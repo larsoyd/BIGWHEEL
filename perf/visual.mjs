@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 const [from,to,out='perf-results/visual',flag]=process.argv.slice(2)
 if(!from||!to)throw Error('Provide baseline and candidate build directories')
 const [width,height]=(process.env.VISUAL_SIZE||'3440x1440').split('x').map(Number)
-const frames=['jackpot','flight','goal','overlap','surplus','supernova','chain']
+const frames=['jackpot','flight','goal','overlap','surplus','supernova','contact','deposit','fade','chain']
 const regions={}
 async function capture(build,folder){
  await mkdir(folder,{recursive:true})
@@ -32,6 +32,16 @@ async function capture(build,folder){
    console.log(name,info.bank,info.renderer,info.award,info.cut)
    assert.equal(info.renderer,'three')
    assert.deepEqual(errors,[])
+   if(build===to&&['contact','deposit','fade','chain'].includes(name)){
+    const cleared=await b.evaluate(`(()=>{
+     const globe=document.querySelector('#globe'),style=getComputedStyle(globe)
+     if(style.visibility==='hidden'||style.display==='none'||style.opacity==='0')return true
+     const pixels=globe.getContext('2d').getImageData(0,0,globe.width,globe.height).data
+     for(let i=3;i<pixels.length;i+=4)if(pixels[i])return false
+     return true
+    })()`)
+    assert(cleared,'A previous globe is visible during '+name)
+   }
    rectangles[name]=await b.evaluate(`['#score','#bank','#goal','#spintext','#suits .bet:first-child b'].map(selector=>{
     const {x,y,right,bottom}=document.querySelector(selector).getBoundingClientRect()
     return [selector,Math.floor(x),Math.floor(y),Math.ceil(right),Math.ceil(bottom)]

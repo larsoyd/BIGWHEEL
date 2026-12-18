@@ -51,6 +51,13 @@ export function bonus(){
   }
  })
  function clear(){result=null;stream.hidden=canvas.hidden=true;game.classList.remove('celebrate')}
+ function retireGlobe(){
+  // Keep the layout anchor for the flight, but never composite the last
+  // resolved WebGL frame after a long frame skips the end of the reveal.
+  canvas.style.visibility='hidden'
+  visible=false
+  game.classList.remove('celebrate')
+ }
  let stamp
  function show(data,sequence,order){
   chain=order;layout=null;visible=false;empty=false
@@ -63,9 +70,9 @@ export function bonus(){
    }
   })
   result={...data,noDigits:true};plan=sequence;stamp=null
-  // Button handlers only publish the new payout. Resolving a WebGL
-  // surface here would stall input behind the preceding compositor frame.
-  c.clearRect(0,0,canvas.width,canvas.height)
+  // A relic chain can start before the next globe. The first draw clears
+  // its backing store, so there is no need for a separate full-size clear.
+  canvas.style.visibility='hidden'
   canvas.hidden=stream.hidden=false;game.classList.add('celebrate')
  }
  function tick(count,camera){
@@ -78,7 +85,7 @@ export function bonus(){
   }
   ink.setTransform(r,0,0,r,0,0);ink.clearRect(0,0,w,h)
   const {time,flight}=count
-  if(time>plan.end+.46){empty=true;return}
+  if(time>plan.end+.46){retireGlobe();empty=true;return}
   // Resolve on the first render, before any part of the award needs it.
   if(!stamp){
    if(layer===undefined)layer=globePass()
@@ -104,12 +111,15 @@ export function bonus(){
   const age=time<plan.hold?.175+1.515*time/plan.hold:1.69+.36*Math.min(1,flight*1.9)
   if(flight<.53&&(layer||assets.orbs.naturalWidth)){
    canvas.style.opacity=plan.soft?Math.max(0,1-flight*2):Math.min(1,.54+time*11)*(1-smooth((flight-.14)/.39))
-   drawGlobe(c,assets,result,plan.soft?.84:age,layer,plan.soft)
+   // Reduced motion holds one pose. Only reuse it once all sources
+   // (including late web fonts and the suit strip) are ready.
+   if(!plan.soft||!result.staticReady){
+    drawGlobe(c,assets,result,plan.soft?.84:age,layer,plan.soft)
+    result.staticReady=plan.soft&&assets.charms[result.suit]?.naturalWidth>0&&document.fonts.status==='loaded'
+   }
+   if(!visible)canvas.style.visibility=''
    visible=true
-  }else if(visible||game.classList.contains('celebrate')){
-   if(visible)c.clearRect(0,0,canvas.width,canvas.height)
-   visible=false;game.classList.remove('celebrate')
-  }
+  }else if(visible||game.classList.contains('celebrate'))retireGlobe()
   drawFlight(ink,stamp,assets.coin,origin,d,plan,count,r)
  }
  function voyage(on){

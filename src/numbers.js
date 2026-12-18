@@ -1,3 +1,4 @@
+import {sectorBatch} from './sectors.js'
 import * as T from 'three'
 import mesh from '../art/numbers.bin'
 import meta from '../art/numbers.json'
@@ -26,55 +27,57 @@ function shader(mode){
 }
 // Two indexed draws for the whole wheel. Store glyph-space height for the
 // ivory shader and the inverse-transpose normals for the nonuniform extrusion.
-function batch(rotor,shade,values){
- const positions=[],normals=[],heights=[],indices=[],ranges=[]
+export function attachNumbers(rotor,values=nums,materials=[]){
+ const rows=values.map(value=>Array.from(String(value),Number))
+ let vertices=0,count=0
+ for(const row of rows)for(const k of row){
+  vertices+=digits[k].attributes.position.count
+  count+=digits[k].index.count
+ }
+ const heights=new T.BufferAttribute(new Float32Array(vertices),1)
+ const layers=[false,true].map(shade=>{
+  const geom=new T.BufferGeometry(),slot=shade?1:0
+  if(!materials[slot]){
+   materials[slot]=shader(shade?3:2)
+   materials[slot].defines={WHEEL_DIGITS:1}
+  }
+  const material=materials[slot]
+  const positions=new Float32Array(vertices*3),normals=new Float32Array(vertices*3)
+  geom.setAttribute('position',new T.BufferAttribute(positions,3))
+  geom.setAttribute('normal',new T.BufferAttribute(normals,3))
+  geom.setAttribute('glyphY',heights)
+  rotor.add(new T.Mesh(geom,material))
+  return {geom,shade,positions,normals}
+ })
+ const batch=sectorBatch(layers.map(layer=>layer.geom),vertices,count)
  const vertex=new T.Vector3(),normal=new T.Vector3()
  const matrix=new T.Matrix4(),rotation=new T.Matrix4(),lighting=new T.Matrix3()
- for(let i=0;i<values.length;i++){
-  const start=indices.length
-  const symbols=Array.from(String(values[i]),Number)
+ let base=0
+ for(const [i,symbols] of rows.entries()){
   const span=symbols.reduce((x,k)=>x+meta[k][1]+.051,0)-.051,f=Math.min(.536,.715/span)
   rotation.makeRotationZ(-i*step)
   let x=-span*.5
   for(const k of symbols){
-   const w=meta[k][1],cx=f*(x+w*.5),g=digits[k],base=heights.length
-   matrix.makeScale(f*(shade?1.105:1),.489*(shade?1.1:1),shade?.29:.383)
-   matrix.setPosition(cx,shade?2.215:2.245,shade?.068:.125).premultiply(rotation)
-   lighting.getNormalMatrix(matrix)
-   for(let j=0;j<g.attributes.position.count;j++){
-    vertex.fromBufferAttribute(g.attributes.position,j)
-    heights.push(vertex.y)
-    vertex.applyMatrix4(matrix).toArray(positions,positions.length)
-    normal.fromBufferAttribute(g.attributes.normal,j).applyMatrix3(lighting).toArray(normals,normals.length)
+   const w=meta[k][1],cx=f*(x+w*.5),g=digits[k]
+   const {position,normal:direction}=g.attributes
+   for(const {shade,positions,normals} of layers){
+    matrix.makeScale(f*(shade?1.105:1),.489*(shade?1.1:1),shade?.29:.383)
+    matrix.setPosition(cx,shade?2.215:2.245,shade?.068:.125).premultiply(rotation)
+    lighting.getNormalMatrix(matrix)
+    for(let j=0;j<position.count;j++){
+     vertex.fromBufferAttribute(position,j)
+     if(!shade)heights.array[base+j]=vertex.y
+     vertex.applyMatrix4(matrix).toArray(positions,3*(base+j))
+     normal.fromBufferAttribute(direction,j).applyMatrix3(lighting).toArray(normals,3*(base+j))
+    }
    }
-   for(const id of g.index.array)indices.push(base+id)
+   batch.append(g.index.array,base)
+   base+=position.count
    x+=w+.051
   }
-  ranges.push([start,indices.length])
+  batch.close(i)
  }
- const geom=new T.BufferGeometry()
- geom.setAttribute('position',new T.Float32BufferAttribute(positions,3))
- geom.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
- geom.setAttribute('glyphY',new T.Float32BufferAttribute(heights,1))
- geom.setIndex(indices)
- const all=geom.index.array.slice(),material=shader(shade?3:2)
- material.defines={WHEEL_DIGITS:1}
- rotor.add(new T.Mesh(geom,material))
- // Change only the triangle list when a skull moves. Vertices stay on the GPU.
- return spots=>{
-  let count=0
-  for(const [i,[start,end]] of ranges.entries()){
-   if(spots.includes(i))continue
-   geom.index.array.set(all.subarray(start,end),count)
-   count+=end-start
-  }
-  geom.setDrawRange(0,count)
-  geom.index.needsUpdate=true
- }
-}
-export function attachNumbers(rotor,values=nums){
- const face=batch(rotor,false,values),rim=batch(rotor,true,values)
- return spots=>{face(spots);rim(spots)}
+ return batch.finish()
 }
 const colors=[[1,.004,.191],[0,.55,1],[.48,.04,1],[1,.505,.005]]
 export function globePass(){

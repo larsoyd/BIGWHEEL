@@ -107,3 +107,89 @@ try{
  assert.equal(surfaces.size,4)
 }finally{delete globalThis.document}
 console.log('Renderer guard, cadence, trace units, summary, mesh cache and 180 Hz timeline checks passed')
+
+// The two hidden layers must submit no commands after the initial clear.
+// Compare the first frame back with an uninterrupted burst, then let it expire.
+{
+ const width=390,height=480,random=Math.random
+ Object.assign(globalThis,{innerWidth:width,innerHeight:height,addEventListener:()=>{}})
+ const wheel={dataset:{renderer:'three'},getBoundingClientRect:()=>({width:325,height:325,top:40})}
+ async function run(hidden){
+  let seed=71,calls=0
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/2**32)
+  const {makeFX}=await import('../src/fx.js?covered='+hidden)
+  const layers={'#wheel':wheel}
+  for(const key of ['#effects','#skyFX']){
+   const layer=layers[key]=createCanvas(width,height),ctx=layer.getContext('2d')
+   for(const fn of ['clearRect','drawImage','fillRect','stroke']){
+    const original=ctx[fn].bind(ctx)
+    ctx[fn]=(...args)=>{calls++;original(...args)}
+   }
+  }
+  globalThis.document={createElement:()=>createCanvas(1,1),querySelector:key=>layers[key]}
+  const fx=makeFX()
+  fx.burst(0,4,false)
+  const frames=[]
+  for(let i=0;i<=130;i++){
+   const covered=hidden&&i!==0&&i!==23&&i!==130
+   calls=0
+   fx.paint(i/60,1/60,.25,.5,false,covered)
+   if(covered&&i!==1&&i!==24)assert.equal(calls,0)
+   if(i===23||i===130)for(const id of ['#skyFX','#effects'])frames.push(Buffer.from(layers[id].data()))
+  }
+  return frames
+ }
+ try{assert.deepEqual(await run(true),await run(false))}
+ finally{
+  Math.random=random
+  for(const k of ['document','innerWidth','innerHeight','addEventListener'])delete globalThis[k]
+ }
+}
+console.log('Covered effects stay idle and return with the original particle positions')
+
+// Full-screen flares are for gold reveals. Check when the deal can be
+// claimed in normal, preview, boarding and reduced-motion modes.
+{
+ const {openPack}=await import('../src/pack.js')
+ const {dealPlan}=await import('../src/deal.js')
+ const noop=()=>{}
+ function testDeal(hand,soft=false,preview=false,boarding=false){
+  const plan=dealPlan(hand,false,soft)
+  let next,time=0,reads=0,clears=0
+  const buttons=hand.map(()=>({disabled:true,focus:noop,removeAttribute:noop}))
+  const slots=buttons.map(button=>({
+   classList:{add:noop},style:{setProperty:noop,removeProperty:noop},firstElementChild:{style:{}},
+   querySelector:()=>button,getBoundingClientRect(){reads++;return {left:20,top:10,width:68,height:120}}
+  }))
+  const board={children:slots,classList:{add:noop}}
+  const sheet={querySelector:s=>s==='.hand'?board:{}}
+  const veil=createCanvas(1,1),ctx=veil.getContext('2d')
+  ctx.clearRect=()=>{clears++}
+  Object.assign(globalThis,{innerWidth:300,innerHeight:160,devicePixelRatio:1,requestAnimationFrame:fn=>next=fn,
+   document:{getElementById:id=>id==='sheet'?sheet:veil}})
+  const pack=openPack(hand,{start:()=>({deal:()=>()=>time})},false,soft,preview,boarding)
+  for(let frame=1;next;frame++){
+   const callback=next;next=null
+   time=frame/30;callback()
+   assert.equal(pack.ready,time>=plan.unlock)
+   for(const card of plan.cards){
+    const early=boarding&&time>=card.stop
+    assert.equal(buttons[card.i].disabled,preview||(!pack.ready&&!early))
+   }
+   assert(frame<300)
+  }
+  assert(veil.hidden&&pack.ready)
+  if(soft||plan.cards.every(c=>!c.gold)){
+   assert.equal(reads,0);assert.equal(clears,0);assert.equal(veil.width,1)
+  }else assert(clears>0&&clears<=reads)
+ }
+ try{
+  testDeal(['cherry','elixir','extra'])
+  testDeal(['cherry','elixir','scarab'],false,true)
+  testDeal(['moon','oracle','scarab'],true)
+  testDeal(['coin','gun','anchor'],false,false,true)
+ }finally{
+  for(const k of ['document','innerWidth','innerHeight','devicePixelRatio','requestAnimationFrame'])delete globalThis[k]
+ }
+}
+console.log('Card unlock timing and gold-only full-screen draws passed')

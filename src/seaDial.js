@@ -1,9 +1,10 @@
+import {sectorBatch} from './sectors.js'
 import {markAt} from './blacktide.js'
 import {symbol} from './run.js'
 import {step} from './motion.js'
 
 import {ornament,prize} from './prizes.js'
-import {Group,BufferGeometry,Float32BufferAttribute,Mesh,Vector3,Matrix3} from 'three'
+import {Group,BufferGeometry,BufferAttribute,Mesh,Vector3,Matrix3} from 'three'
 import atlas from '../art/inlay.webp'
 const models={cache:'Dead Man’s Chest',cannon:'Broadside',saber:'Cutlass'}
 export const badgeFor=id=>prize(models[id])
@@ -15,36 +16,33 @@ export function inlay(rotor,chart){
  // Only two draw calls, one per finish. Keep a contiguous index range
  // per wedge so overtime skulls can hide its raised pips instantly.
  function batch(pieces){
-  const pos=[],nor=[],ink=[],indices=[],ranges=[]
-  for(const [i,node] of pieces){
-   const start=indices.length
-   node.updateWorldMatrix(true,true)
-   for(const mesh of node.children){
-    const g=mesh.geometry,a=g.attributes,base=pos.length/3
-    lighting.getNormalMatrix(mesh.matrixWorld)
-    for(let k=0;k<a.position.count;k++){
-     vertex.fromBufferAttribute(a.position,k).applyMatrix4(mesh.matrixWorld).toArray(pos,pos.length)
-     normal.fromBufferAttribute(a.normal,k).applyMatrix3(lighting).normalize().toArray(nor,nor.length)
-    }
-    for(const x of a.pigment.array)ink.push(x)
-    for(const k of g.index.array)indices.push(k+base)
-   }
-   ranges.push([i,start,indices.length])
+  let vertices=0,count=0
+  for(const [,node] of pieces)for(const {geometry} of node.children){
+   vertices+=geometry.attributes.position.count
+   count+=geometry.index.count
   }
   const geom=new BufferGeometry()
-  for(const [name,a] of Object.entries({position:pos,normal:nor,pigment:ink}))geom.setAttribute(name,new Float32BufferAttribute(a,3))
-  geom.setIndex(indices)
-  const all=geom.index.array.slice()
-  rotor.add(new Mesh(geom,pieces[0][1].children[0].material))
-  figures.push(spots=>{
-   let count=0
-   for(const [i,start,end] of ranges)if(!spots.includes(i)){
-    geom.index.array.set(all.subarray(start,end),count)
-    count+=end-start
+  const pos=new Float32Array(3*vertices),nor=new Float32Array(3*vertices),ink=new Float32Array(3*vertices)
+  const sectors=sectorBatch([geom],vertices,count)
+  let base=0
+  for(const [i,node] of pieces){
+   node.updateWorldMatrix(true,true)
+   for(const mesh of node.children){
+    const g=mesh.geometry,a=g.attributes
+    lighting.getNormalMatrix(mesh.matrixWorld)
+    for(let k=0;k<a.position.count;k++){
+     vertex.fromBufferAttribute(a.position,k).applyMatrix4(mesh.matrixWorld).toArray(pos,3*(base+k))
+     normal.fromBufferAttribute(a.normal,k).applyMatrix3(lighting).normalize().toArray(nor,3*(base+k))
+    }
+    ink.set(a.pigment.array,3*base)
+    sectors.append(g.index.array,base)
+    base+=a.position.count
    }
-   geom.setDrawRange(0,count)
-   geom.index.needsUpdate=true
-  })
+   sectors.close(i)
+  }
+  for(const [name,a] of Object.entries({position:pos,normal:nor,pigment:ink}))geom.setAttribute(name,new BufferAttribute(a,3))
+  rotor.add(new Mesh(geom,pieces[0][1].children[0].material))
+  figures.push(sectors.finish())
  }
  for(let i=0;i<16;i++){
   const mount=new Group(),mark=markAt(chart,i)

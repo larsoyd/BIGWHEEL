@@ -25,6 +25,9 @@ void main(){
   c=vec3(.047,.031,.116)+vec3(.18,.076,.085)*j*gauss(f*2.);
   if(chips)uv=v;
   else s=texture2D(city,uv);
+ }else if(chips||s.a==1.){
+  // Opaque city pixels replace the sky. Their halo still contributes.
+  c=vec3(0.);
  }else{
  c=mix(vec3(.012,.036,.122),vec3(.016,.233,.317),gauss((y-.51)*3.1));
  c+=vec3(.53,.047,.327)*gauss((y-.27)*6.);

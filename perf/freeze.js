@@ -43,7 +43,22 @@
   await Promise.all([...images].filter(x=>x.src).map(x=>x.decode()))
   await new Promise(resolve=>raf(()=>raf(resolve)))
  }
+ // Button springs and delayed awards use wall-clock timers. In the
+ // visual replay those must advance with the simulated animation clock.
+ const timers=new Map()
+ function replayTimers(){
+  let serial=0
+  const cancel=window.clearTimeout.bind(window)
+  window.setTimeout=(fn,delay=0,...args)=>{
+   timers.set(--serial,{at:t+delay,run:()=>fn(...args)})
+   return serial
+  }
+  window.clearTimeout=id=>id<0?timers.delete(id):cancel(id)
+ }
  function clock(ms){
+  for(const [id,event] of [...timers].sort((a,b)=>a[1].at-b[1].at)){
+   if(event.at<=ms&&timers.delete(id)){t=event.at;event.run()}
+  }
   t=ms
   const list=queue;queue=[]
   for(const cb of list)cb(t)
@@ -80,6 +95,7 @@
   },
   async step(id){
    if(id==='jackpot'){
+    replayTimers()
     next=0;click('#spin');await Promise.resolve();clock(5561);await settle()
     clock(5581);await settle()
     return snap(6270)
@@ -95,6 +111,9 @@
     clock(10261);await settle();clock(10282);await settle()
     return snap(11900)
    }
+   if(id==='contact')return snap(14800)
+   if(id==='deposit')return snap(15650)
+   if(id==='fade')return snap(16000)
    const chain=id==='chain'
    clock(chain?17600:13300);click('#settings')
    if($('[data-action=debug]'))click('[data-action=debug]')

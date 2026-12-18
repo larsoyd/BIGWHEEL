@@ -32,7 +32,9 @@ export function waterfront(host){
   }
   const geo=new T.BufferGeometry()
   for(const [attr,buf] of Object.entries({position:pos,normal:nor,ink,dye}))geo.setAttribute(attr,new T.BufferAttribute(buf,buf===dye?1:3))
-  geo.setIndex(new T.BufferAttribute(new Uint32Array(bytes.buffer.slice(bytes.byteOffset+10*count,bytes.byteOffset+10*count+len*4)),1))
+  const offset=bytes.byteOffset+10*count
+  const indices=offset%4?new Uint32Array(bytes.buffer.slice(offset,offset+len*4)):new Uint32Array(bytes.buffer,offset,len)
+  geo.setIndex(new T.BufferAttribute(indices,1))
   for(const water of j?[0]:[1,0]){
    const mesh=new T.Mesh(geo,new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{clock,travel,water:{value:water}}}))
    mesh.frustumCulled=false;mesh.name=name;scene.add(mesh)

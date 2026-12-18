@@ -2,6 +2,9 @@ import * as T from 'three'
 import {BatchedRenderer,ParticleSystem,ConstantValue,RenderMode} from 'three.quarks'
 const TAU=2*Math.PI,limit=192
 const gold=[1,.73,.15],cream=[1,.98,.68],blue=[.15,.9,1],pink=[1,.13,.52]
+const rays=Array.from({length:68},(_,i)=>({
+ x:Math.sin(i*2.39996),y:Math.cos(i*2.39996),color:[cream,gold,blue,pink][i%4]
+}))
 const colours=[[[1,.29,.025],gold],[blue,pink,cream],[pink,[1,.23,.09]],[[.72,.32,1],blue]]
 // Soft diamond with a hot core and four narrow rays. The alpha is
 // premultiplied by the additive blend, not baked into the RGB.
@@ -46,19 +49,26 @@ export function sparks(scene,root){
  function reset(){
   dots.restart();ribbons.restart();prev=-1;drip=0;batch.visible=false
  }
- function point(x,y,vx,vy,life,size,colour,stretch=1){
-  if(dots.particleNum>=limit)return
-  emit(dots,1)
-  const p=dots.particles[dots.particleNum-1]
+ // Quarks decomposes the emitter matrix once per emit. Reserve the
+ // whole burst at once. Still consume the same random values at capacity.
+ function reserve(count){
+  const start=dots.particleNum,n=Math.min(count,limit-start)
+  if(n>0)emit(dots,n)
+  return start
+ }
+ function point(index,x,y,vx,vy,life,size,colour,stretch=1){
+  if(index>=dots.particleNum)return
+  const p=dots.particles[index]
   p.position.set(x,y,.56);p.velocity.set(vx,vy,0)
   p.life=life;p.startSize.set(size*stretch,size,size);p.size.copy(p.startSize)
   p.rotation=Math.atan2(vy,vx)
   p.color.set(...colour,1)
  }
  function burst(x,y,n,speed,size){
+  const first=reserve(n)
   for(let i=0;i<n;i++){
    const a=(i+rand())*TAU/n,v=(.35+rand())*speed
-   point(x,y,Math.cos(a)*v,Math.sin(a)*v,.14+rand()*.21,size*(.75+rand()),i%2?cream:gold,1.7)
+   point(first+i,x,y,Math.cos(a)*v,Math.sin(a)*v,.14+rand()*.21,size*(.75+rand()),i%2?cream:gold,1.7)
   }
  }
  function cue(id,index=0){
@@ -68,12 +78,12 @@ export function sparks(scene,root){
    burst(2.86*Math.sin(a),2.86*Math.cos(a),12,2,.2);return
   }
   if(id==='gather'||id==='nova'){
-   const inward=id==='gather'
-   for(let i=0;i<(inward?46:68);i++){
-    const a=i*2.39996,r=inward?3.1+rand()*.18:1.1+rand()*.55
+   const inward=id==='gather',n=inward?46:68,first=reserve(n)
+   for(let i=0;i<n;i++){
+    const {x,y,color}=rays[i],r=inward?3.1+rand()*.18:1.1+rand()*.55
     const v=inward?-9-rand():3.4+rand()*2.3
-    point(Math.sin(a)*r,Math.cos(a)*r,Math.sin(a)*v,Math.cos(a)*v,
-      inward?.26:.31+rand()*.22,.14+rand()*.12,[cream,gold,blue,pink][i%4],2.21)
+    point(first+i,x*r,y*r,x*v,y*v,
+      inward?.26:.31+rand()*.22,.14+rand()*.12,color,2.21)
    }
   }else{
    const big=id==='gold'||id==='final'
@@ -88,6 +98,7 @@ export function sparks(scene,root){
   const build=style===0?Math.min(3,heat)/3:0
   drip+=dt*((style===2?87:44)+build*34)
   const scatter=Math.min(5,Math.floor(drip));drip-=Math.floor(drip)
+  let next=reserve(n*scatter)
   for(let i=0;i<n;i++){
    const p=ribbons.particles[i],r=3.108+i*(style===1?.068:.112)
    const angle=style===3?(i?-1:1)*a+Math.PI*i:a+(style===1?.043*i:i*Math.PI)
@@ -98,7 +109,7 @@ export function sparks(scene,root){
    p.length=Math.max(3,Math.min(22,Math.round((style===2?.052:.136)/Math.max(.005,dt))))
    for(let j=0;j<scatter;j++){
     const sign=style===3&&i?-1:1,k=rand()*.76
-    point(x,y,sign*y*k+x*.12,sign*-x*k+y*.12,.09+rand()*.16,
+    point(next++,x,y,sign*y*k+x*.12,sign*-x*k+y*.12,.09+rand()*.16,
      .12+rand()*.07+build*.055,colors[i],style===2?2.7:style===1?1:1.48)
    }
   }

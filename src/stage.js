@@ -166,7 +166,10 @@ export function display(host,enabled=true){
  }
  const digits=new T.Group()
  parts.rotor.add(digits)
- let numbers=attachNumbers(digits),chart=null,boss,shipWheel,monster,ink
+ // One pair of digit shaders across all floors. Releasing the final
+ // material reference would force the driver to link it again on every port.
+ const finishes=[]
+ let numbers=attachNumbers(digits,undefined,finishes),chart=null,boss,shipWheel,monster,ink
  const emblems=new T.Group()
  parts.rotor.add(emblems)
  let reveal
@@ -191,9 +194,9 @@ export function display(host,enabled=true){
    ink.anisotropy=tex.anisotropy
   }
   uniforms.dialMap.value=ink??tex
-  for(const obj of digits.children){obj.geometry.dispose();obj.material.dispose()}
+  for(const obj of digits.children)obj.geometry.dispose()
   digits.clear()
-  numbers=attachNumbers(digits,chart?.values)
+  numbers=attachNumbers(digits,chart?.values,finishes)
   numbers(spots)
   dirty=true
  }

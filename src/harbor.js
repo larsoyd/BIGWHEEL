@@ -238,9 +238,11 @@ export function harbor(){
  const uniforms={mist:{value:mist},clock:{value:0},aspect:{value:1},resolution:{value:new T.Vector2()},drift:{value:new T.Vector2()},
   moon:{value:new V()},horizon:{value:new V()},storm:{value:0},fire:{value:0}}
  const mat=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide})
- const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,fragmentShader:horizon,
+ const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,depthWrite:false,fragmentShader:horizon,
   vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,1.,1.);}'}))
- sky.frustumCulled=false;sky.renderOrder=-3
+ // Draw the far plane after opaque geometry. Depth rejects the sky
+ // behind water and scenery before shading clouds. Lights still go last.
+ sky.frustumCulled=false;sky.renderOrder=1
  const plane=new T.PlaneGeometry(178,76,162,104).rotateX(-pi/2).translate(0,0,-32)
  const water=new T.Mesh(plane,new T.ShaderMaterial({uniforms,vertexShader:swellVert,fragmentShader:swellFrag,side:T.DoubleSide}))
  water.renderOrder=-1
@@ -268,7 +270,7 @@ export function harbor(){
  lamp(fort,.33,6.94,.38,6.24);lamp(ship,4.28,1.43,2.26,4.1)
  lamp(fort,-1.22,3.92,3.12,3.4);lamp(fort,1.2,2.24,3.4,3.2)
  const emblem=ship.children[0]
- const ports=[[0xe17358,0xffedbd],[0xff602b,0xffcd57],[0x09c5ad,0xb7ffeb],[0xf14770,0xffbf91],[0x604de4,0x82ecff],[0xb81954,0xff7232]]
+ const ports=[[0xe17358,0xffedbd],[0xff602b,0xffcd57],[0x09c5ad,0xb7ffeb],[0xf14770,0xffbf91],[0x604de4,0x82ecff],[0xb81954,0xff7232]].map(pair=>pair.map(rgb))
  return (renderer,canvas,t,mouse,index,heat,beat)=>{
   const a=innerWidth/Math.max(1,innerHeight),boss=index===5
   if(camera.aspect!==a){camera.aspect=a;camera.updateProjectionMatrix()}
@@ -277,8 +279,8 @@ export function harbor(){
   camera.lookAt(0,2.42,-13)
   uniforms.clock.value=t;uniforms.drift.value.set(mouse.x,mouse.y);uniforms.aspect.value=a
   uniforms.resolution.value.set(canvas.width,canvas.height)
-  uniforms.moon.value.fromArray(rgb(ports[index][1]))
-  uniforms.horizon.value.fromArray(rgb(ports[index][0]))
+  uniforms.moon.value.fromArray(ports[index][1])
+  uniforms.horizon.value.fromArray(ports[index][0])
   uniforms.storm.value=index*.19;uniforms.fire.value=heat*.5+beat*.16
   const x=.808*a
   // Frame the sail emblem between the screen edge and the score counter.

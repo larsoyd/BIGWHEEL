@@ -108,3 +108,20 @@ The two reference sheets in art/ guided the new meshes. Open art/NeonArtifacts.b
 blender -b -t 4 --python-exit-code 1 -P artifacts.py
 python3 artifact_reel.py perf-results/art-frames
 ```
+
+## Wheel and Supernova CPU checks
+
+Use two source trees with the same dependency versions. The commands below run from the updated checkout and use v1.5.4 for comparison. Install its dependencies in the second checkout before running the particle test.
+
+```console
+git worktree add --detach ../bigwheel-154 v1.5.4
+npm ci --prefix ../bigwheel-154
+node perf/dials.mjs perf-results/before-dials.json "" ../bigwheel-154/src
+node perf/dials.mjs perf-results/after-dials.json perf-results/before-dials.json
+node perf/sparks.mjs perf-results/before-sparks.json "" ../bigwheel-154/src
+node perf/sparks.mjs perf-results/after-sparks.json perf-results/before-sparks.json
+```
+
+The wheel test measures number and inlay construction in milliseconds. It hashes every vertex attribute and the visible triangles for five skull arrangements on each dial, including restoration of hidden sectors. The particle test hashes the two Quarks batches at 60, 120 and 180 Hz with all four styles, overflow and collisions. It times the CPU cost of a gather, Supernova and reset in microseconds per sequence. Each comparison fails on a data mismatch. Hashing runs outside the timed samples.
+
+These checks measure specific CPU costs. Use the live game test above to investigate frame times, GPU load or input latency.

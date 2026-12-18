@@ -18,28 +18,36 @@ export function prize(id){
  return '<canvas class="art" width="192" height="192" data-model="'+i+'" aria-hidden="true"></canvas>'
 }
 const palette=rig.pal.map(h=>h.match(/../g).map(s=>parseInt(s,16)/255))
-function loadMeshes(source,buffer,groups,base,material,only=-1){
-  let offset=0
-  for(const [id,name,n,l,poses] of source.meshes){
-   if(only>=0&&id!==only){offset+=n*14+2*l;continue}
-   const data=new Int16Array(buffer.buffer,buffer.byteOffset+offset,n*7)
-   let pos=new Float32Array(3*n),nor=new Float32Array(3*n),tint=new Float32Array(3*n)
-   for(let j=0;j<n;j++){
-    for(let k=0;k<3;k++){
-     pos[j*3+k]=data[j*7+k]/14000
-     nor[j*3+k]=data[j*7+3+k]/32000
-     tint[j*3+k]=palette[data[j*7+6]][k]
-    }
-   }
-   offset+=n*14
-   const geom=new T.BufferGeometry()
-   geom.setAttribute('position',new T.BufferAttribute(pos,3))
-   geom.setAttribute('normal',new T.BufferAttribute(nor,3))
-   geom.setAttribute('pigment',new T.BufferAttribute(tint,3))
-   geom.setIndex(new T.BufferAttribute(new Uint16Array(buffer.buffer,buffer.byteOffset+offset,l),1));offset+=2*l
-   const obj=new T.Mesh(geom,material)
-   obj.name=name;obj.userData.poses=poses;obj.matrixAutoUpdate=false;groups[base+id].add(obj)
+function decode(geom,buffer,start,n,l){
+ const data=new Int16Array(buffer.buffer,start,n*7)
+ const pos=new Float32Array(3*n),nor=new Float32Array(3*n),tint=new Float32Array(3*n)
+ for(let j=0;j<n;j++){
+  const color=palette[data[j*7+6]]
+  for(let k=0;k<3;k++){
+   pos[j*3+k]=data[j*7+k]/14000
+   nor[j*3+k]=data[j*7+3+k]/32000
+   tint[j*3+k]=color[k]
   }
+ }
+ geom.setAttribute('position',new T.BufferAttribute(pos,3))
+ geom.setAttribute('normal',new T.BufferAttribute(nor,3))
+ geom.setAttribute('pigment',new T.BufferAttribute(tint,3))
+ geom.setIndex(new T.BufferAttribute(new Uint16Array(buffer.buffer,start+n*14,l),1))
+}
+function loadMeshes(source,buffer,groups,base,material,only=-1,lazy=false){
+ let offset=buffer.byteOffset
+ for(const [id,name,n,l,poses] of source.meshes){
+  const start=offset
+  offset+=n*14+2*l
+  if(only>=0&&id!==only)continue
+  const geom=new T.BufferGeometry(),scene=groups[base+id]
+  // Preserve Three's object/UUID creation order, but expand packed vertices
+  // only when this relic actually appears in the 3D viewer.
+  if(lazy)(scene.userData.pending??=[]).push(()=>decode(geom,buffer,start,n,l))
+  else decode(geom,buffer,start,n,l)
+  const obj=new T.Mesh(geom,material)
+  obj.name=name;obj.userData.poses=poses;obj.matrixAutoUpdate=false;scene.add(obj)
+ }
 }
 
 // Cache the base geometries. Each instance gets its own transform, never
@@ -92,11 +100,15 @@ export function kraken(){
  loadMeshes(loot,lootBytes,[ring],-5,material,5)
  ring.position.z=.36
  ring.scale.setScalar(1.08)
+ let previous=-1
  ring.userData.tick=(t,s)=>{
   const frame=Math.floor(t*24)%48
-  for(const mesh of ring.children){
-   mesh.matrix.fromArray(mesh.userData.poses[frame])
-   mesh.matrixWorldNeedsUpdate=true
+  if(frame!==previous){
+   previous=frame
+   for(const mesh of ring.children){
+    mesh.matrix.fromArray(mesh.userData.poses[frame])
+    mesh.matrixWorldNeedsUpdate=true
+   }
   }
   ring.rotation.z=.15*Math.sin(t*1.7)-s*.83
   material.uniforms.time.value=t
@@ -104,7 +116,7 @@ export function kraken(){
  return ring
 }
 export function animatePrizes(){
- let live,last=-1,ready=false,transfer=false
+ let live,last=-1,ready=false,transfer=false,fallback
  // A single offscreen WebGL context draws all visible icons. Cards retain their real meshes and animation pivots.
  function setup(){
   ready=true
@@ -128,7 +140,7 @@ export function animatePrizes(){
   camera.position.z=3
   const groups=rig.names.map(()=>new T.Scene())
   const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{time:{value:0}}})
-  loadMeshes(rig,bytes,groups,0,material)
+  loadMeshes(rig,bytes,groups,0,material,-1,true)
   // Keep the original 36 entries stable. Only materialize artifact meshes
   // when one is requested, using the original icon renderer and shader.
   function loadArtifact(id){
@@ -145,6 +157,10 @@ export function animatePrizes(){
   live=(id,f,hover,ctx)=>{
    if(!groups[id])isolated(()=>loadArtifact(id))
    const scene=groups[id]
+   if(scene.userData.pending){
+    for(const expand of scene.userData.pending)expand()
+    scene.userData.pending=null
+   }
    scene.rotation.y=hover?.25*Math.sin(f/48*Math.PI*2):0
    material.uniforms.time.value=f/48*3.695991
    for(const obj of scene.children){obj.matrix.fromArray(obj.userData.poses[f]);obj.matrixWorldNeedsUpdate=true}
@@ -170,10 +186,11 @@ export function animatePrizes(){
   for(const node of marks){
    if(node.closest('[inert],[hidden]'))continue
    const id=Number(node.dataset.model)
-   const hover=!soft&&!!node.closest('button:hover')
    const f=soft?2:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(id*3)%23)%48
-   if(node.lastPaint===f)continue
    const useMesh=live&&!node.closest('.exhibit,.artcase')
+   // The sprite sheet holds 24 distinct poses for 48 animation ticks.
+   const pose=useMesh?f:48+(f>>1)
+   if(node.lastPaint===pose)continue
    let ctx=node.paintContext
    if(!ctx){
     if(transfer&&useMesh)ctx=node.getContext('bitmaprenderer')
@@ -182,16 +199,16 @@ export function animatePrizes(){
    }
    if(ctx.clearRect)ctx.clearRect(0,0,192,192)
    function paint(index,frame){
-    if(useMesh){live(index,frame,hover,ctx);return true}
+    if(useMesh){live(index,frame,!soft&&!!node.closest('button:hover'),ctx);return true}
     const sheet=strip(index),k=frame>>1
     if(!sheet.naturalWidth)return false
     // A context loss can occur after an icon acquired a bitmaprenderer.
-    const dest=ctx.transferFromImageBitmap?new OffscreenCanvas(192,192).getContext('2d'):ctx
+    const dest=ctx.transferFromImageBitmap?(fallback??=new OffscreenCanvas(192,192).getContext('2d')):ctx
     dest.drawImage(sheet,k%6*160,Math.floor(k/6)*160,160,160,0,0,192,192)
     if(dest!==ctx)ctx.transferFromImageBitmap(dest.canvas.transferToImageBitmap())
     return true
    }
-   if(paint(id,f))node.lastPaint=f
+   if(paint(id,f))node.lastPaint=pose
   }
  }
 }

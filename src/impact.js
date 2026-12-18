@@ -22,6 +22,7 @@ void main(){
  float crest=1.-smoothstep(.0,.065,abs(r-.36*age));
  vec2 q=pos+.005*mask*crest*d/max(.001,r);
  vec4 base=texture2D(sourceMap,q);
+ if(mask==0.||base.a==0.){gl_FragColor=base;return;}
  vec2 v=vec2(.009,.019);
  vec3 halo=light(q+v)+light(q-v)+light(q+vec2(-v.y,v.x))+light(q+vec2(v.y,-v.x));
  v=vec2(.037,.011);

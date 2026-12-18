@@ -8,6 +8,7 @@ export function reactions(audio,soft){
  const game=document.getElementById('game'),wheel=document.getElementById('wheel')
  const stage=document.getElementById('lights')
  let tone=0,last=-1,e=0,kicks=[],glow=.06
+ let previousOpacity,previousPop,previousShift
  const ui=audio.ui
  function hit(amt=.5,tint=accents[e]){
   if(soft())return
@@ -18,10 +19,11 @@ export function reactions(audio,soft){
  }
  function tick(t,beat,rolling){
   if(soft()){
-   kicks=[]
+   kicks.length=0
    if(last!==-2){
     wheel.style.translate='';stage.style.opacity='0';wheel.style.removeProperty('--impact')
     stage.style.setProperty('--pop',0);last=-2
+    previousOpacity=previousPop=previousShift=undefined
    }
    return
   }
@@ -36,13 +38,17 @@ export function reactions(audio,soft){
    impact+=env
   }
   const amp=Math.min(2.64,innerWidth/370)
-  wheel.style.translate=kicks.length?(Math.tanh(dx)*amp).toFixed(2)+'px '+(Math.tanh(dy)*amp*.75).toFixed(2)+'px':''
+  const shift=kicks.length?(Math.tanh(dx)*amp).toFixed(2)+'px '+(Math.tanh(dy)*amp*.75).toFixed(2)+'px':''
+  if(shift!==previousShift){wheel.style.translate=shift;previousShift=shift}
   const target=.018+e*.014+beat*(.017+.012*e)+rolling*.097+.26*impact
   glow+=(target-glow)*(1-Math.exp(-dt*12.7))
-  const opacity=glow.toFixed(3)
-  stage.style.opacity=opacity
-  wheel.style.setProperty('--impact',opacity)
-  stage.style.setProperty('--pop',Math.min(1,impact).toFixed(3))
+  const opacity=glow.toFixed(3),pop=Math.min(1,impact).toFixed(3)
+  if(opacity!==previousOpacity){
+   previousOpacity=opacity
+   stage.style.opacity=opacity
+   wheel.style.setProperty('--impact',opacity)
+  }
+  if(pop!==previousPop){previousPop=pop;stage.style.setProperty('--pop',pop)}
  }
  function level(next){
   audio.level(next)

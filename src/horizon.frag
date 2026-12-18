@@ -17,9 +17,11 @@ void main(){
  float k=haze((floor(st)+.5)/256.);
  vec2 d=fract(st)-.5;
  c+=smoothstep(.91,.985,k)*exp(-dot(d,d)*44.)*(.53+.19*sin(t*2.+k*220.));
- vec2 v=p-vec2(-aspect*.42,.779);
- float rock=haze(v*.135+.71)*.28+haze(v*.061)*.15;
- c=mix(c,moon*(1.36-rock)+.1,1.-smoothstep(.102,.104,r));
+ if(r<.104){
+  vec2 v=p-vec2(-aspect*.42,.779);
+  float rock=haze(v*.135+.71)*.28+haze(v*.061)*.15;
+  c=mix(c,moon*(1.36-rock)+.1,1.-smoothstep(.102,.104,r));
+ }
  c+=.22*moon*exp(-abs(r-.103)*105.);
  // Low cumulus bands, silver-lined on the moon side.
  vec2 q=p*vec2(.028,.074)+vec2(t*.00094,0.);

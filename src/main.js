@@ -268,7 +268,6 @@ function paintBank(sum){
  if($('bank').textContent!==balance)$('bank').textContent=balance
  if($('goal').textContent!==target)$('goal').textContent=target
  meter.paint(sum,goal)
- if(anim)$('stats').style.setProperty('--center','0px')
 }
 function resetMeter(){
  if(screenName&&foyer.hidden){
@@ -279,7 +278,6 @@ function resetMeter(){
  for(const name of ['--hit','--focus','--active'])hud.style.setProperty(name,0)
  hud.classList.remove('counting','preview')
  $('game').classList.remove('deposit','stacking')
- hud.style.removeProperty('--center')
  for(const node of document.querySelectorAll('.slot.proc'))node.classList.remove('proc')
  orb.clear();surge.clear();paintBank(state.bank)
 }
@@ -441,9 +439,10 @@ function advance(t){
  }
  // The bell, light and award use the same rendered tick including fast-forward.
  announce(a,time,t,playAward)
- hud.style.setProperty('--active',ctr.index?focus:0)
- hud.style.setProperty('--focus',focus)
- hud.style.setProperty('--hit',ctr.impact)
+ const active=ctr.index?focus:0
+ if(a.active!==active){a.active=active;hud.style.setProperty('--active',active)}
+ if(a.focus!==focus){a.focus=focus;hud.style.setProperty('--focus',focus)}
+ if(a.hit!==ctr.impact){a.hit=ctr.impact;hud.style.setProperty('--hit',ctr.impact)}
  $('game').classList.toggle('deposit',focus>.16&&!spin)
  return ctr
 }
@@ -483,12 +482,14 @@ function frame(ms){
   previousBeat=intensity;$('wheel').style.setProperty('--beat',intensity)
  }
  // Attract mode is visual only. It never advances the player's wheel or RNG.
- if(screenName!=='choose')render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards,!soft&&spin&&!document.hidden?state.style:-1,state.heat,chartOf(state))
+ // The lobby is temporarily removed during debug payouts.
+ const lobby=foyer.hidden?'':screenName,boarding=dialog==='draft'&&crossing(state)
+ if(lobby!=='choose'&&!boarding)render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards,!soft&&spin&&!document.hidden?state.style:-1,state.heat,chartOf(state))
  const pirate=$('game').classList.contains('blacktide')
  coast(t,mouse,soft,pirate?(atSea(state)?state.floor:0):-1,heat,beat)
- react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft)
+ react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft,boarding||!!lobby)
  const camera=surge.tick(t,counter);orb.tick(counter,camera)
- marquee(t,dt,heat,win,soft,pirate,dialog==='draft'&&crossing(state)?$('landfall'):null)
+ marquee(t,dt,heat,win,soft,pirate,boarding?$('landfall'):null,lobby==='choose')
  prizeFrame(t,soft)
  requestAnimationFrame(frame)
 }

@@ -108,9 +108,7 @@ export function makeFX(paintWave=strokeWave){
     particles.push(p)
    }
  }
- function paint(t,dt,heat,beat,soft){
-  bg.clearRect(0,0,w,h);fg.clearRect(0,0,w,h)
-  if(soft){while(particles.length)free.push(particles.pop());return}
+ function lights(t,heat,beat){
   bg.globalCompositeOperation='lighter'
   for(let i=0;i<dots.length;i++){
     const [angle,j,s,k]=dots[i],a=angle+t*.055,prog=(j+t*.088)%1,dist=rad*(.8+prog*1.53)
@@ -134,18 +132,20 @@ export function makeFX(paintWave=strokeWave){
   // Paired searchlights follow the kick. They stay behind the cabinet and HUD.
   const energy=amount?Math.max(0,1-Math.max(0,t-start)/1.44)*Math.min(1,amount*.38):0
   const mix=Math.min(1,.08*beat+.46*heat+energy)
-  bg.save();bg.globalCompositeOperation='lighter'
-  for(let sign of [-1,1]){
-   const ox=x+sign*rad*.72,oy=y+rad*.86
-   for(let i=0;i<3;i++){
-    let a=sign*(.056+i*.25+.26*Math.sin(t*1.52+i*.25))
-    bg.save();bg.translate(ox,oy);bg.rotate(a)
-    bg.globalAlpha=(i%2?.28:.49)*mix
-    const {W,L,cone}=beams[i]
-    bg.drawImage(cone,-W,-L,2*W,L);bg.restore()
+  if(mix>0){
+   bg.save();bg.globalCompositeOperation='lighter'
+   for(let sign of [-1,1]){
+    const ox=x+sign*rad*.72,oy=y+rad*.86
+    for(let i=0;i<3;i++){
+     let a=sign*(.056+i*.25+.26*Math.sin(t*1.52+i*.25))
+     bg.save();bg.translate(ox,oy);bg.rotate(a)
+     bg.globalAlpha=(i%2?.28:.49)*mix
+     const {W,L,cone}=beams[i]
+     bg.drawImage(cone,-W,-L,2*W,L);bg.restore()
+    }
    }
+   bg.restore()
   }
-  bg.restore()
   // Incandescent halo and anamorphic glints on the bulbs, also active on baked plates.
   fg.save();fg.globalCompositeOperation='lighter'
   const baked=wheel.dataset.renderer==='blender'
@@ -176,15 +176,27 @@ export function makeFX(paintWave=strokeWave){
    fg.globalAlpha=(1-f)**3*.88
    paintWave(fg,x,y,rad*(.28+f*2.7),rad*(.06*(1-f)));fg.globalAlpha=1
   }
+ }
+ let painted=false
+ function paint(t,dt,heat,beat,soft,hidden=false){
+  // Clear once when covered. Keep integrating so a brief menu visit
+  // never pauses a shower of coins or replays it on the next run.
+  const visible=!hidden&&!soft
+  if(painted||visible){bg.clearRect(0,0,w,h);fg.clearRect(0,0,w,h)}
+  painted=visible
+  if(soft){while(particles.length)free.push(particles.pop());return}
+  if(visible)lights(t,heat,beat)
+  if(!particles.length)return
   const drag=Math.exp(-dt*.6)
   let alive=0
-  fg.save()
+  if(visible)fg.save()
   for(let i=0;i<particles.length;i++){
    const p=particles[i]
    p.age+=dt
    if(p.age>=p.life){free.push(p);continue}
    particles[alive++]=p
    p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=rad*2.57*dt;p.vx*=drag
+   if(hidden)continue
    // Same operation order as translate / rotate / scale. Multiplying
    // these in JS changes subpixel coverage on Skia.
    fg.setTransform(1,0,0,1,p.x,p.y)
@@ -193,7 +205,7 @@ export function makeFX(paintWave=strokeWave){
    if(p.coin)fg.drawImage(token,-1.5,-1.5,3,3)
    else{fg.fillStyle=p.c;fg.fillRect(-.46,-.75,.92,1.5)}
   }
-  fg.restore()
+  if(visible)fg.restore()
   particles.length=alive
  }
  return {burst,paint}

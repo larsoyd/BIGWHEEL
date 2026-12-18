@@ -11,11 +11,12 @@ function plate(c,x,y,width,h,fill,edge){
  c.beginPath();c.roundRect(x-width/2,y-h/2,width,h,h*.49)
  c.fillStyle=fill;c.fill();c.strokeStyle=edge;c.lineWidth=3.5;c.stroke()
 }
+const tips=Array.from({length:8},(_,n)=>[Math.cos(n*tau/8),Math.sin(n*tau/8)])
 function glint(c,x,y,rad){
  c.beginPath()
  for(let n=0;n<8;n++){
-  let a=n*tau/8,h=n%2?.2*rad:rad
-  c.lineTo(x+h*Math.cos(a),y+h*Math.sin(a))
+  const h=n%2?.2*rad:rad
+  c.lineTo(x+h*tips[n][0],y+h*tips[n][1])
  }
  c.closePath();c.fillStyle='#fffee3';c.fill()
 }
@@ -65,15 +66,18 @@ function model(c,img,x,y,k,frame,a){
  c.drawImage(img,frame%6*160,Math.floor(frame/6)*160,160,160,-k*.5,-k*.5,k,k)
  c.restore()
 }
+const spokes=[]
 function spray(c,u,i,tone){
- const fade=1-smooth(u)
+ const fade=1-smooth(u),radius=210+240*(1-(1-u)**3)
+ if(!fade)return
  c.save()
  c.globalAlpha*=fade
  for(let j=0;j<28+i*5;j++){
-  const a=j*2.399+i*3,rad=(210+240*(1-(1-u)**3))*(.76+.4*Math.abs(Math.sin(j*137)))
+  const spoke=spokes[j]??={distance:.76+.4*Math.abs(Math.sin(j*137)),size:Math.abs(Math.sin(j))}
+  const a=j*2.399+i*3,rad=radius*spoke.distance
   c.save();c.rotate(a)
   c.fillStyle=j%3?tone:'#fff39a'
-  c.fillRect(-3,-rad,5,14+50*fade*Math.abs(Math.sin(j)))
+  c.fillRect(-3,-rad,5,14+50*fade*spoke.size)
   if(j%5===0)glint(c,0,-rad,17)
   c.restore()
  }
@@ -83,6 +87,7 @@ function panel(c,images,step,i,u,time,soft){
  const col=colors[i%colors.length],m=step.strength
  const pop=soft?1:smooth(u/.15)+.115*Math.sin(unit((u-.15)/.32)*Math.PI)
  const fade=smooth(u/.13)*(1-smooth((u-.86)/.29))
+ if(!fade)return
  c.save();c.globalAlpha*=fade
  c.translate(0,soft?0:34*(1-pop)-80*smooth((u-.86)/.29))
  const sc=soft?1:(.78+.22*pop+.09*Math.sin(Math.PI*unit((u-.14)/.33))-.19*smooth((u-.892)/.25))

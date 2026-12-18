@@ -77,11 +77,16 @@ export function path(a,b,p,spread=0,out={}){
  out.y=a.y+(b.y-a.y)*u+(v?spread*.25:-.68+spread)*a.r*arc
  return out
 }
+const star=Array.from({length:8},(_,j)=>[Math.cos(j*tau/8),Math.sin(j*tau/8)])
+const sparks=Array.from({length:39},(_,i)=>({
+ x:Math.cos(i*2.3999),y:Math.sin(i*2.3999),travel:.26+.78*Math.abs(Math.sin(i*15)),
+ size:.021+.042*Math.abs(Math.cos(i))
+}))
 function spark(c,x,y,r){
  c.beginPath()
  for(let j=0;j<8;j++){
   const d=(j%2?.185:1)*r
-  c.lineTo(x+d*Math.cos(j*tau/8),y+d*Math.sin(j*tau/8))
+  c.lineTo(x+d*star[j][0],y+d*star[j][1])
  }
  c.closePath();c.fill()
 }
@@ -103,15 +108,15 @@ function ribbon(c,a,b,head,tail,s,gain,width,point){
 }
 function burst(c,b,t,scale,final){
  if(t<0||t>.46)return
- const u=t/.46
+ const u=t/.46,spread=1-(1-u)**4
  c.save();c.translate(b.x,b.y);c.globalAlpha=(1-u)**1.55
  c.lineWidth=scale*.018;c.strokeStyle='#ffea86'
  c.beginPath();c.ellipse(0,0,scale*(.44+u*.88),scale*(.19+u*.72),0,0,tau);c.stroke()
  for(let i=0;i<(final?39:25);i++){
-  const angle=i*2.3999,dist=scale*(.41+(.26+.78*Math.abs(Math.sin(i*15)))*(1-(1-u)**4))
-  const x=dist*Math.cos(angle),y=dist*.61*Math.sin(angle)+scale*.33*u*u
+  const ray=sparks[i],dist=scale*(.41+ray.travel*spread)
+  const x=dist*ray.x,y=dist*.61*ray.y+scale*.33*u*u
   c.fillStyle=i%3?'#ffcd28':'#ffffe0'
-  spark(c,x,y,scale*(.021+.042*Math.abs(Math.cos(i)))*(1-u*.48))
+  spark(c,x,y,scale*ray.size*(1-u*.48))
  }
  c.restore()
 }
@@ -154,16 +159,18 @@ export function warmCoins(coin,ratio,schedule){
 export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
  const {time:t,flight:f}=ctr,{rank,arrive,end,soft,hold,flight}=plan
  const r=a.r,energy=rank/7,after=t-arrive
- if(!soft&&t>=hold){
+ if(!soft&&t>=hold&&t<end){
   const gain=smooth((t-hold)*13)*smooth((end-t+.09)*5)
   const tail=clamp((t-end+flight*.74)/(flight*.74))
   const point={}
   ribbon(c,a,b,f,tail,0,gain,.8,point)
   for(const s of [-1,1])ribbon(c,a,b,f,tail,s*(.083+.033*Math.sin(t*21)),.87*gain,.18,point)
   const atlas=coinCaches.get(coin),frames=atlas?.ratio===ratio?atlas.frames:null
-  for(const tick of plan.ticks){
+  for(let i=ctr.index;i<plan.ticks.length;i++){
+   const tick=plan.ticks[i]
    const u=1+(t-tick.at)/flight
-   if(u<=0||u>=1)continue
+   if(u<=0)break
+   if(u>=1)continue
    const j=tick.index,n=path(a,b,u,.28*Math.sin(j*2.9),point)
    const size=r*(.19+.051*Math.cos(j))*clamp(7*u)*clamp((1-u)*16)
    const frame=Math.floor(23*u+j*2)%24
@@ -179,13 +186,15 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
   }
   // Keep every coin on the same path to the score. Let the lit digits
   // show through the trail instead of moving the endpoint away from them.
-  if(after>=0&&t<end){
+  if(after>=0){
    const radius=Math.min(r*.59,(b.size??r)*.43)
    const fade=c.createRadialGradient(b.x,b.y,0,b.x,b.y,radius)
    fade.addColorStop(0,'#000');fade.addColorStop(.38,'#000e');fade.addColorStop(1,'#0000')
    c.save();c.globalCompositeOperation='destination-out';c.fillStyle=fade
    c.fillRect(b.x-radius,b.y-radius,radius*2,radius*2);c.restore()
   }
+ }
+ if(!soft&&after>=0){
   burst(c,b,after,r*.83,false);burst(c,b,t-end,r*(.87+.28*energy),true)
  }
  if(after>=0)return
