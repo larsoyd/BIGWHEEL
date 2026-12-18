@@ -1,4 +1,4 @@
-import {treasureBase} from './chain.js'
+import {smooth,treasureBase} from './chain.js'
 import {drawChain} from './chainFx.js'
 import {globePass} from './numbers.js'
 import {drawGlobe} from './globeFx.js'
@@ -103,7 +103,7 @@ export function bonus(){
   if(time<0)return
   const age=time<plan.hold?.175+1.515*time/plan.hold:1.69+.36*Math.min(1,flight*1.9)
   if(flight<.53&&(layer||assets.orbs.naturalWidth)){
-   canvas.style.opacity=plan.soft?Math.max(0,1-flight*2):Math.min(1,.54+time*11)
+   canvas.style.opacity=plan.soft?Math.max(0,1-flight*2):Math.min(1,.54+time*11)*(1-smooth((flight-.14)/.39))
    drawGlobe(c,assets,result,plan.soft?.84:age,layer,plan.soft)
    visible=true
   }else if(visible||game.classList.contains('celebrate')){

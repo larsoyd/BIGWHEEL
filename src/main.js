@@ -46,7 +46,7 @@ const icons={
 const signs=['M12 22C8 18 1 14 1 8 1 1 9 1 12 6 16 1 23 1 23 8 23 14 16 18 12 22Z','M12 1 22 12 12 23 2 12Z','M12 1C9 5 2 9 2 14 2 19 8 20 11 17L9 22H15L13 17C17 20 22 19 22 14 22 9 15 5 12 1Z']
 function icon(id){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[id]+'</svg>'}
 function suit(i){return '<span class="suit"><svg viewBox="0 0 24 24"><defs><linearGradient id="gem'+i+'" x2="0" y2="1"><stop stop-color="white"/><stop offset=".46" stop-color="currentColor"/><stop offset="1" stop-color="var(--b)"/></linearGradient></defs><path d="'+signs[i]+'" fill="url(#gem'+i+')" stroke="#fffae8" stroke-linejoin="round" stroke-width=".89"/><path d="'+['M4 9Q4 4 9 6','M6 12 12 5','M5 14Q5 11 10 8'][i]+'" stroke="#fff" stroke-width="1.25" fill="none" stroke-linecap="round"/></svg></span>'}
-import {chainPlan,example,grants,activeSteps,smooth,unit,exitDuration} from './chain.js'
+import {chainPlan,example,grants,activeSteps,scoreLight,unit,exitDuration} from './chain.js'
 const relic=id=>prize(gift(id)[1])
 const grade=id=>' grade g'+rarity(id)
 const badge=id=>'<small class="badge">'+tiers[rarity(id)]+'</small>'
@@ -279,7 +279,7 @@ function resetMeter(){
  for(const name of ['--hit','--focus','--active'])hud.style.setProperty(name,0)
  hud.classList.remove('counting','preview')
  $('game').classList.remove('deposit','stacking')
- hud.style.removeProperty('--veil');hud.style.removeProperty('--center')
+ hud.style.removeProperty('--center')
  for(const node of document.querySelectorAll('.slot.proc'))node.classList.remove('proc')
  orb.clear();surge.clear();paintBank(state.bank)
 }
@@ -377,7 +377,14 @@ function advance(t){
  const base=a.clock?.()??t-a.t
  const elapsed=a.elapsed=outro?outro.from+(a.stop-outro.from)*unit((t-outro.t)/outro.duration):Math.max(a.elapsed??0,base)
  const time=elapsed-chain.length
- if(elapsed>=a.stop){finish();return null}
+ if(elapsed>=a.stop){
+  // The title preview swaps the entire cabinet back to the menu.
+  // Keep the final score visible through that change without delaying play.
+  if(a.previewOnly&&screenName&&!soft&&document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   a.returning??=document.startViewTransition(()=>{if(anim===a)finish()})
+  }else finish()
+  return null
+ }
  a.light(elapsed)
  const ctr=readout(plan,time)
  ctr.elapsed=elapsed;ctr.outro=outro?unit((t-outro.t)/outro.duration):0
@@ -410,9 +417,8 @@ function advance(t){
   react.hit(.42+.062*plan.rank,'#ffe26f')
  }
  const hud=$('stats')
- const focus=smooth((ctr.flight-.48)/.46)*(1-smooth((time-plan.end-room*.29)/(room*.69)))
- const restore=a.previewOnly?smooth((time-plan.end-room*.64)/(room*.31)):0
- const sum=restore>.5?state.bank:a.old+ctr.value
+ const focus=scoreLight(plan,ctr,room)
+ const sum=a.old+ctr.value
  if(a.display!==sum){
   a.display=sum;paintBank(sum)
   if(!a.previewOnly&&ctr.index){
@@ -435,7 +441,6 @@ function advance(t){
  }
  // The bell, light and award use the same rendered tick including fast-forward.
  announce(a,time,t,playAward)
- hud.style.setProperty('--veil',1-Math.sin(Math.PI*restore))
  hud.style.setProperty('--active',ctr.index?focus:0)
  hud.style.setProperty('--focus',focus)
  hud.style.setProperty('--hit',ctr.impact)

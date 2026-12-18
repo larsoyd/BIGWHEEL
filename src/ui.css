@@ -191,8 +191,9 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 }
 #globe{position:absolute;width:72em;height:72em;left:50%;top:calc(50% - 6em);transform:translate(-50%,-50%);pointer-events:none;z-index:3;filter:drop-shadow(0 1.4em 1.4em #1d0016b0)}
 #result.orbOnly{opacity:0;animation:none}
-.celebrate #wheel{filter:brightness(.69) saturate(1.22) drop-shadow(0 0 2em #ff33c9)}
-.celebrate .rays{opacity:.94}
+.celebrate #wheel{--wheel-light:.9;--wheel-color:1.08}
+.celebrate .rays{opacity:.42}
+.rays{transition:opacity .38s ease-in-out}
 @media(max-aspect-ratio:11/10){#globe{top:calc(50% - 11.6em)}}
 #cut{position:absolute;inset:0;pointer-events:none;z-index:5;width:100%;height:100%}
 #sheet .demo{font:2.66em Tall;margin:.5em 0 .11em;background:linear-gradient(180deg,#fd4f9d,#ab147d);border:.092em solid #ffc1e6;border-radius:.51em;box-shadow:0 .135em #590343;letter-spacing:.04em;text-transform:uppercase;padding:.42em 1.24em}
@@ -232,16 +233,13 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #globe,#wheel{scale:1;transform-origin:0 0}
 #sheet .demo{margin-inline:.2em}
 #haul{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
-#stats{--focus:0;--veil:1;--center:0px;transition:box-shadow .2s,filter .15s,transform .15s}
-#stats .scoreline{position:relative;opacity:var(--veil)}
+#stats{--focus:0;--center:0px;transition:box-shadow .2s,filter .15s,transform .15s}
 #stats .coin,#stats #goal{opacity:calc(1 - min(1,var(--focus)*1.8))}
 #stats .coin{transform:rotate(calc(var(--hit)*19deg))}
 #stats.counting{box-shadow:0 0 0 calc(var(--focus)*.24em) #fff592,0 0 calc(var(--focus)*2.1em + var(--hit)*2.1em) #ffa72b,0 1.12em 1.2em #120034af}
 #stats.counting #score{white-space:nowrap;transform-origin:center;transform:translateX(calc(var(--focus)*var(--center))) scale(calc(1 + var(--grow)*var(--focus) + .09*var(--hit)));color:color-mix(in srgb,#fff28c calc(var(--focus)*100%),#fff);text-shadow:0 .063em color-mix(in srgb,#e5650d calc(var(--focus)*100%),#9554b9),0 0 calc(var(--focus)*.17em) #ff8c09}
-#stats #track{opacity:var(--veil)}
-#stats #floor{opacity:var(--veil)}
-#wheel{transition:filter .21s ease-in-out}
-#game.stacking #wheel{filter:brightness(.63) saturate(.95) drop-shadow(0 1em 1em #1d0037)}
+#wheel{transition:filter .42s ease-in-out}
+#game.stacking #wheel{--wheel-light:.87}
 .slot{transition:box-shadow .17s,transform .16s}
 .slot.proc{box-shadow:0 0 0 .28em #fff28e,0 0 2em .64em #fa820a;transform:translateY(-.74em) scale(1.14)}
 #modal{transition:opacity .16s ease,display .16s allow-discrete}
@@ -256,7 +254,7 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #stats.preview #floor{color:#7bffff;text-shadow:0 .08em #005390}
 #stats.preview #fill{background:linear-gradient(#ddffff,#31dfff);box-shadow:0 0 1em #00cdff}
 #stats.counting #fill:after{opacity:var(--active,0)}
-#game.deposit #wheel{filter:brightness(.68) saturate(.92) drop-shadow(0 1em 1em #1d0037)}
+#game.deposit #wheel{--wheel-light:.91;--wheel-color:1}
 #game.deposit #left{z-index:5}
 #stats:disabled{opacity:1}
 /* Four ranks, each with a distinct foil, rim, label and spotlight. */

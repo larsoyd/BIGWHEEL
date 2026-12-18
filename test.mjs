@@ -143,6 +143,7 @@ for(let j=0;j<4;j++)for(let id of gifts.map(g=>g[0]))for(let i=0;i<16;i++){
 }
 console.log('All 4 styles, 36 relics, both nudge paths, save recovery and last chance guard passed.')
 import {tally,sounds,readout} from './src/tally.js'
+import {scoreLight,exitDuration} from './src/chain.js'
 import {tier,punch} from './src/surge.js'
 for(const fast of [true,false])for(const soft of [true,false])for(const amount of [1,8,25,50,100,150,300,500,1000,2500,10000000]){
  const plan=tally(amount,fast,soft)
@@ -155,6 +156,21 @@ for(const fast of [true,false])for(const soft of [true,false])for(const amount o
  assert.equal(readout(plan,plan.arrive-.00001).impact,0)
  assert.equal(readout(plan,plan.arrive).impact,soft?0:1)
  assert.ok(readout(plan,plan.end+.5).impact<.01)
+ for(const preview of [false,true]){
+  const room=exitDuration(fast,preview)
+  const light=t=>scoreLight(plan,readout(plan,t),room)
+  assert.equal(light(plan.hold),0)
+  const near=light(plan.hold+plan.flight*.8)
+  assert(near>0&&near<1)
+  assert.equal(light(plan.arrive),1)
+  assert.equal(light(plan.end),1)
+  assert(light(plan.end+room*.25)<1)
+  for(let t=plan.end;t<plan.end+room;t+=1/60){
+   const change=light(t)-light(t+1/60)
+   assert(change>=0&&change<.08)
+  }
+  assert.equal(light(plan.end+room),0)
+ }
  assert.equal(plan.ticks[0].at,plan.arrive)
  let prev=0
  for(const evt of plan.ticks){
@@ -242,6 +258,7 @@ console.log('Wheel redraw pacing and full-screen effect layers passed.')
 // Live renderer, including the expanding payout ring.
 {
  const {cabinetWave}=await import('./src/fx.js')
+ cabinetWave({canvas:{width:1,height:1},createRadialGradient:()=>assert.fail('subpixel payout ring')},.5,.4,.056,.012)
  const query=document.querySelector
  const layers={}
  for(const id of ['#skyFX','#effects']){

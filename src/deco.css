@@ -4,7 +4,7 @@
 #sky canvas{display:block;width:100%;height:100%}
 .rays{opacity:calc(.082 + var(--heat)*.24 + var(--beat)*.043)}
 /* The rim spans 90.7% of the square. Its projected center sits lower on the tilted 3D wheel. */
-#wheel{--rim:#ffc755;--hub-y:50%;--zoom:1;filter:drop-shadow(0 1.65em 1.08em #000a13b5) drop-shadow(0 0 .76em #ff943782)}
+#wheel{--rim:#ffc755;--hub-y:50%;--zoom:1;filter:drop-shadow(0 1.65em 1.08em #000a13b5) drop-shadow(0 0 .76em #ff943782) brightness(var(--wheel-light,1)) saturate(var(--wheel-color,1))}
 #wheel[data-renderer=three]{--hub-y:calc(52.1% + .6% * var(--heat));--zoom:calc(1 + .035 * var(--heat))}
 #game:has(> #wheel[data-renderer=three]) > .rays{translate:0 calc(1.85em + .53em * var(--heat))}
 #wheel:before,#game:not(.soft) #wheel:after{
@@ -25,25 +25,25 @@
 #stats .scoreline{position:absolute;top:22.45%;left:10%;width:80%;height:22.54%;padding:0;border:0}
 #stats .coin{display:none}
 #stats #score{--rest-ink:#201209;color:var(--rest-ink);text-shadow:0 .032em #fffbdb;font-variant-numeric:tabular-nums;letter-spacing:.077em;line-height:1.04}
-/* The first deposit lights the counter, then each coin catches the raised lettering. */
+/* Keep the printed score plate visible as the coins light up the digits. */
 #stats.counting .scoreline:before{
  content:"";position:absolute;inset:.04em .12em;border-radius:.65em;pointer-events:none;
- background:radial-gradient(ellipse at 50% 58%,#94360b,#481604 72%,#27100b);
- box-shadow:inset 0 0 0 .18em #ffb231,inset 0 0 1em #ff700560,0 0 1.5em #ff9006;
- opacity:var(--active,0)
+ background:radial-gradient(ellipse at center,#fff4b642,#ffb33669 72%,#ff921a58);
+ box-shadow:inset 0 0 1.2em #ff8d0088,0 0 1em #ffb12488;
+ opacity:var(--focus)
 }
 #stats.counting #score{
- --gold:color-mix(in srgb,#fff79e calc(100% * var(--hit)),#ffc222);
- --edge:rgb(104 31 0 / var(--active,0));
- color:color-mix(in srgb,var(--gold) calc(var(--active,0) * 100%),var(--rest-ink));
- paint-order:stroke fill;-webkit-text-stroke:calc(.07em * var(--active,0)) var(--edge);
- text-shadow:0 .065em rgb(255 99 0 / var(--active,0)),0 .095em var(--edge),0 0 .2em rgb(255 133 0 / var(--active,0))
+ --gold:color-mix(in srgb,#fff287 calc(100% * var(--hit)),#ffac0a);
+ --edge:rgb(74 24 0 / min(1,1.55 * var(--focus)));
+ color:color-mix(in srgb,var(--gold) calc(var(--focus) * 100%),var(--rest-ink));
+ paint-order:stroke fill;-webkit-text-stroke:calc(.105em * var(--focus)) var(--edge);
+ text-shadow:0 .06em rgb(255 99 0 / var(--focus)),0 .095em var(--edge),0 0 .2em rgb(255 133 0 / var(--focus))
 }
-#stats.counting{box-shadow:none;filter:drop-shadow(0 0 calc(.4em + var(--focus)*1.51em) #ffa33c8f)}
+#stats.counting{box-shadow:none;filter:drop-shadow(0 .45em .35em #0009158a) drop-shadow(0 0 calc(.4em + var(--focus)*1.51em) rgb(255 163 60 / calc(.56 * var(--focus))))}
 #stats #floor{position:absolute;left:8.6%;top:51%;height:13%;font:2.76em Tall;color:#fff4d7;text-shadow:0 .052em #111;letter-spacing:.018em;padding:0}
 #stats #floor small{color:#dfbb73}
 #stats #floor:before,#stats #floor:after{display:none}
-#stats #floorGoal{position:absolute;right:9.2%;top:51%;height:13%;display:flex;align-items:center;gap:.72em;opacity:var(--veil)}
+#stats #floorGoal{position:absolute;right:9.2%;top:51%;height:13%;display:flex;align-items:center;gap:.72em}
 #stats #bank{font:2.81em Tall;color:#ffde72}
 #stats #goal{font:2.41em Tall;padding:0;color:#ffebc5;opacity:1}
 #stats #track{border:1px solid #bc8143;position:absolute;top:65%;left:8.2%;right:8.2%;height:6%;margin:0;border-radius:.32em;background:#081822;box-shadow:none}
@@ -97,6 +97,8 @@
 #spin:active:enabled{transform:translateY(.49em) scale(.978)}
 #sheet.glass{background-image:var(--case);color:#fff3db;filter:drop-shadow(0 1.6em 2.4em #000a);scrollbar-width:thin;scrollbar-color:#ce9643 #0c3032}
 #modal{background:#070713a3;backdrop-filter:blur(.36em)}
+#modal:not([hidden],.crossing):has(.checks,.deck){background:#07071378;transition:opacity .42s ease-in-out,display .42s allow-discrete}
+::view-transition-group(root){animation-duration:.44s}
 #sheet p,#sheet h3{color:#ffeac4}
 #sheet .heading,#suitTitle .heading{color:#ffe099;text-shadow:0 .068em #914915,0 .126em #230c05}
 #sheet strong,#sheet a,.styles button span span{color:#ffe3a2}

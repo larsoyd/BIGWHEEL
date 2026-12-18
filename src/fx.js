@@ -9,7 +9,9 @@ export function cabinetWave(c,x,y,r,width){
  const a=r-width*.5,b=r+width*.5
  const right=c.canvas.width,bottom=c.canvas.height
  const far=Math.hypot(Math.max(x,right-x),Math.max(y,bottom-y))
- if(a>=far+1)return
+ // A hidden preview can start with a one-pixel canvas. Its inner
+ // antialiasing radius would be negative and stop the payout animation.
+ if(a<.5||a>=far+1)return
  // Alpha falls over one backing pixel on each edge. Skip the transparent
  // central square to keep the number of shaded pixels bounded.
  const g=c.createRadialGradient(x,y,a-.5,x,y,b+.5)

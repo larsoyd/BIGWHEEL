@@ -194,7 +194,7 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
  const kick=1-.29*Math.cos(pop*5.2)*(1-pop)**2+.078*wind*(1-f)
  const size=r*(1.22+.07*energy)*(soft?1:kick*(1-.74*f**1.82))
  c.save();c.translate(p.x,p.y)
- c.globalAlpha=(soft?1-smooth(f):1-smooth((f-.95)/.05))*(.63+.37*smooth(t/.065))
+ c.globalAlpha=(soft?1-smooth(f):1-smooth((f-.78)/.22))*(.63+.37*smooth(t/.065))
  if(!soft)c.rotate(-.048*(1-pop)-.026*Math.sin(t*7)*(1-f)-.145*Math.sin(Math.PI*f))
  const width=size*2.58
  const cache=stamps.get(stamp)

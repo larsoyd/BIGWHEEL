@@ -68,3 +68,10 @@ export function activeSteps(plan,time){
 export const unit=x=>Math.min(1,Math.max(0,x))
 export function smooth(x){x=unit(x);return x*x*(3-2*x)}
 export function exitDuration(fast,preview){return preview?.92:fast?.39:.63}
+
+// Use the end of the flight to warm the score plate. Ease all the way
+// back to its resting state before the counter hands control back.
+export function scoreLight(plan,counter,room){
+ const release=smooth((counter.time-plan.end-.045)/(room-.045))
+ return smooth((counter.flight-.54)/.46)*(1-release)
+}
