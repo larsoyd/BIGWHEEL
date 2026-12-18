@@ -16,7 +16,7 @@ const ascent=[.405,.568,.730,.892]
 export function payoutCues(plan,chain,show,variation=0,sea=false){
  const {kind,big,match,jackpot,choir,scratch}=show
  const start=chain.length
- const list=chainCues(chain).map(event=>({...event,bank:'chain',gain:event.gain*(event.lead?.275:.47)}))
+ const list=chainCues(chain).map(event=>({...event,bank:'chain',gain:event.gain*(event.lead?.355:.47)}))
  const add=(bank,sample,when,gain,rate=1,pan=0)=>list.push({bank,sample,at:start+when,gain,rate,pan})
  if(kind==='out'){
   add('deck','fail',0,.59,.77)

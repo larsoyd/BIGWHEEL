@@ -161,3 +161,95 @@ rope_hoist and big_splash clips in sound/boarding. These provide pressure,
 friction and stereo reflections. Larger releases include short filtered
 edits of Gregor Quendel's crowd tracks under CC BY 4.0, credited above.
 The tuned resonance comes from the kyles register and moving metal.
+
+New recordings for 1.5.3
+
+All of the following Freesound recordings are CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Local files are unmodified HQ previews. sound/edit.mjs contains the edit points.
+The Zott820 clip is a layered effect. Only the arcade controls from the
+portwain recording are used. No game music is sampled.
+
+172266.mp3   relwin   nipit_play_bells.wav
+https://freesound.org/people/relwin/sounds/172266/
+https://cdn.freesound.org/previews/172/172266_1024769-hq.mp3
+
+72571.mp3   relwin   aztec_pinball.wav
+https://freesound.org/people/relwin/sounds/72571/
+https://cdn.freesound.org/previews/72/72571_1024769-hq.mp3
+
+209578.mp3   Zott820   Cash Register Purchase
+https://freesound.org/people/Zott820/sounds/209578/
+https://cdn.freesound.org/previews/209/209578_2558531-hq.mp3
+
+83915.mp3   cognito perceptu   cash register.wav
+https://freesound.org/people/cognito%20perceptu/sounds/83915/
+https://cdn.freesound.org/previews/83/83915_57789-hq.mp3
+
+320006.mp3   DisasterServices   quarters from machine.wav
+https://freesound.org/people/DisasterServices/sounds/320006/
+https://cdn.freesound.org/previews/320/320006_3873802-hq.mp3
+
+633997.mp3   reg7783   casino chips.wav
+https://freesound.org/people/reg7783/sounds/633997/
+https://cdn.freesound.org/previews/633/633997_2394357-hq.mp3
+
+428640.mp3   iut_Paris8   QUILLARD_Charles_2018_ArcadeStick.wav
+https://freesound.org/people/iut_Paris8/sounds/428640/
+https://cdn.freesound.org/previews/428/428640_907124-hq.mp3
+
+812331.mp3   BenHarmSound   Pinball Game Machine with contact mic
+https://freesound.org/people/BenHarmSound/sounds/812331/
+https://cdn.freesound.org/previews/812/812331_17258992-hq.mp3
+
+637820.mp3   kyles   slot machine vending hits angry punches thud.flac
+https://freesound.org/people/kyles/sounds/637820/
+https://cdn.freesound.org/previews/637/637820_612689-hq.mp3
+
+637735.mp3   kyles   old adding machine mechanism like toy cash register drawer.flac
+https://freesound.org/people/kyles/sounds/637735/
+https://cdn.freesound.org/previews/637/637735_612689-hq.mp3
+
+531031.mp3   creeeeak   bell8.wav
+https://freesound.org/people/creeeeak/sounds/531031/
+https://cdn.freesound.org/previews/531/531031_3160531-hq.mp3
+
+441843.mp3   Yarmonics   AH_3 pinball hit ping.wav
+https://freesound.org/people/Yarmonics/sounds/441843/
+https://cdn.freesound.org/previews/441/441843_9109395-hq.mp3
+
+874643.mp3   loganzsound   Chime Ball Pendant Sparkle Shakes Long 02
+https://freesound.org/people/loganzsound/sounds/874643/
+https://cdn.freesound.org/previews/874/874643_16682330-hq.mp3
+
+707910.mp3   AnikadeBeer_231312   Throwing poker chips on a wooden table SFX
+https://freesound.org/people/AnikadeBeer_231312/sounds/707910/
+https://cdn.freesound.org/previews/707/707910_14714075-hq.mp3
+
+201809.mp3   fartheststar   poker_chips5.wav
+https://freesound.org/people/fartheststar/sounds/201809/
+https://cdn.freesound.org/previews/201/201809_3745836-hq.mp3
+
+348923.mp3   cabled_mess   Glockenspiel_45_f4_03
+https://freesound.org/people/cabled_mess/sounds/348923/
+https://cdn.freesound.org/previews/348/348923_5450487-hq.mp3
+
+104373.mp3   RutgerMuller   Metallic Pipe Hits on Concrete in Basement.aif
+https://freesound.org/people/RutgerMuller/sounds/104373/
+https://cdn.freesound.org/previews/104/104373_179538-hq.mp3
+
+643500.mp3   fractionalist   Key Steel Vault Lock Turn
+https://freesound.org/people/fractionalist/sounds/643500/
+https://cdn.freesound.org/previews/643/643500_13422217-hq.mp3
+
+453763.mp3   kyles   bell toy cash register ding.flac
+https://freesound.org/people/kyles/sounds/453763/
+https://cdn.freesound.org/previews/453/453763_612689-hq.mp3
+
+184343.mp3   jashstudios   Metal Clang
+https://freesound.org/people/jashstudios/sounds/184343/
+https://cdn.freesound.org/previews/184/184343_3018613-hq.mp3
+
+261178.mp3   portwain   Street Fighter Arcade Buttons.wav
+https://freesound.org/people/portwain/sounds/261178/
+https://cdn.freesound.org/previews/261/261178_1092443-hq.mp3

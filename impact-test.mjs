@@ -173,3 +173,28 @@ for(const fast of [false,true])for(const soft of [false,true])for(const sea of [
  }
 }
 console.log('Sustained wheel releases, escalating links, stage variants and silent loss path passed.')
+
+// All four ranks have a recorded, stage-tuned phrase. Keep it at the
+// animation hit, independent of the travel speed or the slot on the table.
+import {dealPlan} from './src/deal.js'
+const foil=JSON.parse(readFileSync('art/foil.json'))
+for(const fast of [true,false])for(const soft of [true,false]){
+ for(const [rank,id] of ['cherry','wild','elixir','scarab'].entries()){
+  const {cards,cues}=dealPlan([id,id,id],fast,soft)
+  const name=['common','rare','epic','gold'][rank]
+  assert(foil[name]&&foil['sea-'+name])
+  const strikes=cues.filter(e=>e.sample===name)
+  assert.equal(strikes.length,3)
+  assert.deepEqual(strikes.map(e=>e.at),cards.map(c=>c.hit))
+  assert(strikes.every(e=>e.rate===1))
+ }
+}
+for(const prefix of ['','sea-']){
+ const positions=['gold','gold2','gold3'].map(id=>foil[prefix+id][0])
+ assert.equal(new Set(positions).size,3)
+}
+for(const line of readFileSync('sound/stems/SHA256SUMS.txt','utf8').trim().split('\n')){
+ const [hash,path]=line.split('  ')
+ assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),hash)
+}
+console.log('All card ranks have stage-specific bells on the visual hit at every speed.')

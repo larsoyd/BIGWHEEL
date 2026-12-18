@@ -13,7 +13,7 @@ export function dealPlan(hand,fast=false,soft=false){
   }
   const start=cursor,hit=start+.213*scale,stop=start+.43*scale
   cues.push({sample:'flip',at:start,gain:.43,rate:1/scale,pan})
-  cues.push({sample:['common','rare','epic','gold'][rank],at:hit,gain:gold?.94:.59,rate:gold?1:.985+i*.055,pan:gold?pan*.5:pan})
+  cues.push({sample:['common','rare','epic','gold'][rank],at:hit,gain:gold?.94:.59,rate:1,pan:gold?pan*.5:pan})
   cursor=stop+scale*(gold?1.088:.184)
   return {id,i,rank,gold,charge,start,hit,stop}
  })

@@ -1,10 +1,11 @@
 {
   "name": "big-wheel",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "A single-player, two-stage, twelve-floor wheel roguelike for the web and desktop",
   "main": "index.js",
   "scripts": {
     "build": "node build.mjs",
+    "audio:build": "node sound/edit.mjs && node sound/check_banks.mjs",
     "test": "node test.mjs && node perf/test.mjs && node celebration-test.mjs && node blacktide-test.mjs",
     "desktop:setup": "npm ci --prefix desktop",
     "desktop": "node desktop/cli.mjs play",

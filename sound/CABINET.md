@@ -1,3 +1,57 @@
+# BIG WHEEL v1.5.3 · Contact and release
+
+**Try Settings → Debug.** Compare 75 chips, Suit match, Test diamonds, Legendary pack, Relic chain and 3,200 test. The drawer control isolates the end of the count. The four stage and music combinations in the listening archive use the same production scheduler as play.
+
+## What changed
+
+Version 1.5.2 emphasized the lower frame across the entire effect. Its offline fit rewarded less energy at 2.65–5.1 kHz and above 5.5 kHz. The cards also passed through another 2.9 dB high shelf cut and the lower three card ranks used just 34% of the scheduled gain. That left the case and wrapper audible where the strike and pitched response should have stood out. The high shelf is gone. Music levels, timing, choir and master protection are unchanged.
+
+The eight updated banks use 21 additional CC0 recordings. See [the source ledger](CREDITS.txt) and [the edit list](edit.mjs). Sound design decisions followed listening to the game, including the guidance on [emphasizing the point of impact](https://www.soundonsound.com/techniques/drum-compression) and [separating competing cues in games](https://blogs.napier.ac.uk/sounddesign/2026/06/29/game-audio-sound-design/). These measurements describe the mix. They cannot predict a player's biological response.
+
+* The switch and ten wheel pins use close arcade stick and button contacts. The motor has an internal pinball recording and a steel key turning. The lock combines a slot cabinet hit, a pipe striking concrete and spring clips.
+* Eight score teeth have discrete chip and clip takes. The final throw is one sprite starting at drawerTime. Its rail precedes the hammer. Staggered quarters and wooden table chip throws leave space for the bell. Larger scores have longer mechanical rolls, with a separate four-note return on Supernova.
+* Both stages get register and pinball mechanisms, pitched brass, glockenspiel and chime pendant recordings, with the note and rhythm determined by the event. The four diamond intervals and floor identities remain intact. The higher Blacktide contacts shadow its stage pitches. The two Supernova sprites peak within 3 ms of their scheduled burst.
+* All card ranks have distinct bell phrases. A real accelerating rack replaces the upward sweep before gold. A double or triple gold hand continues with different phrases. The card hit stays at unit speed. Only the wrapper and lift follow the speed of the animation.
+* The new details are printed into the existing bank layout. The direct attacks stay dry, with five stereo reflections beginning after 16 ms. The game requires no new DSP or additional simultaneous voices. The legacy score and existing choir arrangement remain in place.
+
+## Offline build
+
+Use Node 24 and FFmpeg with libmp3lame. The reference build used FFmpeg 7.1.6. No network is needed to rebuild the audio. The editor verifies the SHA-256 manifests before loading its inputs. The original HQ MP3 downloads are in sound/foley. Six lossless 1.5.2 stereo prints, the old wrapper and audience bank, and the old UI bank live in sound/stems. These are inputs, never distributed to the browser as separate downloads. The legacy Python source for the original material is preserved. The current editor adds only cuts of recorded sounds. Use the tagged historical release to rerender a historical mix.
+
+```sh
+npm run audio:build
+node sound/edit.mjs --fit ../Hill-climb.json
+npm test
+```
+
+The optional second command checks attack gain, its duration and the balance with the older frame on 17 training cues. The final search evaluated 49 settings and scored 15 other cues separately. Its three selected values are pinned in sound/attack.json. Changes to these values take effect at the next audio build. The listening passes also changed the actual takes, timing, bell pitches, mask from overlapping coins and gold variations. The fit alone cannot evaluate those choices.
+
+## Reproduce the listening tests
+
+Install the project and desktop dependencies plus NumPy, SciPy, soundfile and pyloudnorm for analysis and A/B export. Start in the project root. The same capture harness is applied to the two checkouts. Only the output device is replaced by Chromium OfflineAudioContext. No changes are made to the score, recording level or compressor for these captures.
+
+```sh
+git worktree add --detach ../v152 d421bdadf626ea8bc76c472f60247b29093714a3
+electron=desktop/node_modules/electron/dist/electron
+"$electron" --ozone-platform=headless --disable-gpu sound/capture.cjs ../v152 ../before
+"$electron" --ozone-platform=headless --disable-gpu sound/capture.cjs . ../after
+python3 sound/compare.py ../before ../after ../AB
+python3 sound/check_mix.py ../before ../after ../AB/Body.csv
+python3 sound/check_landing.py ../before ../after ../AB
+python3 sound/check_attacks.py ../after ../AB
+"$electron" --ozone-platform=headless --disable-gpu sound/capture.cjs --muted . ../muted
+"$electron" --ozone-platform=headless --disable-gpu sound/capture.cjs --soak . ../soak
+cat ../soak/*.f32 | ffmpeg -nostats -f f32le -ar 44100 -ac 2 -i - -af ebur128=peak=true:framelog=verbose -f null -
+```
+
+A is 1.5.2. B is 1.5.3. The stereo FLAC files alternate A, 480 ms of silence and B. All 72 matched within 0.01 LU. The attack measure uses 1.35–5.3 kHz RMS in the first 20 ms on the matched exports, correcting for the early lock cue and approximately 5 ms of net render latency. With music, median differences were +6.18 dB on the lock, +4.89 dB on reveals, +4.78 dB on deposits, +6.48 dB on diamonds and +6.25 dB on card hits. These numbers are for a narrow time window and frequency band. They are separate from total volume.
+
+The 424-spin, 12-floor sequence measured −14.3 LUFS integrated, 3.7 LU range, −1.8 dBTP and zero clips. The same test measured −14.7 LUFS on 1.5.2. Stereo and mono fold-down were measured. Listening used mono downmixes. The physical playback device, stereo perception and device latency were outside this test.
+
+---
+
+## Archive · v1.5.2
+
 # Inside the register · v1.5.2
 
 ## The landing

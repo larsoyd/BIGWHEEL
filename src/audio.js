@@ -44,11 +44,8 @@ export function audio(){
   const safety=ctx.createDynamicsCompressor(),trim=ctx.createGain()
   safety.threshold.value=-2.75;safety.knee.value=2;safety.ratio.value=6;safety.attack.value=.004;safety.release.value=.055
   trim.gain.value=.635
-  // Only the general effects bus needs a top cut. The Foley is equalized offline.
-  const shelf=ctx.createBiquadFilter()
-  shelf.type='highshelf';shelf.frequency.value=3450;shelf.gain.value=-2.9
   // The score stays at a fixed level during play. No shared ducking bus.
-  fx.connect(shelf);shelf.connect(master);band.connect(master)
+  fx.connect(master);band.connect(master)
   master.connect(safety);safety.connect(trim);trim.connect(ctx.destination)
   decode=async uri=>{
    try{
@@ -90,7 +87,7 @@ export function audio(){
  }
  function shot(bank,sample,at,gain,rate=1,pan=0,group){
   // Blacktide has its own bell tuning. The latch and drawer keep their speed.
-  if(sea&&(bank==='impact'||bank==='landing')&&Object.hasOwn(banks[bank][1],'sea-'+sample))sample='sea-'+sample
+  if(sea&&(bank==='impact'||bank==='landing'||bank==='foil')&&Object.hasOwn(banks[bank][1],'sea-'+sample))sample='sea-'+sample
   const entry=banks[bank]
   if(entry.decoded)return schedule(entry.decoded,entry[1],bank,sample,at,gain,rate,pan,group)
   entry[0].then(buffer=>schedule(buffer,entry[1],bank,sample,at,gain,rate,pan,group))
@@ -106,7 +103,7 @@ export function audio(){
    const [start,dur]=index?index[sample]:[0,buffer.duration]
    const when=Math.max(at,ctx.currentTime)
    // Keep the entire metal attack if decoding finished a few frames late.
-   const attackFirst=bank==='chimes'||bank==='landing'||bank==='ship'||bank==='impact'||bank==='switch'||
+   const attackFirst=bank==='chimes'||bank==='landing'||bank==='ship'||bank==='impact'||bank==='switch'||bank==='foil'||
     (bank==='meter'&&(sample===11||sample===12||(sample>=15&&sample<=21)))
    if(bank==='ship'&&when-at>.5)return
    const skip=attackFirst&&(bank==='ship'||when-at<.35)?0:(when-at)*rate
@@ -274,12 +271,15 @@ export function audio(){
   spin,counter,cancelMeter,
   deal(plan){
    release(opening);release(rollup,.32)
-   const group=opening=channel(),origin=ctx.currentTime+.033
+   const group=opening=channel(master),origin=ctx.currentTime+.033
+   let gold=0
    for(const cue of plan.cues){
     const {sample,at,gain,rate,pan}=cue
     const card=['common','rare','epic','gold'].indexOf(sample)
-    shot('foil',sample,origin+at,gain*(card<0?.83:card===3?.56:.34),rate,pan,group)
-    if(card!==-1)shot('landing',card===3?'vault':'step'+card,origin+at,.23+.084*card,1,pan,group)
+    const voice=card===3&&++gold>1?'gold'+gold:sample
+    const level=card<0?.58:card===3?.8:1.05+.095*card
+    shot('foil',voice,origin+at,gain*level,rate,pan,group)
+    if(card!==-1)shot('landing',card===3?'vault':'step'+card,origin+at,card===3?.29:.23+.084*card,1,pan,group)
     if(sample==='gold')shot('impact','vault',origin+at,.92,1,0,group)
     if(sample==='epic'||sample==='rare')shot('impact','punch',origin+at,sample==='epic'?.61:.4,1,0,group)
    }
@@ -288,7 +288,7 @@ export function audio(){
   endDeal(){if(opening){release(opening,.435);opening=null}},
   collect(grants=[]){
    release(award)
-   const t=ctx.currentTime,group=award=channel()
+   const t=ctx.currentTime,group=award=channel(master)
    shot('impact','punch',t+.087,.58,1,0,group)
    shot('landing','raise1',t+.087,.37,1,0,group)
    deck('launch',t,.16,1.23,0,group);deck('rain',t+.15,.23,1.03,0,group)

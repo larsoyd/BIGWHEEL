@@ -6,6 +6,7 @@ const path=require('node:path')
 const {tmpdir}=require('node:os')
 const tmp=fs.mkdtempSync(path.join(tmpdir(),'bw-mix-'))
 app.setPath('userData',tmp)
+const muted=process.argv.includes("--muted")
 const soak=process.argv.includes('--soak')
 const [root,out]=process.argv.slice(-2).map(p=>path.resolve(p))
 fs.mkdirSync(out,{recursive:true})
@@ -15,7 +16,7 @@ async function render(){
  fs.writeFileSync(page,'<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; media-src data:"><script src="capture.js"></script>')
  const main=fs.readFileSync(path.join(root,'src/main.js'),'utf8')
  const legacyLanding=main.includes("sound('land',")
- await build({define:{legacyLanding:String(legacyLanding)},stdin:{contents:fs.readFileSync(path.join(__dirname,'scenes.js'),'utf8'),resolveDir:root},
+ await build({define:{forceMute:String(muted),legacyLanding:String(legacyLanding)},stdin:{contents:fs.readFileSync(path.join(__dirname,'scenes.js'),'utf8'),resolveDir:root},
   loader:{'.mp3':'dataurl'},bundle:true,outfile:path.join(tmp,'capture.js')})
  const win=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true}})
  for(const sea of [false,true])for(const pass of (soak?[0,1,2,3,4,5]:[false,true])){

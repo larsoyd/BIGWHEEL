@@ -27,7 +27,7 @@ window.captureMix=async (sea,music,floorIndex)=>{
  let seed=713
  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  // Pre-roll lets the Web Audio dynamics meter settle before the first button.
- const pre=2,seconds=floorIndex<0?89:150,rate=44100,frames=rate*seconds
+ const pre=2,seconds=floorIndex<0?108:150,rate=44100,frames=rate*seconds
  const ctx=new OfflineAudioContext(2,frames+pre*rate,rate)
  // A UI sound may request device.resume() from inside a render quantum.
  // Finish dispatching every event in that quantum before the clock advances.
@@ -54,6 +54,7 @@ window.captureMix=async (sea,music,floorIndex)=>{
  window.AudioContext=function(){return ctx}
  const bus=audio()
  bus.config.music=music
+ if(forceMute)bus.config.enabled=false
  bus.voyage(sea)
  bus.level(floorIndex<0?3:Math.min(4,floorIndex))
  const fx=bus.start()
@@ -81,6 +82,7 @@ window.captureMix=async (sea,music,floorIndex)=>{
   exerciseFloor(on,fx,sea,floorIndex,seconds,scenes)
  }else{
   const wheel=scene('wheel',0,4)
+  wheel.push=.193
   wheel.stop=spin(.28)
   function pay(name,t,length,amount,{floor=false,overlap=false,choir=true,full=false}={}){
    const marks=scene(name,t,length),start=full?spin(t+.4,0):t+.18
@@ -145,10 +147,22 @@ window.captureMix=async (sea,music,floorIndex)=>{
   landing('suit',63,{i:8,points:300,hit:true,details:[]})
   landing('links',70,example())
   landing('fast',79,{i:2,points:100,details:[]},true)
-  const pack=scene('pack',84,5)
-  const cards=dealPlan(previewHand)
-  for(const card of cards.cards)pack['card'+card.i]=.123+card.hit
-  on(84.09,()=>fx.deal(cards))
+  function pack(name,t,duration,hand,fast=false,soft=false){
+   const marks=scene(name,t,duration)
+   const cards=dealPlan(hand,fast,soft)
+   for(const card of cards.cards)marks['card'+card.i]=.123+card.hit
+   on(t+.09,()=>fx.deal(cards))
+  }
+  pack('pack',84,5,previewHand)
+  pack('rare',90,4,['cherry','wild','elixir'])
+  pack('fast-pack',95,6,['moon','scarab','oracle'],true,true)
+  const controls=scene('controls',102,6)
+  for(const [i,id] of ['press','hearts','bank','collect','win'].entries()){
+   controls[id]=.22+i*.84
+   on(102+controls[id],()=>bus.ui(id,.39))
+  }
+  controls.clear=4.59
+  on(102+controls.clear,()=>fx.milestone({kind:'clear'},0,4))
 
  }
  // Read the live compressor at 20 ms intervals without inserting any nodes.
