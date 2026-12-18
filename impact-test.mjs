@@ -128,3 +128,48 @@ for(const sea of [false,true]){
  assert.equal(new Set(throws).size,4)
  for(let i=1;i<throws.length;i++)assert(meter[throws[i]][1]>meter[throws[i-1]][1])
 }
+
+// Follow the wheel's reveal clock even after a multi-relic introduction.
+// Locks, counted deposits, and the choir are independent of the new tail.
+import {novaTime} from './src/awardCues.js'
+const motion = JSON.parse(readFileSync('art/landing.json'))
+const named = ['chip0','chip1','chip2','raise0','raise1','match','big','vault','nova','step0','step1','step2','step3']
+assert.equal(Object.keys(motion).length,2*named.length+1)
+let position=0
+for(const [at,duration] of Object.values(motion)){
+ assert(at>=position+.05&&duration>.28)
+ position=at+duration
+}
+assert(position<30)
+for(const id of named)assert(motion[id]&&motion['sea-'+id])
+for(const fast of [false,true])for(const soft of [false,true])for(const sea of [false,true]){
+ for(const chain of [chainPlan(example(),fast),chainPlan(null,fast)]){
+  const table=[
+   [25,'','chip0'],[75,'','chip1'],[75,'','chip2'],[100,'','raise0'],[150,'','raise1'],
+   [150,'match','match'],[300,'match','big'],[500,'royal','vault'],[3200,'royal','nova']
+  ]
+  for(const [amount,kind,expected] of table){
+   const plan=tally(amount,fast,soft)
+   const variant=Number(expected.at(-1))||0
+   const show={kind,big:amount>=300,jackpot:amount===500,match:kind==='match'}
+   const run=override=>payoutCues(plan,chain,{...show,...override},variant,sea)
+   const layers=override=>run(override).filter(c=>c.bank==='landing')
+   const cues=layers({choir:true})
+   assert.deepEqual(cues,layers({choir:false}))
+   assert.deepEqual(layers({kind:'out'}),[])
+   assert.equal(cues.length,chain.steps.length+1)
+   assert(cues.every(c=>motion[(sea?'sea-':'')+c.sample]&&c.rate===1&&c.gain>0))
+   assert(!run({}).some(c=>c.bank==='match'))
+   chain.steps.forEach((step,i)=>{
+    assert.equal(cues[i].at,step.at+step.duration*.156)
+    assert.equal(cues[i].sample,'step'+i)
+   })
+   const cue=cues.at(-1)
+   assert.equal(cue.sample,expected)
+   assert.equal(cue.at,chain.length+(plan.rank===7?novaTime(plan):0))
+   assert(cue.at+motion[expected][1]>chain.length+plan.hold+.16)
+   assert.equal(run({}).filter(c=>Math.abs(c.at-chain.length-drawerTime(plan))<1e-6).length,1)
+  }
+ }
+}
+console.log('Sustained wheel releases, escalating links, stage variants and silent loss path passed.')

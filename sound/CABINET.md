@@ -1,4 +1,40 @@
-# Inside the register · v1.5.1
+# Inside the register · v1.5.2
+
+## The landing
+
+Listen in **Settings → Debug → 75 chips** or **Suit match**. Each uses the production brake and counter scheduler in its own replaceable group. Neither action spends a spin or advances the variation for the next real prize. Test drawer still isolates the final deposit.
+
+On an ordinary Neon 75-chip wedge in v1.5.1, the effects fell from −11.8 dBFS RMS during the first 100 ms after reveal to −44.9 dBFS at 300–400 ms. The music was steady. The release itself was missing. On suit matches the old electronic sweep filled this space with ringing high notes. A second problem was the sustained 1.6 kHz hammer mode at the end of a small deposit.
+
+In v1.5.2, the last 348 ms before the spin clock ends carry a short reversed spring sound into the existing lock, regardless of outcome. The release follows only a paying result. The choice comes from the size, match and stage. It follows the same clock as the visual reveal or Supernova burst. A rolling return and a more widely spread spill carry the motion into the count. The final hammer keeps its timing. Damping its sustain makes space for the returning rail and slot dispenser. The score level and master chain are unchanged.
+
+* The 27 edits in the landing bank include the brake and 13 cuts per stage. Small wedges use three different releases and medium prizes use two. Matches, big wins, vaults and Supernova have separate throws. Each step in a four-link run changes the material and timing of the second catch. Diamonds and cards borrow the short movements. Blacktide adds a chain, hoist and hull knock. No new instruments play on a landing.
+* The low pressure layer combines recorded distant blasts, wood and steel. Tuned reflections use the metal, hopper and till recordings, centered on F for Neon and E at sea. The direct lock remains separate. All filters and reflections are printed offline in landing.py. Playback replaces the old match bank with one stereo sprite. There is one release per reveal and at most one per relic or marker, independent of score tick count.
+* Four renders were compared. The first left the late bell exposed. The second added rolling change and shortened the isolated ring. The third separated chain movements. The final edit brought forward only the lower hammer mode on two takes. The EQ search evaluated 159 candidates on 19 cues and checked 16 others. Only the new bank uses its selected EQ, with +2.25 dB at 195 Hz, −1.5 dB at 3.65 kHz, −2.75 dB at 7.9 kHz and 14% room return. This is a mix consistency test. Independent listening used mono downmixes.
+
+### Reproduce the 1.5.1 to 1.5.2 comparison
+
+Use the dependencies and rebuild commands below. Run these commands from the 1.5.2 checkout. The baseline worktree needs no dependency install.
+
+```sh
+git worktree add --detach ../v151 1fc9e9c9e70fc93dc74595618e44606e70153360
+electron=desktop/node_modules/electron/dist/electron
+"$electron" --ozone-platform=headless --disable-gpu sound/capture.cjs ../v151 ../old
+"$electron" --ozone-platform=headless --disable-gpu sound/capture.cjs . ../new
+python3 sound/compare.py ../old ../new ../comparisons
+python3 sound/check_mix.py ../old ../new ../comparisons/Body.csv
+python3 sound/check_landing.py ../old ../new ../comparisons
+```
+
+Landings-AB.flac alternates the old and revised mixes for an ordinary wedge, suit match, relic chain and fast win. The full export has 60 pairs. Tracks 11–15 add these four scenarios and a three-card pack. A is 1.5.1 and B is 1.5.2. The first three on the short reel include music. The fourth isolates the effects. The recorded events are scripted through the actual game audio graph with deterministic timing. The harness does not simulate device output latency.
+
+In the music-off Neon wedge test the 300–400 ms window now measures −22.0 dBFS RMS. In the 25-chip Neon test the energy share within 25 Hz of 1,600 Hz fell from 76.8% to 15.0% at 530–680 ms after drawerTime. The corresponding Blacktide 150-chip mode at 1,320 Hz fell from 55.2% to 18.9%. Landing.csv records the windows. These are local changes within the event. They are separate from full-program loudness.
+
+---
+
+## Archive · v1.5.1
+
+The remainder describes the previous revision and its v1.5.0 baseline. Use the v1.5.1 checkout to reproduce the older measurements.
 
 ## Listening guide
 

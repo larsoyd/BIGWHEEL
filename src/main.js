@@ -593,7 +593,8 @@ function show(what){
   case 'debug':
    head='Debug';sub='Settings'
    body='<section class="checks"><h3>Sound</h3>'+
-    (audioBus.config.enabled?'<div>'+btn('Test diamonds','testDiamonds','sub')+btn('Test bell','testBell','sub')+btn('Test drawer','testDrawer','sub')+btn('Test stop','testStop','sub')+'</div>':'<p>Press M to enable sound tests.</p>')+
+    (audioBus.config.enabled?'<div>'+btn('Test diamonds','testDiamonds','sub')+btn('Test bell','testBell','sub')+btn('Test drawer','testDrawer','sub')+btn('Test stop','testStop','sub')+
+     btn('75 chips','testWedge','sub')+btn('Suit match','testMatch','sub')+'</div>':'<p>Press M to enable sound tests.</p>')+
     '<h3>Previews</h3><div>'+btn('Preview jackpot','demo','sub')+btn('3,200 test','maxdemo','sub')+
     btn('Legendary pack','sample','sub')+btn('Relic chain','chain','sub')+'</div>'+
     '<h3>Practice</h3>'+btn('Blacktide floors','ports','sub')+'</section>'+btn('Back','settings')
@@ -760,6 +761,10 @@ document.addEventListener('click',e=>{
  }
  if(action==='skip'){pack?.skip();return}
  if(action==='reroll'&&dialog==='draft'&&pack?.ready){sound('reroll',.54);draft(state);show('draft');return}
+ if(dialog==='debug'&&(action==='testWedge'||action==='testMatch')){
+  audioBus.start()?.testLanding(action==='testMatch')
+  return
+ }
  if(dialog==='debug'&&action==='testStop'){
   audioBus.start()?.testStop()
   return

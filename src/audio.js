@@ -6,7 +6,7 @@ import chimes from '../art/milestones.mp3'
 import chimeMap from '../art/milestones.json'
 import impacts from '../art/impact.mp3'
 import impactMap from '../art/impact.json'
-import {drawerTime,drawerSample,drawerGain} from './tally.js'
+import {tally,drawerTime,drawerSample,drawerGain} from './tally.js'
 import {thresholds} from './milestones.js'
 import press from '../art/press.mp3'
 import pressMap from '../art/press.json'
@@ -26,7 +26,8 @@ import positions from '../art/chain.json'
 import {payoutCues,envelope} from './payoutSound.js'
 import choir from '../art/hallelujah.mp3'
 import rewind from '../art/rewind.mp3'
-import matchCue from '../art/match.mp3'
+import landing from '../art/landing.mp3'
+import motionMap from '../art/landing.json'
 import tape from '../art/cabinet-fx.mp3'
 import score from '../art/neon-royale.mp3'
 import cues from '../art/cues.json'
@@ -57,7 +58,7 @@ export function audio(){
    }catch{return null}
   }
   banks={impact:[decode(impacts),impactMap],cannon:[decode(broadside)],chimes:[decode(chimes),chimeMap],switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
-   anthem:[decode(choir)],scratch:[decode(rewind)],match:[decode(matchCue)]}
+   anthem:[decode(choir)],scratch:[decode(rewind)],landing:[decode(landing),motionMap]}
   // Keep the decoded samples available synchronously. A long WebGL
   // submission must not postpone the strike until the next microtask.
   for(const entry of Object.values(banks))entry[0].then(buffer=>entry.decoded=buffer)
@@ -89,7 +90,7 @@ export function audio(){
  }
  function shot(bank,sample,at,gain,rate=1,pan=0,group){
   // Blacktide has its own bell tuning. The latch and drawer keep their speed.
-  if(bank==='impact'&&sea&&Object.hasOwn(impactMap,'sea-'+sample))sample='sea-'+sample
+  if(sea&&(bank==='impact'||bank==='landing')&&Object.hasOwn(banks[bank][1],'sea-'+sample))sample='sea-'+sample
   const entry=banks[bank]
   if(entry.decoded)return schedule(entry.decoded,entry[1],bank,sample,at,gain,rate,pan,group)
   entry[0].then(buffer=>schedule(buffer,entry[1],bank,sample,at,gain,rate,pan,group))
@@ -105,7 +106,7 @@ export function audio(){
    const [start,dur]=index?index[sample]:[0,buffer.duration]
    const when=Math.max(at,ctx.currentTime)
    // Keep the entire metal attack if decoding finished a few frames late.
-   const attackFirst=bank==='chimes'||bank==='ship'||bank==='impact'||bank==='switch'||
+   const attackFirst=bank==='chimes'||bank==='landing'||bank==='ship'||bank==='impact'||bank==='switch'||
     (bank==='meter'&&(sample===11||sample===12||(sample>=15&&sample<=21)))
    if(bank==='ship'&&when-at>.5)return
    const skip=attackFirst&&(bank==='ship'||when-at<.35)?0:(when-at)*rate
@@ -116,10 +117,15 @@ export function audio(){
    const {attack,fade}=envelope(length),end=when+length
    env.gain.setValueAtTime(0,when)
    env.gain.linearRampToValueAtTime(gain,when+attack)
-   env.gain.setValueAtTime(gain,end-fade)
+   if(bank==='chain'&&sample<46){
+    // Keep the relic's identity on the initial contact. Leave the decay
+    // to the moving latch rather than a sustained electronic glint.
+    env.gain.setValueAtTime(gain,when+.18*length)
+    env.gain.exponentialRampToValueAtTime(gain*.075,end-fade)
+   }else env.gain.setValueAtTime(gain,end-fade)
    env.gain.linearRampToValueAtTime(0,end)
    player.connect(env)
-   const output=group?.bus??(bank==='chimes'||bank==='impact'?master:fx)
+   const output=group?.bus??(bank==='chimes'||bank==='impact'||bank==='landing'?master:fx)
    if(pan||buffer.numberOfChannels===1){
     const st=ctx.createStereoPanner()
     st.pan.value=pan;env.connect(st);st.connect(output)
@@ -132,17 +138,21 @@ export function audio(){
  function deck(...args){shot('deck',...args)}
  function diamond(index,at,group){
   shot('impact','diamond'+index,at,contacts[index],1,0,group)
+  shot('landing','step'+index,at+.022,.156+.057*index,1,0,group)
  }
  function stopTest(){
   release(audition,.055);audition=null
+ }
+ function playCounter(group,start,plan,chain,show,variation){
+  for(const {bank,sample,at,gain,rate,pan} of payoutCues(plan,chain,show,variation,sea)){
+   shot(bank,sample,start+at,gain,rate,pan,group)
+  }
  }
  function counter(plan,chain,show){
   release(rollup);release(award)
   const group=rollup=channel(master),start=ctx.currentTime+.019
   deposit=show.kind==='out'?-Infinity:start+chain.length+drawerTime(plan)
-  for(const {bank,sample,at,gain,rate,pan} of payoutCues(plan,chain,show,throws++,sea)){
-   shot(bank,sample,start+at,gain,rate,pan,group)
-  }
+  playCounter(group,start,plan,chain,show,throws++)
   // The sprite owns its natural decay. A following payout can still release
   // the group, but spin-up alone never cuts off the falling coins.
   return ()=>ctx.state==='running'?ctx.currentTime-start:null
@@ -160,6 +170,11 @@ export function audio(){
   const group=preview??(shipBus??=channel())
   shot('ship',id,ctx.currentTime+.008+delay,gain,rate,pan,group)
  }
+ function brake(end,quick,rate,group){
+  // Spring pressure before the pawl seats, regardless of the spin result.
+  shot('landing','brake',end-.348,quick?.156:.23,1,0,group)
+  shot('impact','stop',end-.038,.97,rate,0,group)
+ }
  function spin(times,d){
   release(award,.225)
   const t=ctx.currentTime+.012
@@ -171,10 +186,9 @@ export function audio(){
    const v=s/d
    deck('pin'+((j*7+offset)%10),t+s,.32+.18*v,.96+.043*Math.sin(j*13.9)+.043*(1-v),.21*Math.sin(.56*j))
   })
-  // One stop at the old lock point, before land() fires the payout.
-  shot('impact','stop',t+d-.038,.97,.992+.002*offset)
+  brake(t+d,d<1,.992+.002*offset)
  }
- let pressNumber=0
+ let pressNumber=0,landingDemo=0
  const events={
   aboard,
   cannon(volume=.63){
@@ -187,7 +201,8 @@ export function audio(){
    shot('impact','punch',t+.103,.42)
    shot('foil','flip',t,.44,1.52*k,-.22)
    shot('switch','up',t+.072,.41,1.23*k)
-   shot('foil','rare',t+.103,.58,k,.1)
+   shot('landing','step1',t+.103,.36)
+   shot('foil','rare',t+.103,.19,k,.1)
    shot('deck','chip',t+.244,.31,1.015,.26)
   },
   milestone({kind,repeat,excess=0},delay=0,floor=0,preview){
@@ -201,6 +216,7 @@ export function audio(){
    // supply the mechanism. The floor's own bell still strikes on the mark.
    const shared=!preview&&Math.abs(at-deposit)<.155
    if(!shared)shot('impact',clear?'clear':repeat?'key':'punch',at,clear?1.04:repeat?.62:.78,1,0,preview)
+   if(clear)shot('landing','big',at+.035,shared?.32:.44,1,0,preview)
    shot('chimes',sample,at,clear?(sea?.32:.42):repeat?.24:.32,pitch,0,preview)
    if(!clear&&!repeat&&excess>=500)shot('deck','rain',at+.26,.33,1.14)
   },
@@ -214,6 +230,17 @@ export function audio(){
    stopTest()
    audition=channel(master)
    shot('impact','stop',ctx.currentTime+.008,.97,1,0,audition)
+  },
+  testLanding(match){
+   if(!config.enabled)return
+   stopTest()
+   // Isolated auditions use the spin/payout offsets but never own the
+   // live deposit clock, throw sequence, balance or milestone scheduler.
+   audition=channel(master)
+   const end=ctx.currentTime+.36
+   brake(end+.012,false,1,audition)
+   const show={kind:match?'match':'',big:match,match}
+   playCounter(audition,end+.019,tally(match?300:75),{length:0,steps:[]},show,landingDemo++)
   },
   testDrawer(){
    if(!config.enabled)return
@@ -250,7 +277,9 @@ export function audio(){
    const group=opening=channel(),origin=ctx.currentTime+.033
    for(const cue of plan.cues){
     const {sample,at,gain,rate,pan}=cue
-    shot('foil',sample,origin+at,gain*.83,rate,pan,group)
+    const card=['common','rare','epic','gold'].indexOf(sample)
+    shot('foil',sample,origin+at,gain*(card<0?.83:card===3?.56:.34),rate,pan,group)
+    if(card!==-1)shot('landing',card===3?'vault':'step'+card,origin+at,.23+.084*card,1,pan,group)
     if(sample==='gold')shot('impact','vault',origin+at,.92,1,0,group)
     if(sample==='epic'||sample==='rare')shot('impact','punch',origin+at,sample==='epic'?.61:.4,1,0,group)
    }
@@ -261,8 +290,9 @@ export function audio(){
    release(award)
    const t=ctx.currentTime,group=award=channel()
    shot('impact','punch',t+.087,.58,1,0,group)
+   shot('landing','raise1',t+.087,.37,1,0,group)
    deck('launch',t,.16,1.23,0,group);deck('rain',t+.15,.23,1.03,0,group)
-   for(const [j,g] of grants.entries())shot('chain',g.sample,t+g.at,.76,1+.11*j,0,group)
+   for(const [j,g] of grants.entries())shot('chain',g.sample,t+g.at,.39,1+.045*j,0,group)
   },
   click(i=0){deck('pin'+(i%10),ctx.currentTime,.32,1.25);deck('chip',ctx.currentTime,.33,1.12+.05*i)},
   nudge(dir){

@@ -10,9 +10,11 @@ from forge import R
 # Design targets for this cabinet. No physiological quantity is inferred here.
 TRAIN = ('impact-stop', 'press-push1', 'impact-diamond0', 'impact-diamond3',
          'counter-0', 'counter-5', 'counter-11', 'counter-12', 'counter-18', 'counter-20', 'impact-punch',
-         'impact-vault', 'impact-sea-nova', 'milestones-floor3')
+         'impact-vault', 'impact-sea-nova', 'milestones-floor3',
+         'landing-chip0', 'landing-raise1', 'landing-match', 'landing-sea-big', 'landing-step2')
 CHECK = ('impact-sea-diamond1', 'impact-diamond2', 'counter-3', 'counter-15', 'counter-16', 'counter-19', 'counter-21',
-         'impact-key', 'impact-sea-vault', 'impact-nova', 'milestones-clear', 'press-push0')
+         'impact-key', 'impact-sea-vault', 'impact-nova', 'milestones-clear', 'press-push0',
+         'landing-sea-chip1', 'landing-raise0', 'landing-sea-match', 'landing-nova')
 KEYS = ('body','presence','air','wet','decay')
 LIMITS = [(0,2.8),(-4.5,0),(-5,0),(.065,.2),(.135,.365)]
 

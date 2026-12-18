@@ -1,7 +1,7 @@
 """Eight different ratchet teeth, coin and slide details, and complete register throws."""
 import numpy as np
 from finish import bell_filter
-from forge import put
+from forge import R, put
 from cabinet import (take, GEARS, TILL, MANUAL, DRAWER, COINS, TRAY, CHEST, CHAIN, OAK,
                      layer, pack, ring, stereo, spill, FLIP, VAULT)
 from chassis import BOLT, DISPENSER, engage, recoil
@@ -26,6 +26,15 @@ def drawer(variant, size=0):
     bell = take(TILL, start, .66+.075*size, [.93,.88,.90,.86][size], 540, 5250)
     bell = bell_filter(bell, 4035, 10, -6 if alt else -3)
     bell = bell_filter(bell, 7095, 7, -2.5)
+    # Slot the hammer into the moving tray. Preserve the leading strike,
+    # then damp its narrow sustain before it becomes the entire reward.
+    time = np.arange(len(bell))/R
+    if not sea and (size==1 or (alt and size==0)):
+        # These two takes have much stronger upper partials than the shell.
+        # Bring out the shell only at contact, without lifting the 4 kHz edge.
+        strike = bell_filter(bell, 1514 if size else 1599, 3, 4.2)
+        bell += (strike-bell)*np.interp(time,[.08,.16],[1,0])
+    bell *= np.interp(time, [0,.073,.215,.6], [1,1,.69,.48])
     put(out, bell, [.169,.19,.198,.216][size], [.90,1.08,1.18,1.34][size], .08)
     if alt:
         layer(out, MANUAL, 10.668, .47, .025, .61, 1, -.12, 110, 5600)
@@ -48,11 +57,20 @@ def drawer(variant, size=0):
     layer(out, COINS, 1.249, .61, .246, .43, .91, .37, 480, 8000)
     layer(out, TRAY, 1.375, .534, .357, .37, .87, -.42, 560, 7400)
     layer(out, COINS, 13.757, .26, .57, .19, .84, .28, 510, 7300)
+    # The drawer keeps moving under the hammer and scatters change as
+    # the key returns. Different material for the close and the open throw.
+    layer(out, DRAWER, 8.173 if alt else 8.341, .48, .174, .59, .65, -.21, 127, 1210)
+    layer(out, DISPENSER, [.093, .85, 1.47, .405][size], .63+.17*size,
+          .219, .49+.069*size, .74, -.52, 430, 6250)
+    layer(out, TRAY, 8.686 if alt else 5.712, .48, .304, .50, .76, .64, 310, 5300)
+    layer(out, BOLT, 3.445, .264, .266, .41, .67, .15, 160, 2840)
     if sea:
         layer(out, CHEST, .231, .43, .021, .52, .89, -.23)
         layer(out, OAK, 3.014, .36, .111, .64, .93)
         layer(out, CHAIN, .302, .52, .172, .4, .82, .49)
-        ring(out, .206, .50, 1318.51, .89, -.18, True)
+        ship = np.zeros_like(out)
+        ring(ship, .206, .37, 1318.51, .89, -.18, True)
+        out += ship*np.interp(np.arange(len(out))/R, [.53,.79,1], [1,.84,.74])[:,None]
     return out
 
 

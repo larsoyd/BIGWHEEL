@@ -60,7 +60,9 @@ def key(heavy=False, sea=False):
         layer(out, BOLT, 3.447, .194, .042, .61, .82, -.18, 210, 5700)
     layer(out, GEARS, 2.145, .106, .052, .29, .95, -.2)
     layer(out, COINS, 13.76, .29, .12, .44, .89, .24, 480, 6500)
-    layer(out, BRASS, .088, .139, .142, .16, .83, .08, 820, 2600)
+    # Keep the unpitched scrape in front. The actual register hammer
+    # belongs at the deposit, after the mechanical movement.
+    layer(out, STEEL, .598, .197, .128, .32, .75, .12, 365, 2150)
     if heavy:
         layer(out, DRAWER, 4.654, .31, .061, .52, .88, -.2)
         layer(out, TRAY, 6.1, .32, .127, .36, .94, .35)

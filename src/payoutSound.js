@@ -1,12 +1,22 @@
 import {sounds} from './tally.js'
 import {chainCues} from './chain.js'
 import {novaTime} from './awardCues.js'
+// Each reveal gets one pre-rendered continuation after the physical lock.
+// Choose an edit for the size of the throw, never pitch the cabinet up.
+export function landing(plan,show,variation){
+ if(show.kind==='out'||plan.amount<=0)return null
+ if(plan.rank===7)return ['nova',.57]
+ if(show.kind==='royal'||show.jackpot)return ['vault',.48]
+ if(plan.rank>=4||show.big)return ['big',.64]
+ if(show.match||show.kind==='match')return ['match',.59]
+ return plan.rank>=2?['raise'+(variation%2),.558]:['chip'+(variation%3),.49]
+}
 const ascent=[.405,.568,.730,.892]
 // All times relative to the instant the wheel lands. One clock for the chain and the bank.
 export function payoutCues(plan,chain,show,variation=0,sea=false){
  const {kind,big,match,jackpot,choir,scratch}=show
- const start=chain.length,rate=plan.fast?1.37:1
- const list=chainCues(chain).map(event=>({...event,bank:'chain',gain:event.gain*.52}))
+ const start=chain.length
+ const list=chainCues(chain).map(event=>({...event,bank:'chain',gain:event.gain*(event.lead?.275:.47)}))
  const add=(bank,sample,when,gain,rate=1,pan=0)=>list.push({bank,sample,at:start+when,gain,rate,pan})
  if(kind==='out'){
   add('deck','fail',0,.59,.77)
@@ -14,7 +24,10 @@ export function payoutCues(plan,chain,show,variation=0,sea=false){
   return list
  }
  const leads=list.filter(c=>c.lead)
- leads.forEach(({at},i)=>list.push({bank:'impact',sample:'punch',at,gain:.55+.056*Math.min(i,5),rate:1,pan:0}))
+ leads.forEach(({at},i)=>{
+  list.push({bank:'impact',sample:i===0?'key':'punch',at,gain:.55+.056*Math.min(i,5),rate:1,pan:0})
+  list.push({bank:'landing',sample:'step'+(i<4?i:2+i%2),at,gain:.355+.056*Math.min(i,4),rate:1,pan:0})
+ })
  const burst=novaTime(plan)
  if(Number.isFinite(burst)){
   add('impact','unlock',0,.70)
@@ -22,11 +35,12 @@ export function payoutCues(plan,chain,show,variation=0,sea=false){
  }else if(big||kind==='royal')add('impact','vault',0,jackpot?1.04:.88+.019*plan.rank)
  else if(match||plan.rank>=2)add('impact','punch',0,.83)
  else add('impact','key',0,.69)
- if(kind==='royal'&&choir)add('anthem',0,0,Number.isFinite(burst)?.292:.321,rate)
- else if(match)add('match',0,0,.36,plan.fast?1.1:1)
- else if(big)add('deck','jack',0,.37,jackpot?1:1.04)
+ const motion=landing(plan,show,variation)
+ if(motion)add('landing',motion[0],Number.isFinite(burst)?burst:0,motion[1])
+ if(kind==='royal'&&choir)add('anthem',0,0,Number.isFinite(burst)?.292:.321,plan.fast?1.37:1)
+ else if(kind==='royal')add('deck','jack',0,.23)
  if(kind==='royal'&&big)add('foil',jackpot?'hall':'claps',.132,Number.isFinite(burst)?.082:jackpot?.148:.127)
- if(scratch)add('scratch',0,0,.34)
+ if(scratch)add('scratch',0,0,.145)
  // Let the floor, diamond bells or choir-off melody carry the climb if present.
  // Otherwise answer the choir on three or four accelerating ratchet teeth.
  if(plan.amount>=500&&kind==='royal'&&choir&&!show.marked){

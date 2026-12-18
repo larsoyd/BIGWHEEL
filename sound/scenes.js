@@ -1,5 +1,6 @@
 // Resolved against the checkout under test by capture.cjs. Replace the device,
 // leaving the production decoding, event scheduling and output graph intact.
+import {dealPlan,previewHand} from './src/deal.js'
 import {audio} from './src/audio.js'
 import {motion} from './src/motion.js'
 import {tally,drawerTime} from './src/tally.js'
@@ -26,7 +27,7 @@ window.captureMix=async (sea,music,floorIndex)=>{
  let seed=713
  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  // Pre-roll lets the Web Audio dynamics meter settle before the first button.
- const pre=2,seconds=floorIndex<0?55:150,rate=44100,frames=rate*seconds
+ const pre=2,seconds=floorIndex<0?89:150,rate=44100,frames=rate*seconds
  const ctx=new OfflineAudioContext(2,frames+pre*rate,rate)
  // A UI sound may request device.resume() from inside a render quantum.
  // Finish dispatching every event in that quantum before the clock advances.
@@ -121,6 +122,34 @@ window.captureMix=async (sea,music,floorIndex)=>{
   pay('overlap',36.5,5,150,{overlap:true})
   pay('no-choir',43,4,500,{choir:false})
   pay('spin-and-clear',47.5,7,sea?750:500,{floor:true,full:true})
+  // Exercise the actual match, ordinary wedge and multi-relic paths too.
+  // Starting at the switch captures deceleration and the transition into reveal.
+  function landing(name,t,result,fast=false){
+   const plan=tally(result.points,fast),chain=chainPlan(result,fast)
+   const markers=scene(name,t,fast?4.25:chain.length?8.5:6)
+   const start=fast?t+.32+1.19:spin(t+.32,result.i)
+   if(fast){
+    const p=motion(2,result.i,1,1.19)
+    on(t+.23,()=>fx.switchDown())
+    on(t+.32,()=>{fx.switchUp();fx.spin(p.ticks,p.duration)})
+   }
+   markers.stop=start-t
+   markers.reveal=start-t+.019+chain.length
+   markers.drawer=markers.reveal+drawerTime(plan)
+   chain.steps.forEach((step,i)=>markers['link'+i]=start-t+.019+step.at+step.duration*.156)
+   const kind=tier(result,false,false)
+   on(start,()=>fx.counter(plan,chain,{kind,big:result.points>=300,jackpot:false,
+    choir:true,match:!!(result.hit||result.flash),scratch:kind==='match'&&!!result.flash}))
+  }
+  landing('wedge',56,{i:3,points:75,details:[]})
+  landing('suit',63,{i:8,points:300,hit:true,details:[]})
+  landing('links',70,example())
+  landing('fast',79,{i:2,points:100,details:[]},true)
+  const pack=scene('pack',84,5)
+  const cards=dealPlan(previewHand)
+  for(const card of cards.cards)pack['card'+card.i]=.123+card.hit
+  on(84.09,()=>fx.deal(cards))
+
  }
  // Read the live compressor at 20 ms intervals without inserting any nodes.
  let reduction=0,reductionTrace=[],musicMin=Infinity,musicMax=-Infinity

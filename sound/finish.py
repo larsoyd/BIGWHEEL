@@ -93,4 +93,8 @@ def finish(bank, key, x):
     if os.getenv('BW_DRY'):
         np.save(Path(os.environ['BW_DRY'])/f'{bank}-{key}.npy', x)
     short = (bank=='counter' and key<=10) or str(key).startswith('pin')
-    return process(x, short, **settings())[0]
+    voicing = settings()
+    if bank=='landing':
+        # Fit the longer release separately from the already mastered hits.
+        voicing = dict(voicing, body=2.25, presence=-1.5)
+    return process(x, short, **voicing)[0]

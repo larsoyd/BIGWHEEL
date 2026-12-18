@@ -152,3 +152,12 @@ https://cdn.freesound.org/previews/361/361346_5506271-hq.mp3
 637646.mp3   kyles   latch lock old antique chest flip up and down metal rattle or front door knocker.flac
 https://freesound.org/people/kyles/sounds/637646/
 https://cdn.freesound.org/previews/637/637646_612689-hq.mp3
+
+Wheel release and tray edits (v1.5.2)
+
+sound/landing.py uses the cabinet CC0 recordings credited above, together
+with the previously credited CC0 cannon_far, cannon_boom, hull_slap,
+rope_hoist and big_splash clips in sound/boarding. These provide pressure,
+friction and stereo reflections. Larger releases include short filtered
+edits of Gregor Quendel's crowd tracks under CC BY 4.0, credited above.
+The tuned resonance comes from the kyles register and moving metal.
