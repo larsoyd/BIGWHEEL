@@ -115,10 +115,9 @@ function panel(c,images,step,i,u,time,soft){
  const size=(both?176:212)*(soft?1:1+.076*Math.sin(u*5.2))
  model(c,images[step.icon[0]],both?-53:0,-109,size,f,soft?0:-.14+.15*Math.sin(6*u))
  if(both)model(c,images[step.icon[1]],54,-95,size*.82,(f+5)%24,soft?0:.18)
- // Keep both original relics and connector. A third, centered piece
- // appears as the two source pieces meet above the arithmetic.
+ // both relics and their connector stay, the piece they form arrives with the panel and swells once
  if(both&&images[step.artifact]?.width){
-  const k=soft?1:smooth((u-.23)/.28)
+  const k=soft?1:.52+.48*smooth(u/.17)+.16*Math.sin(Math.PI*unit((u-.12)/.3))
   model(c,images[step.artifact],0,-105,146*k,f,0)
  }
  c.restore()
