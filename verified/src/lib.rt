@@ -1,6 +1,5 @@
 //! The rules of the wheel, each proved equal to its table in the specs.
 
-#![targets("x86_64-linux")]
 #![total]
 
 mod board;
