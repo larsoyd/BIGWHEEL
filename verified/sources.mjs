@@ -1,0 +1,22 @@
+import {createHash} from 'node:crypto'
+import {readFileSync,readdirSync} from 'node:fs'
+const here=new URL('.',import.meta.url).pathname
+// Each crate by its folder, in the order that they are built
+export const crates=[['wheel','src'],['loot','loot/src'],['door','loot/door']]
+export const files=folder=>readdirSync(here+folder).filter(name=>/\.r[ts]$/.test(name)).sort().map(name=>[name,readFileSync(here+folder+'/'+name,'utf8')])
+// Names the sources that a build was made from
+export function mark(){
+ const hash=createHash('sha256')
+ for(const [,folder] of crates)for(const [name,text] of files(folder))hash.update(folder+'/'+name+'\n'+text)
+ return hash.digest('hex').slice(0,16)
+}
+const clause=/^\s*(?:requires|ensures)\b[^{\n]*\{/m
+// Contracts are for the proof checker, plain Rust is what remains without them
+export function plain(text){
+ for(let found;(found=clause.exec(text));){
+  let depth=0,end=found.index+found[0].length-1
+  do depth+=(text[end]==='{')-(text[end]==='}');while(depth&&++end)
+  text=text.slice(0,found.index)+text.slice(end+1)
+ }
+ return text.replace(/#!\[(?:targets\([^)]*\)|total)\]/g,'').replace(/#\[derive\(Drop\)\]\n/g,'')
+}
