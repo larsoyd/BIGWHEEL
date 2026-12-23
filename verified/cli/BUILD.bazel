@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "bigwheel",
+    o3 = True,
+    whole_program = True,
+    deps = [
+        "//:wheel",
+        "@rattle//library/std",
+    ],
+)

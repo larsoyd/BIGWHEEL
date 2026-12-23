@@ -1,0 +1,29 @@
+//! Reads 16-byte orders from standard input and writes the state after each to standard output.
+
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+use std::io::{Read, Write};
+use wheel::replay;
+
+fn main() -> u8 {
+    let mut orders = Vec::new();
+    if std::io::stdin().read_to_end(&mut orders).is_err() {
+        eprintln!("[bigwheel] refused: reason=unreadable_input");
+        return 2;
+    }
+    if orders.len() % 16 != 0 {
+        eprintln!("[bigwheel] refused: reason=partial_order bytes={}", orders.len());
+        return 2;
+    }
+    let states = replay(&orders);
+    if std::io::stdout().write_all(&states).is_err() {
+        eprintln!("[bigwheel] failed: reason=unwritable_output");
+        return 1;
+    }
+    if states.len() / 222 != orders.len() / 16 {
+        eprintln!("[bigwheel] refused: reason=forbidden_order index={}", states.len() / 222);
+        return 2;
+    }
+    0
+}
