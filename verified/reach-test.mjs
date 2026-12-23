@@ -16,14 +16,14 @@ const acts={
  lose:[part(20),['points','base']],halve:[part(21),['points','halves']],fine:[part(22),['now.bank']],tithe:[part(23,3),['now.bank']],
  snag:[part(24),['now.nudges']],slip:[part(25),['now.left']],cool:[part(26),['now.heat']],alert:[part(27),['now.alert','skulls']],
  lid:[part(28,1,on('always'),15),['points']],blur:[part(29,1,on('match')),['hit']],rust:[part(30),['now.rust']],
- ease:[opens(32,20),['goal']],calm:[opens(33),['skulls']],ward:[opens(34),['now.ward','rest']],haven:[opens(35),['skulls']],trade:[opens(36),['now.left']],
+ ease:[opens(32,20),['goal','next']],calm:[opens(33),['skulls']],ward:[opens(34),['now.ward','rest']],haven:[opens(35),['skulls']],trade:[opens(36),['now.left']],
  reach:[opens(37),['reach','nudges']],both:[opens(38),['terms','nudges']],twice:[opens(39),['terms','wedge']],bones:[opens(40,9),['facing']],
  dye:[part(41,3,on('heart')),['kinds']],mint:[part(42,9,on('low')),['faces']],stow:[part(43,2,on('heart')),['marks']],
  load:[part(44,1,on('heart')),['odds','parts']],shun:[part(45,1,on('gold')),['odds','parts']],peek:[part(46,1,on('first')),['veiled','fate']],
  luck:[opens(47),['rank']],lure:[opens(48),['rare','epic']],cards:[opens(49),['width','offered']],picks:[opens(50),['picks']],
  favor:[opens(51),['ranks']],find:[opens(52),['found']],kind:[opens(53),['found']],life:[opens(54),['lives']],
  copy:[opens(55),['copied']],bless:[opens(56),['blessed']],loose:[opens(57),['loosened']],
- raise:[opens(64,20),['goal']],reef:[opens(65),['skulls']],pace:[opens(66),['pace','now.left']],bar:[opens(67),['terms','suits']],
+ raise:[opens(64,20),['goal','next']],reef:[opens(65),['skulls']],pace:[opens(66),['pace','now.left']],bar:[opens(67),['terms','suits']],
  clip:[part(68,2,on('gold')),['faces']],thin:[opens(69),['width','offered']],dross:[opens(70),['ranks']],spend:[opens(71),['entry.rerolls']],mute:[opens(72),['muted']],
  turn:[opens(80,3),['faces']],flip:[opens(81),['faces']],drift:[opens(82),['skulls']]
 }

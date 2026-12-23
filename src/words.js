@@ -57,6 +57,9 @@ const opening={
  80:n=>'All numbers move '+plural(n,'wedge')+' on, suits stay',81:()=>'Low numbers turn high and high ones low',
  82:n=>'Skulls move '+plural(n,'wedge')+' with every spin'
 }
+const told=new Set([...Array.from({length:30},(_,i)=>i+1),41,42,43,44,45,46,68])
+// Whether there are words for an effect at all
+export const legible=({needs,counts,does})=>needs===OPENS?does in opening:told.has(does)&&bits(needs).length>0&&bits(needs).every(i=>facts[i])&&(does===28?counts===15:!counts||counts in per||counts in source)
 export function line({needs,counts,does,size}){
  if(opening[does]&&needs===OPENS)return opening[does](size)
  const s=subject(needs),v=(one,many)=>s.plural?many:one
@@ -104,7 +107,9 @@ export const kind=does=>does>=80?0:does>=20&&does<32||does>=64?-1:1
 export const lines=parts=>parts.map(p=>({sign:kind(p.does),text:line(p)}))
 
 const nouns=('Deck Medal Gem Key Cocktail Star Bell Chip Crown Flame Heart Sapphire Spade Seven Die Ticket Bolt Rocket Planet Storm Watch Bullseye Rainbow Heartbreak '+
- 'Cherries Horseshoe Clover Hourglass Moon Top Magnet Scarab Potion Drum Eye Eclipse Doubloon Chest Cannon Compass Helm Pearl Cutlass Anchor Rum').split(' ')
+ 'Cherries Horseshoe Clover Hourglass Moon Top Magnet Scarab Potion Drum Eye Eclipse Doubloon Chest Cannon Compass Helm Pearl Cutlass Anchor Rum '+
+ 'Hat Champagne Ingot Microphone Limousine Chandelier Briefcase Roulette Trophy Spyglass Map Lantern Barrel Hook Galleon Parrot Flag Lifebuoy '+
+ 'Trident Conch Starfish Tentacle Lighthouse Coral Bottle Shark Whale').split(' ')
 const moods=('Steady Perfect Crooked Golden Crimson Frosted Midnight Humble Lucky Towering Restless Loyal Early Final Twilight Twin Triple Tilted Blazing Echoing Pristine Royal '+
  'Greedy Haunted Reckless Desperate Jealous Vengeful Plundered Open Lonely Gilded Fourfold Hungry Polished Eager Rainbow Spared Heavy Lone Fifty Second Sly Fearless').split(' ')
 const deeds={4:'Rich',5:'Nimble',6:'Endless',19:'Fickle',32:'Merciful',33:'Peaceful',34:'Blessed',35:'Safe',36:'Trading',37:'Long',38:'Stubborn',39:'Double',40:'Grave',

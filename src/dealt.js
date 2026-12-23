@@ -1,0 +1,167 @@
+// Runs whose relics are dealt from a seed. The numbers in run are the truth, named fields show them
+import {ask} from './engine.js'
+import {cardWords,move,orders,phases,read,readCards,report,story} from './wire.js'
+import {legible,lines,title} from './words.js'
+import {models} from './casts.js'
+
+export const coin=25
+const finds=['','spin','nudge','reroll']
+let plain
+// How strong no relic at all is, which every deal is measured from
+export const base=()=>plain??=ask(orders.base)
+
+const shelf=new Map()
+export const known=id=>shelf.get(id)
+export function file(seed,card){
+ const id=card.k.toString(36)+'_'+seed.toString(36)
+ if(!shelf.has(id))shelf.set(id,{...card,id,name:title(card),model:models[card.face],lines:lines(card.parts)})
+ return id
+}
+const sheets=new WeakMap()
+export function sheet(s){
+ if(!sheets.has(s.run))sheets.set(s.run,report(s.run))
+ return sheets.get(s.run)
+}
+
+const trap={points:0,hit:false,n:0,details:[],steps:[],nudged:false,base:0,mult:1,bonus:0,flash:'',link:'',skull:true}
+const acts=[1,2,3,4,14,16,20,21,28,38,13,22,23]
+// What each card did to a payout, in the order in which the rules count
+export function ladder(t,{who,dead,first,from}){
+ const steps=[],sums=new Map(acts.map(does=>[does,new Map()]))
+ for(const {by,does,amount} of t.parts){
+  const sum=sums.get(does)
+  if(!sum)continue
+  if(does===3)sum.set(by,(sum.get(by)??1)*(1+amount))
+  else if(does===28)sum.set(by,Math.min(sum.get(by)??Infinity,amount))
+  else if(does===14)sum.set(by,Math.max(sum.get(by)??0,amount))
+  else sum.set(by,(sum.get(by)??0)+amount)
+ }
+ let value=dead?0:t.face
+ const tell=(id,op,sign,total)=>{value=total;steps.push({id,op,sign,total})}
+ const every=(does,op,run)=>{for(const [by,amount] of sums.get(does))if(amount)run(who(by),op,amount)}
+ if(!dead){
+  if(t.grow)tell('grow','add','+'+t.grow,value+t.grow)
+  every(1,'add',(id,op,n)=>tell(id,op,'+'+n*coin,value+n*coin))
+  if(t.mark===2&&t.facing)tell('cannon','add','+'+t.facing,value+t.facing)
+  every(20,'add',(id,op,n)=>tell(id,op,'−'+n*coin,Math.max(0,value-n*coin)))
+  if(t.rust)tell('rust','add','−'+t.rust,Math.max(0,value-t.rust))
+  const from=value
+  let halves=2,times=1,parts=1
+  const now=()=>from*halves/2*times/parts
+  if(t.hit){halves=4;tell('match','mul','×2',now())}
+  every(2,'mul',(id,op,n)=>{halves+=n;tell(id,op,'+'+(n>1?n>>1:'')+(n%2?'½':'')+'×',now())})
+  every(3,'mul',(id,op,n)=>{times*=n;tell(id,op,'×'+n,now())})
+  if(t.charge>1&&t.hit){times*=t.charge;tell('charge','mul','×'+t.charge,now())}
+  if(t.mark===3&&t.hit){times*=2;tell('saber','mul','×2',now())}
+  every(21,'mul',(id,op,n)=>{parts*=2**n;tell(id,op,'÷'+2**n,now())})
+  // one rounding, to whole chips of the wheel, with a half going up
+  const whole=coin*Math.floor(value/coin+.5)
+  if(whole!==value){steps.at(-1).round=true;value=steps.at(-1).total=whole}
+ }
+ every(4,'extra',(id,op,n)=>tell(id,op,'+'+n*coin,value+n*coin))
+ if(t.mark===1)tell('cache','extra','+250',value+250)
+ every(14,'extra',(id,op,n)=>{if(value<n*coin)tell(id,op,'≥'+n*coin,n*coin)})
+ // all that round up start from the same payout, and the largest result counts
+ const raised=t.parts.filter(e=>e.does===15).map(({by,amount:n})=>[Math.ceil(value/(2*n*coin))*2*n*coin,by]).sort((a,b)=>b[0]-a[0])[0]
+ if(raised?.[0]>value)tell(who(raised[1]),'extra','↑'+raised[0],raised[0])
+ if(t.also)every(16,'extra',(id,op)=>{if(!steps.some(e=>e.far)){tell(id,op,'+'+t.also,value+t.also);steps.at(-1).far=true}})
+ every(28,'extra',(id,op,n)=>{if(value>n*coin)tell(id,op,'≤'+n*coin,n*coin)})
+ if(first)every(38,'extra',(id,op)=>tell(id,op,'+'+first,value+first))
+ // shares of the bank are added up before they are rounded down
+ const share=(does,run)=>{
+  let sum=0,done=0
+  every(does,'bank',(id,op,n)=>{
+   sum+=n
+   const all=coin*Math.floor(t.bank/coin*Math.min(sum,10)/10),part=all-done
+   done=all
+   if(part)run(id,op,part)
+  })
+ }
+ share(13,(id,op,n)=>tell(id,op,'+'+n,value+n))
+ every(22,'bank',(id,op,n)=>tell(id,op,'−'+n*coin,value-n*coin))
+ share(23,(id,op,n)=>tell(id,op,'−'+n,value-n))
+ // nobody loses more than the floor holds
+ if(value+from<0)steps.at(-1).total=0-from
+ return steps
+}
+const names={match:'Match',cache:'Chest',cannon:'Cannon',saber:'Cutlass',grow:'Raised numbers',rust:'Lowered numbers',charge:'Charged match'}
+export const nameOf=id=>names[id]??known(id)?.name??''
+
+function landing(s,r){
+ const p=r.play
+ if(!p.rest)return null
+ const before={bank:coin*p.before.bank,left:p.before.left,idx:p.origin,boost:p.pick},nudged=!!p.pushed
+ if(p.rest===2&&!nudged)return {...structuredClone(trap),i:p.fell,boost:p.pick,before}
+ const t=story(s.run),dead=p.rest===3&&!nudged
+ const first=nudged&&t.parts.some(e=>e.does===38)?coin*p.first:0
+ const steps=ladder(t,{who:by=>s.cards[by],dead,first,from:before.bank})
+ return {points:t.points+first,hit:!!t.hit,i:t.wedge,n:dead?0:t.face,details:steps.map(e=>nameOf(e.id)+' '+e.sign),steps,boost:p.pick,nudged,spared:dead,
+  base:t.base,mult:t.plus/2*t.times/2**t.halves,bonus:t.extras,flash:steps.some(e=>e.id===s.cards[0])?nameOf(s.cards[0]):'',link:'',before}
+}
+// Shows what a list of numbers says
+export function settle(s,list){
+ const r=read(list),p=r.play,m=p.now
+ s.run=list
+ s.stage=r.entry.site<6?1:2;s.floor=r.entry.site%6
+ s.phase=['style',phases[p.phase],'draft'][r.stage]
+ s.cards=r.build.map(c=>file(r.seed,c));s.rel=s.cards.slice(1);s.style=s.cards[0]??''
+ s.choices=r.offers.map(c=>file(r.seed,c))
+ s.bank=coin*m.bank;s.total=coin*r.total;s.spins=r.spins
+ for(const k of ['left','turn','nudges','heat'])s[k]=m[k]
+ s.last=m.last===3?-1:m.last;s.idx=p.wedge;s.reroll=sheet(s).rerolls;s.lives=r.lives;s.picks=r.picks
+ s.fate=p.fate-1
+ if(p.found)s.windfall={kind:finds[p.found],turn:p.foundTurn}
+ else delete s.windfall
+ s.prev=landing(s,r);s.hit=!!s.prev?.hit
+ return s
+}
+export function deal(seed,best=0,wins=0){
+ return settle({rules:3,best,wins,boost:0,met:[]},ask(orders.deal,seed,base()))
+}
+// Puts a move to the rules and takes over what comes of it
+export function play(s,name,order,refusal){
+ const next=move(name,s.run,order)
+ if(!next.length)throw Error(refusal)
+ settle(s,next)
+ s.best=Math.max(s.best,s.total+s.bank)
+ if(s.phase==='won')s.wins++
+ return s
+}
+export function preview(s,d){
+ const seen=sheet(s),one=seen.nudges[(Math.abs(d)-1)*2+(d>0?1:0)],to=s.idx+d+32&15
+ const skull=!one.open&&!!(read(s.run).play.shut>>to&1),i=one.open?one.wedge:to
+ return {i,n:seen.faces[i],points:one.points,bank:one.bank,delta:one.open?one.bank-s.bank:0,valid:!!one.open,skull}
+}
+export const canNudge=s=>sheet(s).nudges.some(n=>n.open)
+// A roll that lands on a wedge, for whoever needs to choose where the wheel stops
+export function rollFor(s,i){
+ const {odds}=sheet(s)
+ return odds[i]?odds.slice(0,i).reduce((a,b)=>a+b,0):-1
+}
+export function toss(s,random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n){
+ const {parts}=sheet(s)
+ return {a:random(parts),b:random(parts),die:random(256)}
+}
+export function pack(s,least=sheet(s).rank,rolled=read(s.run).rolled){
+ return readCards(ask(orders.pack,base(),least,rolled,s.run))
+}
+export function offer(s,cards){
+ play(s,'offer',{cards:[cards.length,...cards.flatMap(cardWords)]},'Draft unavailable')
+ for(const c of read(s.run).offers)if(!s.met.some(w=>w[0]===c.k))s.met.push(cardWords(c))
+}
+export const take=(s,id)=>play(s,'take',{a:s.choices.indexOf(id)},'Unknown relic')
+// Every relic that this run has offered, in the order in which they came up
+export const offered=s=>{
+ const {seed}=read(s.run)
+ return s.met.map(words=>file(seed,readCards([1,...words])[0]))
+}
+export function recover(input){
+ const whole=n=>Number.isSafeInteger(n)&&n>=0
+ const {run,met=[],boost=0,best=0,wins=0}=input
+ if(![run,met].every(Array.isArray)||![0,1,2].includes(boost)||!whole(best)||!whole(wins))return null
+ const shown=readCards(ask(orders.cards,met.length,...met.flat())),checked=move('sane',run)
+ if(shown.length!==met.length||!checked.length)return null
+ const {build,offers}=read(checked)
+ if(![...build,...offers,...shown].every(card=>card.parts.length&&card.parts.every(legible)))return null
+ return settle({rules:3,best,wins,boost,met:shown.map(cardWords)},checked)
+}

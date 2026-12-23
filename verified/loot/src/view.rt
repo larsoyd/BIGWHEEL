@@ -50,6 +50,7 @@ pub fn report(run: &Run) -> Vec<u64> {
     out.push(dangers(&f, p));
     out.push(run.rerolls as u64 + h.rerolls);
     out.push(held(p) as u64);
+    out.push(coin * floor(&coming(run), &rules).goal);
     for i in 0..16 {
         out.push(coin * f.faces[i]);
     }

@@ -1,6 +1,68 @@
 // Runs from before relics were dealt from a seed. Their saves keep names, the rules know numbers
 import {ask} from './engine.js'
 import {orders,phases,read,tale} from './wire.js'
+import {treasures} from './blacktide.js'
+
+export const styles=[
+ {name:'Overdrive',art:'On Fire',tone:'#ff6422',desc:'Build heat with each match. Each adds 1× to the next match multiplier, up to three stacks.'},
+ {name:'Prism',art:'Blue Ice',tone:'#03ceff',desc:'Land all three suits in any order for 22% of the floor target. Gold fills a missing suit. Repeat for another set.'},
+ {name:'Burnout',art:'Sky High',tone:'#ff2766',desc:'Spend two spins at once for 2×. A lone spin pays 1.25×. You can still nudge after landing.'},
+ {name:'Mirror',art:'Wild Card',tone:'#ab65ff',desc:'Switch your picked suit and match it to collect the opposite wedge’s face value plus 100 chips.'}
+]
+export const gifts=[
+ ['wild','Wild Card','All suits pay at least 1.5×. Matches keep their full bonus.','cards'],
+ ['extra','Encore','Get one extra spin on every floor.','coin'],
+ ['double','High Roller','Every matching suit pays 3× instead of 2×.','gem'],
+ ['key','Skeleton Key','Get a second nudge on each floor.','key'],
+ ['small','Bottoms Up','Numbers of 50 or less gain 100 before multipliers.','glass'],
+ ['echo','Opening Act','The first spin of each floor pays twice.','star'],
+ ['end','Final Call','Your last spin on each floor pays triple.','bell'],
+ ['house','House Edge','Each spin scores 25 extra before multipliers.','chip'],
+ ['hunt','Crown Jewel','Gold and its two neighbors pay triple.','crown'],
+ ['hot','On Fire','Each match after the first in a streak pays another 2×.','fire'],
+ ['velvet','Red Carpet','Add 100 to every heart before multipliers.','heart'],
+ ['blue','Blue Ice','Diamonds always pay double on top of any boost.','diamond'],
+ ['purple','Night Shift','Spades score 150 extra after multipliers.','spade'],
+ ['seven','Lucky Seven','All 75s pay triple.','seven'],
+ ['slide','Loaded Dice','Every nudged spin pays double.','dice'],
+ ['vip','VIP Pass','Start each floor with 150 chips.','ticket'],
+ ['change','Quick Change','Switch suits between spins to earn 60 extra chips.','bolt'],
+ ['rise','Sky High','Numbers of 100 or more add 75 before multipliers.','rocket'],
+ ['gravity','Gravity Well','Land on 25 or 50 to add both neighbors to the base payout.','rocket'],
+ ['storm','Storm Cell','Each match adds 60 per earlier match this floor.','bolt'],
+ ['replay','Déjà Vu','Repeat the last symbol to triple your payout.','cards'],
+ ['twin','Crossfire','Every second spin adds the opposite number to the base.','dice'],
+ ['rainbow','Color Rush','Each new suit per floor adds 100 chips. Gold counts too.','gem'],
+ ['switch','Aftershock','A suit match after changing your pick pays another 2×.','fire'],
+ ['cherry','Cherry Bomb','Hearts and diamonds add 60 chips each after multipliers.','cherry'],
+ ['loop','Lucky Loop','Gold and the three wedges on each side add 65 to the base.','shoe'],
+ ['clover','Four Leaf','Every fourth spin pays 4×. Nudges keep the spin number.','clover'],
+ ['sand','Borrowed Time','With 1 or 2 spins left, add 125 before multipliers.','sand'],
+ ['moon','Moonshot','Landing on 25 pays 12×. Landing on 50 pays 2×.','moon'],
+ ['top','Top Spin','Keep your suit pick to add 55 before multipliers.','top'],
+ ['magnet','Polar Pull','On a match, add the higher neighbor to the base payout.','magnet'],
+ ['scarab','Sun Scarab','Gold pays 3×. Other numbers of 100 or more pay 2×.','scarab'],
+ ['elixir','Double Dose','Your first two suit matches on each floor pay another 2×.','potion'],
+ ['drum','Drum Roll','Add 25 to the base per earlier spin this floor.','drum'],
+ ['oracle','Oracle','Two misses in a row triple the second. Gold is a miss.','eye'],
+ ['eclipse','Eclipse','Spades pay 2×. After the goal, all spins pay 3× instead.','sun']
+]
+export const fusions=[
+ ['slide','key','Skeleton Crew','Nudges add 100 chips.'],
+ ['rise','gravity','Black Hole','Every spin adds 55 to its base.'],
+ ['double','hot','Supernova','Every match adds 150 chips.'],
+ ['echo','end','Showtime','First and last spins add another 1.5×.'],
+ ['change','switch','Arc Flash','Each switch adds 100 chips.'],
+ ['blue','rainbow','Aurora','Every diamond adds another 1.5×.']
+]
+const grade=new Map([
+ 'house vip change hot seven purple rise replay storm cherry loop top',
+ 'wild key echo end hunt velvet rainbow twin switch clover drum',
+ 'extra double small blue gravity slide sand magnet elixir',
+ 'moon scarab oracle eclipse'
+].flatMap((ids,grade)=>ids.split(' ').map(id=>[id,grade])))
+for(const [i,[id]] of treasures.entries())grade.set(id,[0,1,2,1,2,3,2,0,3][i])
+export const rarity=id=>grade.get(id)
 
 const sets=[2,4,8,1],kinds=['','spin','nudge','reroll']
 const suitSet=seen=>sets.reduce((sum,bit,i)=>seen>>i&1?sum+bit:sum,0)

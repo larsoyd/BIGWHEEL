@@ -198,8 +198,8 @@ pub fn write_card(out: &mut Vec<u64>, card: &Card) {
 }
 
 /// A list of cards with their number before them
-pub fn read_cards(words: &[u64], c: &mut Cursor) -> Vec<Card> {
-    let n = next(words, c, 24);
+pub fn read_cards(words: &[u64], c: &mut Cursor, most: u64) -> Vec<Card> {
+    let n = next(words, c, most);
     let mut cards = Vec::new();
     for _ in 0..n {
         if c.sound {
@@ -218,19 +218,23 @@ pub fn write_cards(out: &mut Vec<u64>, cards: &[Card]) {
 
 /// A run from a list of numbers. The caller asks the cursor if it was sound
 pub fn read_run(words: &[u64], c: &mut Cursor) -> Run {
+    let seed = next(words, c, FORTUNE);
+    let stage = byte(words, c, 2);
+    let entry = read_entry(words, c);
+    let old = entry.coin == 1;
     Run {
-        seed: next(words, c, FORTUNE),
-        stage: byte(words, c, 2),
-        entry: read_entry(words, c),
+        seed,
+        stage,
+        entry,
         play: read_play(words, c),
-        build: read_cards(words, c),
-        offers: read_cards(words, c),
+        build: read_cards(words, c, 24),
+        offers: read_cards(words, c, 24),
         picks: byte(words, c, 3),
         extra: byte(words, c, 2),
         rerolls: byte(words, c, 24),
         rolled: byte(words, c, 40),
         lives: byte(words, c, 3),
-        total: next(words, c, FORTUNE),
+        total: next(words, c, if old { FORTUNE } else { FORTUNE / 25 }),
         spins: next(words, c, FORTUNE),
         golds: next(words, c, OFTEN),
         escapes: next(words, c, OFTEN),
@@ -312,7 +316,7 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
     }
     if what == 3 {
         let e = read_entry(words, c);
-        let build = read_cards(words, c);
+        let build = read_cards(words, c, 24);
         let mut out = Vec::new();
         if c.sound {
             if let Some(p) = prospect(t, &e, &build) {
@@ -350,6 +354,15 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         write_card(&mut out, &older(byte(words, c, 48)));
         return out;
     }
+    if what == 7 {
+        // the cards that a run has shown, as a save keeps them
+        let cards = read_cards(words, c, DECK as u64);
+        let mut out = Vec::new();
+        if c.sound {
+            write_cards(&mut out, &cards);
+        }
+        return out;
+    }
     let a = next(words, c, 65535);
     let b = next(words, c, 65535);
     let die = byte(words, c, 255);
@@ -369,10 +382,15 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         14 => rise(&mut run),
         15 => take(&mut run, a as usize),
         16 => {
-            let cards = read_cards(words, c);
+            let cards = read_cards(words, c, 24);
             c.sound && offer(&mut run, cards)
         }
         17 => return report(&run),
+        21 => {
+            let mut out = Vec::new();
+            write_entry(&mut out, &coming(&run));
+            return out;
+        }
         18 => return story(&run),
         19 => return guess(&run, pick, (a % 16) as u8, b == 1),
         20 => sane(&run),

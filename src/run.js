@@ -2,16 +2,15 @@ import {ask} from './engine.js'
 import {move,orders,report} from './wire.js'
 import {atSea,chartOf,charts,crossing,finalFloor,seaPack,treasures} from './blacktide.js'
 import * as older from './older.js'
+import * as dealt from './dealt.js'
+import {gifts,styles,fusions} from './older.js'
+export {gifts,styles,fusions}
+// Runs with dealt relics keep all their numbers in one list, older ones only have named fields
+export const isDealt=s=>s.rules===3
 export const suits=['Hearts','Diamonds','Spades']
 const oldGoals=[500,925,1350,1775,2300,3000]
 export const goals=[500,950,1400,1875,2425,3250]
-export const targetFor=(s,i=s.floor)=>atSea(s)?charts[i].goal:(s.classic?[500,775,1050,1400,1850,2400]:s.rules===2?goals:oldGoals)[i]
-export const styles=[
- {name:'Overdrive',art:'On Fire',tone:'#ff6422',desc:'Build heat with each match. Each adds 1× to the next match multiplier, up to three stacks.'},
- {name:'Prism',art:'Blue Ice',tone:'#03ceff',desc:'Land all three suits in any order for 22% of the floor target. Gold fills a missing suit. Repeat for another set.'},
- {name:'Burnout',art:'Sky High',tone:'#ff2766',desc:'Spend two spins at once for 2×. A lone spin pays 1.25×. You can still nudge after landing.'},
- {name:'Mirror',art:'Wild Card',tone:'#ab65ff',desc:'Switch your picked suit and match it to collect the opposite wedge’s face value plus 100 chips.'}
-]
+export const targetFor=(s,i=s.floor)=>isDealt(s)?dealt.sheet(s).goal:atSea(s)?charts[i].goal:(s.classic?[500,775,1050,1400,1850,2400]:s.rules===2?goals:oldGoals)[i]
 export function cost(s){return s.style===2?Math.min(s.left,2):1}
 export function readyStyle(s){return s.phase==='ready'&&!s.prev}
 export function setStyle(s,j){
@@ -21,60 +20,15 @@ export function setStyle(s,j){
 export const nums=[500,50,100,75,125,25,100,75,150,50,100,75,125,50,75,100]
 export const symbol=i=>i===0?3:(i-1)%3
 export const wrap=i=>(i+16)%16
-export const gifts=[
- ['wild','Wild Card','All suits pay at least 1.5×. Matches keep their full bonus.','cards'],
- ['extra','Encore','Get one extra spin on every floor.','coin'],
- ['double','High Roller','Every matching suit pays 3× instead of 2×.','gem'],
- ['key','Skeleton Key','Get a second nudge on each floor.','key'],
- ['small','Bottoms Up','Numbers of 50 or less gain 100 before multipliers.','glass'],
- ['echo','Opening Act','The first spin of each floor pays twice.','star'],
- ['end','Final Call','Your last spin on each floor pays triple.','bell'],
- ['house','House Edge','Each spin scores 25 extra before multipliers.','chip'],
- ['hunt','Crown Jewel','Gold and its two neighbors pay triple.','crown'],
- ['hot','On Fire','Each match after the first in a streak pays another 2×.','fire'],
- ['velvet','Red Carpet','Add 100 to every heart before multipliers.','heart'],
- ['blue','Blue Ice','Diamonds always pay double on top of any boost.','diamond'],
- ['purple','Night Shift','Spades score 150 extra after multipliers.','spade'],
- ['seven','Lucky Seven','All 75s pay triple.','seven'],
- ['slide','Loaded Dice','Every nudged spin pays double.','dice'],
- ['vip','VIP Pass','Start each floor with 150 chips.','ticket'],
- ['change','Quick Change','Switch suits between spins to earn 60 extra chips.','bolt'],
- ['rise','Sky High','Numbers of 100 or more add 75 before multipliers.','rocket'],
- ['gravity','Gravity Well','Land on 25 or 50 to add both neighbors to the base payout.','rocket'],
- ['storm','Storm Cell','Each match adds 60 per earlier match this floor.','bolt'],
- ['replay','Déjà Vu','Repeat the last symbol to triple your payout.','cards'],
- ['twin','Crossfire','Every second spin adds the opposite number to the base.','dice'],
- ['rainbow','Color Rush','Each new suit per floor adds 100 chips. Gold counts too.','gem'],
- ['switch','Aftershock','A suit match after changing your pick pays another 2×.','fire'],
- ['cherry','Cherry Bomb','Hearts and diamonds add 60 chips each after multipliers.','cherry'],
- ['loop','Lucky Loop','Gold and the three wedges on each side add 65 to the base.','shoe'],
- ['clover','Four Leaf','Every fourth spin pays 4×. Nudges keep the spin number.','clover'],
- ['sand','Borrowed Time','With 1 or 2 spins left, add 125 before multipliers.','sand'],
- ['moon','Moonshot','Landing on 25 pays 12×. Landing on 50 pays 2×.','moon'],
- ['top','Top Spin','Keep your suit pick to add 55 before multipliers.','top'],
- ['magnet','Polar Pull','On a match, add the higher neighbor to the base payout.','magnet'],
- ['scarab','Sun Scarab','Gold pays 3×. Other numbers of 100 or more pay 2×.','scarab'],
- ['elixir','Double Dose','Your first two suit matches on each floor pay another 2×.','potion'],
- ['drum','Drum Roll','Add 25 to the base per earlier spin this floor.','drum'],
- ['oracle','Oracle','Two misses in a row triple the second. Gold is a miss.','eye'],
- ['eclipse','Eclipse','Spades pay 2×. After the goal, all spins pay 3× instead.','sun']
-]
 export const tiers=['Common','Rare','Epic','Legendary']
-const grade=new Map([
- 'house vip change hot seven purple rise replay storm cherry loop top',
- 'wild key echo end hunt velvet rainbow twin switch clover drum',
- 'extra double small blue gravity slide sand magnet elixir',
- 'moon scarab oracle eclipse'
-].flatMap((ids,grade)=>ids.split(' ').map(id=>[id,grade])))
 export const collection=[...gifts,...treasures]
-for(const [i,[id]] of treasures.entries())grade.set(id,[0,1,2,1,2,3,2,0,3][i])
-export const rarity=id=>grade.get(id)
+export const rarity=id=>dealt.known(id)?.rank??older.rarity(id)
 export const secured=s=>s.phase==='ready'&&s.left>0&&s.bank>=targetFor(s)
 const places=new Map(collection.map(([id],k)=>[id,k]))
 const known={place:id=>places.get(id)}
-const words=s=>older.words(s,{goal:targetFor(s),...known})
+const words=s=>isDealt(s)?s.run:older.words(s,{goal:targetFor(s),...known})
 // What the rules say of a run as it stands
-const sheet=s=>report(words(s))
+export const sheet=s=>isDealt(s)?dealt.sheet(s):report(words(s))
 export const threshold=(s,rank)=>rank?sheet(s)[['','rare','epic'][rank]]:targetFor(s)
 export const guarantee=s=>sheet(s).rank
 export function skulls(s){
@@ -91,10 +45,16 @@ function play(s,name,order,refusal){
  return next
 }
 export function cashOut(s){
+ if(isDealt(s)){dealt.play(s,'cash',{},'Floor not secured');return}
  play(s,'cash',{},'Floor not secured')
  if(s.phase==='won')s.wins++
 }
 export const gift=id=>collection.find(x=>x[0]===id)
+// What a screen needs to know of a relic or playstyle: its name, model, rarity and effects
+export function card(id){
+ const [,name,text]=gift(id)??[]
+ return dealt.known(id)??{id,name,model:name,rank:rarity(id),lines:[{sign:1,text}]}
+}
 export function newRun(best=0,wins=0){
  return {stage:1,rules:2,style:0,heat:0,mask:0,seen:0,landed:-1,turn:0,floor:0,bank:0,total:0,boost:0,last:-1,rel:[],reroll:1,wins,best,idx:0,left:5,nudges:1,prev:null,hit:false,phase:'ready',choices:[],spins:0}
 }
@@ -109,14 +69,6 @@ export function styleStatus(s){
  if(s.style===2)return s.left>1?'2 spins · 2×':'Final spin · 1.25×'
  return s.last<0?'Switch & match':s.last===s.boost?'Switch to arm':'Armed · match!'
 }
-export const fusions=[
- ['slide','key','Skeleton Crew','Nudges add 100 chips.'],
- ['rise','gravity','Black Hole','Every spin adds 55 to its base.'],
- ['double','hot','Supernova','Every match adds 150 chips.'],
- ['echo','end','Showtime','First and last spins add another 1.5×.'],
- ['change','switch','Arc Flash','Each switch adds 100 chips.'],
- ['blue','rainbow','Aurora','Every diamond adds another 1.5×.']
-]
 export const combos=(s,id)=>fusions.filter(([a,b])=>id?(a===id&&s.rel.includes(b))||(b===id&&s.rel.includes(a)):s.rel.includes(a)&&s.rel.includes(b))
 const pairs=s=>fusions.map(([a,b,name],i)=>[i,name,a,b]).filter(([,,a,b])=>s.rel.includes(a)&&s.rel.includes(b))
 const plain={match:'Match',cache:'Chest',cannon:'Cannon',saber:'Cutlass'}
@@ -136,13 +88,14 @@ export function earn(s,i,nudge=false,die){
  return r
 }
 export function preview(s,d){
+ if(isDealt(s))return dealt.preview(s,d)
  if(!canNudge(s)||![-1,1].includes(d))throw Error('No nudge')
  const start={...s,...s.prev.before,prev:null},i=wrap(s.idx+d)
  const r=skullAt(s,i)?older.trapped(s,i):evaluate(start,i,true)
  const bank=start.bank+r.points
  return {...r,bank,delta:r.points-s.prev.points,valid:move('nudge',words(s),{a:+(d>0),b:1}).length>0}
 }
-export const canNudge=s=>!!(s.nudges&&s.prev&&!s.prev.nudged&&(threatened(s)||s.phase==='ready'))
+export const canNudge=s=>isDealt(s)?dealt.canNudge(s):!!(s.nudges&&s.prev&&!s.prev.nudged&&(threatened(s)||s.phase==='ready'))
 export function draft(s,rng=Math.random){
  if(!['clear','passage','draft'].includes(s.phase)||finalFloor(s))throw Error('Draft unavailable')
  if(s.phase==='draft'&&!s.reroll)throw Error('No reroll')
@@ -151,6 +104,7 @@ export function draft(s,rng=Math.random){
  play(s,'offer',{cards:ask(orders.pack,0,0,guarantee(s),0,run)},'Draft unavailable')
 }
 export function pick(s,id){
+ if(isDealt(s)){dealt.take(s,id);return}
  if(s.phase!=='draft'||!s.choices.includes(id))throw Error('Unknown relic')
  play(s,'take',{a:s.choices.indexOf(id)},'Unknown relic')
  s.rules=2;s.prev=null
@@ -162,11 +116,27 @@ export function resolveSpin(s,i,nudged=false,die){
  earn(next,i,nudged,die)
  return next
 }
+const chance=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n
+// One spin of the wheel by chance. This and the moves below give a new state
+export function launch(s,random=chance){
+ if(!isDealt(s))return resolveSpin(s,random(16),false,random(256))
+ return dealt.play({...s},'spin',{...dealt.toss(s,random),pick:s.boost},'Spin unavailable')
+}
+// Shows where the next spin will stop, for relics that see ahead
+export const glimpse=(s,random=chance)=>dealt.play({...s},'look',dealt.toss(s,random),'Nothing to see')
+// Moves the wheel by one or two wedges, to the left when the number is negative
+export function shove(s,d){
+ if(!isDealt(s))return resolveSpin(s,wrap(s.idx+d),true)
+ return dealt.play({...s},'nudge',{a:+(d>0),b:Math.abs(d)},'Invalid nudge')
+}
+// A lost floor starts over while the run has a life for it
+export const revive=s=>dealt.play({...s},'rise',{},'No life left')
 export function recover(data){
  const input=data?.state
  if(!input)return newRun()
  const valid=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max
  const baseline=newRun(valid(input.best)?input.best:0,valid(input.wins)?input.wins:0)
+ if(input.rules===3)return dealt.recover(input)??baseline
  const s={...baseline,...input}
  if(input.rules===undefined&&(input.spins||input.floor||input.prev||s.phase!=='ready'))s.rules=1
  if(![1,2].includes(s.rules)||![1,2].includes(s.stage))return baseline

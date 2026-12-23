@@ -90,6 +90,17 @@ pub fn terms(run: &Run) -> (Vec<Rule>, Floor) {
     (rules, f)
 }
 
+/// Relics that a build holds. A blank card stands in for one that is left out
+pub fn owned(build: &[Card]) -> u8 {
+    let mut n = 0;
+    for i in 1..build.len() {
+        if (build[i].relic.parts[0].does > 0) & (n < 24) {
+            n += 1;
+        }
+    }
+    n
+}
+
 fn scarred(card: &Card) -> bool {
     costs(card.relic.parts[2].does)
 }
@@ -176,13 +187,24 @@ pub fn card(t: &mut Table, seed: u64, k: u8, base: &[u64; 2]) -> Option<Card> {
     Some(Card { k, rank, face, relic })
 }
 
-/// The three playstyles that a new run can choose from
+fn shows(cards: &[Card], face: u8) -> bool {
+    for card in cards {
+        if card.face == face {
+            return true;
+        }
+    }
+    false
+}
+
+/// The three playstyles that a new run can choose from, no two of the same kind
 pub fn styles(t: &mut Table, seed: u64, base: &[u64; 2]) -> Vec<Card> {
     let mut out = Vec::new();
     for j in 0..12 {
         if out.len() < 3 {
             if let Some(card) = card(t, seed, 100 + j, base) {
-                out.push(card);
+                if !shows(&out, card.face) {
+                    out.push(card);
+                }
             }
         }
     }
@@ -351,7 +373,8 @@ pub fn guarantee(run: &Run, f: &Floor, rules: &[Rule]) -> u8 {
     let (rare, epic) = marks(run, rules);
     let part = 100 * run.play.now.bank / f.goal;
     let earned = if part >= epic { 2 } else if part >= rare { 1 } else { 0 };
-    capped(earned + asked(rules, LUCK), 3) as u8
+    // no pack can promise what a relic keeps out of all packs
+    capped(earned + asked(rules, LUCK), if asked(rules, DROSS) > 0 { 2 } else { 3 }) as u8
 }
 
 /// How many cards a pack holds
@@ -387,11 +410,27 @@ pub fn ahead(run: &Run, cards: u8, scars: u8) -> Entry {
     }
 }
 
+/// The entry of the next floor, exact once a pack lies open and as known so far before that
+pub fn coming(run: &Run) -> Entry {
+    let mut e = ahead(run, owned(&run.build), scars(&run.build));
+    if run.stage == PACK {
+        e.rerolls = run.rerolls;
+        e.surplus = run.entry.surplus;
+        e.nudges = run.play.now.nudges;
+        e.spins = run.play.now.left;
+        e.golds = run.golds;
+        e.escapes = run.escapes;
+        e.nudged = run.nudged;
+        e.matches = run.matches;
+    }
+    e
+}
+
 /// The chance that a build clears a floor, in millionths
 pub fn prospect(t: &mut Table, e: &Entry, build: &[Card]) -> Option<u64> {
     let rules = rules(build, e.coin);
     let mut e = *e;
-    e.held = less(build.len() as u64, 1) as u8;
+    e.held = owned(build);
     e.scars = scars(build);
     let f = floor(&e, &rules);
     let m = first(&f, &rules);
@@ -468,14 +507,14 @@ fn deck(run: &Run, rules: &[Rule], shown: &[u8]) -> Deck {
     d
 }
 
-/// How many relics of each rarity a set still has, and whether one is rare enough
+/// How many relics of each rarity a set still has, and whether one that comes up is rare enough
 fn pool(d: &Deck, set: u8, least: u8) -> ([u64; 4], bool) {
     let mut left = [0; 4];
     let mut any = false;
     for k in 0..72 {
         if !d.taken[k] & belongs(k, set, d.coin) {
             left[d.ranks[k] as usize % 4] += 1;
-            any = any | (d.ranks[k] >= least);
+            any = any | (d.ranks[k] >= least) & (d.weights[d.ranks[k] as usize % 4] > 0);
         }
     }
     (left, any)
@@ -483,14 +522,21 @@ fn pool(d: &Deck, set: u8, least: u8) -> ([u64; 4], bool) {
 
 /// Draws one relic that is still in the deck, by the sets of its floor and the odds of each rarity
 fn lot(r: &mut u64, d: &Deck, least: u8) -> Option<u8> {
-    let mut set = origin(r, d.site, d.coin);
-    let (mut left, mut some) = pool(d, set, least);
-    // a set that has run out leaves the card to the sea, and the sea to the first floors
-    while !some & (set > 0) {
-        set = if set == 3 { 2 } else { 0 };
-        (left, some) = pool(d, set, least);
+    let own = origin(r, d.site, d.coin);
+    let mut want = least;
+    let mut set = own;
+    let (mut left, mut some) = pool(d, set, want);
+    // a set without one leaves it to the sea, the sea to the first floors, those to a lower rarity
+    while !some & ((set > 0) | (want > 0)) {
+        if set > 0 {
+            set = if set == 3 { 2 } else { 0 };
+        } else {
+            want -= 1;
+            set = own;
+        }
+        (left, some) = pool(d, set, want);
     }
-    let mut rank = rarity(r, &d.weights, &left, least);
+    let mut rank = rarity(r, &d.weights, &left, want);
     if rank > 3 {
         rank = rarity(r, &[1; 4], &left, 0);
     }
@@ -616,7 +662,7 @@ fn open_floor(run: &mut Run) {
     let rules = rules(&run.build, run.entry.coin);
     if started {
         let end = run.play.now;
-        run.total = capped(run.total + end.bank, FORTUNE);
+        run.total = capped(run.total + end.bank, FORTUNE / larger(run.entry.coin, 1));
         run.entry.site = if run.entry.site < 11 { run.entry.site + 1 } else { 11 };
         run.entry.nudges = end.nudges;
         run.entry.spins = end.left;
@@ -630,7 +676,7 @@ fn open_floor(run: &mut Run) {
             run.rerolls -= 1;
         }
     }
-    run.entry.held = less(run.build.len() as u64, 1) as u8;
+    run.entry.held = owned(&run.build);
     run.entry.scars = scars(&run.build);
     run.entry.rerolls = run.rerolls;
     run.entry.golds = run.golds;
