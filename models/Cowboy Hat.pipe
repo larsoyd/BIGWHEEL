@@ -1,0 +1,8 @@
+def rim(r, a) = 0.1 + 0.42 * (r * cos(a)) ** 2 - 0.1 * (r * sin(a)) ** 2
+brim = sheet(rows=[[(r * cos(a), 0.78 * r * sin(a), rim(r, a)) for a in linspace(0, 2 * pi, 41)] for r in (0.3, 0.45, 0.62, 0.8, 0.98)], t=0.05) | ink(copper, 60)
+edge = tube([(0.98 * cos(a), 0.7644 * sin(a), rim(0.98, a)) for a in linspace(0, 2 * pi, 49)], 0.04, segs=8) | ink(gold)
+crown = join(egg((-0.17, 0, 0.42), 0.3, 0.4, 0.44), [egg((0.17, 0, 0.42), 0.3, 0.4, 0.44), revolve([(0, 0.1), (0.49, 0.1), (0.46, 0.4), (0.38, 0.62), (0, 0.66)], segs=32) | scale(1, 0.84, 1)]) | ink(copper, 50)
+band = torus(1, 0.09, segs=36, rings=8) | scale(0.47, 0.4, 0.8) | move(0, 0, 0.23) | ink(red)
+cord = join(torus(1, 0.03, segs=36, rings=6) | scale(0.5, 0.425, 0.9) | move(0, 0, 0.32), [torus(1, 0.03, segs=36, rings=6) | scale(0.51, 0.435, 0.9) | move(0, 0, 0.15)]) | ink(light)
+star = sign(spikes(5, 0.19, 0.085), 0.08, 0.025) | rot(-10, 0, 0) | move(0, -0.47, 0.27) | gem(lemon)
+studs = join(ball((0.26, -0.42, 0.24), 0.045, 10), [ball((-0.26, -0.42, 0.24), 0.045, 10), ball((0.42, -0.24, 0.24), 0.045, 10), ball((-0.42, -0.24, 0.24), 0.045, 10)]) | ink(teal)

@@ -52,19 +52,40 @@ import sheet50 from '../art/treasure05.webp'
 import sheet51 from '../art/treasure06.webp'
 import sheet52 from '../art/treasure07.webp'
 import sheet53 from '../art/treasure08.webp'
+import fronts from '../art/newcomers.webp'
 const urls=[sheet0,sheet1,sheet2,sheet3,sheet4,sheet5,sheet6,sheet7,sheet8,sheet9,sheet10,sheet11,sheet12,sheet13,sheet14,sheet15,sheet16,sheet17,sheet18,sheet19,sheet20,sheet21,sheet22,sheet23,sheet24,sheet25,sheet26,sheet27,sheet28,sheet29,sheet30,sheet31,sheet32,sheet33,sheet34,sheet35,sheet36,sheet37,sheet38,sheet39,sheet40,sheet41,sheet42,sheet43,sheet44,sheet45,sheet46,sheet47,sheet48,sheet49,sheet50,sheet51,sheet52,sheet53]
+
+// Models after these have no strip. Their poses are drawn from the mesh into a sheet of the same shape
+const cell=160,across=9,drawn=id=>id>=urls.length
+let pose,atlas
+export const drawWith=fn=>{pose=fn}
+function front(c,id,x,y){
+ if(pose?.(c,id,2,x,y,cell))return
+ const i=id-urls.length
+ atlas??=Object.assign(new Image(),{src:fronts})
+ if(atlas.naturalWidth)c.drawImage(atlas,i%across*cell,Math.floor(i/across)*cell,cell,cell,x,y,cell,cell)
+}
+const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+// the front pose in every place, for a payout that comes before the poses are drawn
+function rough(id){
+ const sheet=canvas(6*cell,4*cell),c=sheet.getContext('2d'),one=canvas(cell,cell)
+ front(one.getContext('2d'),id,0,0)
+ for(let k=0;k<24;k++)c.drawImage(one,k%6*cell,Math.floor(k/6)*cell)
+ return sheet
+}
 
 // Decode a given strip once, even when both the globe and surge need it.
 const strips=[]
 export function strip(index){
  if(!strips[index]){
+  if(drawn(index))return strips[index]=rough(index)
   const img=new Image()
   img.src=urls[index];strips[index]=img
  }
  return strips[index]
 }
 // a canvas decodes on the game's own thread, so strips needed soon are unpacked off it and kept
-const kept=new Map(),holders=new Map(),stills=new Map()
+const kept=new Map(),holders=new Map(),stills=new Map(),wanting=new Map()
 const unpack=async(id,...cell)=>createImageBitmap(await (await fetch(urls[id])).blob(),...cell)
 export function hold(holder,ids){
  const key=ids.join(),last=holders.get(holder)
@@ -72,15 +93,33 @@ export function hold(holder,ids){
  const now={key,ids}
  holders.set(holder,now)
  const wanted=new Set([...holders.values()].flatMap(h=>h.ids))
- for(const id of kept.keys())if(!wanted.has(id))kept.delete(id)
+ for(const id of kept.keys())if(!wanted.has(id)){kept.delete(id);wanting.delete(id);if(drawn(id))delete strips[id]}
  return now.done=Promise.all(ids.filter(id=>!kept.has(id)).map(async id=>{
   kept.set(id,null)
+  if(drawn(id)){wanting.set(id,{at:0});return}
   const sheet=await unpack(id).catch(()=>strip(id))
   if(kept.has(id))kept.set(id,sheet)
  }))
 }
+// draws poses for as long as the frame can spare
+export function develop(ms,clock=()=>performance.now()){
+ const end=clock()+ms
+ for(const [id,plan] of wanting){
+  const sheet=plan.sheet??=canvas(6*cell,4*cell),c=sheet.getContext('2d')
+  for(;plan.at<24;plan.at++){
+   if(clock()>=end)return
+   if(!pose?.(c,id,2*plan.at,plan.at%6*cell,Math.floor(plan.at/6)*cell,cell)){wanting.delete(id);return}
+  }
+  wanting.delete(id);kept.set(id,sheet);delete strips[id]
+ }
+}
 export const picture=id=>kept.get(id)??strip(id)
 // the front pose is small enough to keep for every relic, it stands in while a strip is unpacked
-export const still=async id=>{stills.set(id,await unpack(id,160,0,160,160))}
+export async function still(id){
+ if(!drawn(id))return void stills.set(id,await unpack(id,cell,0,cell,cell))
+ const one=canvas(cell,cell)
+ front(one.getContext('2d'),id,0,0)
+ stills.set(id,one)
+}
 export const onShelf=id=>kept.get(id)||!stills.has(id)?{sheet:picture(id)}:{front:stills.get(id)}
 export default urls

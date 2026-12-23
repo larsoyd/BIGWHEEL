@@ -1,0 +1,15 @@
+def chip(x, y, z) = cyl(0.3, 0.115, z0=0, segs=22) | bevel(all, 0.018) | move(x, y, z)
+def tabs(x, y, z, a) = join(box(0.03, 0.15, 0.105, at=(0.289, 0, 0.0575)), [box(0.03, 0.15, 0.105, at=(0.289, 0, 0.0575)) | rot(0, 0, 60 * k) for k in range(1, 6)]) | rot(0, 0, a) | move(x, y, z)
+def pile(x, y, n, s) = [(x + 0.018 * sin(7 * k + s), y + 0.018 * cos(5 * k + s), 0.122 * k, 23 * k + 40 * s) for k in range(n)]
+_all = pile(-0.34, 0.02, 9, 1) + pile(0.36, 0.1, 6, 2) + pile(0.1, -0.5, 4, 3)
+def pick(m) = [_all[k] for k in range(len(_all)) if k % 4 == m]
+reds = join(chip(pick(0)[0][0], pick(0)[0][1], pick(0)[0][2]), [chip(x, y, z) for (x, y, z, a) in pick(0)]) | ink(red, 30)
+blues = join(chip(pick(1)[0][0], pick(1)[0][1], pick(1)[0][2]), [chip(x, y, z) for (x, y, z, a) in pick(1)]) | ink(blue, 30)
+greens = join(chip(pick(2)[0][0], pick(2)[0][1], pick(2)[0][2]), [chip(x, y, z) for (x, y, z, a) in pick(2)]) | ink(green, 30)
+blacks = join(chip(pick(3)[0][0], pick(3)[0][1], pick(3)[0][2]), [chip(x, y, z) for (x, y, z, a) in pick(3)]) | ink(night, 30)
+whites = join(tabs(_all[0][0], _all[0][1], _all[0][2], _all[0][3]), [tabs(x, y, z, a) for (x, y, z, a) in _all]) | ink(ivory, 30)
+def face(x, y, z) = join(hoop(0.2, 0.018, 0) | move(x, y, z), [extrude2d(spikes(5, 0.14, 0.06), -0.005, 0.02) | move(x, y, z)])
+faces = join(face(-0.34, 0.02, 1.098), [face(0.36, 0.1, 0.732), face(0.1, -0.5, 0.488)]) | ink(light, 30)
+flip = chip(0, 0, -0.0575) | rot(62, 20, 0) | move(0.36, 0.06, 1.16) | ink(gold, 30)
+flip_marks = join(tabs(0, 0, -0.0575, 0), [extrude2d(spikes(5, 0.15, 0.065), 0.05, 0.075), hoop(0.215, 0.02, 0.058)]) | rot(62, 20, 0) | move(0.36, 0.06, 1.16) | ink(ivory, 30)
+group("flip", ["flip", "flip_marks"], pivot=(0.36, 0.06, 1.16))

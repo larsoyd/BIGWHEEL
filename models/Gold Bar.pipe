@@ -1,0 +1,6 @@
+def bar(x, y, z) = extrude2d([(-0.33, 0), (0.33, 0), (0.24, 0.27), (-0.24, 0.27)], -0.62, 0.62) | bevel(all, 0.035) | rot(90, 0, 0) | rot(0, 0, 90) | move(x, y, z)
+low = join(bar(0, 0.34, 0), [bar(0, -0.34, 0)]) | ink(gold, 30)
+top = bar(0, 0, 0.28) | ink(light, 30)
+plates = join(slab(0.78, 0.3, 0.05, (0, 0, 0.55), 0.015), [slab(0.8, 0.03, 0.14, (0, -0.62, 0.13), 0.01) | rot(-17, 0, 0, origin=(0, -0.62, 0.13))]) | ink(gold, 30)
+stamp = extrude2d(spikes(5, 0.13, 0.055), 0, 0.05) | bevel(all, 0.012) | move(0, 0, 0.565) | gem(red)
+studs = join(ball((0.27, 0, 0.57), 0.05, 10), [ball((-0.27, 0, 0.57), 0.05, 10)]) | ink(ivory)

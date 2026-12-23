@@ -1,0 +1,7 @@
+wide = revolve([(0, 0), (0.27, 0), (0.27, 0.72), (0, 0.72)], segs=32) | ink(red)
+mid = cyl(0.215, 0.6, z0=0.66, segs=32) | ink(gold)
+slim = cyl(0.165, 0.55, z0=1.2, segs=32) | ink(copper)
+rings = join(hoop(0.27, 0.055, 0.02), [hoop(0.275, 0.04, 0.72), hoop(0.27, 0.03, 0.2), hoop(0.215, 0.038, 1.24), hoop(0.17, 0.045, 1.74), hoop(0.215, 0.025, 1.0)]) | ink(light)
+lens = egg((0, 0, 0.01), 0.25, 0.25, 0.09) | ink(ice)
+cap = revolve([(0, 1.7), (0.17, 1.7), (0.2, 1.8), (0.1, 1.84), (0, 1.8)], segs=24) | ink(gold)
+seams = join(ball((0.27, 0, 0.46), 0.045, 10), [ball((0.27 * cos(k * pi / 4), 0.27 * sin(k * pi / 4), 0.46), 0.045, 10) for k in range(1, 8)]) | ink(gold)

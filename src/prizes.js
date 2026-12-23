@@ -11,8 +11,13 @@ import rig from '../art/rig.json'
 import bytes from '../art/relics.bin'
 import vertexShader from './relic.vert'
 import fragmentShader from './relic.frag'
-import {hold,onShelf} from './sheets.js'
-const names=rig.names.concat(artifacts.names,loot.names)
+import crowd from '../art/newcomers.json'
+import crowdBytes from '../art/newcomers.bin'
+import {poses} from './poses.js'
+import {develop,drawWith,hold,onShelf} from './sheets.js'
+const packs=[[rig,bytes],[artifacts,models],[loot,lootBytes],[crowd,crowdBytes]]
+export const names=packs.flatMap(([pack])=>pack.names)
+export const newest=names.length-crowd.names.length
 export function prize(id){
  const i=names.indexOf(id)
  return '<canvas class="art" width="192" height="192" data-model="'+i+'" aria-hidden="true"></canvas>'
@@ -36,7 +41,7 @@ function decode(geom,buffer,start,n,l){
 }
 function loadMeshes(source,buffer,groups,base,material,only=-1,lazy=false){
  let offset=buffer.byteOffset
- for(const [id,name,n,l,poses] of source.meshes){
+ for(const [id,name,n,l,motion] of source.meshes){
   const start=offset
   offset+=n*14+2*l
   if(only>=0&&id!==only)continue
@@ -46,7 +51,8 @@ function loadMeshes(source,buffer,groups,base,material,only=-1,lazy=false){
   if(lazy)(scene.userData.pending??=[]).push(()=>decode(geom,buffer,start,n,l))
   else decode(geom,buffer,start,n,l)
   const obj=new T.Mesh(geom,material)
-  obj.name=name;obj.userData.poses=poses;obj.matrixAutoUpdate=false;scene.add(obj)
+  obj.name=name;obj.userData.poses=source.looks?poses(source.looks[id],motion):motion
+  obj.matrixAutoUpdate=false;scene.add(obj)
  }
 }
 
@@ -116,14 +122,14 @@ export function kraken(){
  return ring
 }
 export function animatePrizes(){
- let live,compile,draw,last=-1,ready=false,transfer=false,fallback
+ let live,compile,draw,canvas,last=-1,ready=false,transfer=false,fallback
  // A single offscreen WebGL context draws all visible icons. Cards retain their real meshes and animation pivots.
  function setup(){
   ready=true
   // Move the resolved MSAA buffer to the icon instead of asking the
   // renderer to read pixels back into a second drawing context per mesh.
   const attrs={alpha:true,antialias:true}
-  let canvas,gl
+  let gl
   if(typeof OffscreenCanvas!=='undefined'&&typeof ImageBitmapRenderingContext!=='undefined'){
    canvas=new OffscreenCanvas(192,192)
    gl=canvas.getContext('webgl2',attrs)
@@ -146,13 +152,11 @@ export function animatePrizes(){
   let relief
   function loadArtifact(id){
    groups[id]=new T.Scene()
-   const start=rig.names.length+artifacts.names.length
-   if(id>=start)loadMeshes(loot,lootBytes,groups,start,material,id-start)
-   else{
-    loadMeshes(artifacts,models,groups,rig.names.length,material,id-rig.names.length)
-    const captain=groups[id].getObjectByName('Captain relief')
-    if(captain)captain.material=relief??=new T.ShaderMaterial({vertexShader,fragmentShader:ivory,side:T.DoubleSide,uniforms:material.uniforms})
-   }
+   let start=0,k=0
+   while(id>=start+packs[k][0].names.length)start+=packs[k++][0].names.length
+   loadMeshes(...packs[k],groups,start,material,id-start)
+   const captain=groups[id].getObjectByName('Captain relief')
+   if(captain)captain.material=relief??=new T.ShaderMaterial({vertexShader,fragmentShader:ivory,side:T.DoubleSide,uniforms:material.uniforms})
   }
   canvas.addEventListener('webglcontextlost',()=>live=draw=compile=null)
   function model(id){
@@ -185,6 +189,7 @@ export function animatePrizes(){
  const changes=new MutationObserver(()=>{marks=null})
  for(const root of roots)changes.observe(root,{childList:true})
  function frame(t,soft){
+  develop(.7)
   const clock=Math.floor(t*24)
   if(changes.takeRecords().length)marks=null
   if(last===clock&&marks)return
@@ -224,6 +229,15 @@ export function animatePrizes(){
   }
   hold('shelf',shelf)
  }
+ frame.pose=(c,id,f,x,y,size)=>{
+  if(!ready)setup()
+  if(!draw)return false
+  draw(id,f)
+  c.clearRect(x,y,size,size)
+  c.drawImage(canvas,0,0,192,192,x,y,size,size)
+  return true
+ }
+ drawWith(frame.pose)
  // shaders link in the background, then each model is drawn once so its mesh is already uploaded
  frame.prepare=function*(soon){
   yield ()=>{if(!ready)setup()}

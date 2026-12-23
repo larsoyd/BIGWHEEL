@@ -1,0 +1,5 @@
+ring = torus(0.62, 0.23, segs=44, rings=16) | rot(90, 0, 0) | ink(red)
+bands = join(tube([(0.62 * cos(a), 0, 0.62 * sin(a)) for a in linspace(0.5, 1.07, 8)], 0.246, segs=18), [tube([(0.62 * cos(a + k * pi / 2), 0, 0.62 * sin(a + k * pi / 2)) for a in linspace(0.5, 1.07, 8)], 0.246, segs=18) for k in range(1, 4)]) | ink(ivory)
+line = tube([((0.92 + 0.06 * cos(8 * a - 6.28)) * cos(a), 0, (0.92 + 0.06 * cos(8 * a - 6.28)) * sin(a)) for a in linspace(0, 2 * pi, 65)], 0.035, segs=7) | ink(gold)
+knots = join(ball((0.89 * cos(pi / 4), 0, 0.89 * sin(pi / 4)), 0.075, 12), [ball((0.89 * cos(pi / 4 + k * pi / 2), 0, 0.89 * sin(pi / 4 + k * pi / 2)), 0.075, 12) for k in range(1, 4)]) | ink(light)
+stars = join(sign(spikes(5, 0.12, 0.05), 0.06) | move(0.62, -0.25, 0), [sign(spikes(5, 0.12, 0.05), 0.06) | move(-0.62, -0.25, 0), sign(spikes(5, 0.12, 0.05), 0.06) | move(0, -0.25, 0.62), sign(spikes(5, 0.12, 0.05), 0.06) | move(0, -0.25, -0.62)]) | ink(light, 30)

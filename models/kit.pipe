@@ -1,0 +1,31 @@
+gold = "#ffad0c"
+light = "#ffdf38"
+copper = "#aa420a"
+red = "#ed072e"
+pink = "#ff1589"
+blue = "#0096ff"
+ice = "#50eaff"
+violet = "#9e22ff"
+ivory = "#fff1d2"
+night = "#270839"
+fire = "#ff5203"
+lemon = "#ffff56"
+rose = "#ff8365"
+green = "#21e547"
+teal = "#02d5ce"
+chrome = "#ccdcff"
+black = "#120b23"
+def ink(m, c, soft=42) = mat(smooth(m, soft), color=c)
+def gem(m, c) = mat(flat(m), color=c)
+def rod(a, b, r, n=10) = tube([a, b], r, segs=n)
+def fine(r, n) = max(8, 2 * round(n * sqrt(r) / 2))
+def ball(p, r, n=0) = sphere(r, at=p, segs=fine(r, 34), rings=max(6, round(fine(r, 34) * 0.6)))
+def egg(p, sx, sy, sz) = sphere(1, segs=fine(max(sx, sy, sz), 34), rings=max(6, round(fine(max(sx, sy, sz), 34) * 0.6))) | scale(sx, sy, sz) | move(p[0], p[1], p[2])
+def limb(a, b, r, q) = join(tube([a, b], [r, q], segs=10), [ball(a, r), ball(b, q)])
+def hoop(r, w, z=0) = torus(r, w, segs=fine(r, 42), rings=8 if w > 0.035 else 6) | move(0, 0, z)
+def slab(sx, sy, sz, p=(0, 0, 0), b=0.03) = box(sx, sy, sz) | bevel(all, b) | move(p[0], p[1], p[2])
+def spikes(n, a, b) = [((a if k % 2 == 0 else b) * sin(pi * k / n), (a if k % 2 == 0 else b) * cos(pi * k / n)) for k in range(2 * n)]
+def sign(pts, t, b=0.02) = extrude2d(pts, -t / 2, t / 2) | bevel(all, b) | rot(90, 0, 0)
+def arc(r, a, b, n=12) = [(r * cos(radians(a + (b - a) * k / n)), r * sin(radians(a + (b - a) * k / n))) for k in range(n + 1)]
+def gore(a, b, prof, t=0.03) = sheet(rows=[[(r * cos(radians(a + (b - a) * k / 4)), r * sin(radians(a + (b - a) * k / 4)), z) for k in range(5)] for (r, z) in prof], t=t)
+def drop(r, h, n=9) = revolve([(0, 0), (0.56 * r, 0.05 * h), (r, 0.25 * h), (0.86 * r, 0.5 * h), (0.4 * r, 0.76 * h), (0, h)], segs=n)

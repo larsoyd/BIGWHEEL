@@ -30,7 +30,7 @@ function pack(file,list,{stride,scale,wide=false,from=0}){
  if(at!==data.length)throw Error(file+' holds '+data.length+' bytes, its list accounts for '+at)
 }
 const packed={stride:14,scale:14000}
-for(const [file,list] of [['relics','rig'],['artifacts','artifacts'],['treasures','treasures'],['captain','captain']]){
+for(const [file,list] of [['relics','rig'],['artifacts','artifacts'],['treasures','treasures'],['captain','captain'],['newcomers','newcomers']]){
  pack(file,json(list).meshes.map(([i,material,count,length],k)=>[k+' '+i+' '+material,count,length]),packed)
 }
 pack('anchorage',Object.entries(json('anchorage')).map(([name,[count,length]])=>[name,count,length]),packed)

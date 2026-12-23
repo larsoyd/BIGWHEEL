@@ -1,0 +1,13 @@
+def r(z) = 0.38 - 0.13 * z
+def tier(a, b) = revolve([(0, a), (r(a), a), (r(b), b), (0, b)], segs=28)
+reds = join(tier(0.16, 0.42), [tier(0.68, 0.94)]) | ink(red)
+whites = join(tier(0.42, 0.68), [tier(0.94, 1.16)]) | ink(ivory)
+deck = join(revolve([(0, 1.14), (0.3, 1.14), (0.36, 1.2), (0.36, 1.24), (0, 1.24)], segs=28), [hoop(0.34, 0.02, 1.36), hoop(0.24, 0.03, 1.56)] + [rod((0.34 * cos(k * pi / 4), 0.34 * sin(k * pi / 4), 1.22), (0.34 * cos(k * pi / 4), 0.34 * sin(k * pi / 4), 1.36), 0.016, 6) for k in range(8)]) | ink(gold)
+lamp = egg((0, 0, 1.4), 0.17, 0.17, 0.18) | ink(lemon)
+roof = revolve([(0, 1.55), (0.28, 1.55), (0.14, 1.72), (0.05, 1.8), (0, 1.8)], segs=24) | ink(red)
+knob = ball((0, 0, 1.86), 0.065, 12) | ink(gold)
+door = join(slab(0.15, 0.1, 0.22, (0, -0.35, 0.3), 0.03), [cyl(0.075, 0.1, axis="y", segs=16, at=(0, -0.35, 0.41))]) | ink(night, 30)
+panes = join(slab(0.09, 0.08, 0.12, (0, -0.31, 0.62), 0.02), [slab(0.09, 0.08, 0.12, (0, -0.27, 0.96), 0.02)]) | ink(ice, 30)
+rocks = join(icosphere(0.42, 1) | scale(1.1, 1, 0.45) | move(-0.16, 0, 0.06), [icosphere(0.32, 1) | scale(1.2, 1, 0.5) | move(0.34, -0.08, 0.02), icosphere(0.2, 1) | scale(1, 1, 0.8) | move(0.02, -0.4, 0.02)]) | gem(copper)
+beams = join(cone(0.03, 0.17, 0.62, segs=14) | rot(0, 90, 0) | move(0.5, 0, 1.4), [cone(0.17, 0.03, 0.62, segs=14) | rot(0, 90, 0) | move(-0.5, 0, 1.4)]) | ink(lemon)
+group("beam", ["beams"], pivot=(0, 0, 1.4))

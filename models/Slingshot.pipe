@@ -1,0 +1,7 @@
+wood = join(tube(spline([(0, 0, 0), (0, 0, 0.3), (0, 0, 0.62), (-0.2, 0, 0.86), (-0.42, 0, 1.08), (-0.46, 0, 1.44)], 5), [0.125 - 0.0014 * k for k in range(26)], segs=12), [tube(spline([(0, 0, 0.58), (0.2, 0, 0.86), (0.42, 0, 1.08), (0.46, 0, 1.44)], 5), 0.1, segs=12), ball((0, 0, 0), 0.13, 14)]) | ink(copper)
+caps = join(cyl(0.12, 0.14, z0=1.4, segs=16, at=(-0.46, 0, 0)), [cyl(0.12, 0.14, z0=1.4, segs=16, at=(0.46, 0, 0))]) | bevel(all, 0.025) | ink(gold)
+wrap = join(hoop(0.115, 0.04, 0.1), [hoop(0.115, 0.04, 0.1 + 0.075 * k) for k in range(1, 6)]) | ink(teal)
+bands = join(tube(spline([(-0.46, -0.1, 1.3), (-0.34, -0.3, 1.16), (-0.1, -0.52, 1.0)], 5), 0.045, segs=9), [tube(spline([(0.46, -0.1, 1.3), (0.34, -0.3, 1.16), (0.1, -0.52, 1.0)], 5), 0.045, segs=9), torus(0.115, 0.04, segs=20, rings=8) | move(-0.46, 0, 1.3), torus(0.115, 0.04, segs=20, rings=8) | move(0.46, 0, 1.3)]) | ink(red)
+pouch = egg((0, -0.53, 0.99), 0.17, 0.09, 0.13) | ink(night)
+stone = icosphere(0.15, 1) | move(0, -0.62, 1.02) | gem(ice)
+group("pull", ["bands", "pouch", "stone"], pivot=(0, 0, 1.3))

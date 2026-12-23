@@ -1,0 +1,14 @@
+def hi(x) = 0.34 + 0.26 * abs(x) - 0.06 * cos(3.4 * x)
+def lo(x) = 0.44 * (abs(x) / 0.86) ** 3 - 0.32 * sin(pi * min(abs(x) / 0.72, 1)) + 0.02
+def curve(x) = 0.34 * x * x
+def eye(m) = join(m | rot(0, -14, 0) | move(0.34, 0, 0.13), [m | rot(0, 14, 0) | move(-0.34, 0, 0.13)])
+face = sheet(rows=[[(x, curve(x) - 0.06 * sin(pi * v), lo(x) + (hi(x) - lo(x)) * v) for x in linspace(-0.86, 0.86, 33)] for v in linspace(0, 1, 9)], t=0.08) | cut(eye(cyl(1, 2, axis="y", segs=24) | scale(0.185, 1, 0.105))) | ink(violet, 60)
+edge = join(tube([(x, curve(x) - 0.01, hi(x)) for x in linspace(-0.86, 0.86, 33)], 0.035, segs=7), [tube([(x, curve(x) - 0.01, lo(x)) for x in linspace(-0.86, 0.86, 41)], 0.035, segs=7), tube([(0.86, curve(0.86), lo(0.86)), (0.86, curve(0.86), hi(0.86))], 0.035, segs=7), tube([(-0.86, curve(0.86), lo(0.86)), (-0.86, curve(0.86), hi(0.86))], 0.035, segs=7)]) | ink(gold)
+def loop(s) = tube([(s * (0.34 + 0.2 * cos(a) * 0.97 - 0.03 * sin(a)), curve(0.34 + 0.2 * cos(a)) - 0.115 + 0.02 * abs(sin(a)), 0.13 + 0.118 * sin(a) + 0.048 * cos(a)) for a in linspace(0, 2 * pi, 25)], 0.028, segs=7)
+rims = join(loop(1), [loop(-1)]) | ink(light)
+def feather(x, a, l) = egg((0, 0, l / 2), 0.1, 0.035, l / 2 + 0.04) | rot(0, a, 0) | move(x, -0.02, 0.36)
+pinks = join(feather(0, 0, 0.72), [feather(0.2, 30, 0.6), feather(-0.2, -30, 0.6)]) | ink(pink)
+teals = join(feather(0.1, 15, 0.7), [feather(-0.1, -15, 0.7)]) | ink(teal)
+quills = join(rod((0, -0.065, 0.36), (0, -0.065, 0.98), 0.014, 6), [rod((0.1 + 0.06 * s, -0.065, 0.4), (0.1 + 0.16 * s, -0.065, 0.92), 0.014, 6) for s in (1, 1)] + [rod((-0.16, -0.065, 0.4), (-0.26, -0.065, 0.92), 0.014, 6)]) | ink(light)
+jewel = icosphere(0.115, 1) | scale(0.85, 0.7, 1.2) | move(0, -0.09, 0.35) | gem(red)
+grip = join(rod((0.84, 0.22, 0.45), (0.98, 0.2, -0.72), 0.035, 10), [ball((0.98, 0.2, -0.74), 0.07, 12)]) | ink(gold)
