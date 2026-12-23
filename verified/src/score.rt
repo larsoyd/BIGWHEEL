@@ -1,0 +1,182 @@
+/// Everything that a relic may ask about one landing
+#[derive(Clone, Copy)]
+pub struct Look {
+    pub relics: u64,
+    pub wedge: u8,
+    pub suit: u8,
+    pub face: u64,
+    pub facing: u64,
+    pub below: u64,
+    pub above: u64,
+    pub mark: u8,
+    pub style: u8,
+    pub cost: u8,
+    pub left: u8,
+    pub turn: u64,
+    pub heat: u64,
+    pub hit: bool,
+    pub streak: bool,
+    pub missed: bool,
+    pub changed: bool,
+    pub kept: bool,
+    pub nudged: bool,
+    pub opener: bool,
+    pub repeat: bool,
+    pub fresh: bool,
+    pub paid: bool,
+    pub prism: u64,
+}
+
+/// Rounds once, with a half going up. The product stays below 2^53, so doubles agree exactly.
+pub fn points(l: &Look) -> u64
+    requires { specs.Sane l.now }
+    ensures { result ≡ specs.points l.now }
+    ensures exact { specs.base l.now * specs.top l.now < 2 ^ 53 }
+{
+    let below = bottom(l);
+    (2 * (base(l) * top(l)) + below) / (2 * below) + extras(l)
+}
+
+pub fn has(relics: u64, k: u32) -> bool
+    requires { k < 64 }
+    ensures { result ≡ specs.has relics k }
+{
+    (relics >> k) % 2 == 1
+}
+
+fn when(on: bool, n: u64) -> u64
+    ensures { result ≡ cond on n 0 }
+    ensures small { result ≤ n }
+{
+    if on { n } else { 0 }
+}
+
+/// No branch, so a landing costs the same whatever the relics are
+fn times(n: u64, on: bool, by: u64) -> u64
+    requires { 1 ≤ by × n * by < 2 ^ 63 }
+    ensures { result ≡ n * cond on by 1 }
+    ensures small { result ≤ n * by }
+    ensures some { 1 ≤ n → 1 ≤ result }
+{
+    if on { n * by } else { n }
+}
+
+/// A match pays 2 to 6 times, and only the most that it can be matters to what follows
+fn times_match(n: u64, on: bool, by: u64) -> u64
+    requires { (1 ≤ by) × (by ≤ 6) × (n < 2 ^ 32) }
+    ensures { result ≡ n * cond on by 1 }
+    ensures small { result ≤ n * 6 }
+{
+    if on { n * by } else { n }
+}
+
+fn base(l: &Look) -> u64
+    requires { specs.Sane l.now }
+    ensures { result ≡ specs.base l.now }
+    ensures small { result ≤ 8225 }
+{
+    let r = l.relics;
+    let most = if l.below < l.above { l.above } else { l.below };
+    l.face
+        + when(l.mark == 2, l.facing)
+        + when(has(r, 36) & ((l.mark != 0) | (l.wedge == 0)), 100)
+        + when(has(r, 38) & l.hit, l.facing)
+        + when(has(r, 40) & l.nudged, 200)
+        + when(has(r, 42) & l.changed, 125)
+        + when(has(r, 25) & ((l.wedge <= 3) | (l.wedge >= 13)), 65)
+        + when(has(r, 27) & (l.left <= 2), 125)
+        + when(has(r, 29) & l.kept, 55)
+        + when(has(r, 30) & l.hit, most)
+        + when(has(r, 33), 25 * l.turn)
+        + when(has(r, 18) & (l.face <= 50), l.below + l.above)
+        + when(has(r, 21) & (l.turn % 2 == 1), l.facing)
+        + when(has(r, 7), 25)
+        + when(has(r, 4) & (l.face <= 50), 100)
+        + when(has(r, 17) & (l.face >= 100), 75)
+        + when(has(r, 10) & (l.suit == 0), 100)
+        + when(has(r, 17) & has(r, 18), 55)
+}
+
+fn match_pays(l: &Look) -> u64
+    ensures { result ≡ cond (specs.has l.now.relics 2) 3 2 + cond (eqb l.now.style 0) (min l.now.heat 3) 0 }
+    ensures small { (1 ≤ result) × (result ≤ 6) }
+{
+    let heat = if l.heat < 3 { l.heat } else { 3 };
+    (if has(l.relics, 2) { 3 } else { 2 }) + when(l.style == 0, heat)
+}
+
+fn whole(l: &Look) -> u64
+    ensures { result ≡ specs.times l.now }
+    ensures small { result ≤ 2579890176 }
+{
+    let r = l.relics;
+    let crown = (l.wedge <= 1) | (l.wedge == 15);
+    let gold = l.suit == 3;
+    let n = times(1, (l.style == 2) & (l.cost == 2), 2);
+    let n = times(n, (l.mark == 3) & l.hit, 2);
+    let n = times(n, has(r, 39) & crown, 2);
+    let n = times(n, has(r, 41) & l.fresh & (l.turn > 0) & !gold, 2);
+    let n = times(n, has(r, 26) & (l.turn % 4 == 3), 4);
+    let n = times(n, has(r, 28) & (l.face == 25), 12);
+    let n = times(n, has(r, 28) & (l.face == 50), 2);
+    let n = times(n, has(r, 31) & (l.face >= 100), if gold { 3 } else { 2 });
+    let n = times(n, has(r, 32) & l.hit & (l.heat < 2), 2);
+    let n = times(n, has(r, 34) & l.missed, 3);
+    let n = times(n, has(r, 35) & l.paid, 3);
+    let n = times(n, has(r, 35) & !l.paid & (l.suit == 2), 2);
+    let n = times(n, has(r, 20) & l.repeat, 3);
+    let n = times(n, has(r, 23) & l.hit & l.changed, 2);
+    let n = times_match(n, l.hit, match_pays(l));
+    let n = times(n, has(r, 5) & l.opener, 2);
+    let n = times(n, has(r, 6) & (l.left == l.cost), 3);
+    let n = times(n, has(r, 8) & crown, 3);
+    let n = times(n, has(r, 9) & l.streak, 2);
+    let n = times(n, has(r, 11) & (l.suit == 1), 2);
+    let n = times(n, has(r, 13) & (l.face == 75), 3);
+    times(n, has(r, 14) & l.nudged, 2)
+}
+
+fn top(l: &Look) -> u64
+    ensures { result ≡ specs.top l.now }
+    ensures small { result ≤ 1044855521280 }
+{
+    let r = l.relics;
+    let n = times(whole(l), (l.style == 2) & (l.cost != 2), 5);
+    let n = times(n, has(r, 0) & !l.hit & (l.suit != 3), 3);
+    let n = times(n, has(r, 44) & !l.hit, 3);
+    let n = times(n, has(r, 5) & has(r, 6) & ((l.turn == 0) | (l.left == l.cost)), 3);
+    times(n, has(r, 11) & has(r, 22) & (l.suit == 1), 3)
+}
+
+fn bottom(l: &Look) -> u64
+    ensures { result ≡ specs.bottom l.now }
+    ensures small { (1 ≤ result) × (result ≤ 64) }
+{
+    let r = l.relics;
+    let n = times(1, (l.style == 2) & (l.cost != 2), 4);
+    let n = times(n, has(r, 0) & !l.hit & (l.suit != 3), 2);
+    let n = times(n, has(r, 44) & !l.hit, 2);
+    let n = times(n, has(r, 5) & has(r, 6) & ((l.turn == 0) | (l.left == l.cost)), 2);
+    times(n, has(r, 11) & has(r, 22) & (l.suit == 1), 2)
+}
+
+fn extras(l: &Look) -> u64
+    requires { specs.Sane l.now }
+    ensures { result ≡ specs.extras l.now }
+    ensures small { result ≤ 8350 }
+{
+    let r = l.relics;
+    l.prism
+        + when(l.mark == 1, 250)
+        + when(has(r, 37) & ((l.turn == 0) | (l.left == l.cost)), 500)
+        + when(has(r, 43) & l.kept, 300)
+        + when((l.style == 3) & l.hit & l.changed, 100 + l.facing)
+        + when(has(r, 24) & (l.suit < 2), 60)
+        + when(has(r, 19) & l.hit, 60 * l.heat)
+        + when(has(r, 22) & l.fresh, 100)
+        + when(has(r, 12) & (l.suit == 2), 150)
+        + when(has(r, 16) & l.changed, 60)
+        + when(has(r, 14) & has(r, 3) & l.nudged, 100)
+        + when(has(r, 2) & has(r, 9) & l.hit, 150)
+        + when(has(r, 16) & has(r, 23) & l.changed, 100)
+}

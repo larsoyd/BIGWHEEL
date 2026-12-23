@@ -1,0 +1,125 @@
+-- What each relic does to one landing. A landing pays its base times its factor, plus its extras.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, [], cond, eqb, leb, ltb, max, min, not, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌
+from Rattle.wheel.types use score-Look as Look
+
+abbrev pub has : ℕ → ℕ → Bool
+has relics k = eqb (relics / 2 ^ k % 2) 1
+
+-- The size of what a board can show
+pub record Sane (l : Look) : Type 0 where
+  pub face : l.face ≤ 1000
+  pub facing : l.facing ≤ 1000
+  pub below : l.below ≤ 1000
+  pub above : l.above ≤ 1000
+  pub turn : l.turn ≤ 8
+  pub heat : l.heat ≤ 8
+  pub prism : l.prism ≤ 5000
+
+abbrev pub sum : ℕ → List (Bool × ℕ) → ℕ
+sum n [] = n
+sum n (row ∷ rows) = sum (n + cond row.0 row.1 0) rows
+
+abbrev pub product : ℕ → List (Bool × ℕ) → ℕ
+product n [] = n
+product n (row ∷ rows) = product (n * cond row.0 row.1 1) rows
+
+abbrev pub tops : ℕ → List (Bool × ℕ × ℕ) → ℕ
+tops n [] = n
+tops n (row ∷ rows) = tops (n * cond row.0 row.1 1) rows
+
+abbrev pub bottoms : ℕ → List (Bool × ℕ × ℕ) → ℕ
+bottoms n [] = n
+bottoms n (row ∷ rows) = bottoms (n * cond row.0 row.2 1) rows
+
+mod _ (l : Look) where
+  abbrev owns : ℕ → Bool
+  owns = has l.relics
+
+  abbrev crown : Bool
+  crown = leb l.wedge 1 || eqb l.wedge 15
+
+  abbrev pub base : ℕ
+  base = sum l.face
+      ( (eqb l.mark 2, l.facing)
+      ∷ (owns 36 && (not (eqb l.mark 0) || eqb l.wedge 0), 100)
+      ∷ (owns 38 && l.hit, l.facing)
+      ∷ (owns 40 && l.nudged, 200)
+      ∷ (owns 42 && l.changed, 125)
+      ∷ (owns 25 && (leb l.wedge 3 || leb 13 l.wedge), 65)
+      ∷ (owns 27 && leb l.left 2, 125)
+      ∷ (owns 29 && l.kept, 55)
+      ∷ (owns 30 && l.hit, max l.below l.above)
+      ∷ (owns 33, 25 * l.turn)
+      ∷ (owns 18 && leb l.face 50, l.below + l.above)
+      ∷ (owns 21 && eqb (l.turn % 2) 1, l.facing)
+      ∷ (owns 7, 25)
+      ∷ (owns 4 && leb l.face 50, 100)
+      ∷ (owns 17 && leb 100 l.face, 75)
+      ∷ (owns 10 && eqb l.suit 0, 100)
+      ∷ (owns 17 && owns 18, 55)
+      ∷ [])
+
+  -- The whole factors. Those of a half and a quarter follow.
+  abbrev pub times : ℕ
+  times = product 1
+      ( (eqb l.style 2 && eqb l.cost 2, 2)
+      ∷ (eqb l.mark 3 && l.hit, 2)
+      ∷ (owns 39 && crown, 2)
+      ∷ (owns 41 && l.fresh && ltb 0 l.turn && not (eqb l.suit 3), 2)
+      ∷ (owns 26 && eqb (l.turn % 4) 3, 4)
+      ∷ (owns 28 && eqb l.face 25, 12)
+      ∷ (owns 28 && eqb l.face 50, 2)
+      ∷ (owns 31 && leb 100 l.face, cond (eqb l.suit 3) 3 2)
+      ∷ (owns 32 && l.hit && ltb l.heat 2, 2)
+      ∷ (owns 34 && l.missed, 3)
+      ∷ (owns 35 && l.paid, 3)
+      ∷ (owns 35 && not l.paid && eqb l.suit 2, 2)
+      ∷ (owns 20 && l.repeat, 3)
+      ∷ (owns 23 && l.hit && l.changed, 2)
+      ∷ (l.hit, cond (owns 2) 3 2 + cond (eqb l.style 0) (min l.heat 3) 0)
+      ∷ (owns 5 && l.opener, 2)
+      ∷ (owns 6 && eqb l.left l.cost, 3)
+      ∷ (owns 8 && crown, 3)
+      ∷ (owns 9 && l.streak, 2)
+      ∷ (owns 11 && eqb l.suit 1, 2)
+      ∷ (owns 13 && eqb l.face 75, 3)
+      ∷ (owns 14 && l.nudged, 2)
+      ∷ [])
+
+  -- The factors that aren't whole, each as a top and a bottom
+  abbrev pub fractions : List (Bool × ℕ × ℕ)
+  fractions =
+      ( (eqb l.style 2 && not (eqb l.cost 2), 5, 4)
+      ∷ (owns 0 && not l.hit && not (eqb l.suit 3), 3, 2)
+      ∷ (owns 44 && not l.hit, 3, 2)
+      ∷ (owns 5 && owns 6 && (eqb l.turn 0 || eqb l.left l.cost), 3, 2)
+      ∷ (owns 11 && owns 22 && eqb l.suit 1, 3, 2)
+      ∷ [])
+
+  abbrev pub top : ℕ
+  top = tops times fractions
+
+  abbrev pub bottom : ℕ
+  bottom = bottoms 1 fractions
+
+  abbrev pub extras : ℕ
+  extras = sum l.prism
+      ( (eqb l.mark 1, 250)
+      ∷ (owns 37 && (eqb l.turn 0 || eqb l.left l.cost), 500)
+      ∷ (owns 43 && l.kept, 300)
+      ∷ (eqb l.style 3 && l.hit && l.changed, 100 + l.facing)
+      ∷ (owns 24 && ltb l.suit 2, 60)
+      ∷ (owns 19 && l.hit, 60 * l.heat)
+      ∷ (owns 22 && l.fresh, 100)
+      ∷ (owns 12 && eqb l.suit 2, 150)
+      ∷ (owns 16 && l.changed, 60)
+      ∷ (owns 14 && owns 3 && l.nudged, 100)
+      ∷ (owns 2 && owns 9 && l.hit, 150)
+      ∷ (owns 16 && owns 23 && l.changed, 100)
+      ∷ [])
+
+  -- Rounded once, with a half going up
+  abbrev pub points : ℕ
+  points = (2 * (base * top) + bottom) / (2 * bottom) + extras
