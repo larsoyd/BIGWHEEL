@@ -1,18 +1,18 @@
 import * as g from './src/run.js'
 const N=Number(process.argv[2]||10000)
-const priority='scarab oracle slide magnet gravity double elixir extra drum echo end small moon rise blue top sand velvet seven key hunt purple hot wild vip change twin switch storm replay rainbow clover cherry loop eclipse house'.split(' ')
+const priority='pearl rum north gun chest blade helm anchor coin scarab oracle slide magnet gravity double elixir extra drum echo end small moon rise blue top sand velvet seven key hunt purple hot wild vip change twin switch storm replay rainbow clover cherry loop eclipse house'.split(' ')
 // Greed plays all spins. Cash banks immediately. Reserve holds nudges for large gains.
 // Push only risks overtime with a spare nudge. Casual takes the first relic.
 for(const ai of ['greed','cash','reserve','push','casual']){
- let seed=673,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),floors=g.goals.map(()=>0),bust=0,escape=0,offers=0,epic=0,turns=0
+ let seed=673,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),floors=Array(12).fill(0),bust=0,escape=0,offers=0,epic=0,turns=0
  for(let i=0;i<N;i++){
   const s=g.newRun()
-  for(let k=0;k<70;k++){
+  for(let k=0;k<140;k++){
    if(s.phase==='lost'){bust+=Number(!!s.prev.skull);break}
    if(g.secured(s)&&(ai==='reserve'||ai==='cash'||ai==='push'&&(!s.nudges||s.floor===5||g.guarantee(s)>=2)))g.cashOut(s)
-   if(['clear','passage'].includes(s.phase)){
-    floors[s.floor]++
-    if(s.phase==='passage')break
+   if(['clear','passage','won'].includes(s.phase)){
+    floors[s.floor+(s.stage===2?6:0)]++
+    if(s.phase==='won')break
     g.draft(s,rand)
     const item=ai==='casual'?s.choices[0]:priority.find(id=>s.choices.includes(id))
     offers++;epic+=Number(g.rarity(item)>=2);g.pick(s,item)
