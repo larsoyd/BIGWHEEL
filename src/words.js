@@ -69,7 +69,7 @@ export function line({needs,counts,does,size}){
  const what={
   1:()=>copy?v('adds ','add ')+times+copy:v('pays ','pay ')+chips+' more'+many,
   2:()=>v('adds ','add ')+half(size)+' to the multiplier'+many,
-  3:()=>v('pays','pay')+' ×'+(size+1),
+  3:()=>counts?v('pays ','pay ')+(['','once','twice'][size]??size+' times')+' more'+many:v('pays','pay')+' ×'+(size+1),
   4:()=>copy?v('gives ','give ')+times+copy+' as bonus chips':v('gives ','give ')+chips+' bonus chips'+many,
   5:()=>v('gives','give')+' a nudge',6:()=>v('gives','give')+' a spin',
   7:()=>v('raises','raise')+' every number by '+chips+' for this floor',

@@ -98,8 +98,12 @@ const WHEN: [u8; 48] = [
 ];
 /// Counts, where the last four are numbers on the wheel and no use to a multiplier
 const WHAT: [u8; 22] = [1, 2, 3, 6, 7, 8, 9, 10, 11, 16, 18, 20, 21, 22, 23, 24, 25, 26, 4, 5, 12, 14];
+/// Counts for a multiplier: they stay small, or grow with the run
+const SCALE: [u8; 18] = [1, 2, 3, 6, 7, 8, 9, 10, 10, 11, 13, 16, 16, 17, 18, 22, 23, 24];
 /// Gains that come in many sizes, and those that don't
 const SIZED: [u8; 19] = [1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 7, 7, 8, 13, 13, 14, 15, 32, 42];
+/// The later sets lean to multipliers, which is what builds feed on
+const BOLD: [u8; 12] = [1, 2, 2, 3, 3, 3, 3, 3, 4, 8, 13, 15];
 const FIXED: [u8; 40] = [
     5, 5, 6, 10, 10, 11, 11, 12, 12, 16, 16, 19, 33, 34, 34, 35, 36, 36, 37, 37, 38, 38, 39, 39, 41, 41, 43, 43, 44, 44,
     45, 45, 46, 46, 47, 48, 49, 50, 51, 52,
@@ -192,6 +196,7 @@ fn recalled(option: u8) -> u8 {
 struct Taste {
     known: u64,
     sea: bool,
+    late: bool,
 }
 
 /// Draws from a list until the run remembers what the choice needs
@@ -226,7 +231,8 @@ pub fn most(rule: &Rule) -> u16 {
     match rule.does {
         1 | 4 | 20 | 22 => if flat { 24 } else { 8 },
         2 => if flat { 10 } else { 4 },
-        3 | 7 | 30 => 6,
+        3 => if flat { 9 } else { 3 },
+        7 | 30 => 6,
         8 => 4,
         13 => 10,
         23 => 9,
@@ -308,6 +314,9 @@ fn complete(r: &mut u64, t: &Taste, does: u8, fact: u8, counts: u8) -> Rule {
     if counting & (counts == 0) && draw(r, 10) < 3 {
         rule.counts = pick(r, t, if does == 2 { &WHAT[..18] } else { &WHAT }, COUNT);
     }
+    if (does == TIMES) & (counts == 0) && draw(r, 10) < 4 {
+        rule.counts = pick(r, t, &SCALE, COUNT);
+    }
     rule
 }
 
@@ -367,11 +376,12 @@ fn main_part(r: &mut u64, t: &Taste, k: u8) -> Rule {
         i += 1;
     }
     if option < COUNT {
-        let does = pick(r, t, &SIZED[..17], ACT);
+        let does = pick(r, t, if t.late { &BOLD } else { &SIZED[..17] }, ACT);
         complete(r, t, does, option, 0)
     } else if option < ACT {
         let number = (option == 68) | (option == 69) | (option == 76) | (option == 78);
-        let does = [1, 4, 4, 2][draw(r, if number { 3 } else { 4 }) as usize];
+        let gains = if t.late & !number { [3, 3, 4, 2] } else { [1, 4, 4, 2] };
+        let does = gains[draw(r, if number { 3 } else { 4 }) as usize];
         let fact = if draw(r, 2) == 0 { pick(r, t, &WHEN, 0) } else { 0 };
         complete(r, t, does, fact, option - COUNT)
     } else if option == 132 {
@@ -638,7 +648,7 @@ pub fn relic(t: &mut Table, seed: u64, k: u8, rank: u8, base: u64) -> Option<(Re
     let style = k >= 100;
     let sea = deep(k);
     let mut r = stream(seed, k as u64);
-    let taste = Taste { known: mechanics(seed), sea };
+    let taste = Taste { known: mechanics(seed), sea, late: (k >= 45) & !style };
     let b = band(rank, style);
     for _ in 0..60 {
         let manner = draw(&mut r, 45) as u8;

@@ -385,8 +385,8 @@ pub fn width(rules: &[Rule]) -> u8 {
 
 /// The most that a card should add to the chance of clearing the next floor, in millionths
 pub fn cap(rank: u8, site: u8, held: u8) -> u64 {
-    let base = [300000, 360000, 440000, 540000][rank as usize % 4];
-    capped(base + 20000 * site as u64 + 15000 * held as u64, 1000000)
+    let base = [200000, 250000, 320000, 420000][rank as usize % 4];
+    capped(base + 40000 * site as u64 + 15000 * held as u64, 1000000)
 }
 
 /// What the next floor starts with if this one ended now, and what is known of that as it starts
