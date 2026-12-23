@@ -42,6 +42,10 @@ assert.equal(resolveSpin({...newRun(),left:1},mark).phase,'lost')
 const legacy=newRun();delete legacy.rules
 const mid=load({...legacy,spins:1,bank:100});assert.equal(skulls(mid).length,0)
 assert.equal(skulls(load(legacy)).length,1)
+// Saves from before playstyles kept no more of a payout than its chips
+const early={...legacy,spins:1,left:4,idx:1,bank:100,prev:{points:100,hit:true,before:{bank:0,left:5,boost:0,last:-1,hit:false}}};delete early.style
+assert.equal(load(early).bank,100)
+assert.equal(load({...early,bank:400}).bank,0)
 console.log('Skull positions, escapes, saved outcomes, no double dips, overtime deaths and prior runs passed.')
 import {evaluate} from './src/run.js'
 const mirror={...newRun(),boost:1,last:0,style:3}

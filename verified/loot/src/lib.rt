@@ -21,10 +21,10 @@ pub use crate::deal::{Band, NOTHING, Relic, band, deep, draw, mechanics, most, p
 pub use crate::field::{Landing, Moment, TURNS, aim, counts, foreseen, glance, kinds, mood, open, skulls};
 pub use crate::odds::{Table, chance, clear, solve, table, ways, wins};
 pub use crate::pay::{Outcome, first, land, leave, payout, saved};
-pub use crate::play::{Play, Throw, begin, cash, dangers, held, honest, look, nudge, outlook, retold, spin, veiled};
+pub use crate::play::{Play, Throw, begin, cash, dangers, due, held, honest, look, nudge, outlook, retold, spin, veiled};
 pub use crate::rule::{Rule, asked, costs, has, tally, twists};
 pub use crate::run::{
-    Card, DECK, FLOOR, Haul, PACK, Run, STYLE, ahead, cap, card, guarantee, haul, offer, pack, prospect, push, ranks, rise, rules, sane, scars,
+    Card, DECK, FLOOR, Haul, PACK, Run, STYLE, ahead, cap, card, guarantee, haul, mend, offer, older, pack, prospect, push, ranks, rise, rules, sane, scars,
     see, start, stop, styles, take, terms, turn, width,
 };
 pub use crate::view::{guess, report, story};

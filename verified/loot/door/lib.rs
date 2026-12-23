@@ -10,6 +10,11 @@ struct Desk {
 // a table grows as it fills, up to 128 MB
 thread_local!(static DESK: RefCell<Desk> = RefCell::new(Desk { words: Vec::new(), table: table(16 << 20) }));
 
+// anything but a whole number turns into one that every range refuses
+fn whole(n: f64) -> u64 {
+    if n >= 0.0 && n <= 9007199254740991.0 && n.trunc() == n { n as u64 } else { u64::MAX }
+}
+
 #[no_mangle]
 pub extern "C" fn room(count: usize) -> *mut f64 {
     DESK.with(|desk| {
@@ -24,7 +29,7 @@ pub extern "C" fn room(count: usize) -> *mut f64 {
 pub extern "C" fn ask() -> usize {
     DESK.with(|desk| {
         let desk = &mut *desk.borrow_mut();
-        let words: Vec<u64> = desk.words.iter().map(|&n| n as u64).collect();
+        let words: Vec<u64> = desk.words.iter().map(|&n| whole(n)).collect();
         desk.words = answer(&mut desk.table, &words).iter().map(|&n| n as f64).collect();
         desk.words.len()
     })

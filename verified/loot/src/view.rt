@@ -15,7 +15,7 @@ fn reach(out: &mut Vec<u64>, f: &Floor, p: &Play, rules: &[Rule], right: bool, b
         Some(q) => {
             let (_, o) = retold(f, &q, rules);
             out.push(1);
-            out.push(coin * o.points);
+            out.push(coin * (o.points + if f.both { p.first } else { 0 }));
             out.push(q.wedge as u64);
             out.push(coin * q.now.bank);
         }
@@ -120,14 +120,27 @@ pub fn story(run: &Run) -> Vec<u64> {
     if p.pushed > 0 {
         m.nudges = held(p) - 1;
     }
-    told(&f, &m, &l, &o, &rules, run.entry.coin)
+    let mut out = told(&f, &m, &l, &o, &rules, run.entry.coin);
+    if f.both & (p.pushed > 0) {
+        for r in &rules {
+            if r.does == BOTH {
+                out.push(r.by as u64);
+                out.push(BOTH as u64);
+                out.push(p.first);
+                return out;
+            }
+        }
+    }
+    out
 }
 
-/// What the wheel would pay on a wedge from here
+/// What the wheel would pay on a wedge from here, if no skull were on it
 pub fn guess(run: &Run, pick: u8, wedge: u8, nudged: bool) -> Vec<u64> {
     let (rules, f) = terms(run);
     let m = run.play.now;
-    let l = Landing { pick, wedge, nudged, fled: false, skulls: skulls(&f, &m), view: view(&f, m.bank) };
+    let set = skulls(&f, &m);
+    let others = if has(set, wedge) { set - (1 << wedge as u64 % 16) } else { set };
+    let l = Landing { pick, wedge, nudged, fled: false, skulls: others, view: view(&f, m.bank) };
     let o = land(&f, &m, &l, &rules);
     told(&f, &m, &l, &o, &rules, run.entry.coin)
 }

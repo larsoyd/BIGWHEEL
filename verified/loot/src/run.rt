@@ -376,7 +376,7 @@ pub fn ahead(run: &Run, cards: u8, scars: u8) -> Entry {
         mild: false,
         held: cards,
         scars,
-        rerolls: run.rerolls,
+        rerolls: run.entry.rerolls,
         surplus: 0,
         nudges: 0,
         spins: 0,
@@ -407,9 +407,9 @@ fn with(build: &[Card], card: &Card) -> Vec<Card> {
     out
 }
 
-fn forged(t: &mut Table, seed: u64, coin: u64, k: u8, rank: u8, base: &[u64; 2]) -> Option<Card> {
+fn forged(t: &mut Table, seed: u64, coin: u64, k: u8, base: &[u64; 2]) -> Option<Card> {
     if coin == 1 {
-        return Some(Card { k, rank, face: k, relic: Relic { parts: CLASSIC[k as usize % 45] } });
+        return Some(older(k % 45));
     }
     card(t, seed, k, base)
 }
@@ -519,7 +519,7 @@ fn dealt(t: &mut Table, run: &Run, d: &mut Deck, r: &mut u64, base: &[u64; 2], n
             return best;
         };
         remove(d, k);
-        if let Some(card) = forged(t, run.seed, d.coin, k, d.ranks[k as usize], base) {
+        if let Some(card) = forged(t, run.seed, d.coin, k, base) {
             let past = match now {
                 None => 0,
                 Some(p) => match prospect(t, &e, &with(&run.build, &card)) {
@@ -642,6 +642,25 @@ fn open_floor(run: &mut Run) {
     run.stage = FLOOR;
     let (rules, f) = terms(run);
     run.play = begin(&f, &rules, if run.entry.site == 6 { 0 } else { run.play.wedge });
+}
+
+/// Fills in what the saves of older runs leave out, such as the wedges that are shut
+pub fn mend(run: &mut Run) {
+    let (rules, f) = terms(run);
+    let mut p = run.play;
+    p.before.keep = if p.before.bank >= f.goal { kept(&f, p.before.turn, p.origin) } else { 16 };
+    p.now.keep = if p.now.bank >= f.goal { kept(&f, p.now.turn, p.wedge) } else { 16 };
+    p.shut = if p.rest > PLAIN { skulls(&f, &p.before) } else { skulls(&f, &p.now) };
+    if (p.rest > 0) & ((p.phase == CHANCE) | (p.phase == ESCAPE)) {
+        p.phase = due(&f, &p, &rules);
+    }
+    run.play = p;
+}
+
+/// Relic k of older runs, or one of their playstyles from 45 on
+pub fn older(k: u8) -> Card {
+    let relic = Relic { parts: CLASSIC[k as usize % 49] };
+    if k < 45 { Card { k, rank: GRADES[k as usize], face: k, relic } } else { Card { k: 55 + k % 49, rank: 0, face: 0, relic } }
 }
 
 /// Whether play can lead to a run that was read back: no card twice, and its last landing adds up

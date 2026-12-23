@@ -144,6 +144,7 @@ fn lamps_after(f: &Floor, m: &Moment, kinds: u8) -> u8 {
 pub fn leave(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> Moment {
     let t = &o.totals;
     let k = kinds(f, o.wedge);
+    let dead = has(l.skulls, l.wedge) & !l.nudged;
     let turn = m.turn + 1;
     let bank = banked(m.bank, o.points, t[13], t[22], t[23]);
     let rest = less(m.left as u64, f.pace as u64);
@@ -163,7 +164,7 @@ pub fn leave(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> Moment {
         heat: if has(f.reads, WARMTH) { warm } else { 0 },
         seen: if has(f.reads, SEEN) & (t[17] == 0) { m.seen | k } else { 0 },
         landed: if has(f.reads, ECHO) { k } else { 0 },
-        lamps: lamps_after(f, m, k),
+        lamps: if dead { m.lamps } else { lamps_after(f, m, k) },
         grow: capped(m.grow + t[7], 40000),
         rust: capped(m.rust + t[30], 40000),
         charge: capped((if o.hit { 0 } else { m.charge }) + t[8], 8),

@@ -345,6 +345,11 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         }
         return out;
     }
+    if what == 6 {
+        let mut out = Vec::new();
+        write_card(&mut out, &older(byte(words, c, 48)));
+        return out;
+    }
     let a = next(words, c, 65535);
     let b = next(words, c, 65535);
     let die = byte(words, c, 255);
@@ -352,6 +357,9 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
     let mut run = read_run(words, c);
     if !c.sound {
         return Vec::new();
+    }
+    if run.entry.coin == 1 {
+        mend(&mut run);
     }
     let done = match what {
         10 => turn(&mut run, pick, &Throw { roll: a, again: b, die }),

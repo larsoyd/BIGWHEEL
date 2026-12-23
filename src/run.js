@@ -1,4 +1,7 @@
-import {atSea,chartOf,charts,crossing,finalFloor,seaPack,treasures,plunder} from './blacktide.js'
+import {ask} from './engine.js'
+import {move,orders,report} from './wire.js'
+import {atSea,chartOf,charts,crossing,finalFloor,seaPack,treasures} from './blacktide.js'
+import * as older from './older.js'
 export const suits=['Hearts','Diamonds','Spades']
 const oldGoals=[500,925,1350,1775,2300,3000]
 export const goals=[500,950,1400,1875,2425,3250]
@@ -67,32 +70,28 @@ export const collection=[...gifts,...treasures]
 for(const [i,[id]] of treasures.entries())grade.set(id,[0,1,2,1,2,3,2,0,3][i])
 export const rarity=id=>grade.get(id)
 export const secured=s=>s.phase==='ready'&&s.left>0&&s.bank>=targetFor(s)
-export const threshold=(s,rank)=>Math.ceil(targetFor(s)*(s.rules===2?[1,1.65,2.25]:[1,1.5,2])[rank])
-export const guarantee=s=>s.bank>=threshold(s,2)?2:s.bank>=threshold(s,1)?1:0
-// Each row starts with this floor's live hazards. Overtime adds further
-// spaces. Keep gold, the current result and both exits from every skull clear.
-const marks=[[13,5,10,3],[6,12,4,9],[2,7,11,14],[5,12,2,9,14],[7,14,4,10,2],[3,10,6,13,8]]
+const places=new Map(collection.map(([id],k)=>[id,k]))
+const known={place:id=>places.get(id)}
+const words=s=>older.words(s,{goal:targetFor(s),...known})
+// What the rules say of a run as it stands
+const sheet=s=>report(words(s))
+export const threshold=(s,rank)=>rank?sheet(s)[['','rare','epic'][rank]]:targetFor(s)
+export const guarantee=s=>sheet(s).rank
 export function skulls(s){
- if(s.rules!==2)return []
- const chart=chartOf(s),slots=chart?.reefs??marks[s.floor],n=chart?.n??(s.floor>=4?2:1)
- const live=slots.slice(0,n)
- if(s.bank>=targetFor(s)){
-  const at=s.prev?.skull?s.prev.before.idx:s.idx
-  for(let j=n;j<slots.length&&live.length<n+(chart||s.floor>=3?2:1);j++)if(slots[j]!==at)live.push(slots[j])
- }
- return live
+ const set=sheet(s).skulls
+ return nums.map((_,i)=>i).filter(i=>set>>i&1)
 }
 export const skullAt=(s,i)=>skulls(s).includes(i)
 export const threatened=s=>s.phase==='escape'||s.phase==='chance'
-function trapResult(s,i){
- return {points:0,hit:false,i,n:0,details:[],steps:[],boost:s.boost,nudged:false,base:0,mult:1,bonus:0,mask:s.mask,flash:'',link:'',cost:cost(s),skull:true}
+// Puts a move to the rules and takes over what comes of it
+function play(s,name,order,refusal){
+ const next=move(name,words(s),order)
+ if(!next.length)throw Error(refusal)
+ older.settle(s,next,k=>collection[k][0])
+ return next
 }
 export function cashOut(s){
- if(!secured(s))throw Error('Floor not secured')
- complete(s)
-}
-function complete(s){
- s.phase=finalFloor(s)?'won':crossing(s)?'passage':'clear'
+ play(s,'cash',{},'Floor not secured')
  if(s.phase==='won')s.wins++
 }
 export const gift=id=>collection.find(x=>x[0]===id)
@@ -101,16 +100,6 @@ export function newRun(best=0,wins=0){
 }
 const extraSpin=s=>s.windfall?.kind==='spin'&&s.turn>=s.windfall.turn
 export const turnCount=s=>5+Number(s.rel.includes('extra'))+Number(extraSpin(s))
-// Roll independently of the wedge. Record the original turn so swapping the
-// result preserves a free spin without applying the reward a second time.
-function windfall(s,die){
- if(s.windfall||!Number.isInteger(die)||die<0||die>=32)return
- const kind=!s.left?'spin':die<18?'nudge':die<26?'spin':s.floor<5?'reroll':'nudge'
- s.windfall={kind,turn:s.turn}
- if(kind==='nudge')s.nudges++
- if(kind==='reroll')s.reroll++
-}
-const refund=s=>Number(extraSpin(s)&&s.windfall.turn===s.turn)
 export const boostMult=s=>(s.rel.includes('double')?3:2)+(s.style===0?Math.min(s.heat,3):0)
 export const faces=s=>chartOf(s)?.values??nums
 export const opposite=(i,s={})=>faces(s)[wrap(i+8)]
@@ -129,148 +118,43 @@ export const fusions=[
  ['blue','rainbow','Aurora','Every diamond adds another 1.5×.']
 ]
 export const combos=(s,id)=>fusions.filter(([a,b])=>id?(a===id&&s.rel.includes(b))||(b===id&&s.rel.includes(a)):s.rel.includes(a)&&s.rel.includes(b))
-export function evaluate(s,i,nudged=false){
- const h=key=>s.rel.includes(key),p=symbol(i),values=faces(s),n=values[i],hit=p===s.boost
- const face=j=>skullAt(s,wrap(j))?0:values[wrap(j)]
- let base=n, mult=1, bonus=0
- const details=[],steps=[]
- const costNow=cost(s),changed=s.last!==-1&&s.last!==s.boost
- let mask=s.mask,flash='',link=''
- function extra(k,a,id){bonus+=a;steps.push({op:'extra',amount:a,id});details.push(k+' +'+a)}
- if(atSea(s))plunder(s,i,{hit,changed,nudged,last:s.left===costNow,face,p,add,mul,extra})
- if(s.style===1){
-  mask|=p===3?([1,2,4].find(bit=>!(bit&mask))||0):(1<<p)
-  if(mask===7){extra('Prism',Math.round(targetFor(s)*.22),'prism');flash='Prism burst';mask=0}
- }
- if(s.style===2){mul('Burnout',costNow===2?2:1.25,'burnout');if(hit)flash='Burnout'}
- if(s.style===3&&hit&&changed){extra('Mirror',100+face(i+8),'mirror');flash='Mirror hit'}
- if(s.style===0&&hit&&s.heat>0)flash='Overdrive'
- if(h('cherry')&&p<2)extra('Cherry',60,'cherry')
- if(h('loop')&&(i<=3||i>=13))add('Loop',65,'loop')
- if(h('clover')&&(s.turn+1)%4===0)mul('Clover',4,'clover')
- if(h('sand')&&s.left<=2) add('Time',125,'sand')
- if(h('moon')&&n<=50)mul('Moonshot',n===25?12:2,'moon')
- if(h('top')&&s.last===s.boost)add('Top',55,'top')
- if(h('magnet')&&hit)add('Pull',Math.max(face(i-1),face(i+1)),'magnet')
- if(h('scarab')&&n>=100)mul('Scarab',p===3?3:2,'scarab')
- if(h('elixir')&&hit&&s.heat<2)mul('Dose',2,'elixir')
- if(h('drum')&&s.turn)add('Drum',25*s.turn,'drum')
- if(h('oracle')&&s.turn&&!hit&&!s.hit)mul('Oracle',3,'oracle')
- if(h('eclipse')&&(s.bank>=targetFor(s)||p===2))mul('Eclipse',s.bank>=targetFor(s)?3:2,'eclipse')
- if(h('gravity')&&n<=50)add('Gravity',face(i-1)+face(i+1),'gravity')
- if(h('storm')&&hit&&s.heat>0)extra('Storm',s.heat*60,'storm')
- if(h('replay')&&p===s.landed)mul('Replay',3,'replay')
- if(h('twin')&&s.turn%2===1&&face(i+8))add('Crossfire',face(i+8),'twin')
- if(h('rainbow')&&!(s.seen&(1<<p)))extra('Color',100,'rainbow')
- if(h('switch')&&hit&&changed)mul('Aftershock',2,'switch')
- function add(k,a,id){if(!a)return;base+=a;steps.push({op:'add',amount:a,id});details.push(k+' +'+a)}
- function mul(k,a,id){mult*=a;steps.push({op:'mul',amount:a,id});details.push(k+' ×'+a)}
- if(h('house'))add('House',25,'house')
- if(h('small')&&n<=50)add('Low',100,'small')
- if(h('rise')&&n>=100)add('High',75,'rise')
- if(h('velvet')&&p===0)add('Heart',100,'velvet')
- if(hit)mul('Match',boostMult(s),h('double')?'double':'match')
- else if(h('wild')&&p!==3)mul('Wild',1.5,'wild')
- if(h('echo')&&s.left===turnCount(s))mul('Opener',2,'echo')
- if(h('end')&&s.left===costNow)mul('Last',3,'end')
- if(h('hunt')&&(i<=1||i===15))mul('Crown',3,'hunt')
- if(h('hot')&&s.hit&&hit)mul('Streak',2,'hot')
- if(h('blue')&&p===1)mul('Ice',2,'blue')
- if(h('seven')&&n===75)mul('Lucky',3,'seven')
- if(h('slide')&&nudged)mul('Nudge',2,'slide')
- if(h('purple')&&p===2)extra('Spade',150,'purple')
- if(h('change')&&changed)extra('Switch',60,'change')
- for(const [pair,[a,b,name]] of fusions.entries()){
-  if(!(h(a)&&h(b)))continue
-  if(a==='slide'&&nudged)extra(name,100,'pair'+pair)
-  else if(a==='rise')add(name,55,'pair'+pair)
-  else if(a==='double'&&hit)extra(name,150,'pair'+pair)
-  else if(a==='echo'&&(!s.turn||s.left===costNow))mul(name,1.5,'pair'+pair)
-  else if(a==='change'&&changed)extra(name,100,'pair'+pair)
-  else if(a==='blue'&&p===1)mul(name,1.5,'pair'+pair)
-  else continue
-  link=name
- }
- return {points:Math.round(base*mult)+bonus,hit,i,n,details,steps,boost:s.boost,nudged,base,mult,bonus,mask,flash,link,cost:costNow}
-}
+const pairs=s=>fusions.map(([a,b,name],i)=>[i,name,a,b]).filter(([,,a,b])=>s.rel.includes(a)&&s.rel.includes(b))
+const plain={match:'Match',cache:'Chest',cannon:'Cannon',saber:'Cutlass'}
+const names=id=>plain[id]??(id.startsWith('pair')?fusions[+id.slice(4)][2]:gift(id)?.[1]??styles.find(m=>m.name.toLowerCase()===id).name)
+const retell=(s,said,nudged)=>older.retell(s,said,nudged,{names,pairs:pairs(s)})
+export const evaluate=(s,i,nudged=false)=>retell(s,move('guess',words({...s,prev:null}),{a:i,b:+nudged,pick:s.boost}),nudged)
 export function earn(s,i,nudge=false,die){
  if(!Number.isInteger(i)||i<0||i>15)throw Error('Bad wedge')
- if(nudge && (!canNudge(s)||![wrap(s.idx+1),wrap(s.idx-1)].includes(i)))throw Error('Invalid nudge')
- if(!nudge && (s.phase!=='ready'||s.left<1))throw Error('Spin unavailable')
- let prior=nudge?s.prev.before:{idx:s.idx,bank:s.bank,left:s.left,boost:s.boost,last:s.last,hit:s.hit,turn:s.turn,heat:s.heat,mask:s.mask,seen:s.seen,landed:s.landed}
- const danger=skullAt(s,i)
- if(nudge&&danger)throw Error('Cannot nudge into a skull')
- const r=danger?trapResult(s,i):evaluate({...s,...prior,prev:null},i,nudge)
- if(nudge&&(!isUseful(s,r.points-s.prev.points,prior.bank+r.points)))throw Error('Invalid swap')
- s.turn=prior.turn+1;s.heat=prior.heat+Number(r.hit);s.mask=r.mask;s.landed=symbol(i);s.seen=prior.seen|(1<<s.landed)
- if(nudge)s.nudges--
- else s.spins++
- s.idx=i;s.left=prior.left-r.cost;s.last=prior.boost;s.hit=r.hit
- s.bank=prior.bank+r.points;s.prev={...r,before:prior}
- if(!nudge&&!danger)windfall(s,die)
- s.left+=refund(s)
- if(danger){
-   s.phase='escape'
-   if(!canNudge(s)||![-1,1].some(d=>preview(s,d).valid))s.phase='lost'
- }else if(s.bank>=targetFor(s)){
-   if(s.left)s.phase='ready'
-   else complete(s)
- }else if(!s.left){
-   s.phase='chance'
-   if(!canNudge(s)||![1,-1].some(d=>preview(s,d).bank>=targetFor(s)))s.phase='lost'
- }else s.phase='ready'
+ const right=i===wrap(s.idx+1),before=nudge?s.prev?.before:older.before(s)
+ if(nudge&&!right&&i!==wrap(s.idx-1))throw Error('Invalid nudge')
+ const next=play(s,nudge?'nudge':'spin',nudge?{a:+right,b:1}:{a:i,die:Number.isInteger(die)&&die>=0&&die<256?die:255,pick:s.boost},nudge?'Invalid nudge':'Spin unavailable')
+ const dead=(s.phase==='escape'||s.phase==='lost')&&!nudge&&skullAt({...s,...before,prev:null},i)
+ const r={...dead?older.trapped(before,i):retell({...s,...before},move('story',next),nudge),boost:before.boost}
+ s.prev={...r,before}
+ if(s.phase==='won')s.wins++
  s.best=Math.max(s.best,s.total+s.bank)
  return r
 }
-function isUseful(s,delta,bank){return delta>0&&(s.left>0||bank>=targetFor(s))}
 export function preview(s,d){
  if(!canNudge(s)||![-1,1].includes(d))throw Error('No nudge')
- const before=s.prev.before
- const i=wrap(s.idx+d),r=skullAt(s,i)?trapResult(s,i):evaluate({...s,...before,prev:null},i,true)
- const bank=before.bank+r.points,delta=r.points-s.prev.points
- return {...r,bank,delta,valid:!r.skull&&isUseful(s,delta,bank)}
+ const start={...s,...s.prev.before,prev:null},i=wrap(s.idx+d)
+ const r=skullAt(s,i)?older.trapped(s,i):evaluate(start,i,true)
+ const bank=start.bank+r.points
+ return {...r,bank,delta:r.points-s.prev.points,valid:move('nudge',words(s),{a:+(d>0),b:1}).length>0}
 }
 export const canNudge=s=>!!(s.nudges&&s.prev&&!s.prev.nudged&&(threatened(s)||s.phase==='ready'))
 export function draft(s,rng=Math.random){
  if(!['clear','passage','draft'].includes(s.phase)||finalFloor(s))throw Error('Draft unavailable')
- if(s.phase==='draft'){if(!s.reroll)throw Error('No reroll');s.reroll--}
- const available=([id])=>!s.rel.includes(id)&&!s.choices.includes(id)
- const pool=(seaPack(s)?treasures:gifts).filter(available).map(a=>a[0])
- // A late reroll can exhaust the nine treasures. Fill only the missing
- // slots (or guaranteed rarity) from unowned casino relics.
- const minimum=guarantee(s)
- if(seaPack(s)){
-  const spare=gifts.filter(available).map(a=>a[0])
-  if(!pool.some(id=>rarity(id)>=minimum))pool.push(spare.find(id=>rarity(id)>=minimum))
-  while(pool.length<3){
-   const id=spare[Math.floor(rng()*spare.length)]
-   spare.splice(spare.indexOf(id),1)
-   if(!pool.includes(id))pool.push(id)
-  }
- }
- s.choices=[]
- const weights=[51,29,15,5],protectedIndex=Math.floor(rng()*3)
- for(let k=0;k<3;k++){
-  const min=k===protectedIndex?minimum:0
-  const reserve=seaPack(s)&&k<protectedIndex&&pool.filter(id=>rarity(id)>=minimum).length===1
-  const options=reserve?pool.filter(id=>rarity(id)<minimum):pool
-  const bins=tiers.map((_,grade)=>options.filter(id=>rarity(id)===grade))
-  const allowed=weights.map((w,g)=>bins[g].length&&g>=min?w:0)
-  let roll=rng()*allowed.reduce((a,b)=>a+b,0)
-  const grade=allowed.findIndex(w=>(roll-=w)<0)
-  const choices=bins[grade]||options
-  const id=choices[Math.floor(rng()*choices.length)]
-  s.choices.push(id);pool.splice(pool.indexOf(id),1)
- }
- s.phase='draft'
+ if(s.phase==='draft'&&!s.reroll)throw Error('No reroll')
+ const run=words(s)
+ run[0]=Math.floor(rng()*2**53)
+ play(s,'offer',{cards:ask(orders.pack,0,0,guarantee(s),0,run)},'Draft unavailable')
 }
 export function pick(s,id){
  if(s.phase!=='draft'||!s.choices.includes(id))throw Error('Unknown relic')
- if(crossing(s)){s.stage=2;s.floor=0;s.idx=0}
- else s.floor++
- s.rel.push(id);s.total+=s.bank;s.bank=s.rel.includes('vip')?150:0
- delete s.windfall
- s.rules=2;delete s.classic;s.turn=0;s.heat=0;s.mask=0;s.seen=0;s.landed=-1;s.prev=null;s.last=-1;s.hit=false;s.left=turnCount(s);s.nudges=1+Number(s.rel.includes('key'));s.choices=[];s.phase='ready'
+ play(s,'take',{a:s.choices.indexOf(id)},'Unknown relic')
+ s.rules=2;s.prev=null
+ delete s.classic
 }
 // Settle on a separate copy before animation starts. The durable state never contains a pending bet.
 export function resolveSpin(s,i,nudged=false,die){
@@ -293,18 +177,13 @@ export function recover(data){
     (w.kind==='reroll'&&s.floor===5)||!s.prev||(w.turn===s.turn&&s.prev.skull))return baseline
  }
  const validList=(a,k)=>Array.isArray(a)&&a.length===k&&new Set(a).size===k&&a.every(id=>!!gift(id))
- if(!valid(s.floor,0,5)||!valid(s.style,0,3)||!valid(s.idx,0,15)||!valid(s.boost,0,2)||!valid(s.last,-1,2)
-  ||!validList(s.rel,s.floor+(atSea(s)?6:0))||!validList(s.choices,s.phase==='draft'?3:0)||s.choices.some(id=>s.rel.includes(id))
-  ||!['ready','chance','escape','passage','draft','clear','won','lost'].includes(s.phase)
-  ||s.rel.slice(0,5).some(id=>!gifts.some(g=>g[0]===id))
+ if(!valid(s.floor,0,5)||!valid(s.style,0,3)||!valid(s.boost,0,2)||!validList(s.rel,s.floor+(atSea(s)?6:0))||!validList(s.choices,s.phase==='draft'?3:0)
+  ||s.choices.some(id=>s.rel.includes(id))||s.rel.slice(0,5).some(id=>!gifts.some(g=>g[0]===id))
   ||(!seaPack(s)&&s.choices.some(id=>!gifts.some(g=>g[0]===id)))
   ||(crossing(s)&&s.choices.some(id=>!treasures.some(g=>g[0]===id)))
-  ||(s.phase==='passage'&&!crossing(s))||(s.phase==='clear'&&s.floor===5)
-  ||(s.phase==='draft'&&finalFloor(s))||(s.phase==='won'&&s.floor!==5)
-  ||(atSea(s)&&!treasures.some(([id])=>id===s.rel[5]))
-  ||!valid(s.left,0,turnCount(s))||!valid(s.nudges,0,1+Number(s.rel.includes('key'))+Number(s.windfall?.kind==='nudge'))
-  ||!valid(s.mask,0,6)||!valid(s.seen,0,15)||!valid(s.landed,-1,3)||!valid(s.heat,0,6+Number(extraSpin(s)))||!valid(s.turn,0,6+Number(extraSpin(s)))
-  ||!valid(s.reroll,0,1+(atSea(s)?5:0)+s.floor+Number(s.windfall?.kind==='reroll'))||![s.bank,s.total,s.best,s.wins,s.spins].every(n=>valid(n)))return baseline
+  ||(s.phase==='draft'&&finalFloor(s))||(atSea(s)&&!treasures.some(([id])=>id===s.rel[5]))
+  ||!valid(s.left,0,turnCount(s))||!valid(s.nudges,0,1+Number(s.rel.includes('key'))+Number(s.windfall?.kind==='nudge'))||!valid(s.mask,0,6)
+  ||!valid(s.reroll,0,1+(atSea(s)?5:0)+s.floor+Number(s.windfall?.kind==='reroll'))||![s.best,s.wins].every(n=>valid(n)))return baseline
  if(input.style===undefined){
   s.classic=!!(s.spins||s.floor);s.turn=turnCount(s)-s.left
   if(s.prev){
@@ -312,28 +191,23 @@ export function recover(data){
    s.prev.before={turn:Math.max(s.turn-1,0),heat:0,mask:0,seen:0,landed:-1,...s.prev.before}
   }
  }
- if((s.phase==='ready'&&s.left===0)||(s.phase==='chance'&&s.left!==0))return baseline
- if(s.prev){
-  const b=s.prev.before
-  if(!b||Object.keys(b).some(k=>!['idx','bank','left','boost','last','hit','turn','heat','mask','seen','landed'].includes(k))||!valid(b.bank)||!valid(b.left,1,6)||!valid(b.boost,0,2)||!valid(b.last,-1,2)||!valid(b.heat,0,5+Number(extraSpin(s)))||!valid(b.mask,0,6)
-    ||!valid(b.seen,0,15)||!valid(b.landed,-1,3)||!valid(b.turn,0,5+Number(extraSpin(s)))||!valid(s.prev.points)||s.prev.points+b.bank!==s.bank)return baseline
-  if(s.prev.base!==undefined||!s.classic){
-   if(s.rules===2&&!valid(b.idx,0,15))return baseline
-   const before={...s,...b,prev:null}
-   const lethal=!s.prev.nudged&&skullAt(before,s.idx)
-   if(!!s.prev.skull!==lethal||lethal&&!['escape','lost'].includes(s.phase))return baseline
-   const recalc=lethal?trapResult(before,s.idx):evaluate(before,s.idx,s.prev.nudged)
-   if(b.left-recalc.cost+refund(s)!==s.left||recalc.points!==s.prev.points||b.turn+1!==s.turn)return baseline
-   s.prev={...recalc,before:b}
-  }else s.prev={points:s.prev.points,n:faces(s)[s.idx],i:s.idx,nudged:!!s.prev.nudged,before:b,boost:b.boost,hit:!!s.prev.hit,details:[]}
- }
  // A v1.3 victory already credited the profile. Continue from that safe
  // harbor exactly once, preserving both the historical win and the build.
  if(s.phase==='won'&&!atSea(s)){
   if(input.stage!==undefined||s.bank<targetFor(s))return baseline
   s.phase='passage'
  }
- if(s.phase==='escape'&&!s.prev?.skull)return baseline
- if(threatened(s)&&(!canNudge(s)||![-1,1].some(d=>preview(s,d).valid)))s.phase='lost'
+ const b=s.prev?.before,legacy=s.classic&&s.prev&&s.prev.base===undefined
+ if(s.prev&&(!b||Object.keys(b).some(k=>!older.mark.includes(k))||!valid(s.prev.points)||s.prev.points+b.bank!==s.bank||s.rules===2&&!valid(b.idx,0,15)))return baseline
+ // The rules replay the last landing. Runs from before v1.2 did not store enough for that
+ const checked=move(legacy?'report':'sane',words(s))
+ if(!checked.length)return baseline
+ if(!legacy){
+  older.settle(s,checked,k=>collection[k][0])
+  if(b){
+   const start={...s,...b,prev:null}
+   s.prev={...s.prev.skull?older.trapped(b,s.idx):evaluate(start,s.idx,!!s.prev.nudged),boost:b.boost,before:b}
+  }
+ }else s.prev={points:s.prev.points,n:faces(s)[s.idx],i:s.idx,nudged:!!s.prev.nudged,before:b,boost:b.boost,hit:!!s.prev.hit,details:[]}
  return s
 }

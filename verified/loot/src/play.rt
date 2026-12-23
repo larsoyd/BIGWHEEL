@@ -139,6 +139,17 @@ fn helped(f: &Floor, p: &Play, rules: &[Rule]) -> bool {
         || nudge(f, p, rules, true, 2).is_some()
 }
 
+/// The phase that a landing leads to. The floor is only lost when no nudge can save it
+pub fn due(f: &Floor, p: &Play, rules: &[Rule]) -> u8 {
+    let lost = (p.rest == SKULL) & (p.pushed == 0);
+    if !lost & !stuck(f, &p.now) {
+        return stage(f, &p.now);
+    }
+    let mut open = *p;
+    open.phase = READY;
+    if !helped(f, &open, rules) { LOST } else if lost { ESCAPE } else { CHANCE }
+}
+
 /// A spin that must be seen ahead first
 pub fn veiled(f: &Floor, p: &Play, rules: &[Rule]) -> bool {
     (p.phase == READY) & (p.now.left > 0) & (p.fate == 0) && foreseen(f, &p.now, view(f, p.now.bank), rules)
@@ -213,10 +224,7 @@ pub fn spin(f: &Floor, p: &Play, rules: &[Rule], pick: u8, throw: &Throw) -> Opt
     q.shut = if dead { l.skulls } else { skulls(f, &plain) };
     q.first = o.points;
     q.fate = 0;
-    q.phase = if lost { READY } else { stage(f, &q.now) };
-    if lost | stuck(f, &q.now) {
-        q.phase = if !helped(f, &q, rules) { LOST } else if lost { ESCAPE } else { CHANCE };
-    }
+    q.phase = due(f, &q, rules);
     Some(q)
 }
 
@@ -315,13 +323,13 @@ fn equal(a: &Moment, b: &Moment) -> bool {
 
 /// Whether the last landing leads to the moment and the phase that a saved floor claims
 pub fn honest(f: &Floor, p: &Play, rules: &[Rule]) -> bool {
-    let over = p.now.bank >= f.goal;
-    let ended = (p.phase >= CLEAR) & (p.phase < LOST);
-    if ended & (!over | (p.phase != over_at(f.site))) | (p.phase == READY) & (p.now.left == 0) {
+    let next = if p.rest == 0 { READY } else { due(f, p, rules) };
+    let cashed = (next == READY) & (p.now.bank >= f.goal) & (p.phase == over_at(f.site));
+    if (p.phase != next) & !cashed | (next == READY) & (p.now.left == 0) {
         return false;
     }
     if p.rest == 0 {
-        return p.phase == READY;
+        return true;
     }
     if (p.now.turn == 0) | (p.before.left == 0) | (p.pushed > 0) & (held(p) == 0) {
         return false;

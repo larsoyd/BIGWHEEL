@@ -13,7 +13,7 @@ for(let i=0;i<24000;i++){
  const sea=i%2===1,pair=fusions[i%fusions.length].slice(0,2)
  const rel=[...new Set([...(i%3?pair:[]),...Array.from({length:4},()=>land[pick(land.length)])])].slice(0,5)
  if(sea)rel.push(...[...new Set(Array.from({length:3},()=>afloat[pick(afloat.length)]))])
- const run={...newRun(),floor:pick(6),stage:sea?2:1,rel,turn:pick(5),hit:!!pick(2),last:pick(4),mask:pick(16),heat:pick(3),left:1+pick(5),landed:1,style:pick(4),nudges:pick(3)}
+ const run={...newRun(),floor:pick(6),stage:sea?2:1,rel,turn:pick(5),hit:!!pick(2),last:pick(4),mask:pick(7),heat:pick(3),left:1+pick(5),landed:1,style:pick(4),nudges:pick(3)}
  const plan=chainPlan(evaluate(run,pick(16),!!pick(2))),ready=new Set(plates(rel,sea))
  for(const step of plan.steps)for(const id of [...step.icon,...step.artifact===undefined?[]:[step.artifact]]){
   assert.ok(ready.has(id),'picture='+id+' step='+step.name+' is not unpacked ahead rel=['+rel+'] sea='+sea)
