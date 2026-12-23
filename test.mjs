@@ -1,14 +1,3 @@
-import './session-test.mjs'
-import './tempo-test.mjs'
-import './desktop/runtime-test.mjs'
-import './windfall-test.mjs'
-import './digit-test.mjs'
-import './milestone-test.mjs'
-import './impact-test.mjs'
-import './danger-test.mjs'
-import './pack-test.mjs'
-import './overtime-test.mjs'
-import './sequence-test.mjs'
 import {newRun,evaluate,earn,preview,canNudge,goals,pick,draft,wrap,nums,gifts} from './src/run.js'
 import assert from 'node:assert/strict'
 for(let i=0;i<16;i++){
@@ -35,36 +24,6 @@ const plain={...newRun(),floor:5,rel:['hot','velvet','blue','purple','cherry']}
 for(let spin=0;spin<5;spin++)earn(plain,0)
 assert.equal(plain.bank,2500)
 assert.equal(plain.phase,'lost')
-let seed=12345678,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-for(const strategy of ['casual','strategic']){
- const survived=goals.map(()=>0)
- const N=20000
- for(let run=0;run<N;run++){
- const s=newRun()
- s.style=run%4
- for(let n=0;n<60;n++){
- if(s.phase==='clear'||s.phase==='passage'){
- survived[s.floor]++
- if(s.phase==='passage')break
- draft(s,rand)
- let priority='scarab oracle slide magnet gravity double elixir house extra drum echo end small moon rise blue top sand velvet seven key hunt purple hot wild vip change twin switch storm replay rainbow clover cherry loop eclipse'.split(' ')
- let choices=[...s.choices].sort((a,b)=>priority.indexOf(a)-priority.indexOf(b))
- pick(s,strategy==='casual'?s.choices[0]:choices[0])
- }
- if(s.phase==='lost')break
- if(strategy==='strategic'){
- s.boost=s.rel.includes('velvet')?0:s.rel.includes('blue')?1:s.rel.includes('change')?(s.boost+1)%3:1
- }
- earn(s,Math.floor(rand()*16))
- if(canNudge(s)){
- let d=preview(s,1).delta>preview(s,-1).delta?1:-1,t=preview(s,d)
- if(s.phase==='escape'||t.valid&&(t.bank>=goals[s.floor]||t.delta>=(strategy==='casual'?1:s.left<s.nudges?1:115)))earn(s,t.i,true)
- }
- if(n===59)throw Error('stuck')
- }
- }
- console.log(strategy,survived.map(v=>(v*100/N).toFixed(2)+'%'))
-}
 import {motion,ease} from './src/motion.js'
 import {readFileSync as read} from 'node:fs'
 const assets=JSON.parse(read('art/rig.json'))
@@ -106,43 +65,7 @@ for(let value of [25,50,75,100,150,225,500,1250,5200,27250,125000]){
 }
 console.log('Payout glyphs and placement passed.')
 
-import {styles,setStyle,resolveSpin,recover,boostMult,combos} from './src/run.js'
-let trap=newRun();trap.bank=250;trap.left=1
-earn(trap,3);assert.equal(trap.phase,'chance')
-assert(!preview(trap,-1).valid&&preview(trap,1).valid)
-assert.throws(()=>earn(trap,2,true))
-earn(trap,4,true);assert.equal(trap.phase,'clear');assert.equal(trap.bank,500)
-let surged=newRun();earn(surged,1);assert.equal(boostMult(surged),3)
-assert.equal(earn(surged,1).points,150)
-let prism=newRun();setStyle(prism,1);earn(prism,1);earn(prism,2)
-assert.equal(earn(prism,3).bonus,110);assert.equal(prism.mask,0)
-let mirror=newRun();setStyle(mirror,3);earn(mirror,3);mirror.boost=1
-assert.equal(earn(mirror,2).bonus,200)
-let burn=newRun();setStyle(burn,2);earn(burn,5);assert.equal(burn.left,3);earn(burn,5);earn(burn,5);assert.equal(burn.left,0)
-const fuse=newRun();fuse.rel=['key','slide'];assert.equal(combos(fuse)[0][2],'Skeleton Crew')
-let current=newRun();let frozen=resolveSpin(current,2);assert.equal(current.left,5);assert.equal(frozen.left,4)
-assert.throws(()=>setStyle(frozen,3));assert.throws(()=>earn(frozen,16))
-assert.equal(recover({state:{...current,boost:-2}}).boost,0)
-const roundtrip=s=>recover(JSON.parse(JSON.stringify({state:s})))
-for(let j=0;j<4;j++)for(let id of gifts.map(g=>g[0]))for(let i=0;i<16;i++){
- let s=newRun();s.floor=1;s.rel=[id];s.style=j;s.left=id==='extra'?6:5
- for(let roll=0;roll<4&&s.phase==='ready';roll++){
-  const prior=structuredClone(s)
-  s=resolveSpin(s,wrap(i+roll))
-  assert.deepEqual(roundtrip(s),s)
-  if(canNudge(s))for(let d of [-1,1]){
-   const p=preview(s,d)
-   if(!p.valid){assert.throws(()=>resolveSpin(s,p.i,true));continue}
-   const moved=resolveSpin(s,p.i,true)
-   assert.equal(moved.bank,p.bank);assert.equal(moved.left,s.left);assert.equal(moved.turn,s.turn);assert(!canNudge(moved))
-   assert.equal(moved.heat,prior.heat+Number(p.hit))
-   assert.equal(moved.seen,prior.seen|(1<<moved.landed))
-   assert.deepEqual(roundtrip(moved),moved)
-  }
-  s.boost=(s.boost+1)%3
- }
-}
-console.log('All 4 styles, 36 relics, both nudge paths, save recovery and last chance guard passed.')
+import {resolveSpin} from './src/run.js'
 import {tally,sounds,readout} from './src/tally.js'
 import {scoreLight,exitDuration} from './src/chain.js'
 import {tier,punch} from './src/surge.js'

@@ -1,0 +1,28 @@
+// Runs each test file in a process of its own, as many at a time as the machine has cores
+import {spawn} from 'node:child_process'
+import {availableParallelism} from 'node:os'
+const LIMIT=60000
+const jobs=['test','style-test','session-test','tempo-test','desktop/runtime-test','windfall-test','digit-test','milestone-test','impact-test','danger-test',
+ 'pack-test','overtime-test','sequence-test','simulation-test 0','simulation-test 1','simulation-test 2','simulation-test 3',
+ 'perf/test','celebration-test','blacktide-test','verified/plays-test 0','verified/plays-test 1','verified/plays-test 2'].map(job=>{
+ const [file,...args]=job.split(' ')
+ return [file+'.mjs',...args]
+})
+const began=performance.now(),failed=[]
+function run(job){
+ return new Promise(resolve=>{
+  const from=performance.now(),child=spawn(process.execPath,job,{timeout:LIMIT})
+  let said=''
+  for(const pipe of [child.stdout,child.stderr])pipe.on('data',text=>{said+=text})
+  child.on('close',(code,signal)=>{
+   const status=code??signal
+   if(status!==0){failed.push(job.join(' '));process.stdout.write(said)}
+   console.log('[test] file='+job.join(' ')+' status='+status+' ms='+Math.round(performance.now()-from))
+   resolve()
+  })
+ })
+}
+const queue=[...jobs]
+await Promise.all(Array.from({length:Math.max(2,availableParallelism())},async()=>{while(queue.length)await run(queue.shift())}))
+console.log('[tests] files='+jobs.length+' failed='+failed.length+' ms='+Math.round(performance.now()-began)+(failed.length?' names='+failed.join(', '):''))
+process.exitCode=failed.length?1:0
