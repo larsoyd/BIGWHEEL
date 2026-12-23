@@ -93,7 +93,29 @@ With Hyper effects off, the transfer uses a short fade. Music, sound, choir, Hyp
 
 The wheel renders the raised numbers in two indexed meshes, one for each finish. Skull changes update just the index lists. The payout renderer warms all 24 coin poses at source resolution and reuses the shadowed prize face. While the cache warms, each missing pose still renders live. No score ticks or particles are skipped. Run `node effects-bench.mjs` to time the individual 2D layers with a fixed particle seed. These software canvas timings exclude display compositing and GPU work.
 
-Run `npm test` to check the wheel, relic combinations, payout timing, saved runs, score thresholds, all 256 pack order and speed combinations, and exported mesh indices. Run `node balance.mjs` to compare seeded playstyles in Neon Royale. Run `node risk.mjs` for 10,000 seeded runs per banking strategy, including the always-spin and nudge-reserve tests. These are simulated outcomes for specific decision rules. Run `npm run build` for the self-contained output/index.html. For separate assets use `node build.mjs dist --site`. All runtime assets are present under art. Source code is in src. The WebGL path uses Three.js with custom GLSL materials and indexed geometry. The fallback uses pre-rendered Blender parts and multi-angle animation sheets. The game logic and probabilities are the same in both modes.
+Run `npm test` to check the wheel, relic combinations, payout timing, saved runs, score thresholds, all 256 pack order and speed combinations, exported mesh indices and 120 voyages against the proved rules. The files run side by side in about a second. Run `node balance.mjs` to compare seeded playstyles in Neon Royale. Run `node risk.mjs` for 10,000 seeded runs per banking strategy, including the always-spin and nudge-reserve tests. These are simulated outcomes for specific decision rules. Run `npm run build` for the self-contained output/index.html. For separate assets use `node build.mjs dist --site`. All runtime assets are present under art. Source code is in src. The WebGL path uses Three.js with custom GLSL materials and indexed geometry. The fallback uses pre-rendered Blender parts and multi-angle animation sheets. The game logic and probabilities are the same in both modes.
+
+## Proved rules
+
+The folder `verified` holds the rules of a run a second time, written in [Rattle](https://github.com/anthropics/rattle) and proved against a short specification in `verified/specs`. The specification covers the wedges and skulls, relic scoring, spins, nudges, hidden bonuses, spin allowances and floor clears.
+
+| What is proved | Where |
+| --- | --- |
+| For any relics, floor and playstyle, the code does what the specification says and never overflows | `verified/src`, `verified/proofs` |
+| Gold is never a skull and no two skulls lie side by side | `specs/Safety.antt` |
+| A target you just met never puts a skull under the pointer | `specs/Safety.antt` |
+| A run that is not over always has a legal move | `specs/Safety.antt` |
+| The curve that slows the wheel starts at 0, ends at 1 and never falls, over the real numbers | `verified/motion` |
+
+The game itself still runs the JavaScript in `src/run.js`. The two are held together by replaying the same random voyages through both.
+
+* `npm test` compares the game with recorded results in `verified/plays.json`. It needs no proof tools.
+* `bazel build //:wheel //cli:bigwheel`, from `verified`, checks the proofs and builds a native x86-64 Linux program. It expects a built Rattle checkout next to this repository.
+* `node verified/compare.mjs PROGRAM 2000` plays 2,000 voyages through that program and the game, and names the first field that differs. Add `--record` to rewrite the recorded results after a rule change.
+* `antt check src`, from `verified/motion`, checks the curve with AnTT's Mathlib.
+* `node meshes.mjs FOLDER` writes all 166 meshes as OBJ files for Bob, Blender or another inspector. Without a folder it only checks them.
+
+Relic drafts, saves, runs from older versions, drawing and sound have tests but no proofs. The byte layout that the native program reads and writes is tested as well, not proved.
 
 ## Blender
 
