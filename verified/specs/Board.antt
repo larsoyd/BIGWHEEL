@@ -1,0 +1,86 @@
+-- What each wedge shows and where the skulls lie. Floors 0 to 5 are Neon Royale, 6 to 11 at sea.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌
+from RattleGenerated.Prelude use Bool, List, [], cond, drop, eqb, false, leb, not, take, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌
+from native.List use get_or
+
+abbrev pub member : ℕ → List ℕ → Bool
+member i [] = false
+member i (x ∷ xs) = eqb i x || member i xs
+
+abbrev pub avoid : ℕ → List ℕ → List ℕ
+avoid at [] = []
+avoid at (x ∷ xs) = cond (eqb x at) [] [ x ] ++ avoid at xs
+
+abbrev pub goals : List ℕ
+goals = [ 500, 950, 1400, 1875, 2425, 3250, 4100, 5250, 6750, 8600, 11000, 14500 ]
+
+abbrev pub goal : ℕ → ℕ
+goal site = get_or goals site 0
+
+-- The casino's own dial, then a dial for each floor at sea
+abbrev pub dials : List (List ℕ)
+dials =
+    [ [ 500, 50, 100, 75, 125, 25, 100, 75, 150, 50, 100, 75, 125, 50, 75, 100 ]
+    , [ 750, 75, 175, 50, 150, 100, 125, 75, 225, 50, 100, 200, 75, 100, 25, 150 ]
+    , [ 750, 150, 25, 125, 75, 175, 50, 225, 100, 125, 50, 150, 100, 75, 200, 75 ]
+    , [ 750, 100, 75, 150, 50, 125, 175, 75, 200, 125, 75, 25, 150, 100, 175, 50 ]
+    , [ 750, 175, 75, 150, 100, 50, 125, 175, 75, 125, 25, 200, 150, 75, 100, 125 ]
+    , [ 750, 75, 100, 25, 150, 75, 225, 100, 50, 150, 175, 50, 100, 75, 150, 125 ]
+    , [ 1000, 125, 75, 200, 225, 50, 150, 100, 75, 125, 25, 175, 75, 100, 150, 100 ]
+    ]
+
+abbrev pub dial : ℕ → ℕ
+dial site = cond (leb site 5) 0 (site - 5)
+
+abbrev pub face : ℕ → ℕ → ℕ
+face site i = get_or (get_or dials (dial site) []) i 0
+
+-- Chests, cannons and cutlasses
+abbrev pub chests : List (List ℕ)
+chests = [ [], [ 1, 8, 14 ], [ 4 ], [ 11 ], [ 5, 10 ], [ 1 ], [ 10 ] ]
+
+abbrev pub cannons : List (List ℕ)
+cannons = [ [], [], [ 2, 8, 13 ], [ 4 ], [ 8 ], [ 3, 8, 14 ], [ 2, 8 ] ]
+
+abbrev pub cutlasses : List (List ℕ)
+cutlasses = [ [], [], [], [ 1, 6, 14 ], [ 3, 13 ], [ 5, 12 ], [ 1, 6, 11, 15 ] ]
+
+abbrev pub mark : ℕ → ℕ → ℕ
+mark site i =
+    cond (member i (get_or chests (dial site) [])) 1
+      (cond (member i (get_or cannons (dial site) [])) 2
+        (cond (member i (get_or cutlasses (dial site) [])) 3 0))
+
+-- The skulls in the order in which a floor lays them
+abbrev pub reefs : List (List ℕ)
+reefs =
+    [ [ 13, 5, 10, 3 ]
+    , [ 6, 12, 4, 9 ]
+    , [ 2, 7, 11, 14 ]
+    , [ 5, 12, 2, 9, 14 ]
+    , [ 7, 14, 4, 10, 2 ]
+    , [ 3, 10, 6, 13, 8 ]
+    , [ 5, 12, 3, 9, 14 ]
+    , [ 3, 11, 6, 9, 14 ]
+    , [ 7, 13, 2, 5, 10 ]
+    , [ 2, 6, 14, 4, 9, 12 ]
+    , [ 4, 9, 13, 2, 7, 11 ]
+    , [ 3, 7, 12, 5, 9, 14 ]
+    ]
+
+-- How many lie there from the start, and how many more once the target is met
+abbrev pub first : ℕ → ℕ
+first site = cond (leb site 3) 1 (cond (leb site 8) 2 3)
+
+abbrev pub more : ℕ → ℕ
+more site = cond (leb site 2) 1 2
+
+-- The later ones keep off the wedge that the pointer rests on.
+abbrev pub skulls : (site : ℕ) (paid : Bool) (at : ℕ) → List ℕ
+skulls site paid at =
+    take (first site) (get_or reefs site [])
+    ++ cond paid (take (more site) (avoid at (drop (first site) (get_or reefs site [])))) []
+
+abbrev pub skull : (site : ℕ) (paid : Bool) (at i : ℕ) → Bool
+skull site paid at i = member i (skulls site paid at)

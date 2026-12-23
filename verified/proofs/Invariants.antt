@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use length
+from Rattle.wheel.crate.given use replay-replay-given
+from Rattle.wheel.specs use Live
+
+abbrev pub replay-replay {𝓁} : replay-replay-given {𝓁, _}
+replay-replay = record {
+  loop-orders = λ now. Live now.state × (now.at ≤ length now.orders.now);
+  loop-orders-measure = λ now. length now.orders - now.at;
+}

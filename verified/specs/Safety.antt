@@ -1,0 +1,85 @@
+-- What a player can count on, whatever the relics
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, cond, eqb, false, inl, inr, leb, ltb, not, refl, true, ◌&&◌, ◌||◌, ◌≡◌, ◌⊎◌
+from Rattle.wheel.specs.Board use goal, skull
+from Rattle.wheel.specs.Play use Live, after, hope, nudge, offer, resolved, spin, useful
+from Rattle.wheel.specs.Turn use paid
+from Rattle.wheel.types use play-State as State
+from std.Path use ap, sym, ◌∙◌
+
+-- A finite check, and what it says of each case
+abbrev pub every : ℕ → (ℕ → Bool) → Bool
+every zero p = true
+every (suc n) p = p n && every n p
+
+pub every_at : (n : ℕ) (p : ℕ → Bool) → every n p ≡ true → (i : ℕ) → i < n → p i ≡ true
+every_at zero p all i below = absurd (omega below)
+every_at (suc n) p all i below = pick (every_at n p grind_qf i) split
+  where
+    split : (i ≡ n) ⊎ (i < n)
+    split = omega
+    pick : (i < n → p i ≡ true) → (i ≡ n) ⊎ (i < n) → p i ≡ true
+    pick rest (inl is) = ap p is ∙ grind_qf
+    pick rest (inr less) = rest less
+
+-- Gold is never a skull and no two lie side by side, so both ways off a skull are clear.
+-- The skulls that a met target adds never appear under the pointer.
+abbrev pub safe : (site : ℕ) (paid : Bool) (at i : ℕ) → Bool
+safe site paid at i =
+    not (skull site paid at 0)
+    && not (skull site paid at i && skull site paid at ((i + 1) % 16))
+    && not (skull site paid at at && not (skull site false at at))
+
+pub skulls_leave_a_way_out : (site : ℕ) (paid : Bool) (at i : ℕ) → site < 12 → at < 16 → i < 16 → safe site paid at i ≡ true
+skulls_leave_a_way_out site false at i s a w =
+    every_at 16 (λ i. safe site false at i)
+      (every_at 16 (λ at. every 16 λ i. safe site false at i)
+        (every_at 12 (λ site. every 16 λ at. every 16 λ i. safe site false at i) refl site s) at a) i w
+skulls_leave_a_way_out site true at i s a w =
+    every_at 16 (λ i. safe site true at i)
+      (every_at 16 (λ at. every 16 λ i. safe site true at i)
+        (every_at 12 (λ site. every 16 λ at. every 16 λ i. safe site true at i) refl site s) at a) i w
+
+-- Chips once won stay won, and a nudge always pays more than the wheel did.
+pub a_spin_keeps_the_bank : (s : State) (pick i die : ℕ) → s.now.bank ≤ (spin s pick i die).now.bank
+a_spin_keeps_the_bank s pick i die = omega
+
+pub a_nudge_pays : (s : State) (right : Bool) → Live s → useful s right ≡ true → s.now.bank < (nudge s right).now.bank
+a_nudge_pays s right live good = grind_qf (live.step)
+
+-- No state is a dead end: a floor that goes on has a spin left, or a nudge that saves it.
+abbrev pub useful_if : State → Bool → Bool → Bool
+useful_if s going right =
+    (ltb 0 s.nudges && (eqb s.rest 1 || eqb s.rest 2) && going) && ltb s.gained (offer s right)
+    && (ltb 0 s.now.left || leb (goal s.floor.site) (s.before.bank + offer s right))
+
+abbrev pub hope_if : State → Bool → Bool
+hope_if s going = useful_if s going false || useful_if s going true
+
+pub goes_on : (skull hoped paid more last crossing : Bool)
+  → cond skull (cond hoped 2 6)
+      (cond paid (cond more 0 (cond last 5 (cond crossing 4 3))) (cond more 0 (cond hoped 1 6))) ≤ 2
+  → (more ≡ true) ⊎ (hoped ≡ true)
+goes_on skull hoped paid more last crossing low = grind_qf
+
+pub there_is_a_move : (s : State) → s.phase ≡ 0 → (resolved s).phase ≤ 2
+  → (1 ≤ (resolved s).now.left) ⊎ (hope (resolved s) ≡ true)
+there_is_a_move s fresh low =
+    elim (goes_on (eqb s.rest 2) (hope s) (paid s.floor s.now) (ltb 0 s.now.left) (eqb s.floor.site 11) (eqb s.floor.site 5) low)
+      [ inl more ↦ inl (positive s.now.left more)
+      | inr hoped ↦ inr (ap (hope_if s) (small (after s) low ∙ sym (small s.phase (start s.phase fresh))) ∙ hoped) ]
+  where
+    positive : (n : ℕ) → ltb 0 n ≡ true → 1 ≤ n
+    positive n more = grind_qf
+    small : (n : ℕ) → n ≤ 2 → leb n 2 ≡ true
+    small n low = grind_qf
+    start : (n : ℕ) → n ≡ 0 → n ≤ 2
+    start n fresh = omega
+
+-- Each spin uses up a turn and no floor has more than seven, so a run ends.
+pub a_spin_takes_a_turn : (s : State) (pick i die : ℕ) → (spin s pick i die).now.turn ≡ s.now.turn + 1
+a_spin_takes_a_turn s pick i die = refl
+
+pub seven_turns_at_most : (s : State) → Live s → s.now.turn ≤ 7
+seven_turns_at_most s live = live.good.now.turn

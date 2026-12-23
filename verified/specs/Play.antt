@@ -1,0 +1,161 @@
+-- A floor in play: the spin, the nudge, and what each leaves behind.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, cond, eqb, false, leb, ltb, not, true, ◌&&◌, ◌||◌, ◌≡◌
+from Rattle.wheel.specs.Board use goal, skull
+from Rattle.wheel.specs.Score use has
+from Rattle.wheel.specs.Turn use Fair, cost, filled, light, lit, paid, pays, spins, suit
+from Rattle.wheel.types use play-State as State, turn-Floor as Floor, turn-Moment as Moment
+
+pub record Good (s : State) : Type 0 where
+  pub now : Fair s.floor s.now
+  pub before : Fair s.floor s.before
+  pub bank : s.now.bank < 2 ^ 60
+  pub earlier : s.before.bank < 2 ^ 60
+
+abbrev pub beside : (wedge : ℕ) (right : Bool) → ℕ
+beside wedge right = cond right ((wedge + 1) % 16) ((wedge + 15) % 16)
+
+abbrev pub trapped : State → ℕ → Bool
+trapped s i = skull s.floor.site (paid s.floor s.now) (cond (eqb s.rest 2) s.before.wedge s.now.wedge) i
+
+abbrev pub offer : State → Bool → ℕ
+offer s right =
+    cond (trapped s (beside s.now.wedge right)) 0 (pays s.floor s.before (beside s.now.wedge right) true)
+
+abbrev pub can_nudge : State → Bool
+can_nudge s = ltb 0 s.nudges && (eqb s.rest 1 || eqb s.rest 2) && leb s.phase 2
+
+abbrev pub useful : State → Bool → Bool
+useful s right =
+    can_nudge s && ltb s.gained (offer s right)
+    && (ltb 0 s.now.left || leb (goal s.floor.site) (s.before.bank + offer s right))
+
+abbrev pub settle : Floor → Moment → (pick i points : ℕ) (dead : Bool) → Moment
+settle f m pick i points dead = record {
+  wedge = i;
+  bank = m.bank + points;
+  left = m.left - cost f m.left;
+  pick = pick;
+  last = m.pick;
+  hit = not dead && eqb (suit i) m.pick;
+  turn = m.turn + 1;
+  heat = cond (not dead && eqb (suit i) m.pick) (m.heat + 1) m.heat;
+  mask =
+    cond (dead || not (eqb f.style 1)) m.mask
+      (cond (eqb (filled m.mask (suit i)) 7) 0 (filled m.mask (suit i)));
+  seen = light m.seen (suit i);
+  landed = suit i;
+}
+
+-- 1 is a spin, 2 a nudge and 3 a reroll. The last floor of a stage has no pack to reroll.
+abbrev pub surprise : (site left die : ℕ) → ℕ
+surprise site left die =
+    cond (leb 32 die) 0
+      (cond (eqb left 0) 1
+        (cond (ltb die 18) 2 (cond (ltb die 26) 1 (cond (ltb (site % 6) 5) 3 2))))
+
+abbrev pub hope : State → Bool
+hope s = useful s false || useful s true
+
+-- 0 ready, 1 one last nudge, 2 on a skull, 3 cleared, 4 on to the sea, 5 won, 6 lost
+abbrev pub after : State → ℕ
+after s =
+    cond (eqb s.rest 2) (cond (hope s) 2 6)
+      (cond (paid s.floor s.now)
+        (cond (ltb 0 s.now.left) 0 (cond (eqb s.floor.site 11) 5 (cond (eqb s.floor.site 5) 4 3)))
+        (cond (ltb 0 s.now.left) 0 (cond (hope s) 1 6)))
+
+abbrev pub aimed : Moment → ℕ → Moment
+aimed m pick = record m { pick = pick }
+
+abbrev pub refund : Floor → ℕ → ℕ
+refund f turn = cond (eqb f.found 1 && eqb f.found_turn turn) 1 0
+
+-- A floor hides one bonus at most, and a skull never uncovers it.
+abbrev pub finds : State → (left die : ℕ) (dead : Bool) → ℕ
+finds s left die dead = cond (not dead && eqb s.floor.found 0) (surprise s.floor.site left die) 0
+
+abbrev pub uncovered : Floor → (kind turn : ℕ) → Floor
+uncovered f kind turn = cond (eqb kind 0) f (record f { found = kind; found_turn = turn })
+
+abbrev pub resolved : State → State
+resolved s = record s { phase = after s }
+
+abbrev pub landed : State → (m start : Moment) (points kind rest : ℕ) → State
+landed s m start points kind rest = resolved (record {
+  floor = uncovered s.floor kind m.turn;
+  now = record m { left = m.left + refund (uncovered s.floor kind m.turn) m.turn };
+  before = start;
+  gained = points;
+  rest = rest;
+  nudges = s.nudges + cond (eqb kind 2) 1 0;
+  rerolls = s.rerolls + cond (eqb kind 3) 1 0;
+  phase = 0;
+})
+
+abbrev pub won : State → (pick i : ℕ) → ℕ
+won s pick i = cond (trapped s i) 0 (pays s.floor (aimed s.now pick) i false)
+
+abbrev pub spun : State → (pick i : ℕ) → Moment
+spun s pick i = settle s.floor (aimed s.now pick) pick i (won s pick i) (trapped s i)
+
+abbrev pub spin : State → (pick i die : ℕ) → State
+spin s pick i die =
+    landed s (spun s pick i) (aimed s.now pick) (won s pick i)
+      (finds s (spun s pick i).left die (trapped s i)) (cond (trapped s i) 2 1)
+
+-- The spin is paid again from where it began, now for the wedge beside it.
+abbrev pub nudge : State → Bool → State
+nudge s right =
+    landed (record s { nudges = s.nudges - 1 })
+      (settle s.floor s.before s.now.pick (beside s.now.wedge right) (offer s right) false)
+      s.before (offer s right) 0 3
+
+-- A new floor. Its relics are those that were drafted on the way.
+abbrev pub opened : (site style relics wedge pick rerolls : ℕ) → State
+opened site style relics wedge pick rerolls =
+    let floor : Floor = record { site = site; style = style; relics = relics; found = 0; found_turn = 0 } in
+    let m : Moment = record {
+      wedge = wedge;
+      bank = cond (has relics 15) 150 0;
+      left = spins floor 0;
+      pick = pick;
+      last = 3;
+      hit = false;
+      turn = 0;
+      heat = 0;
+      mask = 0;
+      seen = 0;
+      landed = 4;
+    } in
+    record {
+      floor = floor;
+      now = m;
+      before = m;
+      gained = 0;
+      rest = 0;
+      nudges = 1 + cond (has relics 3) 1 0;
+      rerolls = rerolls;
+      phase = 0;
+    }
+
+-- Every state in play keeps this, so no reader of it has to check a range.
+pub record Live (s : State) : Type 0 where
+  pub good : Good s
+  pub seen : (s.now.seen ≤ 15) × (s.before.seen ≤ 15)
+  pub time : s.now.turn + s.now.left ≤ spins s.floor s.now.turn
+  pub earlier : s.before.turn + s.before.left ≤ spins s.floor s.before.turn
+  pub found : (s.floor.found ≤ 3) × (s.floor.found_turn ≤ s.now.turn)
+  pub bank : s.now.bank ≤ 150 + s.now.turn * 2 ^ 55
+  pub start : s.before.bank ≤ 150 + s.before.turn * 2 ^ 55
+  pub step :
+    ltb 0 s.rest ≡ true
+    → (1 ≤ s.before.left) × (s.now.turn ≡ s.before.turn + 1) × (s.now.bank ≡ s.before.bank + s.gained)
+  pub ready : s.phase ≡ 0 → 1 ≤ s.now.left
+  pub nudges : s.nudges ≤ 2 + cond (eqb s.floor.found 2) 1 0
+  pub rerolls : s.rerolls ≤ 1 + s.floor.site + cond (eqb s.floor.found 3) 1 0
+
+-- A new pick counts from the next spin. The one before keeps the pick that it was made with.
+abbrev pub chosen : State → ℕ → State
+chosen s pick = record s { now = aimed s.now pick }

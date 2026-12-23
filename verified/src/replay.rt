@@ -1,0 +1,85 @@
+use crate::play::{State, can_nudge, choose, nudge, offer, open, outlook, spin, trapped, useful};
+use crate::turn::Moment;
+
+const ORDER: usize = 16;
+
+/// Follows one order, or refuses what the rules forbid
+fn follow(s: &State, order: &[u8]) -> Option<State>
+    requires { specs.Live s.now × length order.now ≡ 16 }
+    ensures { (next : _) → result ≡ Some next → specs.Live next }
+{
+    let (a, b, c) = (order[1], order[2], order[3]);
+    match order[0] {
+        0 => {
+            let relics = u64::from_le_bytes([
+                order[8], order[9], order[10], order[11], order[12], order[13], order[14], order[15],
+            ]);
+            let (pick, rerolls) = (order[4], order[5]);
+            if (a < 12) & (c < 16) & (pick <= 2) & (rerolls as u32 <= 1 + a as u32) {
+                Some(open(a, b, relics, c, pick, rerolls))
+            } else {
+                None
+            }
+        }
+        1 => {
+            if (s.phase == 0) & (a <= 2) & (b < 16) { Some(spin(s, a, b, c)) } else { None }
+        }
+        2 => {
+            if useful(s, a == 1) { Some(nudge(s, a == 1)) } else { None }
+        }
+        3 => {
+            if a <= 2 { Some(choose(s, a)) } else { None }
+        }
+        _ => None,
+    }
+}
+
+fn number(out: &mut Vec<u8>, n: u64) {
+    for b in n.to_le_bytes() {
+        out.push(b);
+    }
+}
+
+fn moment(out: &mut Vec<u8>, m: &Moment) {
+    number(out, m.bank);
+    for b in [m.wedge, m.left, m.pick, m.last, m.hit as u8, m.turn, m.heat, m.mask, m.seen, m.landed] {
+        out.push(b);
+    }
+}
+
+fn report(out: &mut Vec<u8>, s: &State)
+    requires { specs.Live s.now }
+{
+    let f = &s.floor;
+    number(out, f.relics);
+    for b in [f.site, f.style, f.found, f.found_turn, s.rest, s.nudges, s.rerolls, s.phase] {
+        out.push(b);
+    }
+    moment(out, &s.now);
+    moment(out, &s.before);
+    number(out, s.gained);
+    for right in [false, true] {
+        number(out, if can_nudge(s) { offer(s, right) } else { 0 });
+        out.push(useful(s, right) as u8);
+    }
+    for i in 0..16 {
+        number(out, if s.phase == 0 { outlook(s, i) } else { 0 });
+        out.push(trapped(s, i) as u8);
+    }
+}
+
+/// Plays 16-byte orders and reports each state, up to the first order that the rules forbid
+pub fn replay(orders: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut state = open(0, 0, 0, 0, 0, 1);
+    let mut at = 0;
+    while orders.len() - at >= ORDER {
+        let Some(next) = follow(&state, &orders[at..at + ORDER]) else {
+            return out;
+        };
+        state = next;
+        report(&mut out, &state);
+        at += ORDER;
+    }
+    out
+}

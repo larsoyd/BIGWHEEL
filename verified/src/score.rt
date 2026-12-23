@@ -32,6 +32,7 @@ pub fn points(l: &Look) -> u64
     requires { specs.Sane l.now }
     ensures { result ≡ specs.points l.now }
     ensures exact { specs.base l.now * specs.top l.now < 2 ^ 53 }
+    ensures size { result < 2 ^ 55 }
 {
     let below = bottom(l);
     (2 * (base(l) * top(l)) + below) / (2 * below) + extras(l)

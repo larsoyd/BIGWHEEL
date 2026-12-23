@@ -1,4 +1,23 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use ◌≡◌
+from Rattle.wheel.crate.needs use play-spin-returns-clause-live-goal
+
 pub from Rattle.core.specs.Lemmas.Auto use with_lists as default_tactic
+
+pub play-spin-returns-clause-live {𝓁} : play-spin-returns-clause-live-goal {𝓁}
+play-spin-returns-clause-live known = record {
+  good = known.landed.ensures.good;
+  seen = grind_qf;
+  time = grind_qf;
+  earlier = grind_qf;
+  found = grind_qf;
+  bank = grind_qf;
+  start = grind_qf;
+  step = grind_qf;
+  ready = grind_qf;
+  nudges = grind_qf;
+  rerolls = grind_qf;
+}

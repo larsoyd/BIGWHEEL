@@ -1,0 +1,74 @@
+-- One landing: what the relics see of it, and what it pays.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, cond, eqb, leb, ltb, min, not, ◌&&◌, ◌≡◌
+from Rattle.wheel.specs.Board use dial, face, goal, mark, skull
+from Rattle.wheel.specs.Score use has, points
+from Rattle.wheel.types use score-Look as Look, turn-Floor as Floor, turn-Moment as Moment
+
+-- Hearts, diamonds and spades go around from wedge 1. Gold is 3.
+abbrev pub suit : ℕ → ℕ
+suit i = cond (eqb i 0) 3 ((i - 1) % 3)
+
+abbrev pub lit : (mask p : ℕ) → Bool
+lit mask p = eqb (mask / 2 ^ p % 2) 1
+
+abbrev pub light : (mask p : ℕ) → ℕ
+light mask p = cond (lit mask p) mask (mask + 2 ^ p)
+
+abbrev pub filled : (mask p : ℕ) → ℕ
+filled mask p =
+    cond (ltb p 3) (light mask p)
+      (cond (not (lit mask 0)) (mask + 1)
+        (cond (not (lit mask 1)) (mask + 2) (light mask 2)))
+
+abbrev pub spins : Floor → ℕ → ℕ
+spins f turn = 5 + cond (has f.relics 1) 1 0 + cond (eqb f.found 1 && leb f.found_turn turn) 1 0
+
+abbrev pub cost : Floor → ℕ → ℕ
+cost f left = cond (eqb f.style 2) (min left 2) 1
+
+abbrev pub shown : (site : ℕ) (paid : Bool) (at i : ℕ) → ℕ
+shown site paid at i = cond (skull site paid at i) 0 (face site i)
+
+-- The range of every state that the game can reach
+pub record Fair (f : Floor) (m : Moment) : Type 0 where
+  pub site : f.site < 12
+  pub wedge : m.wedge < 16
+  pub turn : m.turn ≤ 7
+  pub heat : m.heat ≤ m.turn
+  pub mask : m.mask ≤ 6
+
+abbrev pub paid : Floor → Moment → Bool
+paid f m = leb (goal f.site) m.bank
+
+abbrev pub look : Floor → Moment → ℕ → Bool → Look
+look f m i nudged = record {
+  relics = f.relics;
+  wedge = i;
+  suit = suit i;
+  face = face f.site i;
+  facing = shown f.site (paid f m) m.wedge ((i + 8) % 16);
+  below = shown f.site (paid f m) m.wedge ((i + 15) % 16);
+  above = shown f.site (paid f m) m.wedge ((i + 1) % 16);
+  mark = mark f.site i;
+  style = f.style;
+  cost = cost f m.left;
+  left = m.left;
+  turn = m.turn;
+  heat = m.heat;
+  hit = eqb (suit i) m.pick;
+  streak = m.hit && eqb (suit i) m.pick;
+  missed = ltb 0 m.turn && not (eqb (suit i) m.pick) && not m.hit;
+  changed = not (eqb m.last 3) && not (eqb m.last m.pick);
+  kept = eqb m.last m.pick;
+  nudged = nudged;
+  opener = eqb m.left (spins f m.turn);
+  repeat = eqb (suit i) m.landed;
+  fresh = not (lit m.seen (suit i));
+  paid = paid f m;
+  prism = cond (eqb f.style 1 && eqb (filled m.mask (suit i)) 7) ((22 * goal f.site + 50) / 100) 0;
+}
+
+abbrev pub pays : Floor → Moment → ℕ → Bool → ℕ
+pays f m i nudged = points (look f m i nudged)

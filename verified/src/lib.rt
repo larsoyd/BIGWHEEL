@@ -3,6 +3,14 @@
 #![targets("x86_64-linux")]
 #![total]
 
+mod board;
+mod play;
+mod replay;
 mod score;
+mod turn;
 
+pub use crate::board::{face, goal, mark, skull};
+pub use crate::play::{State, can_nudge, choose, nudge, offer, open, outlook, spin, trapped, useful};
+pub use crate::replay::replay;
 pub use crate::score::{Look, has, points};
+pub use crate::turn::{Floor, Moment, cost, filled, look, pays, spins, suit};

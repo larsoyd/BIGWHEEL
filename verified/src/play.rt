@@ -1,0 +1,255 @@
+use crate::board::{goal, skull};
+use crate::score::has;
+use crate::turn::{Floor, Moment, cost, filled, pays, spins, suit};
+
+const READY: u8 = 0;
+const CHANCE: u8 = 1;
+const ESCAPE: u8 = 2;
+const CLEAR: u8 = 3;
+const PASSAGE: u8 = 4;
+const WON: u8 = 5;
+const LOST: u8 = 6;
+
+/// How the wheel came to rest, which decides if a nudge may still move it
+const PLAIN: u8 = 1;
+const SKULL: u8 = 2;
+const NUDGED: u8 = 3;
+
+#[derive(Clone, Copy)]
+pub struct State {
+    pub floor: Floor,
+    pub now: Moment,
+    pub before: Moment,
+    pub gained: u64,
+    /// 0 before the first spin of a floor, then plain, skull or nudged
+    pub rest: u8,
+    pub nudges: u8,
+    pub rerolls: u8,
+    pub phase: u8,
+}
+
+fn beside(wedge: u8, right: bool) -> u8
+    requires { wedge < 16 }
+    ensures { result ≡ specs.beside wedge right }
+    ensures size { result < 16 }
+{
+    if right { (wedge + 1) % 16 } else { (wedge + 15) % 16 }
+}
+
+/// Skulls keep off the wedge that the spin started from while one is being escaped
+pub fn trapped(s: &State, i: u8) -> bool
+    requires { specs.Good s.now × i < 16 }
+    ensures { result ≡ specs.trapped s.now i }
+{
+    let at = if s.rest == SKULL { s.before.wedge } else { s.now.wedge };
+    skull(s.floor.site as usize, s.now.bank >= goal(s.floor.site as usize), at as usize, i as usize)
+}
+
+/// What the floor would have paid, had the wheel stopped one wedge further
+pub fn offer(s: &State, right: bool) -> u64
+    requires { specs.Good s.now }
+    ensures { result ≡ specs.offer s.now right }
+    ensures size { result < 2 ^ 55 }
+{
+    let i = beside(s.now.wedge, right);
+    if trapped(s, i) { 0 } else { pays(&s.floor, &s.before, i, true) }
+}
+
+pub fn can_nudge(s: &State) -> bool
+    ensures { result ≡ specs.can_nudge s.now }
+{
+    (s.nudges > 0) & ((s.rest == PLAIN) | (s.rest == SKULL)) & (s.phase <= ESCAPE)
+}
+
+/// A nudge has to pay more than the wheel did, and the last one has to clear the floor
+pub fn useful(s: &State, right: bool) -> bool
+    requires { specs.Good s.now }
+    ensures { result ≡ specs.useful s.now right }
+{
+    let points = offer(s, right);
+    let clears = s.before.bank + points >= goal(s.floor.site as usize);
+    can_nudge(s) & (points > s.gained) & ((s.now.left > 0) | clears)
+}
+
+/// Where the wheel leaves the floor, with the points won and the turn and the suits moved on
+fn settle(f: &Floor, m: &Moment, pick: u8, i: u8, points: u64, dead: bool) -> Moment
+    requires { specs.Fair f.now m.now }
+    requires more { (i < 16) × (1 ≤ m.now.left) × (m.now.turn ≤ 6) × (m.now.seen ≤ 15) }
+    requires room { (m.now.bank < 2 ^ 60) × (points < 2 ^ 55) }
+    ensures { result ≡ specs.settle f.now m.now pick i points dead }
+{
+    let p = suit(i);
+    let hit = !dead & (p == m.pick);
+    let lamps = filled(m.mask, p);
+    Moment {
+        wedge: i,
+        bank: m.bank + points,
+        left: m.left - cost(f, m.left),
+        pick,
+        last: m.pick,
+        hit,
+        turn: m.turn + 1,
+        heat: if hit { m.heat + 1 } else { m.heat },
+        mask: if dead | (f.style != 1) { m.mask } else if lamps == 7 { 0 } else { lamps },
+        seen: mark_seen(m.seen, p),
+        landed: p,
+    }
+}
+
+fn mark_seen(seen: u8, p: u8) -> u8
+    requires { seen ≤ 15 × p ≤ 3 }
+    ensures { result ≡ specs.light seen p }
+    ensures size { result ≤ 15 }
+{
+    let bit = if p == 0 { 1 } else if p == 1 { 2 } else if p == 2 { 4 } else { 8 };
+    if (seen >> p) % 2 == 1 { seen } else { seen + bit }
+}
+
+/// The hidden bonus of a floor, by a die of 32 faces out of 256
+fn surprise(site: u8, left: u8, die: u8) -> u8
+    ensures { result ≡ specs.surprise site left die }
+    ensures size { result ≤ 3 }
+{
+    if die >= 32 {
+        0
+    } else if left == 0 {
+        1
+    } else if die < 18 {
+        2
+    } else if die < 26 {
+        1
+    } else if site % 6 < 5 {
+        3
+    } else {
+        2
+    }
+}
+
+fn after(s: &State) -> u8
+    requires { specs.Good s.now }
+    ensures { result ≡ specs.after s.now }
+{
+    let site = s.floor.site;
+    if s.rest == SKULL {
+        if useful(s, false) | useful(s, true) { ESCAPE } else { LOST }
+    } else if s.now.bank >= goal(site as usize) {
+        if s.now.left > 0 { READY } else if site == 11 { WON } else if site == 5 { PASSAGE } else { CLEAR }
+    } else if s.now.left > 0 {
+        READY
+    } else if useful(s, false) | useful(s, true) {
+        CHANCE
+    } else {
+        LOST
+    }
+}
+
+fn landed(s: &State, m: Moment, start: Moment, points: u64, kind: u8, rest: u8) -> State
+    requires { specs.Good s.now }
+    requires moment { specs.Fair s.now.floor m × (m.bank < 2 ^ 60) }
+    requires before { specs.Fair s.now.floor start × (start.bank < 2 ^ 60) }
+    requires room { (kind ≤ 3) × (m.left ≤ 7) × (s.now.nudges ≤ 3) × (s.now.rerolls ≤ 13) }
+    ensures { result ≡ specs.landed s.now m start points kind rest }
+    ensures good { specs.Good result }
+{
+    let mut floor = s.floor;
+    if kind != 0 {
+        floor.found = kind;
+        floor.found_turn = m.turn;
+    }
+    let mut now = m;
+    if (floor.found == 1) & (floor.found_turn == m.turn) {
+        now.left += 1;
+    }
+    let mut next = State {
+        floor,
+        now,
+        before: start,
+        gained: points,
+        rest,
+        nudges: s.nudges + if kind == 2 { 1 } else { 0 },
+        rerolls: s.rerolls + if kind == 3 { 1 } else { 0 },
+        phase: READY,
+    };
+    next.phase = after(&next);
+    next
+}
+
+/// Spins onto a wedge with the picked suit. A die below 32 uncovers the floor's bonus
+pub fn spin(s: &State, pick: u8, i: u8, die: u8) -> State
+    requires { specs.Live s.now }
+    requires ready { (s.now.phase ≡ 0) × (pick ≤ 2) × (i < 16) }
+    ensures { result ≡ specs.spin s.now pick i die }
+    ensures live { specs.Live result }
+{
+    let mut start = s.now;
+    start.pick = pick;
+    let dead = trapped(s, i);
+    let points = if dead { 0 } else { pays(&s.floor, &start, i, false) };
+    let m = settle(&s.floor, &start, pick, i, points, dead);
+    let kind = if !dead & (s.floor.found == 0) { surprise(s.floor.site, m.left, die) } else { 0 };
+    landed(s, m, start, points, kind, if dead { SKULL } else { PLAIN })
+}
+
+/// Moves the wheel by one wedge and pays the spin again
+pub fn nudge(s: &State, right: bool) -> State
+    requires { specs.Live s.now }
+    requires useful { specs.useful s.now right ≡ true }
+    ensures { result ≡ specs.nudge s.now right }
+    ensures live { specs.Live result }
+{
+    let points = offer(s, right);
+    let m = settle(&s.floor, &s.before, s.now.pick, beside(s.now.wedge, right), points, false);
+    let mut spent = *s;
+    spent.nudges -= 1;
+    landed(&spent, m, s.before, points, 0, NUDGED)
+}
+
+/// Opens a floor for the relics that were drafted on the way to it
+pub fn open(site: u8, style: u8, relics: u64, wedge: u8, pick: u8, rerolls: u8) -> State
+    requires { (site < 12) × (wedge < 16) × (rerolls ≤ 1 + site) }
+    ensures { result ≡ specs.opened site style relics wedge pick rerolls }
+    ensures live { specs.Live result }
+{
+    let floor = Floor { site, style, relics, found: 0, found_turn: 0 };
+    let now = Moment {
+        wedge,
+        bank: if has(relics, 15) { 150 } else { 0 },
+        left: spins(&floor, 0),
+        pick,
+        last: 3,
+        hit: false,
+        turn: 0,
+        heat: 0,
+        mask: 0,
+        seen: 0,
+        landed: 4,
+    };
+    State {
+        floor,
+        now,
+        before: now,
+        gained: 0,
+        rest: 0,
+        nudges: 1 + if has(relics, 3) { 1 } else { 0 },
+        rerolls,
+        phase: READY,
+    }
+}
+
+pub fn choose(s: &State, pick: u8) -> State
+    requires { specs.Live s.now × pick ≤ 2 }
+    ensures { result ≡ specs.chosen s.now pick }
+    ensures live { specs.Live result }
+{
+    let mut next = *s;
+    next.now.pick = pick;
+    next
+}
+
+/// What a spin onto a wedge would pay now
+pub fn outlook(s: &State, i: u8) -> u64
+    requires { specs.Good s.now × i < 16 }
+    ensures { result ≡ specs.won s.now s.now.now.pick i }
+{
+    if trapped(s, i) { 0 } else { pays(&s.floor, &s.now, i, false) }
+}
