@@ -1,0 +1,14 @@
+{
+  "name": "motion",
+  "mounts": {
+    "mathlib": "../../../rattle/antt/mathlib",
+    "coded": "../../../rattle/antt/mathlib/coded",
+    "std": "../../../rattle/antt/lib",
+    "native": "../../../rattle/antt/lib/native",
+    "reals": "../../../rattle/antt/lib/reals",
+    "reals_classical": "../../../rattle/antt/lib/reals-classical",
+    "solver": "../../../rattle/antt/lib/solver"
+  },
+  "native-extensions": ["nat"],
+  "axioms": ["Prim.Axiom.ac", "Prim.Axiom.lem", "coded.Choice.eps"]
+}

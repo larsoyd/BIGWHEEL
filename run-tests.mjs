@@ -4,7 +4,7 @@ import {availableParallelism} from 'node:os'
 const LIMIT=60000
 const jobs=['test','style-test','session-test','tempo-test','desktop/runtime-test','windfall-test','digit-test','milestone-test','impact-test','danger-test',
  'pack-test','overtime-test','sequence-test','simulation-test 0','simulation-test 1','simulation-test 2','simulation-test 3',
- 'perf/test','celebration-test','blacktide-test','verified/plays-test 0','verified/plays-test 1','verified/plays-test 2'].map(job=>{
+ 'meshes','perf/test','celebration-test','blacktide-test','verified/plays-test 0','verified/plays-test 1','verified/plays-test 2'].map(job=>{
  const [file,...args]=job.split(' ')
  return [file+'.mjs',...args]
 })

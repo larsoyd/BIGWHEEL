@@ -1,0 +1,30 @@
+-- The curve that brings the wheel to rest, over the real numbers.
+
+from mathlib.Algebra.Arithmetic.NatCast use #◌
+from mathlib.Basic.Real.Basic use ℝ
+from mathlib.Instances.Ring use all_rings
+from mathlib.Prelude.Base use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌^ₙ◌, ◌≡◌, ◌≤◌
+from mathlib.SolverAdapter.Calls use by_default, by_ring, found, linarith, over_field, square, terms, ◌✕◌, ◌⨾◌
+
+abbrev pub ease : ℝ → ℝ
+ease u = 𝟙 - (𝟙 - u) ^ₙ 3 * (𝟙 + # 3 * u)
+
+pub starts_at_rest : ease 𝟘 ≡ 𝟘
+starts_at_rest = by_ring (reify terms) tt
+
+pub ends_on_the_wedge : ease 𝟙 ≡ 𝟙
+ends_on_the_wedge = by_ring (reify terms) tt
+
+-- What the wheel turns between two moments, as a sum of parts that are never negative
+pub turned : (u v : ℝ) → ease v - ease u
+  ≡ (v - u) * (u * (# 2 * (𝟙 - u) ^ₙ 2 + (# 2 - u - v) ^ₙ 2) + v * ((# 2 - u - v) ^ₙ 2 + # 2 * (𝟙 - v) ^ₙ 2))
+turned u v = by_ring (reify terms) tt
+
+pub never_turns_back : (u v : ℝ) → 𝟘 ≤ u → u ≤ v → ease u ≤ ease v
+never_turns_back u v from_start later =
+    let after_start : 𝟘 ≤ v = linarith (over_field ℝ ⨾ from_start ⨾ later) (reify terms) found tt in
+    linarith
+      (over_field ℝ
+        ⨾ (later ✕ from_start) ✕ square (𝟙 - u) ⨾ (later ✕ from_start) ✕ square (# 2 - u - v)
+        ⨾ (later ✕ after_start) ✕ square (# 2 - u - v) ⨾ (later ✕ after_start) ✕ square (𝟙 - v))
+      (reify terms) found tt
