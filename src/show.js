@@ -1,4 +1,5 @@
 import {strip} from './sheets.js'
+import {readout} from './tally.js'
 import {punch,drawSurge} from './surge.js'
 export function showtime(){
  const assets=[]
@@ -35,5 +36,19 @@ export function showtime(){
   drawSurge(c,assets,active,age,w,h)
   return {x:x*.58*w,y:y*.58*h,roll:roll*.6,scale:1+.36*(scale-1),zoom}
  }
- return {show,clear,tick}
+ // Text, strokes and glows cost the most on their first use, so spend that before a payout needs them
+ function rehearse(plan){
+  if(active)return
+  const w=innerWidth,h=innerHeight,r=size()
+  c.setTransform(r,0,0,r,0,0)
+  for(const kind of ['perk','match','royal'])for(const age of [.05,.3,.9,1.4]){
+   drawSurge(c,assets,{kind,style:0,tag:'MATCH',icons:[8,1],plan,charge:readout(plan,plan.hold+age*.2)},age,w,h)
+  }
+  canvas.classList.add('faint');canvas.hidden=false
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   canvas.classList.remove('faint')
+   if(!active)canvas.hidden=true
+  }))
+ }
+ return {show,clear,tick,rehearse}
 }

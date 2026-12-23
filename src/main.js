@@ -897,4 +897,8 @@ addEventListener('keydown',e=>{
  if(k==='escape')show('settings')
 })
 update();lobby('home')
+if(!soft)(window.requestIdleCallback??requestAnimationFrame)(()=>{
+ const plan=tally(900),chain=chainPlan(example())
+ surge.rehearse(plan);orb.rehearse(plan,chain)
+})
 requestAnimationFrame(frame)

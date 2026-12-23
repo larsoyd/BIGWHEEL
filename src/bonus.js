@@ -6,6 +6,7 @@ import {drawFlight,prizeFaces,warmCoins} from './flight.js'
 import orbs from '../art/globes.webp'
 import numerals from '../art/numeric.webp'
 import {strip} from './sheets.js'
+import {readout} from './tally.js'
 function load(src){let img=new Image();img.src=src;return img}
 const ratio=()=>Math.min(devicePixelRatio,2560/innerWidth,1660/innerHeight)
 const idle=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:170}):requestAnimationFrame(fn)
@@ -130,5 +131,25 @@ export function bonus(){
   if(assets.coin.naturalWidth)prepare()
   else assets.coin.addEventListener('load',prepare,{once:true})
  }
- return {show,clear,tick,voyage}
+ // Runs one prize too faint to see, so the first real one does not wait for its paints
+ function rehearse(plan,order){
+  if(result)return
+  show({suit:0,value:'+100',headline:'Match!',sub:'50 × 2'},plan,order)
+  game.classList.remove('celebrate')
+  const mine=result,layers=[canvas,stream]
+  const times=[-.7*order.length,-.2*order.length,.05,.4*plan.hold,plan.hold+.6*plan.flight,plan.arrive+.05,plan.end+.1]
+  for(const el of layers)el.classList.add('faint')
+  function step(){
+   const time=result===mine?times.shift():undefined
+   if(time!==undefined){
+    tick({...readout(plan,time),elapsed:time+order.length})
+    requestAnimationFrame(step)
+    return
+   }
+   for(const el of layers)el.classList.remove('faint')
+   if(result===mine)clear()
+  }
+  step()
+ }
+ return {show,clear,tick,voyage,rehearse}
 }

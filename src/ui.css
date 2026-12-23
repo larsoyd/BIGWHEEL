@@ -248,6 +248,7 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #sheet{overscroll-behavior:contain}
 #haul,#globe,#cut{transition:opacity .12s,display .12s allow-discrete}
 #haul[hidden],#cut[hidden],#globe[hidden]{opacity:0!important}
+.faint{opacity:.001!important}
 #game.soft #result .claimed{animation-name:claimFade}
 @keyframes claimFade{0%,100%{opacity:0}15%,85%{opacity:1}}
 #stats .coin,#stats #goal{flex:none}
