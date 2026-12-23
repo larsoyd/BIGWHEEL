@@ -1,0 +1,133 @@
+use crate::board::*;
+use crate::field::*;
+use crate::pay::*;
+use crate::play::*;
+use crate::rule::*;
+use crate::run::*;
+
+fn flag(on: bool) -> u64 {
+    if on { 1 } else { 0 }
+}
+
+/// What a nudge to one side would bring: whether it is allowed, its payout, its wedge and the bank
+fn reach(out: &mut Vec<u64>, f: &Floor, p: &Play, rules: &[Rule], right: bool, by: u8, coin: u64) {
+    match nudge(f, p, rules, right, by) {
+        Some(q) => {
+            let (_, o) = retold(f, &q, rules);
+            out.push(1);
+            out.push(coin * o.points);
+            out.push(q.wedge as u64);
+            out.push(coin * q.now.bank);
+        }
+        None => {
+            out.push(0);
+            out.push(0);
+            out.push(p.stood as u64);
+            out.push(coin * p.now.bank);
+        }
+    }
+}
+
+/// All that a screen shows of the floor in play
+pub fn report(run: &Run) -> Vec<u64> {
+    let (rules, f) = terms(run);
+    let p = &run.play;
+    let coin = run.entry.coin;
+    let (rare, epic) = marks(run, &rules);
+    let h = haul(run, &f, &rules);
+    let mut out = Vec::new();
+    out.push(coin * f.goal);
+    out.push((coin * f.goal * rare + 99) / 100);
+    out.push((coin * f.goal * epic + 99) / 100);
+    out.push(guarantee(run, &f, &rules) as u64);
+    out.push(width(&rules) as u64);
+    out.push(1 + run.extra as u64);
+    out.push(f.pace as u64);
+    out.push(f.reach as u64);
+    out.push(flag(f.bar) + 2 * flag(f.twice) + 4 * flag(f.both) + 8 * flag(f.trade));
+    out.push(f.parts);
+    out.push(flag(veiled(&f, p, &rules)));
+    out.push(dangers(&f, p));
+    out.push(run.rerolls as u64 + h.rerolls);
+    out.push(held(p) as u64);
+    for i in 0..16 {
+        out.push(coin * f.faces[i]);
+    }
+    for i in 0..16 {
+        out.push(kinds(&f, i) as u64);
+    }
+    for i in 0..16 {
+        out.push(f.marks[i] as u64);
+    }
+    for i in 0..16 {
+        out.push(f.odds[i]);
+    }
+    for by in 1..3 {
+        reach(&mut out, &f, p, &rules, false, by, coin);
+        reach(&mut out, &f, p, &rules, true, by, coin);
+    }
+    for pick in 0..3 {
+        out.push(flag(open(&f, &p.now, pick)));
+        out.push(coin * outlook(&f, p, &rules, pick));
+    }
+    out
+}
+
+/// A landing in full: what it comes to and each rule that had a part in it
+fn told(f: &Floor, m: &Moment, l: &Landing, o: &Outcome, rules: &[Rule], coin: u64) -> Vec<u64> {
+    let mut at = *l;
+    at.wedge = o.wedge;
+    let i = o.wedge as usize % 16;
+    let dead = !l.nudged & has(l.skulls, l.wedge);
+    let facts = if dead { SAVED } else { mood(f, m, l.view) | glance(f, m, &at) | aim(f, m, &at, o.hit) };
+    let seen = if dead { f.fixed } else { counts(f, m, &at) };
+    let mut out = Vec::new();
+    out.push(o.wedge as u64);
+    out.push(flag(o.hit));
+    out.push(coin * o.points);
+    out.push(coin * o.base);
+    out.push(o.plus);
+    out.push(o.times);
+    out.push(capped(o.totals[21], 20));
+    out.push(coin * o.extras);
+    out.push(coin * o.also);
+    out.push(coin * f.faces[i]);
+    out.push(coin * m.grow);
+    out.push(coin * m.rust);
+    out.push(if o.hit { 1 + m.charge } else { 1 });
+    out.push(if dead { 0 } else { f.marks[i] as u64 });
+    out.push(coin * shown(f, l.skulls, o.wedge + 8));
+    out.push(coin * m.bank);
+    for r in rules {
+        if (r.does > 0) & (r.does < 32) & (r.counts < 27) && fires(r, facts) {
+            out.push(r.by as u64);
+            out.push(r.does as u64);
+            out.push(capped(r.size as u64 * seen[r.counts as usize], MOST));
+        }
+    }
+    out
+}
+
+/// The last landing, or nothing before the first spin
+pub fn story(run: &Run) -> Vec<u64> {
+    let (rules, f) = terms(run);
+    let p = &run.play;
+    if p.rest == 0 {
+        return Vec::new();
+    }
+    let (l, o) = retold(&f, p, &rules);
+    let mut m = p.before;
+    if p.pushed > 0 {
+        m.nudges = held(p) - 1;
+    }
+    told(&f, &m, &l, &o, &rules, run.entry.coin)
+}
+
+/// What the wheel would pay on a wedge from here
+pub fn guess(run: &Run, pick: u8, wedge: u8, nudged: bool) -> Vec<u64> {
+    let (rules, f) = terms(run);
+    let m = run.play.now;
+    let l = Landing { pick, wedge, nudged, fled: false, skulls: skulls(&f, &m), view: view(&f, m.bank) };
+    let o = land(&f, &m, &l, &rules);
+    told(&f, &m, &l, &o, &rules, run.entry.coin)
+}

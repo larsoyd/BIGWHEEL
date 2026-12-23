@@ -1,0 +1,226 @@
+use crate::rule::*;
+use crate::board::*;
+
+/// All that one spin hands to the next
+#[derive(Clone, Copy)]
+pub struct Moment {
+    pub bank: u64,
+    pub left: u8,
+    pub turn: u8,
+    /// The spin's place among every second, third and fourth, which a relic can move on
+    pub beat: u8,
+    pub nudges: u8,
+    /// The pick of the spin before, or 3 when nothing asks or there was none
+    pub last: u8,
+    pub hit: bool,
+    pub heat: u8,
+    /// Suits as sets of gold 1, hearts 2, diamonds 4 and spades 8: seen on this floor, and the last one
+    pub seen: u8,
+    pub landed: u8,
+    /// The suits that were collected toward a set of three
+    pub lamps: u8,
+    pub grow: u64,
+    pub rust: u64,
+    pub charge: u64,
+    pub lull: bool,
+    pub alert: u8,
+    /// The wedge that late skulls keep off, or 16 when they need not
+    pub keep: u8,
+    /// Skulls that would only cost the spin
+    pub ward: u8,
+}
+
+/// One wedge under the pointer, before any relic has its say
+#[derive(Clone, Copy)]
+pub struct Landing {
+    pub pick: u8,
+    pub wedge: u8,
+    pub nudged: bool,
+    /// Nudged off a skull
+    pub fled: bool,
+    pub skulls: u64,
+    /// What relics may know of the bank
+    pub view: u8,
+}
+
+/// The most spins that one floor can last
+pub const TURNS: u8 = 12;
+/// The fact of a floor that opens, and of a skull that a relic wards off
+pub const OPENS: u64 = 536870912;
+pub const SAVED: u64 = 137438953473;
+
+const REEFS: [[u8; 6]; 12] = [
+    [13, 5, 10, 3, 16, 16],
+    [6, 12, 4, 9, 16, 16],
+    [2, 7, 11, 14, 16, 16],
+    [5, 12, 2, 9, 14, 16],
+    [7, 14, 4, 10, 2, 16],
+    [3, 10, 6, 13, 8, 16],
+    [5, 12, 3, 9, 14, 16],
+    [3, 11, 6, 9, 14, 16],
+    [7, 13, 2, 5, 10, 16],
+    [2, 6, 14, 4, 9, 12],
+    [4, 9, 13, 2, 7, 11],
+    [3, 7, 12, 5, 9, 14],
+];
+
+/// Where a floor's skull number k lies on this spin, or 16 if there is none
+fn reef(f: &Floor, turn: u8, k: u8) -> u8 {
+    let at = REEFS[f.site as usize % 12][k as usize % 6];
+    if at < 16 { ((at as u64 + f.drift as u64 * turn as u64) % 16) as u8 } else { 16 }
+}
+
+/// The wedges that hold a skull now, as a set
+pub fn skulls(f: &Floor, m: &Moment) -> u64 {
+    if m.lull {
+        return 0;
+    }
+    let mut late = m.alert as u64 + if m.bank >= f.goal { f.later as u64 } else { 0 };
+    let mut set = 0;
+    for k in 0..6 {
+        let at = reef(f, m.turn, k);
+        if at < 16 {
+            if k < f.skulls {
+                set = set | (1 << at);
+            } else if (late > 0) & (at != m.keep) {
+                set = set | (1 << at);
+                late -= 1;
+            }
+        }
+    }
+    set
+}
+
+/// Late skulls only have to keep off a wedge where one could lie
+pub fn kept(f: &Floor, turn: u8, wedge: u8) -> u8 {
+    let mut out = 16;
+    for k in 0..6 {
+        if (k >= f.skulls) & (reef(f, turn, k) == wedge) {
+            out = wedge;
+        }
+    }
+    out
+}
+
+/// What relics can count of a wedge
+pub fn shown(f: &Floor, skulls: u64, i: u8) -> u64 {
+    if has(skulls, i % 16) { f.bones } else { f.faces[i as usize % 16] }
+}
+
+/// The suits that a wedge counts as
+pub fn kinds(f: &Floor, i: u8) -> u8 {
+    (f.prints[i as usize % 16] / 8 % 16) as u8
+}
+
+/// Gold stands in for the first suit that a set still lacks
+pub fn filled(lamps: u8, kinds: u8) -> u8 {
+    let lit = lamps % 8 | kinds / 2 % 8;
+    if kinds % 2 == 0 {
+        lit
+    } else if lit % 2 == 0 {
+        lit + 1
+    } else if lit / 2 % 2 == 0 {
+        lit + 2
+    } else {
+        lit % 4 + 4
+    }
+}
+
+/// The facts that hold wherever the wheel stops
+pub fn mood(f: &Floor, m: &Moment, view: u8) -> u64 {
+    let below = view != PAID;
+    1 | on(m.turn == 0, 12)
+        | on(m.left <= f.pace, 13)
+        | on(m.left <= 2, 14)
+        | on(m.beat % 2 == 1, 15)
+        | on(m.beat % 3 == 2, 16)
+        | on(m.beat % 4 == 3, 32)
+        | on(!below, 22)
+        | on(below, 33)
+        | on(m.nudges == 0, 24)
+        | on(below & (view % 4 < 2), 25)
+        | on(below & (view >= 4), 34)
+        | on((m.turn > 0) & !m.hit, 27)
+        | on(m.heat < 2, 35)
+        | on((f.pace > 1) & (m.left > 1), 38)
+        | on(m.left <= 1, 39)
+        | on(m.turn > 0, 41)
+}
+
+/// The facts of one wedge at this moment, whatever was picked
+pub fn glance(f: &Floor, m: &Moment, l: &Landing) -> u64 {
+    let i = l.wedge % 16;
+    let k = kinds(f, i);
+    let beside = has(l.skulls, (i + 15) % 16) | has(l.skulls, (i + 1) % 16);
+    f.prints[i as usize]
+        | on(k & m.landed > 0, 19)
+        | on(k & m.seen != k, 20)
+        | on(beside, 23)
+        | on(shown(f, l.skulls, i + 8) > f.faces[i as usize], 26)
+        | on(has(f.reads, LAMPS) && filled(m.lamps, k) == 7, 36)
+}
+
+/// The facts that hang on the pick
+pub fn aim(f: &Floor, m: &Moment, l: &Landing, hit: bool) -> u64 {
+    on(hit, 1)
+        | on(!hit, 2)
+        | on((m.last != 3) & (m.last != l.pick), 10)
+        | on(m.last == l.pick, 11)
+        | on(l.nudged, 17)
+        | on(m.hit & hit, 18)
+        | on(has(f.prints[l.wedge as usize % 16], 4 + (l.pick + 1) % 3), 42)
+        | on(l.fled, 43)
+}
+
+fn bits(set: u64) -> u64 {
+    set % 2 + set / 2 % 2 + set / 4 % 2 + set / 8 % 2
+}
+
+/// How many wedges are in a set
+fn size(set: u64) -> u64 {
+    bits(set) + bits(set / 16) + bits(set / 256) + bits(set / 4096)
+}
+
+/// Everything that a rule may count at this landing
+pub fn counts(f: &Floor, m: &Moment, l: &Landing) -> [u64; COUNTS] {
+    let mut n = f.fixed;
+    if !has(f.reads, TALLIES) {
+        return n;
+    }
+    let i = l.wedge % 16;
+    let low = shown(f, l.skulls, i + 15);
+    let high = shown(f, l.skulls, i + 1);
+    n[1] = m.turn as u64;
+    n[2] = m.heat as u64;
+    n[3] = less(m.left as u64, 1);
+    n[4] = shown(f, l.skulls, i + 8);
+    n[5] = low + high;
+    n[6] = m.nudges as u64;
+    n[7] = size(l.skulls);
+    n[8] = bits(m.seen as u64);
+    n[9] = steps(i) as u64;
+    n[11] = if l.view == PAID { 4 } else { l.view as u64 % 4 };
+    n[12] = f.faces[i as usize];
+    n[13] = capped(m.heat as u64, 3);
+    n[14] = larger(low, high);
+    n
+}
+
+/// Whether a relic shows where this spin will stop, by facts that are known before it
+pub fn foreseen(f: &Floor, m: &Moment, view: u8, rules: &[Rule]) -> bool {
+    if f.twice & (m.turn == 0) {
+        return false;
+    }
+    let facts = mood(f, m, view);
+    for r in rules {
+        if (r.does == PEEK) && fires(r, facts) {
+            return true;
+        }
+    }
+    false
+}
+
+/// A suit that can be picked now
+pub fn open(f: &Floor, m: &Moment, pick: u8) -> bool {
+    !f.bar | (m.last != pick)
+}

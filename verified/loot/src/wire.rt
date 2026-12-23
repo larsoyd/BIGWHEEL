@@ -1,0 +1,374 @@
+use crate::board::*;
+use crate::deal::*;
+use crate::field::*;
+use crate::odds::*;
+use crate::pay::*;
+use crate::play::*;
+use crate::rule::*;
+use crate::run::*;
+use crate::view::*;
+
+/// A place in a list of numbers. One number that is missing or too large spoils all that is read
+#[derive(Clone, Copy)]
+pub struct Cursor {
+    pub at: usize,
+    pub sound: bool,
+}
+
+pub fn next(words: &[u64], c: &mut Cursor, most: u64) -> u64 {
+    if c.at < words.len() && words[c.at] <= most {
+        c.at += 1;
+        words[c.at - 1]
+    } else {
+        c.sound = false;
+        0
+    }
+}
+
+fn byte(words: &[u64], c: &mut Cursor, most: u8) -> u8 {
+    next(words, c, most as u64) as u8
+}
+
+fn yes(words: &[u64], c: &mut Cursor) -> bool {
+    next(words, c, 1) == 1
+}
+
+fn flag(on: bool) -> u64 {
+    if on { 1 } else { 0 }
+}
+
+fn read_moment(words: &[u64], c: &mut Cursor) -> Moment {
+    Moment {
+        bank: next(words, c, VAULT),
+        left: byte(words, c, TURNS),
+        turn: byte(words, c, TURNS),
+        beat: byte(words, c, 11),
+        nudges: byte(words, c, 5),
+        last: byte(words, c, 3),
+        hit: yes(words, c),
+        heat: byte(words, c, 12),
+        seen: byte(words, c, 15),
+        landed: byte(words, c, 15),
+        lamps: byte(words, c, 7),
+        grow: next(words, c, 40000),
+        rust: next(words, c, 40000),
+        charge: next(words, c, 8),
+        lull: yes(words, c),
+        alert: byte(words, c, 2),
+        keep: byte(words, c, 16),
+        ward: byte(words, c, 3),
+    }
+}
+
+fn write_moment(out: &mut Vec<u64>, m: &Moment) {
+    out.push(m.bank);
+    out.push(m.left as u64);
+    out.push(m.turn as u64);
+    out.push(m.beat as u64);
+    out.push(m.nudges as u64);
+    out.push(m.last as u64);
+    out.push(flag(m.hit));
+    out.push(m.heat as u64);
+    out.push(m.seen as u64);
+    out.push(m.landed as u64);
+    out.push(m.lamps as u64);
+    out.push(m.grow);
+    out.push(m.rust);
+    out.push(m.charge);
+    out.push(flag(m.lull));
+    out.push(m.alert as u64);
+    out.push(m.keep as u64);
+    out.push(m.ward as u64);
+}
+
+fn read_play(words: &[u64], c: &mut Cursor) -> Play {
+    Play {
+        now: read_moment(words, c),
+        before: read_moment(words, c),
+        pick: byte(words, c, 2),
+        fell: byte(words, c, 15),
+        wedge: byte(words, c, 15),
+        origin: byte(words, c, 15),
+        stood: byte(words, c, 15),
+        rest: byte(words, c, 3),
+        phase: byte(words, c, 6),
+        pushed: byte(words, c, 2),
+        right: yes(words, c),
+        shut: next(words, c, 65535),
+        first: next(words, c, LIMIT),
+        fate: byte(words, c, 16),
+        found: byte(words, c, 3),
+        found_turn: byte(words, c, TURNS),
+    }
+}
+
+fn write_play(out: &mut Vec<u64>, p: &Play) {
+    write_moment(out, &p.now);
+    write_moment(out, &p.before);
+    out.push(p.pick as u64);
+    out.push(p.fell as u64);
+    out.push(p.wedge as u64);
+    out.push(p.origin as u64);
+    out.push(p.stood as u64);
+    out.push(p.rest as u64);
+    out.push(p.phase as u64);
+    out.push(p.pushed as u64);
+    out.push(flag(p.right));
+    out.push(p.shut);
+    out.push(p.first);
+    out.push(p.fate as u64);
+    out.push(p.found as u64);
+    out.push(p.found_turn as u64);
+}
+
+/// How often something can have happened in a run
+const OFTEN: u64 = 1000000000000;
+
+pub fn read_entry(words: &[u64], c: &mut Cursor) -> Entry {
+    let site = byte(words, c, 11);
+    let old = yes(words, c);
+    let aim = next(words, c, 14500);
+    if aim < 4 {
+        c.sound = false;
+    }
+    Entry {
+        site,
+        coin: if old { 1 } else { 25 },
+        aim: larger(aim, 4),
+        mild: yes(words, c),
+        held: byte(words, c, 24),
+        scars: byte(words, c, 24),
+        rerolls: byte(words, c, 9),
+        surplus: next(words, c, VAULT),
+        nudges: byte(words, c, 5),
+        spins: byte(words, c, TURNS),
+        golds: next(words, c, OFTEN),
+        escapes: next(words, c, OFTEN),
+        nudged: next(words, c, OFTEN),
+        matches: next(words, c, OFTEN),
+    }
+}
+
+pub fn write_entry(out: &mut Vec<u64>, e: &Entry) {
+    out.push(e.site as u64);
+    out.push(flag(e.coin == 1));
+    out.push(e.aim);
+    out.push(flag(e.mild));
+    out.push(e.held as u64);
+    out.push(e.scars as u64);
+    out.push(e.rerolls as u64);
+    out.push(e.surplus);
+    out.push(e.nudges as u64);
+    out.push(e.spins as u64);
+    out.push(e.golds);
+    out.push(e.escapes);
+    out.push(e.nudged);
+    out.push(e.matches);
+}
+
+fn read_rule(words: &[u64], c: &mut Cursor) -> Rule {
+    Rule {
+        needs: next(words, c, 17592186044415),
+        counts: byte(words, c, 26),
+        does: byte(words, c, 95),
+        size: next(words, c, 65535) as u16,
+        by: 0,
+    }
+}
+
+pub fn read_card(words: &[u64], c: &mut Cursor) -> Card {
+    Card {
+        k: byte(words, c, 111),
+        rank: byte(words, c, 3),
+        face: byte(words, c, 116),
+        relic: Relic { parts: [read_rule(words, c), read_rule(words, c), read_rule(words, c), read_rule(words, c)] },
+    }
+}
+
+pub fn write_card(out: &mut Vec<u64>, card: &Card) {
+    out.push(card.k as u64);
+    out.push(card.rank as u64);
+    out.push(card.face as u64);
+    for r in card.relic.parts {
+        out.push(r.needs);
+        out.push(r.counts as u64);
+        out.push(r.does as u64);
+        out.push(r.size as u64);
+    }
+}
+
+/// A list of cards with their number before them
+pub fn read_cards(words: &[u64], c: &mut Cursor) -> Vec<Card> {
+    let n = next(words, c, 24);
+    let mut cards = Vec::new();
+    for _ in 0..n {
+        if c.sound {
+            cards.push(read_card(words, c));
+        }
+    }
+    cards
+}
+
+pub fn write_cards(out: &mut Vec<u64>, cards: &[Card]) {
+    out.push(cards.len() as u64);
+    for card in cards {
+        write_card(out, card);
+    }
+}
+
+/// A run from a list of numbers. The caller asks the cursor if it was sound
+pub fn read_run(words: &[u64], c: &mut Cursor) -> Run {
+    Run {
+        seed: next(words, c, FORTUNE),
+        stage: byte(words, c, 2),
+        entry: read_entry(words, c),
+        play: read_play(words, c),
+        build: read_cards(words, c),
+        offers: read_cards(words, c),
+        picks: byte(words, c, 3),
+        extra: byte(words, c, 2),
+        rerolls: byte(words, c, 24),
+        rolled: byte(words, c, 40),
+        lives: byte(words, c, 3),
+        total: next(words, c, FORTUNE),
+        spins: next(words, c, FORTUNE),
+        golds: next(words, c, OFTEN),
+        escapes: next(words, c, OFTEN),
+        nudged: next(words, c, OFTEN),
+        matches: next(words, c, OFTEN),
+    }
+}
+
+pub fn write_run(run: &Run) -> Vec<u64> {
+    let mut out = Vec::new();
+    out.push(run.seed);
+    out.push(run.stage as u64);
+    write_entry(&mut out, &run.entry);
+    write_play(&mut out, &run.play);
+    write_cards(&mut out, &run.build);
+    write_cards(&mut out, &run.offers);
+    out.push(run.picks as u64);
+    out.push(run.extra as u64);
+    out.push(run.rerolls as u64);
+    out.push(run.rolled as u64);
+    out.push(run.lives as u64);
+    out.push(run.total);
+    out.push(run.spins);
+    out.push(run.golds);
+    out.push(run.escapes);
+    out.push(run.nudged);
+    out.push(run.matches);
+    out
+}
+
+fn whether(done: bool, run: &Run) -> Vec<u64> {
+    if done { write_run(run) } else { Vec::new() }
+}
+
+/// Answers one question about a run. No answer means that it can't be done now
+pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
+    let mut c = Cursor { at: 0, sound: true };
+    let c = &mut c;
+    let what = next(words, c, 32);
+    if !c.sound {
+        return Vec::new();
+    }
+    if what == 0 {
+        // the strength of no relic at all, which every deal is measured from
+        let none = Relic { parts: [NOTHING; 4] };
+        let mut out = Vec::new();
+        for sea in [false, true] {
+            if let Some(p) = power(t, sea, &none) {
+                out.push(p);
+            }
+        }
+        return out;
+    }
+    if what == 1 {
+        let seed = next(words, c, FORTUNE);
+        let base = [next(words, c, 3000000), next(words, c, 3000000)];
+        if !c.sound {
+            return Vec::new();
+        }
+        let offers = styles(t, seed, &base);
+        return write_run(&start(seed, offers));
+    }
+    if what == 2 {
+        let base = [next(words, c, 3000000), next(words, c, 3000000)];
+        let least = byte(words, c, 3);
+        let rolled = byte(words, c, 40);
+        let run = read_run(words, c);
+        let mut shown = Vec::new();
+        for card in &run.offers {
+            shown.push(card.k);
+        }
+        let mut out = Vec::new();
+        if c.sound {
+            if let Some(cards) = pack(t, &run, &base, least, rolled, &shown) {
+                write_cards(&mut out, &cards);
+            }
+        }
+        return out;
+    }
+    if what == 3 {
+        let e = read_entry(words, c);
+        let build = read_cards(words, c);
+        let mut out = Vec::new();
+        if c.sound {
+            if let Some(p) = prospect(t, &e, &build) {
+                out.push(p);
+            }
+        }
+        return out;
+    }
+    if what == 4 {
+        // one card of a run, and how strong it is
+        let base = [next(words, c, 3000000), next(words, c, 3000000)];
+        let seed = next(words, c, FORTUNE);
+        let k = byte(words, c, 111);
+        let mut out = Vec::new();
+        if c.sound {
+            if let Some(card) = card(t, seed, k, &base) {
+                write_card(&mut out, &card);
+            }
+        }
+        return out;
+    }
+    if what == 5 {
+        let sea = yes(words, c);
+        let card = read_card(words, c);
+        let mut out = Vec::new();
+        if c.sound {
+            if let Some(p) = power(t, sea, &card.relic) {
+                out.push(p);
+            }
+        }
+        return out;
+    }
+    let a = next(words, c, 65535);
+    let b = next(words, c, 65535);
+    let die = byte(words, c, 255);
+    let pick = byte(words, c, 2);
+    let mut run = read_run(words, c);
+    if !c.sound {
+        return Vec::new();
+    }
+    let done = match what {
+        10 => turn(&mut run, pick, &Throw { roll: a, again: b, die }),
+        11 => push(&mut run, a == 1, if b == 2 { 2 } else { 1 }),
+        12 => see(&mut run, a),
+        13 => stop(&mut run),
+        14 => rise(&mut run),
+        15 => take(&mut run, a as usize),
+        16 => {
+            let cards = read_cards(words, c);
+            c.sound && offer(&mut run, cards)
+        }
+        17 => return report(&run),
+        18 => return story(&run),
+        19 => return guess(&run, pick, (a % 16) as u8, b == 1),
+        20 => sane(&run),
+        _ => false,
+    };
+    whether(done, &run)
+}

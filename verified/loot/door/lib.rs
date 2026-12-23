@@ -1,0 +1,36 @@
+// Copies numbers between the page and the rules, and nothing else
+use loot::{answer, table, Table};
+use std::cell::RefCell;
+
+struct Desk {
+    words: Vec<f64>,
+    table: Table,
+}
+
+// a table grows as it fills, up to 128 MB
+thread_local!(static DESK: RefCell<Desk> = RefCell::new(Desk { words: Vec::new(), table: table(16 << 20) }));
+
+#[no_mangle]
+pub extern "C" fn room(count: usize) -> *mut f64 {
+    DESK.with(|desk| {
+        let words = &mut desk.borrow_mut().words;
+        words.clear();
+        words.resize(count, 0.0);
+        words.as_mut_ptr()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn ask() -> usize {
+    DESK.with(|desk| {
+        let desk = &mut *desk.borrow_mut();
+        let words: Vec<u64> = desk.words.iter().map(|&n| n as u64).collect();
+        desk.words = answer(&mut desk.table, &words).iter().map(|&n| n as f64).collect();
+        desk.words.len()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn said() -> *const f64 {
+    DESK.with(|desk| desk.borrow().words.as_ptr())
+}

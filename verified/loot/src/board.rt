@@ -1,0 +1,303 @@
+use crate::rule::*;
+use wheel::{face, mark, suit};
+
+/// What holds for a whole floor. All amounts count in the floor's smallest chip
+#[derive(Clone, Copy)]
+pub struct Floor {
+    pub site: u8,
+    pub goal: u64,
+    /// Skulls from the start, those that a met target adds, and how far all move with each spin
+    pub skulls: u8,
+    pub later: u8,
+    pub drift: u8,
+    /// How many spins one turn of the wheel uses
+    pub pace: u8,
+    /// How many wedges a nudge can go
+    pub reach: u8,
+    /// A nudged spin keeps its first payout too
+    pub both: bool,
+    /// The same suit can't be picked twice in a row
+    pub bar: bool,
+    /// The last nudges turn into spins
+    pub trade: bool,
+    /// The first spin lands twice and the better landing counts
+    pub twice: bool,
+    /// The parts of a moment that some rule asks about
+    pub reads: u64,
+    /// The views that a bank below the target can have
+    pub views: u64,
+    pub faces: [u64; 16],
+    /// The facts that are printed on each wedge
+    pub prints: [u64; 16],
+    /// 1 is a chest, 2 a cannon and 3 a cutlass
+    pub marks: [u8; 16],
+    /// How many of the wheel's equal parts each wedge takes, and all of them
+    pub odds: [u64; 16],
+    pub parts: u64,
+    /// What rules may count that no spin changes
+    pub fixed: [u64; COUNTS],
+    /// How many chips make 100, for banks that end in it
+    pub round: u64,
+    pub chest: u64,
+    /// What a wedge with a skull is worth to the wedges around it
+    pub bones: u64,
+}
+
+pub const LAST: u8 = 0;
+pub const STREAK: u8 = 1;
+pub const WARMTH: u8 = 2;
+pub const SEEN: u8 = 3;
+pub const ECHO: u8 = 4;
+pub const LAMPS: u8 = 5;
+pub const TALLIES: u8 = 6;
+const HALF: u8 = 7;
+const QUARTER: u8 = 8;
+const HUNDREDS: u8 = 9;
+pub const FLED: u8 = 10;
+
+/// The view of a bank that has met the target
+pub const PAID: u8 = 8;
+
+/// What relics may know of a bank: its quarter of the target and if it ends in 00
+pub fn view(f: &Floor, bank: u64) -> u8 {
+    if bank >= f.goal { PAID } else { glimpse(f.reads, f.goal, f.round, bank) }
+}
+
+fn glimpse(reads: u64, goal: u64, round: u64, bank: u64) -> u8 {
+    let quarter = (4 * bank / goal) as u8;
+    let part = if has(reads, QUARTER) { quarter } else if has(reads, HALF) { quarter / 2 * 2 } else { 0 };
+    part + if has(reads, HUNDREDS) & (bank % round == 0) { 4 } else { 0 }
+}
+
+/// The wedge that the wheel stops on, for one of its equal parts
+pub fn fall(f: &Floor, roll: u64) -> u8 {
+    let mut rest = roll % f.parts;
+    for i in 0..15 {
+        if rest < f.odds[i as usize] {
+            return i;
+        }
+        rest -= f.odds[i as usize];
+    }
+    15
+}
+
+pub fn steps(i: u8) -> u8 {
+    if i < 8 { i } else { 16 - i }
+}
+
+/// A wedge's number before relics raise or lower it. Turned numbers leave their suits behind
+fn number(site: u8, i: u8, turned: u64, flipped: bool) -> u64 {
+    let n = face(site as usize, ((i as u64 + 16 - turned % 16) % 16) as usize);
+    let ends = if site < 6 { 175 } else { 250 };
+    if flipped & (n < ends) { ends - n } else { n }
+}
+
+/// The facts of a wedge that hold for the whole floor
+fn print(i: u8, n: u64, mark: u8) -> u64 {
+    let p = suit(i);
+    1 | on(p == 3, 3)
+        | on(p == 0, 4)
+        | on(p == 1, 5)
+        | on(p == 2, 6)
+        | on(n <= 50, 7)
+        | on(n == 75, 8)
+        | on(n >= 100, 9)
+        | on(steps(i) <= 1, 21)
+        | on(mark > 0, 28)
+        | on(n == 25, 30)
+        | on(steps(i) <= 3, 31)
+        | on(n == 50, 40)
+}
+
+/// Relics raise a number to the largest that one of them asks for, then lower it to the smallest
+fn minted(rules: &[Rule], print: u64, n: u64) -> u64 {
+    let mut out = n;
+    for r in rules {
+        if (r.does == MINT) & (out < r.size as u64) && fires(r, print) {
+            out = r.size as u64;
+        }
+    }
+    for r in rules {
+        if (r.does == CLIP) & (out > r.size as u64) && fires(r, print) {
+            out = r.size as u64;
+        }
+    }
+    out
+}
+
+/// A relic's treasure only goes where none lies
+fn stowed(rules: &[Rule], print: u64, mark: u8) -> u8 {
+    let mut out = mark;
+    for r in rules {
+        if (r.does == STOW) & (out == 0) & (r.size < 4) && fires(r, print) {
+            out = r.size as u8;
+        }
+    }
+    out
+}
+
+/// Wedges that a relic paints count as both suits, and gold is one of them
+fn painted(rules: &[Rule], print: u64) -> u64 {
+    let mut out = print;
+    for r in rules {
+        if (r.does == DYE) & (r.size > 2) & (r.size < 7) && fires(r, print) {
+            out = out | (1 << r.size);
+        }
+    }
+    out
+}
+
+/// How many parts of the wheel a wedge takes: one, two if it comes up more often, or none
+fn share(rules: &[Rule], print: u64) -> u64 {
+    let mut out = 1;
+    for r in rules {
+        if (r.does == LOAD) & (out == 1) && fires(r, print) {
+            out = 2;
+        } else if (r.does == SHUN) && fires(r, print) {
+            out = 0;
+        }
+    }
+    out
+}
+
+/// The parts of a moment that one rule asks about
+fn asks(r: &Rule) -> u64 {
+    let n = r.needs;
+    on(has(n, 10) | has(n, 11) | (r.does == BAR), LAST)
+        | on(has(n, 18) | has(n, 27), STREAK)
+        | on(has(n, 35) | (r.counts == 2) | (r.counts == 13), WARMTH)
+        | on(has(n, 20) | (r.counts == 8), SEEN)
+        | on(has(n, 19), ECHO)
+        | on(has(n, 36), LAMPS)
+        | on(r.counts > 0, TALLIES)
+        | on(has(n, 25), HALF)
+        | on(r.counts == 11, QUARTER)
+        | on(has(n, 34), HUNDREDS)
+        | on(has(n, 43), FLED)
+}
+
+fn reads(rules: &[Rule]) -> u64 {
+    let mut set = 0;
+    for r in rules {
+        set = set | asks(r);
+    }
+    set
+}
+
+/// What a run brings to a new floor
+#[derive(Clone, Copy)]
+pub struct Entry {
+    pub site: u8,
+    /// The smallest chip, 25 for runs with dealt relics and 1 for older ones
+    pub coin: u64,
+    /// The target before any relic changes it
+    pub aim: u64,
+    /// Floors from before there were skulls
+    pub mild: bool,
+    pub held: u8,
+    /// Relics that have a cost
+    pub scars: u8,
+    pub rerolls: u8,
+    /// What the floor before left over: chips above its target, nudges and spins
+    pub surplus: u64,
+    pub nudges: u8,
+    pub spins: u8,
+    /// What the run has seen so far: gold, escaped skulls, nudges and matches
+    pub golds: u64,
+    pub escapes: u64,
+    pub nudged: u64,
+    pub matches: u64,
+}
+
+/// The target of a floor in its smallest chip
+pub fn goal(site: u8, coin: u64) -> u64 {
+    wheel::goal(site as usize) / coin
+}
+
+/// What rules may count that no spin changes
+fn standing(e: &Entry, goal: u64) -> [u64; COUNTS] {
+    let mut n = [0; COUNTS];
+    n[0] = 1;
+    n[10] = e.held as u64;
+    n[15] = (goal + 10) / 20;
+    n[16] = e.scars as u64;
+    n[17] = e.site as u64;
+    n[18] = e.rerolls as u64;
+    n[19] = (22 * goal + 50) / 100;
+    n[20] = capped(e.surplus * e.coin / 100, 40);
+    n[21] = e.nudges as u64;
+    n[22] = e.spins as u64;
+    n[23] = capped(e.golds, 40);
+    n[24] = capped(e.escapes, 40);
+    n[25] = capped(e.nudged, 40);
+    n[26] = capped(e.matches, 40);
+    n
+}
+
+fn target(rules: &[Rule], aim: u64) -> u64 {
+    let up = 100 + capped(asked(rules, RAISE), 100);
+    let down = 100 - capped(asked(rules, EASE), 60);
+    larger(aim * up / 100 * down / 100, 4)
+}
+
+fn sights(reads: u64, goal: u64, round: u64) -> u64 {
+    let mut views = 0;
+    for bank in 0..goal {
+        views = views | (1 << glimpse(reads, goal, round, bank));
+    }
+    views
+}
+
+/// The wheel and the terms of a new floor
+pub fn floor(e: &Entry, rules: &[Rule]) -> Floor {
+    let site = e.site;
+    let aim = e.aim;
+    let (turned, flipped) = (asked(rules, TURN), asked(rules, FLIP) % 2 == 1);
+    let mut faces = [0; 16];
+    let mut prints = [0; 16];
+    let mut marks = [0; 16];
+    let mut odds = [0; 16];
+    let mut parts = 0;
+    for i in 0..16 {
+        let k = i as usize;
+        let old = mark(site as usize, k);
+        let n = number(site, i, turned, flipped);
+        faces[k] = minted(rules, print(i, n, old), n / e.coin);
+        marks[k] = stowed(rules, print(i, faces[k] * e.coin, old), old);
+        prints[k] = painted(rules, print(i, faces[k] * e.coin, marks[k]));
+        odds[k] = share(rules, prints[k]);
+        parts += odds[k];
+    }
+    if parts == 0 {
+        odds = [1; 16];
+        parts = 16;
+    }
+    let first = if site < 4 { 1 } else if site < 9 { 2 } else { 3 };
+    let goal = target(rules, aim);
+    let reads = reads(rules);
+    let round = 100 / e.coin;
+    Floor {
+        site,
+        goal,
+        skulls: if e.mild { 0 } else { less(capped(first + asked(rules, REEF), 4), asked(rules, CALM)) as u8 },
+        later: if e.mild | (asked(rules, HAVEN) > 0) { 0 } else if site < 3 { 1 } else { 2 },
+        drift: (asked(rules, DRIFT) % 16) as u8,
+        pace: if asked(rules, PACE) > 0 { 2 } else { 1 },
+        reach: if asked(rules, REACH) > 0 { 2 } else { 1 },
+        both: asked(rules, BOTH) > 0,
+        bar: asked(rules, BAR) > 0,
+        trade: asked(rules, TRADE) > 0,
+        twice: asked(rules, TWICE) > 0,
+        reads,
+        views: sights(reads, goal, round),
+        faces,
+        prints,
+        marks,
+        odds,
+        parts,
+        fixed: standing(e, aim),
+        round,
+        chest: 250 / e.coin,
+        bones: capped(asked(rules, BONES), 40),
+    }
+}

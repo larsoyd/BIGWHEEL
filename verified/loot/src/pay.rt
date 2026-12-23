@@ -1,0 +1,201 @@
+use crate::field::*;
+use crate::rule::*;
+use crate::board::*;
+
+/// What a landing comes to, once every relic has spoken
+#[derive(Clone, Copy)]
+pub struct Outcome {
+    pub wedge: u8,
+    pub hit: bool,
+    pub points: u64,
+    pub base: u64,
+    /// The multiplier in halves, and what multiplies it
+    pub plus: u64,
+    pub times: u64,
+    pub extras: u64,
+    /// What it collects from wedges further on
+    pub also: u64,
+    pub totals: [u64; 32],
+}
+
+/// The most that one spin pays
+pub const LIMIT: u64 = 40000000000;
+/// The most that a floor holds
+pub const VAULT: u64 = 10000000000000;
+
+/// Base times multiplier with one rounding, a half going up. The multiplier counts in halves
+pub fn payout(base: u64, plus: u64, times: u64, halves: u64) -> u64 {
+    let half = 1 << capped(halves, 20);
+    capped((capped(base, MOST) * capped(plus * times, 4194304) + half) / (2 * half), LIMIT)
+}
+
+/// The payout after every relic that rounds it up, each to a multiple of its size
+fn raised(points: u64, sizes: u64) -> u64 {
+    let mut best = points;
+    if sizes > 0 {
+        for k in 1..21 {
+            if has(sizes, k) {
+                let by = 2 * k as u64;
+                best = larger(best, (points + by - 1) / by * by);
+            }
+        }
+    }
+    best
+}
+
+/// What a wedge pays for the totals that its rules came to
+fn paid(f: &Floor, m: &Moment, l: &Landing, hit: bool, t: &[u64; 32]) -> Outcome {
+    let i = l.wedge as usize % 16;
+    let kind = f.marks[i];
+    let cannon = if kind == 2 { shown(f, l.skulls, l.wedge + 8) } else { 0 };
+    let base = less(f.faces[i] + m.grow + t[1] + cannon, t[20] + m.rust);
+    let plus = (if hit { 4 } else { 2 }) + t[2];
+    let charged = if hit { capped(t[3] * (1 + m.charge), MOST) } else { t[3] };
+    let times = if (kind == 3) & hit { 2 * charged } else { charged };
+    let extras = t[4] + if kind == 1 { f.chest } else { 0 };
+    let plain = capped(payout(base, plus, times, t[21]) + extras, LIMIT);
+    let points = raised(larger(plain, t[14]), t[15]);
+    Outcome { wedge: l.wedge, hit, points, base, plus, times, extras, also: 0, totals: *t }
+}
+
+/// One wedge by itself. A miss that counts as a match does so only if that pays more
+fn settled(f: &Floor, m: &Moment, l: &Landing, seen: &[u64; COUNTS], rules: &[Rule]) -> Outcome {
+    let around = mood(f, m, l.view) | glance(f, m, l);
+    let hit = has(f.prints[l.wedge as usize % 16], 4 + l.pick % 3);
+    let t = tally(rules, around | aim(f, m, l, hit), seen);
+    if hit {
+        if t[29] == 0 {
+            return paid(f, m, l, true, &t);
+        }
+        let t = tally(rules, around | aim(f, m, l, false), seen);
+        return paid(f, m, l, false, &t);
+    }
+    let plain = paid(f, m, l, false, &t);
+    if t[11] == 0 {
+        return plain;
+    }
+    let t = tally(rules, around | aim(f, m, l, true), seen);
+    let matched = paid(f, m, l, true, &t);
+    if matched.points > plain.points { matched } else { plain }
+}
+
+fn moved(l: &Landing, by: u8) -> Landing {
+    let mut on = *l;
+    on.wedge = (l.wedge + by) % 16;
+    on
+}
+
+/// A wedge with all that it collects from others, under the strictest limit on a payout
+fn whole(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome {
+    let mut o = settled(f, m, l, &counts(f, m, l), rules);
+    let far = o.totals[16];
+    if far > 0 {
+        for by in 1..16 {
+            let on = moved(l, by);
+            if has(far, by) && !has(l.skulls, on.wedge) {
+                o.also = capped(o.also + settled(f, m, &on, &counts(f, m, &on), rules).points, LIMIT);
+            }
+        }
+        o.points = capped(o.points + o.also, LIMIT);
+    }
+    if o.totals[28] > 0 {
+        o.points = capped(o.points, o.totals[28]);
+    }
+    o
+}
+
+/// A relic can send the wheel on by some wedges when the one there pays more
+pub fn land(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome {
+    let mut best = whole(f, m, l, rules);
+    let far = best.totals[12];
+    if far > 0 {
+        for by in 1..16 {
+            let on = moved(l, by);
+            if has(far, by) && !has(l.skulls, on.wedge) {
+                let there = whole(f, m, &on, rules);
+                if there.points > best.points {
+                    best = there;
+                }
+            }
+        }
+    }
+    best
+}
+
+/// What a skull comes to that a relic wards off
+pub fn saved(f: &Floor, wedge: u8, rules: &[Rule]) -> Outcome {
+    let t = tally(rules, SAVED, &f.fixed);
+    Outcome { wedge, hit: false, points: t[4], base: 0, plus: 2, times: 1, extras: t[4], also: 0, totals: t }
+}
+
+/// A bank after a payout, with interest and losses in tenths of what it held
+pub fn banked(bank: u64, points: u64, gain: u64, fine: u64, tithe: u64) -> u64 {
+    let won = points + bank * capped(gain, 10) / 10;
+    capped(less(bank + won, fine + bank * capped(tithe, 10) / 10), VAULT)
+}
+
+/// The set of suits after a landing. A finished set of three starts over
+fn lamps_after(f: &Floor, m: &Moment, kinds: u8) -> u8 {
+    let lamps = filled(m.lamps, kinds);
+    if !has(f.reads, LAMPS) | (lamps == 7) { 0 } else { lamps }
+}
+
+/// What the next spin starts from. Whatever no relic reads is forgotten
+pub fn leave(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> Moment {
+    let t = &o.totals;
+    let k = kinds(f, o.wedge);
+    let turn = m.turn + 1;
+    let bank = banked(m.bank, o.points, t[13], t[22], t[23]);
+    let rest = less(m.left as u64, f.pace as u64);
+    let left = capped(less(rest + t[6], t[25]), less(TURNS as u64, turn as u64)) as u8;
+    let nudges = capped(less(m.nudges as u64 + t[5], t[24]), 5) as u8;
+    let traded = f.trade & (left == 0) & (nudges > 0) & (turn < TURNS) & (bank < f.goal);
+    let warm = capped((if t[26] > 0 { 0 } else { m.heat as u64 + o.hit as u64 }) + t[9], 12) as u8;
+    let alert = capped(t[27], 2) as u8;
+    Moment {
+        bank,
+        left: if traded { 1 } else { left },
+        turn,
+        beat: ((m.beat as u64 + 1 + capped(t[18], 11)) % 12) as u8,
+        nudges: if traded { nudges - 1 } else { nudges },
+        last: if has(f.reads, LAST) { l.pick } else { 3 },
+        hit: has(f.reads, STREAK) & o.hit,
+        heat: if has(f.reads, WARMTH) { warm } else { 0 },
+        seen: if has(f.reads, SEEN) & (t[17] == 0) { m.seen | k } else { 0 },
+        landed: if has(f.reads, ECHO) { k } else { 0 },
+        lamps: lamps_after(f, m, k),
+        grow: capped(m.grow + t[7], 40000),
+        rust: capped(m.rust + t[30], 40000),
+        charge: capped((if o.hit { 0 } else { m.charge }) + t[8], 8),
+        lull: t[10] > 0,
+        alert,
+        keep: if (bank >= f.goal) | (alert > 0) { kept(f, turn, o.wedge) } else { 16 },
+        ward: m.ward,
+    }
+}
+
+/// The start of a floor, with what the relics do as it opens
+pub fn first(f: &Floor, rules: &[Rule]) -> Moment {
+    let t = tally(rules, OPENS, &f.fixed);
+    let left = capped(less(5 + t[6], t[25]), 9);
+    Moment {
+        bank: capped(t[4], 40000),
+        left: larger(left, 2) as u8,
+        turn: 0,
+        beat: 0,
+        nudges: capped(less(1 + t[5], t[24]), 5) as u8,
+        last: 3,
+        hit: false,
+        heat: if has(f.reads, WARMTH) { capped(t[9], 12) as u8 } else { 0 },
+        seen: 0,
+        landed: 0,
+        lamps: 0,
+        grow: capped(t[7], 40000),
+        rust: capped(t[30], 40000),
+        charge: capped(t[8], 8),
+        lull: t[10] > 0,
+        alert: 0,
+        keep: 16,
+        ward: capped(asked(rules, WARD), 3) as u8,
+    }
+}

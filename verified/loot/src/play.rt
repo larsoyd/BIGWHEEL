@@ -1,0 +1,349 @@
+use crate::field::*;
+use crate::pay::*;
+use crate::rule::*;
+use crate::board::*;
+
+pub const READY: u8 = 0;
+/// Out of spins, or on a skull, and only a nudge helps
+pub const CHANCE: u8 = 1;
+pub const ESCAPE: u8 = 2;
+pub const CLEAR: u8 = 3;
+pub const PASSAGE: u8 = 4;
+pub const WON: u8 = 5;
+pub const LOST: u8 = 6;
+
+/// What the last spin fell on. 0 is for no spin, or one that no nudge can change any more
+pub const PLAIN: u8 = 1;
+pub const SKULL: u8 = 2;
+/// A skull that a relic wards off
+pub const SPARED: u8 = 3;
+
+/// A floor in play
+#[derive(Clone, Copy)]
+pub struct Play {
+    pub now: Moment,
+    /// Where the last spin started from
+    pub before: Moment,
+    pub pick: u8,
+    /// The wedge that was landed on, and the one that the wheel came to rest at
+    pub fell: u8,
+    pub wedge: u8,
+    /// Where it rested before the spin, and before any nudge
+    pub origin: u8,
+    pub stood: u8,
+    pub rest: u8,
+    pub phase: u8,
+    /// How far the wheel was nudged, and which way
+    pub pushed: u8,
+    pub right: bool,
+    /// Wedges that no nudge may enter, and what the spin paid before any nudge
+    pub shut: u64,
+    pub first: u64,
+    /// One more than the wedge that the next spin is known to hit, or 0
+    pub fate: u8,
+    /// The floor's hidden bonus and its turn: 1 is a spin, 2 a nudge and 3 a reroll
+    pub found: u8,
+    pub found_turn: u8,
+}
+
+/// The dice of one spin: two parts of the wheel and a face out of 256
+#[derive(Clone, Copy)]
+pub struct Throw {
+    pub roll: u64,
+    pub again: u64,
+    pub die: u8,
+}
+
+pub fn begin(f: &Floor, rules: &[Rule], wedge: u8) -> Play {
+    let m = first(f, rules);
+    Play {
+        now: m,
+        before: m,
+        pick: 0,
+        fell: wedge,
+        wedge,
+        origin: wedge,
+        stood: wedge,
+        rest: 0,
+        phase: READY,
+        pushed: 0,
+        right: false,
+        shut: 0,
+        first: 0,
+        fate: 0,
+        found: 0,
+        found_turn: 0,
+    }
+}
+
+pub fn beside(wedge: u8, right: bool) -> u8 {
+    if right { (wedge + 1) % 16 } else { (wedge + 15) % 16 }
+}
+
+/// Skulls stay where the spin found them while one is being escaped
+pub fn dangers(f: &Floor, p: &Play) -> u64 {
+    skulls(f, if (p.rest > PLAIN) & (p.pushed == 0) { &p.before } else { &p.now })
+}
+
+/// The hidden bonus of a floor, by a die of 256 faces. Relics widen its odds or name its kind
+fn surprise(site: u8, left: u8, die: u8, wide: u64, spins: bool) -> u8 {
+    if die as u64 >= 32 * (1 + capped(wide, 3)) {
+        0
+    } else if spins | (left == 0) {
+        1
+    } else if die % 32 < 18 {
+        2
+    } else if die % 32 < 26 {
+        1
+    } else if site % 6 < 5 {
+        3
+    } else {
+        2
+    }
+}
+
+fn found_now(p: &Play, turn: u8, kind: u8) -> bool {
+    (p.found == kind) & (p.found_turn == turn)
+}
+
+/// The moment after a landing, with what was found on this turn
+fn settle(f: &Floor, p: &Play, start: &Moment, l: &Landing, o: &Outcome) -> Moment {
+    let mut m = leave(f, start, l, o);
+    if found_now(p, m.turn, 1) & (m.left + m.turn < TURNS) {
+        m.left += 1;
+    }
+    if found_now(p, m.turn, 2) & !l.nudged & (m.nudges < 5) {
+        m.nudges += 1;
+    }
+    m
+}
+
+fn over_at(site: u8) -> u8 {
+    if site == 11 { WON } else if site == 5 { PASSAGE } else { CLEAR }
+}
+
+/// A floor that has met its target goes on while spins are left
+fn stage(f: &Floor, m: &Moment) -> u8 {
+    if (m.bank >= f.goal) & (m.left == 0) { over_at(f.site) } else { READY }
+}
+
+/// A nudge that would leave the floor lost is no help
+fn stuck(f: &Floor, m: &Moment) -> bool {
+    (m.left == 0) & (m.bank < f.goal)
+}
+
+fn helped(f: &Floor, p: &Play, rules: &[Rule]) -> bool {
+    nudge(f, p, rules, false, 1).is_some()
+        || nudge(f, p, rules, true, 1).is_some()
+        || nudge(f, p, rules, false, 2).is_some()
+        || nudge(f, p, rules, true, 2).is_some()
+}
+
+/// A spin that must be seen ahead first
+pub fn veiled(f: &Floor, p: &Play, rules: &[Rule]) -> bool {
+    (p.phase == READY) & (p.now.left > 0) & (p.fate == 0) && foreseen(f, &p.now, view(f, p.now.bank), rules)
+}
+
+/// Shows where the next spin will stop. The last landing can't be nudged after that
+pub fn look(f: &Floor, p: &Play, rules: &[Rule], roll: u64) -> Option<Play> {
+    if !veiled(f, p, rules) {
+        return None;
+    }
+    let mut q = *p;
+    q.fate = fall(f, roll) + 1;
+    q.rest = 0;
+    Some(q)
+}
+
+fn landing(f: &Floor, p: &Play, pick: u8, wedge: u8) -> Landing {
+    Landing { pick, wedge, nudged: false, fled: false, skulls: skulls(f, &p.now), view: view(f, p.now.bank) }
+}
+
+/// What a landing comes to, where a skull pays nothing or what a warded one does
+fn struck(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome {
+    if has(l.skulls, l.wedge) & !l.nudged { saved(f, l.wedge, rules) } else { land(f, m, l, rules) }
+}
+
+/// The wedge that a spin falls on. When it falls twice, the one that pays more counts
+fn drop(f: &Floor, p: &Play, rules: &[Rule], pick: u8, throw: &Throw) -> u8 {
+    if p.fate > 0 {
+        return p.fate - 1;
+    }
+    let one = landing(f, p, pick, fall(f, throw.roll));
+    if !f.twice | (p.now.turn > 0) {
+        return one.wedge;
+    }
+    let two = landing(f, p, pick, fall(f, throw.again));
+    let better = struck(f, &p.now, &two, rules).points > struck(f, &p.now, &one, rules).points;
+    if !has(two.skulls, two.wedge) & (has(one.skulls, one.wedge) | better) { two.wedge } else { one.wedge }
+}
+
+/// Spins with the picked suit. A low die uncovers the floor's hidden bonus
+pub fn spin(f: &Floor, p: &Play, rules: &[Rule], pick: u8, throw: &Throw) -> Option<Play> {
+    if (p.phase != READY) | (p.now.left == 0) | !open(f, &p.now, pick) || veiled(f, p, rules) {
+        return None;
+    }
+    let l = landing(f, p, pick, drop(f, p, rules, pick, throw));
+    let dead = has(l.skulls, l.wedge);
+    let lost = dead & (p.now.ward == 0);
+    let mut o = struck(f, &p.now, &l, rules);
+    if lost {
+        o.points = 0;
+        o.totals = [0; 32];
+    }
+    let mut start = p.now;
+    if dead & !lost {
+        start.ward -= 1;
+    }
+    let plain = leave(f, &start, &l, &o);
+    let mut q = *p;
+    if !dead & (p.found == 0) {
+        q.found = surprise(f.site, plain.left, throw.die, asked(rules, FIND), asked(rules, KIND) > 0);
+        q.found_turn = if q.found > 0 { plain.turn } else { 0 };
+    }
+    q.before = p.now;
+    q.now = settle(f, &q, &start, &l, &o);
+    q.pick = pick;
+    q.origin = p.wedge;
+    q.fell = l.wedge;
+    q.wedge = o.wedge;
+    q.stood = o.wedge;
+    q.rest = if lost { SKULL } else if dead { SPARED } else { PLAIN };
+    q.pushed = 0;
+    q.shut = if dead { l.skulls } else { skulls(f, &plain) };
+    q.first = o.points;
+    q.fate = 0;
+    q.phase = if lost { READY } else { stage(f, &q.now) };
+    if lost | stuck(f, &q.now) {
+        q.phase = if !helped(f, &q, rules) { LOST } else if lost { ESCAPE } else { CHANCE };
+    }
+    Some(q)
+}
+
+/// Nudges that were held before the spin, and one that it uncovered
+pub fn held(p: &Play) -> u8 {
+    p.before.nudges + if found_now(p, p.now.turn, 2) { 1 } else { 0 }
+}
+
+fn reachable(f: &Floor, p: &Play, right: bool, by: u8) -> bool {
+    let near = beside(p.stood, right);
+    let on = (p.pushed == 0) | ((p.pushed == 1) & (by == 2) & (p.right == right));
+    (p.rest > 0) & (p.phase <= ESCAPE) & on & (by <= f.reach) & (held(p) > 0)
+        && !has(p.shut, near)
+        && ((by < 2) || !has(p.shut, beside(near, right)))
+}
+
+/// Moves the wheel by one or two wedges and pays the spin again, unless that would be of no use
+pub fn nudge(f: &Floor, p: &Play, rules: &[Rule], right: bool, by: u8) -> Option<Play> {
+    if !reachable(f, p, right, by) {
+        return None;
+    }
+    let near = beside(p.stood, right);
+    let to = if by == 2 { beside(near, right) } else { near };
+    let mut start = p.before;
+    start.nudges = held(p) - 1;
+    let l = Landing {
+        pick: p.pick,
+        wedge: to,
+        nudged: true,
+        fled: p.rest > PLAIN,
+        skulls: skulls(f, &p.before),
+        view: view(f, p.before.bank),
+    };
+    let mut o = struck(f, &start, &l, rules);
+    if f.both {
+        o.points += p.first;
+    }
+    let mut q = *p;
+    q.now = settle(f, p, &start, &l, &o);
+    q.fell = to;
+    q.wedge = o.wedge;
+    q.pushed = by;
+    q.right = right;
+    q.fate = 0;
+    q.phase = stage(f, &q.now);
+    let older = f.round == 100;
+    if stuck(f, &q.now) | (older & (q.now.bank <= p.now.bank)) { None } else { Some(q) }
+}
+
+/// The player can stop once the target is met
+pub fn cash(f: &Floor, p: &Play) -> Option<Play> {
+    if (p.phase == READY) & (p.now.left > 0) & (p.now.bank >= f.goal) {
+        let mut q = *p;
+        q.phase = over_at(f.site);
+        Some(q)
+    } else {
+        None
+    }
+}
+
+/// What the last landing came to, for all who want to see why
+pub fn retold(f: &Floor, p: &Play, rules: &[Rule]) -> (Landing, Outcome) {
+    let mut m = p.before;
+    if p.pushed > 0 {
+        m.nudges = held(p) - 1;
+    }
+    let l = Landing {
+        pick: p.pick,
+        wedge: p.fell,
+        nudged: p.pushed > 0,
+        fled: (p.pushed > 0) & (p.rest > PLAIN),
+        skulls: skulls(f, &p.before),
+        view: view(f, p.before.bank),
+    };
+    (l, struck(f, &m, &l, rules))
+}
+
+/// What a pick pays, summed over all parts of the wheel
+pub fn outlook(f: &Floor, p: &Play, rules: &[Rule], pick: u8) -> u64 {
+    let mut sum = 0;
+    for wedge in 0..16 {
+        let l = landing(f, p, pick, wedge);
+        if !has(l.skulls, wedge) {
+            sum += f.odds[wedge as usize] * land(f, &p.now, &l, rules).points;
+        }
+    }
+    sum
+}
+
+fn equal(a: &Moment, b: &Moment) -> bool {
+    (a.bank == b.bank) & (a.left == b.left) & (a.turn == b.turn) & (a.beat == b.beat) & (a.nudges == b.nudges)
+        & (a.last == b.last) & (a.hit == b.hit) & (a.heat == b.heat) & (a.seen == b.seen) & (a.landed == b.landed)
+        & (a.lamps == b.lamps) & (a.grow == b.grow) & (a.rust == b.rust) & (a.charge == b.charge) & (a.lull == b.lull)
+        & (a.alert == b.alert) & (a.keep == b.keep) & (a.ward == b.ward)
+}
+
+/// Whether the last landing leads to the moment and the phase that a saved floor claims
+pub fn honest(f: &Floor, p: &Play, rules: &[Rule]) -> bool {
+    let over = p.now.bank >= f.goal;
+    let ended = (p.phase >= CLEAR) & (p.phase < LOST);
+    if ended & (!over | (p.phase != over_at(f.site))) | (p.phase == READY) & (p.now.left == 0) {
+        return false;
+    }
+    if p.rest == 0 {
+        return p.phase == READY;
+    }
+    if (p.now.turn == 0) | (p.before.left == 0) | (p.pushed > 0) & (held(p) == 0) {
+        return false;
+    }
+    let (l, o) = retold(f, p, rules);
+    let mut start = p.before;
+    if p.pushed > 0 {
+        start.nudges = held(p) - 1;
+    }
+    let dead = (p.rest > PLAIN) & (p.pushed == 0);
+    if dead != (has(l.skulls, l.wedge) & !l.nudged) | (p.rest == SKULL) & (p.before.ward > 0) {
+        return false;
+    }
+    let mut o = o;
+    if dead & (p.rest == SKULL) {
+        o.points = 0;
+        o.totals = [0; 32];
+    } else if dead {
+        start.ward = less(start.ward as u64, 1) as u8;
+    }
+    if f.both & (p.pushed > 0) {
+        o.points += p.first;
+    }
+    equal(&settle(f, p, &start, &l, &o), &p.now) & (o.wedge == p.wedge)
+}

@@ -1,0 +1,31 @@
+//! Relics as rules: what each landing pays, what it leaves behind, and the exact odds of a floor.
+
+#![total]
+
+mod board;
+mod classic;
+mod deal;
+mod field;
+mod odds;
+mod pairs;
+mod pay;
+mod play;
+mod rule;
+mod run;
+mod view;
+mod wire;
+
+pub use crate::board::{Entry, Floor, PAID, fall, floor, goal, view};
+pub use crate::classic::CLASSIC;
+pub use crate::deal::{Band, NOTHING, Relic, band, deep, draw, mechanics, most, power, prepare, relic, stream, trial};
+pub use crate::field::{Landing, Moment, TURNS, aim, counts, foreseen, glance, kinds, mood, open, skulls};
+pub use crate::odds::{Table, chance, clear, solve, table, ways, wins};
+pub use crate::pay::{Outcome, first, land, leave, payout, saved};
+pub use crate::play::{Play, Throw, begin, cash, dangers, held, honest, look, nudge, outlook, retold, spin, veiled};
+pub use crate::rule::{Rule, asked, costs, has, tally, twists};
+pub use crate::run::{
+    Card, DECK, FLOOR, Haul, PACK, Run, STYLE, ahead, cap, card, guarantee, haul, offer, pack, prospect, push, ranks, rise, rules, sane, scars,
+    see, start, stop, styles, take, terms, turn, width,
+};
+pub use crate::view::{guess, report, story};
+pub use crate::wire::{Cursor, answer, read_run, write_run};

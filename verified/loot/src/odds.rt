@@ -1,0 +1,380 @@
+use crate::field::*;
+use crate::pay::*;
+use crate::rule::*;
+use crate::board::*;
+
+/// Moments that differ only in their bank share a row, which has the winning ways for each bank
+#[derive(Drop)]
+pub struct Table {
+    pub shapes: Vec<Moment>,
+    pub cells: Vec<u64>,
+    /// Where a shape may be found. A clash costs time and nothing else
+    pub slots: Vec<u32>,
+    /// The most cells that a solve may fill
+    pub room: usize,
+}
+
+/// Where a landing leads: what it does to the bank and the row that goes on
+#[derive(Clone, Copy)]
+pub struct Way {
+    points: u64,
+    gain: u64,
+    fine: u64,
+    tithe: u64,
+    /// One more than the row, or 0 when the floor ends here
+    row: usize,
+    open: bool,
+}
+
+const SHUT: Way = Way { points: 0, gain: 0, fine: 0, tithe: 0, row: 0, open: false };
+
+/// Every landing of one spin: as it falls, nudged onto from beside, and nudged onto off a skull
+#[derive(Clone, Copy)]
+struct Board {
+    stay: [[Way; 16]; 3],
+    moved: [[Way; 16]; 3],
+    fled: [[Way; 16]; 3],
+    /// Where the wheel rests after each landing, and the wedges that no nudge may then enter
+    at: [[u8; 16]; 3],
+    shut: [[u64; 16]; 3],
+    skulls: u64,
+    odds: [[u64; 16]; 3],
+    nudges: bool,
+    peek: bool,
+}
+
+fn same(a: &Moment, b: &Moment) -> bool {
+    (a.left == b.left)
+        & (a.turn == b.turn)
+        & (a.beat == b.beat)
+        & (a.nudges == b.nudges)
+        & (a.last == b.last)
+        & (a.hit == b.hit)
+        & (a.heat == b.heat)
+        & (a.seen == b.seen)
+        & (a.landed == b.landed)
+        & (a.lamps == b.lamps)
+        & (a.grow == b.grow)
+        & (a.rust == b.rust)
+        & (a.charge == b.charge)
+        & (a.lull == b.lull)
+        & (a.alert == b.alert)
+        & (a.keep == b.keep)
+        & (a.ward == b.ward)
+}
+
+fn mix(h: u64, n: u64) -> u64 {
+    ((h ^ n) % 4294967296 * 2654435761 + h / 65536) % 9007199254740992
+}
+
+fn slot(m: &Moment, size: usize) -> usize {
+    let small = m.left as u64 + 16 * m.turn as u64 + 256 * m.nudges as u64 + 2048 * m.last as u64
+        + 8192 * m.hit as u64 + 16384 * m.heat as u64 + 524288 * m.seen as u64 + 16777216 * m.lamps as u64;
+    let rest = m.landed as u64 + 16 * m.charge + 256 * m.lull as u64 + 512 * m.alert as u64 + 2048 * m.keep as u64
+        + 65536 * m.ward as u64 + 524288 * m.beat as u64;
+    let h = mix(mix(mix(mix(7, m.grow), m.rust), small), rest);
+    (h / 1024 % size as u64) as usize
+}
+
+/// All equally likely ways that the spins from a turn on can fall
+pub fn ways(f: &Floor, turn: u8) -> u64 {
+    let mut n = if f.twice & (turn == 0) { f.parts } else { 1 };
+    for _ in turn..TURNS {
+        n *= f.parts;
+    }
+    n
+}
+
+pub fn table(room: usize) -> Table {
+    Table { shapes: Vec::new(), cells: Vec::new(), slots: vec![0; 65536], room }
+}
+
+pub fn clear(t: &mut Table) {
+    t.shapes.clear();
+    t.cells.clear();
+    for i in 0..t.slots.len() {
+        t.slots[i] = 0;
+    }
+}
+
+fn found(t: &Table, m: &Moment) -> usize {
+    let at = slot(m, t.slots.len());
+    for k in 0..8 {
+        let row = t.slots[(at + k) % t.slots.len()] as usize;
+        if row == 0 {
+            return 0;
+        }
+        if row <= t.shapes.len() && same(&t.shapes[row - 1], m) {
+            return row;
+        }
+    }
+    0
+}
+
+fn keep(t: &mut Table, m: &Moment) {
+    let size = t.slots.len();
+    let at = slot(m, size);
+    let mut k = 0;
+    while (k < 7) && t.slots[(at + k) % size] != 0 {
+        k += 1;
+    }
+    t.slots[(at + k) % size] = t.shapes.len() as u32;
+}
+
+/// The ways to clear the floor after a landing, by the row that it leads to
+fn after(cells: &[u64], goal: u64, w: &Way, bank: u64, all: u64) -> u64 {
+    if !w.open {
+        return 0;
+    }
+    let next = banked(bank, w.points, w.gain, w.fine, w.tithe);
+    if next >= goal {
+        all
+    } else if w.row == 0 {
+        0
+    } else {
+        cells[(w.row - 1) * goal as usize + next as usize]
+    }
+}
+
+/// Lifts every bank to what a landing makes of it, where that is more
+fn rise(cells: &[u64], goal: u64, w: &Way, all: u64, top: &mut [u64]) {
+    if !w.open {
+        return;
+    }
+    if (w.gain | w.fine | w.tithe) > 0 {
+        for bank in 0..goal {
+            let n = after(cells, goal, w, bank, all);
+            if top[bank as usize] < n {
+                top[bank as usize] = n;
+            }
+        }
+        return;
+    }
+    let size = goal as usize;
+    let cut = size - capped(w.points, goal) as usize;
+    if w.row > 0 {
+        let end = w.row * size;
+        let row = &cells[end - cut..end];
+        let low = &mut top[..cut];
+        for k in 0..cut {
+            if low[k] < row[k] {
+                low[k] = row[k];
+            }
+        }
+    }
+    for k in cut..size {
+        top[k] = all;
+    }
+}
+
+fn nudged(b: &Board, p: usize, from: usize, to: u8, both: bool) -> Way {
+    let mut w = if has(b.skulls, from as u8) { b.fled[p][to as usize] } else { b.moved[p][to as usize] };
+    if both {
+        w.points += b.stay[p][from].points;
+    }
+    w
+}
+
+/// The best that one landing can come to, with a nudge if that helps
+fn climb(cells: &[u64], f: &Floor, b: &Board, p: usize, i: usize, all: u64, top: &mut [u64]) {
+    rise(cells, f.goal, &b.stay[p][i], all, top);
+    if b.nudges {
+        for side in [1, 15] {
+            let near = (b.at[p][i] + side) % 16;
+            let far = (near + side) % 16;
+            if !has(b.shut[p][i], near) {
+                rise(cells, f.goal, &nudged(b, p, i, near, f.both), all, top);
+                if (f.reach > 1) && !has(b.shut[p][i], far) {
+                    rise(cells, f.goal, &nudged(b, p, i, far, f.both), all, top);
+                }
+            }
+        }
+    }
+}
+
+fn gather(sum: &mut [u64], n: u64, top: &[u64]) {
+    for k in 0..sum.len() {
+        sum[k] += n * top[k];
+    }
+}
+
+fn lift(best: &mut [u64], sum: &[u64]) {
+    for k in 0..best.len() {
+        if best[k] < sum[k] {
+            best[k] = sum[k];
+        }
+    }
+}
+
+/// The best pick's winning ways for every bank. A spin seen ahead lets every wedge have its own pick
+fn judge(cells: &[u64], f: &Floor, m: &Moment, b: &Board, all: u64) -> Vec<u64> {
+    let size = f.goal as usize;
+    let mut best = vec![0; size];
+    if b.peek {
+        for i in 0..16 {
+            let mut top = vec![0; size];
+            for p in 0..3 {
+                if open(f, m, p) {
+                    climb(cells, f, b, p as usize, i, all, &mut top);
+                }
+            }
+            gather(&mut best, b.odds[0][i], &top);
+        }
+    } else {
+        for p in 0..3 {
+            if open(f, m, p) {
+                let mut sum = vec![0; size];
+                for i in 0..16 {
+                    if b.odds[p as usize][i] > 0 {
+                        let mut top = vec![0; size];
+                        climb(cells, f, b, p as usize, i, all, &mut top);
+                        gather(&mut sum, b.odds[p as usize][i], &top);
+                    }
+                }
+                lift(&mut best, &sum);
+            }
+        }
+    }
+    best
+}
+
+/// Of two landings the second counts if it pays more, and a skull only if both are one
+fn better(b: &Board, p: usize, i: usize, j: usize) -> usize {
+    let one = if has(b.skulls, i as u8) { 0 } else { 1 + b.stay[p][i].points };
+    let two = if has(b.skulls, j as u8) { 0 } else { 1 + b.stay[p][j].points };
+    if two > one { j } else { i }
+}
+
+/// How often each wedge counts when the wheel is spun twice
+fn doubled(f: &Floor, b: &Board, p: usize) -> [u64; 16] {
+    let mut odds = [0; 16];
+    for i in 0..16 {
+        for j in 0..16 {
+            odds[better(b, p, i, j)] += f.odds[i] * f.odds[j];
+        }
+    }
+    odds
+}
+
+/// A landing with its row, where the wheel rests then, and the wedges that no nudge may enter
+#[derive(Clone, Copy)]
+struct Trail {
+    way: Way,
+    at: u8,
+    shut: u64,
+}
+
+fn follow(t: &mut Table, f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Option<Trail> {
+    let dead = !l.nudged & has(l.skulls, l.wedge);
+    if dead & (m.ward == 0) {
+        return Some(Trail { way: SHUT, at: l.wedge, shut: l.skulls });
+    }
+    let o = if dead { saved(f, l.wedge, rules) } else { land(f, m, l, rules) };
+    let mut next = leave(f, m, l, &o);
+    if dead {
+        next.ward = m.ward - 1;
+    }
+    let shut = if dead { l.skulls } else { skulls(f, &next) };
+    let over = (next.left == 0) | (next.bank >= f.goal);
+    next.bank = 0;
+    let row = if over { 0 } else { solve(t, f, &next, rules)? };
+    let way = Way { points: o.points, gain: o.totals[13], fine: o.totals[22], tithe: o.totals[23], row, open: true };
+    Some(Trail { way, at: o.wedge, shut })
+}
+
+/// Every landing of a spin from this moment, with the rows that they lead to
+fn survey(t: &mut Table, f: &Floor, m: &Moment, view: u8, rules: &[Rule]) -> Option<Board> {
+    let set = skulls(f, m);
+    let nudges = m.nudges > 0;
+    let mut b = Board {
+        stay: [[SHUT; 16]; 3],
+        moved: [[SHUT; 16]; 3],
+        fled: [[SHUT; 16]; 3],
+        at: [[0; 16]; 3],
+        shut: [[0; 16]; 3],
+        skulls: set,
+        odds: [f.odds; 3],
+        nudges,
+        peek: foreseen(f, m, view, rules),
+    };
+    let mut spent = *m;
+    if nudges {
+        spent.nudges -= 1;
+    }
+    for pick in 0..3 {
+        let p = pick as usize;
+        for wedge in 0..16 {
+            let k = wedge as usize;
+            let l = Landing { pick, wedge, nudged: false, fled: false, skulls: set, view };
+            let on = follow(t, f, m, &l, rules)?;
+            b.stay[p][k] = on.way;
+            b.at[p][k] = on.at;
+            b.shut[p][k] = on.shut;
+            if nudges {
+                let l = Landing { pick, wedge, nudged: true, fled: false, skulls: set, view };
+                let on = follow(t, f, &spent, &l, rules)?;
+                b.moved[p][k] = on.way;
+                b.fled[p][k] = on.way;
+                if has(f.reads, FLED) {
+                    let l = Landing { pick, wedge, nudged: true, fled: true, skulls: set, view };
+                    b.fled[p][k] = follow(t, f, &spent, &l, rules)?.way;
+                }
+            }
+        }
+        if f.twice & (m.turn == 0) {
+            b.odds[p] = doubled(f, &b, p);
+        }
+    }
+    Some(b)
+}
+
+/// Fills the row of a moment and all rows below it. Gives one more than its number
+pub fn solve(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<usize> {
+    let known = found(t, m);
+    if known > 0 {
+        return Some(known);
+    }
+    let all = ways(f, m.turn + 1);
+    let mut row = vec![0; f.goal as usize];
+    for v in 0..8 {
+        if has(f.views, v) {
+            let b = survey(t, f, m, v, rules)?;
+            let best = judge(&t.cells, f, m, &b, all);
+            for bank in 0..f.goal {
+                if view(f, bank) == v {
+                    row[bank as usize] = best[bank as usize];
+                }
+            }
+        }
+    }
+    if t.cells.len() + row.len() > t.room {
+        return None;
+    }
+    for n in row {
+        t.cells.push(n);
+    }
+    t.shapes.push(*m);
+    keep(t, m);
+    Some(t.shapes.len())
+}
+
+/// How many of all ways clear a floor from its start, or nothing if that has too many or no room
+pub fn wins(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<u64> {
+    clear(t);
+    if f.twice & (f.parts > 24) {
+        return None;
+    }
+    if m.bank >= f.goal {
+        return Some(ways(f, 0));
+    }
+    let mut start = *m;
+    start.bank = 0;
+    let row = solve(t, f, &start, rules)?;
+    Some(t.cells[(row - 1) * f.goal as usize + m.bank as usize])
+}
+
+/// The chance to clear a floor in millionths, rounded down
+pub fn chance(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<u64> {
+    let n = wins(t, f, m, rules)?;
+    Some((n as u128 * 1000000 / ways(f, 0) as u128) as u64)
+}
