@@ -8,7 +8,8 @@ button:active:enabled{transform:translateY(.16em) scale(.978)}
 button:focus-visible{outline:3px solid white;outline-offset:4px}button:disabled{cursor:default}
 strong,b,h1,h2{font-weight:normal}
 svg{display:block;width:100%;height:100%;overflow:visible}
-#game{font-size:var(--u);height:100dvh;width:100vw;overflow:clip;position:relative;isolation:isolate;--heat:0;--beat:0;--burst:0}
+/* the camera shake moves finished layers, without this every one is redrawn on every frame of it */
+#game{will-change:transform;font-size:var(--u);height:100dvh;width:100vw;overflow:clip;position:relative;isolation:isolate;--heat:0;--beat:0;--burst:0}
 #sky,.rays,#skyFX,#effects{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
 #sky{background:linear-gradient(to bottom,#0d00300d,#20004c17 59%,#25002d0a),url(SKYART) center / 100% 100% no-repeat}
 .rays{width:142em;height:142em;inset:auto;left:calc(50% - 71em);top:calc(50% - 77.7em);background:repeating-conic-gradient(#db64fd00 0deg 5deg,#c940ff6b 6deg,#fff1fcbb 7deg,#8039ff14 8deg 11deg,#a70aff55 14deg 18deg);mask-image:radial-gradient(closest-side,black 54%,transparent 97%);opacity:calc(.21 + var(--beat)*.12 + var(--heat)*.53);mix-blend-mode:screen;animation:rotate 74s linear infinite}
