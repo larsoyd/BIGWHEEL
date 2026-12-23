@@ -361,7 +361,8 @@ pub fn solve(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<usi
 /// How many of all ways clear a floor from its start, or nothing if that has too many or no room
 pub fn wins(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<u64> {
     clear(t);
-    if f.twice & (f.parts > 24) {
+    // 30 to the power of 13 still fits in 64 bits, and 31 doesn't
+    if f.twice & (f.parts > 30) {
         return None;
     }
     if m.bank >= f.goal {

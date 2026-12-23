@@ -1,0 +1,151 @@
+use crate::board::*;
+use crate::field::*;
+use crate::pay::*;
+use crate::rule::*;
+use crate::run::*;
+use crate::view::*;
+
+/// One of the four builds that a pair of relics is compared in
+#[derive(Drop)]
+struct Side {
+    rules: Vec<Rule>,
+    f: Floor,
+    start: Moment,
+}
+
+/// The landing where a pair does the most for each other, with every build's moment before and after
+#[derive(Clone, Copy)]
+struct Best {
+    gap: u64,
+    turn: u8,
+    before: u8,
+    pick: u8,
+    wedge: u8,
+    nudged: bool,
+    from: [Moment; 4],
+    to: [Moment; 4],
+}
+
+/// A build with both of the pair, without the second, without the first, or without either
+fn side(e: &Entry, build: &[Card], i: usize, j: usize, k: usize) -> Side {
+    let mut cards = Vec::new();
+    for n in 0..build.len() {
+        let gone = (n == j) & (k % 2 == 1) | (n == i) & (k >= 2);
+        cards.push(if gone { blank() } else { build[n] });
+    }
+    let rules = rules(&cards, e.coin);
+    let f = floor(e, &rules);
+    let start = first(&f, &rules);
+    Side { rules, f, start }
+}
+
+/// Whether anything that these rules do lasts until a later spin
+fn lingers(s: &Side) -> bool {
+    for r in &s.rules {
+        if (r.does >= GROW) & (r.does <= LULL) | (r.does == RENEW) | (r.does == TICK) | (r.does == COOL) | (r.does == ALERT) | (r.does == RUST) {
+            return true;
+        }
+    }
+    s.f.reads % 64 > 0
+}
+
+/// Lets all four builds land the same way, if nothing is in the way in any of them
+fn together(sides: &[Side], from: &[Moment; 4], pick: u8, wedge: u8, nudged: bool) -> Option<[Moment; 4]> {
+    let mut to = *from;
+    for k in 0..4 {
+        let s = &sides[k];
+        let mut m = from[k];
+        let set = skulls(&s.f, &m);
+        let away = if nudged { m.nudges == 0 } else { s.f.odds[wedge as usize % 16] == 0 };
+        if has(set, wedge) | away | (m.left == 0) | !open(&s.f, &m, pick) {
+            return None;
+        }
+        if nudged {
+            m.nudges -= 1;
+        }
+        let l = Landing { pick, wedge, nudged, fled: false, skulls: set, view: view(&s.f, m.bank) };
+        let o = land(&s.f, &m, &l, &s.rules);
+        to[k] = leave(&s.f, &m, &l, &o);
+    }
+    Some(to)
+}
+
+/// All four builds at a spin of the floor, with the same bank and nothing behind them
+fn poised(sides: &[Side], turn: u8, bank: u64) -> [Moment; 4] {
+    let mut out = [sides[0].start; 4];
+    for k in 0..4 {
+        let mut m = sides[k].start;
+        m.turn = turn;
+        m.beat = turn;
+        m.left = less(m.left as u64, turn as u64 * sides[k].f.pace as u64) as u8;
+        m.bank = bank;
+        out[k] = m;
+    }
+    out
+}
+
+/// The most that a pair of relics adds to a single payout beyond what each brings alone,
+/// or takes from it, with the landing where that happens told in full
+pub fn bond(e: &Entry, build: &[Card], i: usize, j: usize, up: bool) -> Vec<u64> {
+    let mut sides = Vec::new();
+    for k in 0..4 {
+        sides.push(side(e, build, i, j, k));
+    }
+    let mut best: Option<Best> = None;
+    let mut most = 0;
+    // one landing before it, by its pick and one of the first seven wedges
+    let earlier = if lingers(&sides[0]) { 22 } else { 1 };
+    for before in 0..earlier {
+        for turn in 0..5 {
+            let bank = e.aim * turn as u64 / 24 * 4;
+            let mut from = poised(&sides, turn, bank);
+            if before > 0 {
+                let Some(next) = together(&sides, &from, (before - 1) / 7, (before - 1) % 7, false) else {
+                    continue;
+                };
+                from = next;
+                for k in 0..4 {
+                    from[k].bank = bank;
+                }
+            }
+            for code in 0..96 {
+                let nudged = code >= 48;
+                let pick = code / 16 % 3;
+                let wedge = code % 16;
+                let Some(to) = together(&sides, &from, pick, wedge, nudged) else {
+                    continue;
+                };
+                let whole = to[0].bank + to[3].bank;
+                let apart = to[1].bank + to[2].bank;
+                let gap = if up { less(whole, apart) } else { less(apart, whole) };
+                if gap > most {
+                    most = gap;
+                    best = Some(Best { gap, turn: from[0].turn, before, pick, wedge, nudged, from, to });
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(b) = best {
+        let s = &sides[0];
+        let mut m = b.from[0];
+        out.push(e.coin * b.gap);
+        out.push(b.turn as u64);
+        out.push(if b.before > 0 { 1 } else { 0 });
+        out.push(b.pick as u64);
+        out.push(if b.nudged { 1 } else { 0 });
+        out.push(e.coin * m.bank);
+        for k in 0..4 {
+            out.push(e.coin * b.to[k].bank);
+        }
+        if b.nudged {
+            m.nudges -= 1;
+        }
+        let l = Landing { pick: b.pick, wedge: b.wedge, nudged: b.nudged, fled: false, skulls: skulls(&s.f, &m), view: view(&s.f, m.bank) };
+        let o = land(&s.f, &m, &l, &s.rules);
+        for n in told(&s.f, &m, &l, &o, &s.rules, e.coin) {
+            out.push(n);
+        }
+    }
+    out
+}

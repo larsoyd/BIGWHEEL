@@ -268,7 +268,7 @@ pub fn floor(e: &Entry, rules: &[Rule]) -> Floor {
         odds[k] = share(rules, prints[k]);
         parts += odds[k];
     }
-    if parts == 0 {
+    if (parts == 0) | (parts == 32) {
         odds = [1; 16];
         parts = 16;
     }

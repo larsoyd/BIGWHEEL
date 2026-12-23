@@ -101,6 +101,11 @@ pub fn owned(build: &[Card]) -> u8 {
     n
 }
 
+/// A card that does nothing
+pub fn blank() -> Card {
+    Card { k: 0, rank: 0, face: 0, relic: Relic { parts: [NOTHING; 4] } }
+}
+
 fn scarred(card: &Card) -> bool {
     costs(card.relic.parts[2].does)
 }

@@ -75,7 +75,7 @@ pub fn report(run: &Run) -> Vec<u64> {
 }
 
 /// A landing in full: what it comes to and each rule that had a part in it
-fn told(f: &Floor, m: &Moment, l: &Landing, o: &Outcome, rules: &[Rule], coin: u64) -> Vec<u64> {
+pub fn told(f: &Floor, m: &Moment, l: &Landing, o: &Outcome, rules: &[Rule], coin: u64) -> Vec<u64> {
     let mut at = *l;
     at.wedge = o.wedge;
     let i = o.wedge as usize % 16;

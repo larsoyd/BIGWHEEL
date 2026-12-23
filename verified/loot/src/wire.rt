@@ -1,4 +1,5 @@
 use crate::board::*;
+use crate::bond::*;
 use crate::deal::*;
 use crate::field::*;
 use crate::odds::*;
@@ -353,6 +354,18 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         let mut out = Vec::new();
         write_card(&mut out, &older(byte(words, c, 48)));
         return out;
+    }
+    if what == 8 {
+        // the landing where two cards of a build do the most for each other, or against each other
+        let e = read_entry(words, c);
+        let build = read_cards(words, c, 24);
+        let i = next(words, c, 23) as usize;
+        let j = next(words, c, 23) as usize;
+        let up = yes(words, c);
+        if !c.sound | (i >= build.len()) | (j >= build.len()) | (i == j) {
+            return Vec::new();
+        }
+        return bond(&e, &build, i, j, up);
     }
     if what == 7 {
         // the cards that a run has shown, as a save keeps them
