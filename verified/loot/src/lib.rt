@@ -17,7 +17,7 @@ mod view;
 mod wire;
 
 pub use crate::board::{Entry, Floor, PAID, fall, floor, goal, view};
-pub use crate::bond::bond;
+pub use crate::bond::ties;
 pub use crate::classic::CLASSIC;
 pub use crate::deal::{Band, NOTHING, Relic, band, deep, draw, mechanics, most, power, prepare, relic, stream, trial};
 pub use crate::field::{Landing, Moment, TURNS, aim, counts, foreseen, glance, kinds, mood, open, skulls};

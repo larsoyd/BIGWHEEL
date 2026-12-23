@@ -356,16 +356,14 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         return out;
     }
     if what == 8 {
-        // the landing where two cards of a build do the most for each other, or against each other
+        // what one card of a build does with each of the others
         let e = read_entry(words, c);
         let build = read_cards(words, c, 24);
-        let i = next(words, c, 23) as usize;
-        let j = next(words, c, 23) as usize;
-        let up = yes(words, c);
-        if !c.sound | (i >= build.len()) | (j >= build.len()) | (i == j) {
+        let at = next(words, c, 23) as usize;
+        if !c.sound | (at >= build.len()) {
             return Vec::new();
         }
-        return bond(&e, &build, i, j, up);
+        return ties(t, &e, &build, at);
     }
     if what == 7 {
         // the cards that a run has shown, as a save keeps them

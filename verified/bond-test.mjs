@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {ask} from '../src/engine.js'
-import {bond,guess,move,orders,read,readCards,report,write} from '../src/wire.js'
+import {entryWords,guess,listWords,move,orders,read,readCards,readTies,report,tiesWords,write} from '../src/wire.js'
 import {goals as casino} from '../src/run.js'
 import {charts} from '../src/blacktide.js'
 
@@ -10,7 +10,7 @@ const goals=[...casino,...charts.map(c=>c.goal)].with(2,1450)
 const base=ask(orders.base),fresh=read(ask(orders.deal,1,base)),blank={k:0,rank:0,face:0,parts:[]}
 const deal=(seed,k)=>{const words=ask(orders.card,base,seed,k);return words.length?readCards([1,...words])[0]:null}
 const has=(card,...acts)=>card.parts.some(p=>acts.includes(p.does))
-const wins={pairs:0,up:0,down:0,none:0,landings:0,nudges:0,late:0}
+const wins={pairs:0,up:0,down:0,none:0,landings:0,nudges:0,late:0,odds:0}
 
 // A floor that starts with these cards and this entry, as the rules open it
 function opened(entry,build){
@@ -98,16 +98,21 @@ const crafted=[
 const high=[17,30,41,49,58,66],low=[2,7,11,19,26,33]
 const started=performance.now()
 function compare(entry,list,name){
- const best=search(entry,list,0,1)
+ const best=search(entry,list,0,1),said=readTies(ask(tiesWords(entry,list,1)))
+ // both cards, without the first, without the second, and without either
+ const [both,one,other,none]=[[],[0],[1],[0,1]].map(gone=>ask(orders.odds,entryWords(entry),listWords(list.map((c,i)=>gone.includes(i)?blank:c)))[0])
+ assert.equal(said.length,1);assert.equal(said[0].i,0)
+ assert.equal(said[0].gain,both-one-other+none,name+' changes the odds')
+ wins.odds+=!!said[0].gain
  for(const [d,up] of [[0,true],[1,false]]){
-  const said=bond(entry,list,0,1,up),what=name+(up?' helps':' harms')
-  if(!said){wins.none++;assert.equal(best[d],0,what+' and was missed');continue}
-  assert.equal(said.gap,best[d]*25,what)
-  const [both,one,other,none]=said.after
-  assert.equal(up?both+none-one-other:one+other-both-none,said.gap,what)
+  const tie=said[0][up?'up':'down'],what=name+(up?' helps':' harms')
+  if(!tie){wins.none++;assert.equal(best[d],0,what+' and was missed');continue}
+  assert.equal(tie.gap,best[d]*25,what)
+  const [both,one,other,none]=tie.after
+  assert.equal(up?both+none-one-other:one+other-both-none,tie.gap,what)
   // the sum that is told is the payout that the pair really gets there
-  if(!list.some(c=>has(c,38,YIELD,22,23)))assert.equal(Math.max(0,said.points),both-said.bank,what)
-  if(said.before)wins.late++
+  if(!list.some(c=>has(c,38,YIELD,22,23)))assert.equal(Math.max(0,tie.points),both-tie.bank,what)
+  if(tie.before)wins.late++
   wins[up?'up':'down']++
  }
  wins.pairs++

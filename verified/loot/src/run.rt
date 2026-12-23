@@ -107,7 +107,12 @@ pub fn blank() -> Card {
 }
 
 fn scarred(card: &Card) -> bool {
-    costs(card.relic.parts[2].does)
+    for part in card.relic.parts {
+        if costs(part.does) {
+            return true;
+        }
+    }
+    false
 }
 
 /// How many cards of a build have a cost

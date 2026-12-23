@@ -124,3 +124,49 @@ export function title({k,face,parts}){
  if(k<100)return mood(first)+' '+(nouns[face]===mood(first)?'Arch':nouns[face])
  return first.needs===OPENS?manners[first.does]:mood(first)+' '+manners[first.does]
 }
+const picks=['Heart','Diamond','Spade'],timing=[12,13,14,15,16,32,41]
+// The sum of a payout in one line
+export function sum(t){
+ const of=does=>t.parts.filter(p=>p.does===does).map(p=>p.amount),chips=does=>of(does).reduce((a,b)=>a+b,0)*25
+ const signed=n=>(n<0?' − ':' + ')+fmt(Math.abs(n)),share=does=>25*Math.floor(t.bank/25*Math.min(10,chips(does)/25)/10)
+ const adds=[t.grow,...of(1).map(n=>n*25),t.mark===2?t.facing:0,...of(20).map(n=>-n*25),-t.rust].filter(Boolean)
+ const factors=[...t.plus===2?[]:[half(t.plus)],...of(3).filter(Boolean).map(n=>1+n),...t.hit&&t.charge>1?[t.charge]:[],...t.hit&&t.mark===3?[2]:[]]
+ const parts=2**t.halves,inner=Math.max(0,t.face+adds.reduce((a,b)=>a+b,0)),exact=inner*t.plus/2*t.times/parts
+ let out=fmt(t.face)+adds.map(signed).join('')+(t.face+adds.reduce((a,b)=>a+b,0)<0?', at least 0':'')
+ if(adds.length&&(factors.length||parts>1||out.endsWith('0')&&out.includes('least')))out='('+out+')'
+ out+=factors.map(n=>' × '+n).join('')+(parts>1?' ÷ '+parts:'')
+ let value=25*Math.floor(exact/25+.5)
+ const extra=chips(4)+(t.mark===1?250:0)
+ if(extra){out+=signed(extra);value+=extra}
+ const least=Math.max(0,...of(14))*25,most=Math.min(Infinity,...of(28))*25
+ if(least>value){out+=', at least '+fmt(least);value=least}
+ const step=of(15).map(n=>n*50).sort((a,b)=>Math.ceil(value/b)*b-Math.ceil(value/a)*a)[0]
+ if(step&&value%step){out+=', rounded up to the next '+fmt(step);value=Math.ceil(value/step)*step}
+ if(t.also){out+=signed(t.also)+' from another wedge';value+=t.also}
+ if(most<value){out+=', at most '+fmt(most);value=most}
+ // nobody loses more than the floor holds
+ const own=Math.max(-t.bank-value,share(13)-chips(22)-share(23))
+ if(own){out+=signed(own)+' of your chips';value+=own}
+ return out+' = '+(value<0?'−':'')+fmt(Math.abs(value))+(exact%25?' rounded':'')
+}
+const help=[[32,'A lower target makes every payout go further'],[6,'One more spin is one more chance for the other'],[54,'A second try on a lost floor'],
+ [33,'Fewer skulls leave more spins to play'],[34,'A spared skull leaves more spins to play'],[35,'Fewer skulls leave more spins to play'],[10,'Sleeping skulls leave more spins to play'],
+ [5,'A nudge can bring the other about'],[37,'Longer nudges can bring the other about'],[36,'Spare nudges become spins for the other'],[46,'Seeing the wedge lets you pick for the other'],
+ [39,'The better of two landings suits both'],[44,'The wheel stops more often where the other pays'],[45,'The wheel stops more often where the other pays'],[41,'More wedges have the suit that the other needs']]
+// Why two cards help or hurt each other. The landing where it shows best comes first
+export function reason({gain,up,down},a,b){
+ const tie=gain<=-500?down:gain>=500?up:up??down,acts=new Set([a,b].flatMap(c=>c.parts.map(p=>p.does)))
+ if(tie){
+  const timed=[a,b].some(c=>c.parts.some(p=>[1,3].includes(p.counts)||bits(p.needs).some(f=>timing.includes(f))))
+  const where=(tie.nudged?'nudged ':'')+(tie.hit?picks[tie.pick].toLowerCase()+' match':'miss')+' on '+fmt(tie.face)+(timed?', spin '+(tie.turn+1):'')+(tie.before?', after another':'')
+  return {text:where[0].toUpperCase()+where.slice(1),sum:sum(tie),more:tie===up?tie.gap:-tie.gap}
+ }
+ if(!gain||Math.abs(gain)<500)return {text:'Nothing in common',sum:'',more:0}
+ return {text:gain<0?'Each already does part of the other’s work':help.find(([does])=>acts.has(does))?.[1]??'Together they reach the target more often',sum:'',more:0}
+}
+// A chance in millionths as a player reads it, and the change that a card brings
+export function percent(n){
+ const share=Math.abs(n)/1e4
+ return n===1e6?'100%':share>=99.5?'99%':share>=10?Math.round(share)+'%':share>=.95?share.toFixed(1).replace('.0','')+'%':share>=.05?share.toFixed(1)+'%':n?'<0.1%':'0%'
+}
+export const change=n=>Math.abs(n)<500?'0%':(n<0?'−':'+')+percent(n)

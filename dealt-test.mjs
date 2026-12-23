@@ -168,3 +168,13 @@ assert.notEqual(g.recover({state:{rules:3,run:write(strange),met:[],boost:0,best
 const [one,two]=[11,12].map(seed=>file(seed,read(ask(orders.deal,seed,...ask(orders.base))).offers[0]))
 assert.notEqual(one,two);assert.equal(known(one).id,one);assert(!/-/.test(one+two))
 console.log('[dealt] '+Object.entries(tally).map(([k,n])=>k+'='+n).join(' ')+' ms='+Math.round(performance.now()-start))
+// A card means the same however its lines are placed, since reading one leaves out the empty places
+{
+ const card=lines=>({k:3,rank:0,face:3,parts:lines}),gain={needs:1,counts:16,does:4,size:4},cost={needs:2,counts:0,does:20,size:1}
+ const none={needs:1,counts:0,does:0,size:0},run=read(deal(3).run),chips=list=>{
+  const words=ask(orders.take,0,0,255,0,write({...run,build:[card(list)],offers:[card([gain])].map(c=>({...c,k:4})),stage:0,picks:1}))
+  return read(words).entry.scars
+ }
+ for(const list of [[cost],[gain,cost],[none,none,cost],[none,cost],[gain,none,none,cost]])assert.equal(chips(list),1,JSON.stringify(list))
+ assert.equal(chips([gain]),0)
+}

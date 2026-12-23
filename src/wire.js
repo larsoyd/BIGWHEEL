@@ -8,7 +8,7 @@ const rule='needs counts does size'.split(' ')
 export const fields={moment,play,entry,tail}
 export const phases=['ready','chance','escape','clear','passage','won','lost']
 export const stages=['style','floor','pack']
-export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,bond:8,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21}
+export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21}
 
 const row=(names,next)=>Object.fromEntries(names.map(name=>[name,next()]))
 const cards=next=>Array.from({length:next()},()=>({k:next(),rank:next(),face:next(),parts:Array.from({length:4},()=>row(rule,next)).filter(p=>p.does)}))
@@ -50,11 +50,22 @@ export function tale(said){
  return out
 }
 export const story=words=>tale(move('story',words))
-// Where two cards of a build pay the most, or the least, beyond what each brings alone
-export function bond(entry,cards,i,j,up){
- const said=ask(orders.bond,entryWords(entry),listWords(cards),i,j,+up)
+// The landing where two cards pay the most, or the least, beyond what each brings alone
+function landing(said){
  if(!said.length)return null
  const [gap,turn,before,pick,nudged,bank,...rest]=said
- return {gap,turn,before,pick,nudged,bank,after:rest.slice(0,4),...tale(rest.slice(4))}
+ return {...tale(rest.slice(4)),gap,turn,before,pick,nudged,bank,after:rest.slice(0,4)}
 }
+// What one card does with each of the others, with its gain in millionths, or null if nobody can tell
+export function readTies(said){
+ const out=[]
+ let at=0
+ const next=()=>said[at++],some=n=>said.slice(at,at+=n)
+ while(at<said.length){
+  const i=next(),sure=next(),more=next(),less=next()
+  out.push({i,gain:sure?more-less:null,up:landing(some(next())),down:landing(some(next()))})
+ }
+ return out
+}
+export const tiesWords=(entry,cards,at)=>[orders.ties,...entryWords(entry),...listWords(cards),at]
 export const guess=(words,wedge,pick,nudged)=>tale(move('guess',words,{a:wedge,b:+nudged,pick}))

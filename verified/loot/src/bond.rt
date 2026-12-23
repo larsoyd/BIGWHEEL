@@ -1,5 +1,6 @@
 use crate::board::*;
 use crate::field::*;
+use crate::odds::*;
 use crate::pay::*;
 use crate::rule::*;
 use crate::run::*;
@@ -86,11 +87,7 @@ fn poised(sides: &[Side], turn: u8, bank: u64) -> [Moment; 4] {
 
 /// The most that a pair of relics adds to a single payout beyond what each brings alone,
 /// or takes from it, with the landing where that happens told in full
-pub fn bond(e: &Entry, build: &[Card], i: usize, j: usize, up: bool) -> Vec<u64> {
-    let mut sides = Vec::new();
-    for k in 0..4 {
-        sides.push(side(e, build, i, j, k));
-    }
+fn bond(e: &Entry, sides: &[Side], up: bool) -> Vec<u64> {
     let mut best: Option<Best> = None;
     let mut most = 0;
     // one landing before it, by its pick and one of the first seven wedges
@@ -98,9 +95,9 @@ pub fn bond(e: &Entry, build: &[Card], i: usize, j: usize, up: bool) -> Vec<u64>
     for before in 0..earlier {
         for turn in 0..5 {
             let bank = e.aim * turn as u64 / 24 * 4;
-            let mut from = poised(&sides, turn, bank);
+            let mut from = poised(sides, turn, bank);
             if before > 0 {
-                let Some(next) = together(&sides, &from, (before - 1) / 7, (before - 1) % 7, false) else {
+                let Some(next) = together(sides, &from, (before - 1) / 7, (before - 1) % 7, false) else {
                     continue;
                 };
                 from = next;
@@ -112,7 +109,7 @@ pub fn bond(e: &Entry, build: &[Card], i: usize, j: usize, up: bool) -> Vec<u64>
                 let nudged = code >= 48;
                 let pick = code / 16 % 3;
                 let wedge = code % 16;
-                let Some(to) = together(&sides, &from, pick, wedge, nudged) else {
+                let Some(to) = together(sides, &from, pick, wedge, nudged) else {
                     continue;
                 };
                 let whole = to[0].bank + to[3].bank;
@@ -145,6 +142,61 @@ pub fn bond(e: &Entry, build: &[Card], i: usize, j: usize, up: bool) -> Vec<u64>
         let o = land(&s.f, &m, &l, &s.rules);
         for n in told(&s.f, &m, &l, &o, &s.rules, e.coin) {
             out.push(n);
+        }
+    }
+    out
+}
+
+fn without(build: &[Card], i: usize, j: usize) -> Vec<Card> {
+    let mut out = Vec::new();
+    for n in 0..build.len() {
+        out.push(if (n == i) | (n == j) { blank() } else { build[n] });
+    }
+    out
+}
+
+/// What one card of a build does with each of the others: how much more, or less, the pair adds
+/// to the chance of clearing a floor than both do apart, then where they pay the most and the least
+pub fn ties(t: &mut Table, e: &Entry, build: &[Card], at: usize) -> Vec<u64> {
+    let mut e = *e;
+    e.held = owned(build);
+    e.scars = scars(build);
+    let both = prospect(t, &e, build);
+    let other = prospect(t, &e, &without(build, at, at));
+    let mut out = Vec::new();
+    for i in 0..build.len() {
+        if (i == at) | (build[i].relic.parts[0].does == 0) {
+            continue;
+        }
+        out.push(i as u64);
+        let one = prospect(t, &e, &without(build, i, i));
+        let none = prospect(t, &e, &without(build, i, at));
+        match (both, other, one, none) {
+            (Some(both), Some(other), Some(one), Some(none)) => {
+                out.push(1);
+                out.push(less(both + none, one + other));
+                out.push(less(one + other, both + none));
+            }
+            _ => {
+                out.push(0);
+                out.push(0);
+                out.push(0);
+            }
+        }
+        let mut pair = Vec::new();
+        for n in 0..build.len() {
+            pair.push(if (n == i) | (n == at) { build[n] } else { blank() });
+        }
+        let mut sides = Vec::new();
+        for k in 0..4 {
+            sides.push(side(&e, &pair, i, at, k));
+        }
+        for up in [true, false] {
+            let said = bond(&e, &sides, up);
+            out.push(said.len() as u64);
+            for n in said {
+                out.push(n);
+            }
         }
     }
     out
