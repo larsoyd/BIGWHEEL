@@ -37,11 +37,14 @@ export function logo(){
   g.setIndex(new T.BufferAttribute(new Uint16Array(mesh.buffer,mesh.byteOffset+8+n*14,l),1))
   const uniforms={angle:{value:0}},obj=new T.Mesh(g,new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide}))
   obj.frustumCulled=false;scene.add(obj)
-  return a=>{uniforms.angle.value=a;renderer.render(scene,camera)}
+  const paint=a=>{uniforms.angle.value=a;renderer.render(scene,camera)}
+  paint.compile=()=>renderer.compileAsync(scene,camera)
+  return paint
   }
   const neon=build(mesh,vertexShader,fragmentShader)
   renderer.autoClear=false
   let sea
+  const pirates=()=>sea??=isolated(()=>build(corsair,pirateVert,pirateFrag))
   target.setAttribute('aria-hidden','true')
   target.className='logoMetal'
   face.prepend(target)
@@ -49,7 +52,7 @@ export function logo(){
   live=(a,pirate)=>{
    renderer.clear()
    if(pirate){
-    sea??=isolated(()=>build(corsair,pirateVert,pirateFrag))
+    pirates()
     renderer.setViewport(40,offset,w,h)
    }else renderer.setViewport(0,0,736,464)
    neon(a)
@@ -59,8 +62,9 @@ export function logo(){
    }
   }
   live.size=pirate=>renderer.setSize(pirate?1000:736,pirate?756:464,false)
+  live.prepare=()=>pirates().compile()
  }
- return (t,dt,heat,win,soft,pirate=false,hero=null,hidden=false)=>{
+ function paint(t,dt,heat,win,soft,pirate=false,hero=null,hidden=false){
   const host=hero??document.getElementById('brand')
   if(face.parentElement!==host)host.prepend(face)
   if(pirate!==wasSea){
@@ -93,4 +97,6 @@ export function logo(){
    c.fill();c.restore()
   }
  }
+ paint.prepare=()=>live?.prepare()
+ return paint
 }

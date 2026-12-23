@@ -11,7 +11,7 @@ import rig from '../art/rig.json'
 import bytes from '../art/relics.bin'
 import vertexShader from './relic.vert'
 import fragmentShader from './relic.frag'
-import {strip} from './sheets.js'
+import {hold,onShelf} from './sheets.js'
 const names=rig.names.concat(artifacts.names,loot.names)
 export function prize(id){
  const i=names.indexOf(id)
@@ -116,7 +116,7 @@ export function kraken(){
  return ring
 }
 export function animatePrizes(){
- let live,last=-1,ready=false,transfer=false,fallback
+ let live,compile,draw,last=-1,ready=false,transfer=false,fallback
  // A single offscreen WebGL context draws all visible icons. Cards retain their real meshes and animation pivots.
  function setup(){
   ready=true
@@ -143,28 +143,37 @@ export function animatePrizes(){
   loadMeshes(rig,bytes,groups,0,material,-1,true)
   // Keep the original 36 entries stable. Only materialize artifact meshes
   // when one is requested, using the original icon renderer and shader.
+  let relief
   function loadArtifact(id){
    groups[id]=new T.Scene()
    const start=rig.names.length+artifacts.names.length
    if(id>=start)loadMeshes(loot,lootBytes,groups,start,material,id-start)
    else{
     loadMeshes(artifacts,models,groups,rig.names.length,material,id-rig.names.length)
-    const relief=groups[id].getObjectByName('Captain relief')
-    if(relief)relief.material=new T.ShaderMaterial({vertexShader,fragmentShader:ivory,side:T.DoubleSide,uniforms:material.uniforms})
+    const captain=groups[id].getObjectByName('Captain relief')
+    if(captain)captain.material=relief??=new T.ShaderMaterial({vertexShader,fragmentShader:ivory,side:T.DoubleSide,uniforms:material.uniforms})
    }
   }
-  canvas.addEventListener('webglcontextlost',()=>live=null)
-  live=(id,f,hover,ctx)=>{
+  canvas.addEventListener('webglcontextlost',()=>live=draw=compile=null)
+  function model(id){
    if(!groups[id])isolated(()=>loadArtifact(id))
    const scene=groups[id]
    if(scene.userData.pending){
     for(const expand of scene.userData.pending)expand()
     scene.userData.pending=null
    }
+   return scene
+  }
+  compile=id=>renderer.compileAsync(model(id),camera)
+  draw=(id,f,hover)=>{
+   const scene=model(id)
    scene.rotation.y=hover?.25*Math.sin(f/48*Math.PI*2):0
    material.uniforms.time.value=f/48*3.695991
    for(const obj of scene.children){obj.matrix.fromArray(obj.userData.poses[f]);obj.matrixWorldNeedsUpdate=true}
    renderer.render(scene,camera)
+  }
+  live=(id,f,hover,ctx)=>{
+   draw(id,f,hover)
    if(transfer&&ctx.transferFromImageBitmap)ctx.transferFromImageBitmap(canvas.transferToImageBitmap())
    else ctx.drawImage(canvas,0,0)
   }
@@ -175,7 +184,7 @@ export function animatePrizes(){
  let marks
  const changes=new MutationObserver(()=>{marks=null})
  for(const root of roots)changes.observe(root,{childList:true})
- return (t,soft)=>{
+ function frame(t,soft){
   const clock=Math.floor(t*24)
   if(changes.takeRecords().length)marks=null
   if(last===clock&&marks)return
@@ -183,11 +192,14 @@ export function animatePrizes(){
   marks??=document.querySelectorAll('canvas[data-model]')
   if(!marks.length)return
   if(!ready)setup()
+  const shelf=[]
   for(const node of marks){
    if(node.closest('[inert],[hidden]'))continue
-   const id=Number(node.dataset.model)
-   const f=soft?2:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(id*3)%23)%48
-   const useMesh=live&&!node.closest('.exhibit,.artcase')
+   const id=Number(node.dataset.model),useMesh=live&&!node.closest('.exhibit,.artcase')
+   if(!useMesh)shelf.push(id)
+   const {sheet,front}=useMesh?{}:onShelf(id)
+   if(sheet&&!useMesh)node.firstPose??=clock
+   const f=soft||front?2:!useMesh?(2+Math.max(0,clock-node.firstPose-(id*3)%23))%48:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(id*3)%23)%48
    // The sprite sheet holds 24 distinct poses for 48 animation ticks.
    const pose=useMesh?f:48+(f>>1)
    if(node.lastPaint===pose)continue
@@ -200,15 +212,23 @@ export function animatePrizes(){
    if(ctx.clearRect)ctx.clearRect(0,0,192,192)
    function paint(index,frame){
     if(useMesh){live(index,frame,!soft&&!!node.closest('button:hover'),ctx);return true}
-    const sheet=strip(index),k=frame>>1
-    if(!sheet.naturalWidth)return false
+    const k=front?0:frame>>1
+    if(!(front??sheet).width)return false
     // A context loss can occur after an icon acquired a bitmaprenderer.
     const dest=ctx.transferFromImageBitmap?(fallback??=new OffscreenCanvas(192,192).getContext('2d')):ctx
-    dest.drawImage(sheet,k%6*160,Math.floor(k/6)*160,160,160,0,0,192,192)
+    dest.drawImage(front??sheet,k%6*160,Math.floor(k/6)*160,160,160,0,0,192,192)
     if(dest!==ctx)ctx.transferFromImageBitmap(dest.canvas.transferToImageBitmap())
     return true
    }
    if(paint(id,f))node.lastPaint=pose
   }
+  hold('shelf',shelf)
  }
+ // shaders link in the background, then each model is drawn once so its mesh is already uploaded
+ frame.prepare=function*(soon){
+  yield ()=>{if(!ready)setup()}
+  for(const name of [rig.names[0],'Skeleton Crew'])yield ()=>compile?.(names.indexOf(name))
+  for(const id of new Set([...soon,...names.keys()]))yield ()=>draw?.(id,2)
+ }
+ return frame
 }

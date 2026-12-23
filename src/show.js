@@ -1,4 +1,5 @@
-import {strip} from './sheets.js'
+import {picture} from './sheets.js'
+import {painted} from './ready.js'
 import {readout} from './tally.js'
 import {punch,drawSurge} from './surge.js'
 export function showtime(){
@@ -18,8 +19,9 @@ export function showtime(){
  size()
  function clear(){game.style.transform='';zoomTargets.forEach(el=>el.style.removeProperty('scale'));canvas.hidden=true;active=null}
  function show(t,result,duration){
-  for(let i of result.icons)assets[i]??=strip(i)
-  start=t;active=result;rate=2.05/duration;canvas.hidden=false
+  for(let i of result.icons)assets[i]=picture(i)
+  start=t;active=result;rate=2.05/duration
+  canvas.classList.remove('faint');canvas.hidden=false
  }
  function tick(t,counter){
   if(!active)return
@@ -36,19 +38,18 @@ export function showtime(){
   drawSurge(c,assets,active,age,w,h)
   return {x:x*.58*w,y:y*.58*h,roll:roll*.6,scale:1+.36*(scale-1),zoom}
  }
- // Text, strokes and glows cost the most on their first use, so spend that before a payout needs them
- function rehearse(plan){
-  if(active)return
-  const w=innerWidth,h=innerHeight,r=size()
-  c.setTransform(r,0,0,r,0,0)
-  for(const kind of ['perk','match','royal'])for(const age of [.05,.3,.9,1.4]){
-   drawSurge(c,assets,{kind,style:0,tag:'MATCH',icons:[8,1],plan,charge:readout(plan,plan.hold+age*.2)},age,w,h)
+ // Chrome builds a shader per way of drawing, so each kind of moment is drawn once, too faint to see
+ function* rehearse(plan){
+  const icons=[8,1]
+  yield ()=>{if(active)return;for(const i of icons)assets[i]=picture(i);canvas.classList.add('faint');canvas.hidden=false}
+  for(const kind of ['royal','match','perk'])for(let age=.03;age<2.05;age+=.17)yield ()=>{
+   if(active)return
+   const w=innerWidth,h=innerHeight,r=size()
+   c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h)
+   drawSurge(c,assets,{kind,style:0,tag:'MATCH',icons,plan,charge:readout(plan,age)},age,w,h)
+   return painted()
   }
-  canvas.classList.add('faint');canvas.hidden=false
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-   canvas.classList.remove('faint')
-   if(!active)canvas.hidden=true
-  }))
+  yield ()=>{canvas.classList.remove('faint');if(!active)canvas.hidden=true}
  }
  return {show,clear,tick,rehearse}
 }

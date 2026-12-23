@@ -1,3 +1,4 @@
+import {painted} from './ready.js'
 const TAU=Math.PI*2,r=Math.random
 // The stand-alone CPU artwork/export tools keep their exact Skia stroke.
 // For live canvases the game supplies a ring painter with no stroked paths.
@@ -177,13 +178,13 @@ export function makeFX(paintWave=strokeWave){
    paintWave(fg,x,y,rad*(.28+f*2.7),rad*(.06*(1-f)));fg.globalAlpha=1
   }
  }
- let painted=false
- function paint(t,dt,heat,beat,soft,hidden=false){
+ let shown=false
+ function draw(t,dt,heat,beat,soft,hidden=false){
   // Clear once when covered. Keep integrating so a brief menu visit
   // never pauses a shower of coins or replays it on the next run.
   const visible=!hidden&&!soft
-  if(painted||visible){bg.clearRect(0,0,w,h);fg.clearRect(0,0,w,h)}
-  painted=visible
+  if(shown||visible){bg.clearRect(0,0,w,h);fg.clearRect(0,0,w,h)}
+  shown=visible
   if(soft){while(particles.length)free.push(particles.pop());return}
   if(visible)lights(t,heat,beat)
   if(!particles.length)return
@@ -208,5 +209,30 @@ export function makeFX(paintWave=strokeWave){
   if(visible)fg.restore()
   particles.length=alive
  }
- return {burst,paint}
+ // one faint burst while the lobby covers both layers, the first frame of the game ends it
+ let trial=false
+ function unveil(){
+  trial=false;amount=0
+  for(const el of [back,front])el.classList.remove('faint')
+  while(particles.length)free.push(particles.pop())
+ }
+ function* rehearse(covered){
+  yield ()=>{
+   if(!covered())return
+   trial=true;burst(0,1,false)
+   for(const el of [back,front])el.classList.add('faint')
+  }
+  for(let i=0;i<20;i++)yield ()=>{
+   if(!trial)return
+   draw(i*.1,.1,i%4/3,i%3/2,false)
+   return painted()
+  }
+  yield ()=>{if(trial)unveil()}
+ }
+ function paint(t,dt,heat,beat,soft,hidden=false){
+  if(trial&&hidden)return
+  if(trial)unveil()
+  draw(t,dt,heat,beat,soft,hidden)
+ }
+ return {burst,paint,rehearse}
 }

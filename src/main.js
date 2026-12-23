@@ -46,7 +46,9 @@ const icons={
 const signs=['M12 22C8 18 1 14 1 8 1 1 9 1 12 6 16 1 23 1 23 8 23 14 16 18 12 22Z','M12 1 22 12 12 23 2 12Z','M12 1C9 5 2 9 2 14 2 19 8 20 11 17L9 22H15L13 17C17 20 22 19 22 14 22 9 15 5 12 1Z']
 function icon(id){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[id]+'</svg>'}
 function suit(i){return '<span class="suit"><svg viewBox="0 0 24 24"><defs><linearGradient id="gem'+i+'" x2="0" y2="1"><stop stop-color="white"/><stop offset=".46" stop-color="currentColor"/><stop offset="1" stop-color="var(--b)"/></linearGradient></defs><path d="'+signs[i]+'" fill="url(#gem'+i+')" stroke="#fffae8" stroke-linejoin="round" stroke-width=".89"/><path d="'+['M4 9Q4 4 9 6','M6 12 12 5','M5 14Q5 11 10 8'][i]+'" stroke="#fff" stroke-width="1.25" fill="none" stroke-linecap="round"/></svg></span>'}
-import {chainPlan,example,grants,activeSteps,scoreLight,unit,exitDuration} from './chain.js'
+import {ahead,painted} from './ready.js'
+import urls,{hold,still,strip} from './sheets.js'
+import {piece,plates,chainPlan,example,grants,activeSteps,scoreLight,unit,exitDuration} from './chain.js'
 const relic=id=>prize(gift(id)[1])
 const grade=id=>' grade g'+rarity(id)
 const badge=id=>'<small class="badge">'+tiers[rarity(id)]+'</small>'
@@ -158,8 +160,11 @@ function sceneFor(s){
  markup($('seaKey'),marksAtSea.filter(([id])=>chart[id].length)
   .map(([id,label,desc])=>'<span title="'+label+'">'+badgeFor(id)+desc+'</span>').join(''))
 }
+// The relics of the settings preview are always in stock
+const stock=()=>hold('run',plates([...state.rel,'small','echo','hunt'],atSea(state)).concat(styleIcons[state.style]))
 function update(){
  const s=state
+ if(stocked)stock()
  sceneFor(s);risk(s);updateCash(s)
  if(!anim)react.level(energy(s))
  $('game').classList.toggle('secured',secured(s)&&!spin&&(!anim||anim.unlocked))
@@ -897,8 +902,29 @@ addEventListener('keydown',e=>{
  if(k==='escape')show('settings')
 })
 update();lobby('home')
-if(!soft)(window.requestIdleCallback??requestAnimationFrame)(()=>{
- const plan=tally(900),chain=chainPlan(example())
- surge.rehearse(plan);orb.rehearse(plan,chain)
-})
+let stocked=false
+// What this save can show soonest comes first, the sea stage last
+function* wings(){
+ yield* prizeFrame.prepare([...styleIcons,...state.rel.map(piece)])
+ const chain=chainPlan(example())
+ yield ()=>{stocked=true;return stock()}
+ if(!soft){
+  const plan=tally(900)
+  yield* fx.rehearse(()=>!foyer.hidden)
+  yield* surge.rehearse(plan)
+  for(const order of [chain,chainPlan([])])yield* orb.rehearse(plan,order)
+ }
+ // locked buttons have a look of their own, first seen when a spin starts
+ yield async()=>{
+  if(foyer.hidden)return
+  for(const key of document.querySelectorAll('#console button,#right button'))key.disabled=true
+  await painted();await painted()
+  update()
+ }
+ for(const i of urls.keys())yield ()=>{strip(i);return still(i)}
+ yield* render.prepare?.()??[]
+ yield marquee.prepare
+ yield* coast.prepare?.()??[]
+}
+ahead(wings()).then(()=>performance.mark('ready'))
 requestAnimationFrame(frame)

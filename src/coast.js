@@ -48,7 +48,7 @@ export function waterfront(host){
  addEventListener('resize',()=>resize=true)
  canvas.addEventListener('webglcontextlost',()=>{dead=true;canvas.remove()})
  renderer.setClearColor(0,0)
- return (t,m,soft,index=-1,heat=0,beat=0)=>{
+ function paint(t,m,soft,index=-1,heat=0,beat=0){
   const changed=index!==previous
   previous=index
   if(dead||(!changed&&!resize&&((soft&&last===0)||(!soft&&t-last<1/30))))return
@@ -71,4 +71,9 @@ export function waterfront(host){
   renderer.setRenderTarget(null);renderer.render(final,camera)
   if(!canvas.parentElement)host.appendChild(canvas)
  }
+ paint.prepare=function*(){
+  yield ()=>{port??=isolated(harbor)}
+  yield ()=>dead||port.compile(renderer)
+ }
+ return paint
 }

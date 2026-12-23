@@ -271,7 +271,7 @@ export function harbor(){
  lamp(fort,-1.22,3.92,3.12,3.4);lamp(fort,1.2,2.24,3.4,3.2)
  const emblem=ship.children[0]
  const ports=[[0xe17358,0xffedbd],[0xff602b,0xffcd57],[0x09c5ad,0xb7ffeb],[0xf14770,0xffbf91],[0x604de4,0x82ecff],[0xb81954,0xff7232]].map(pair=>pair.map(rgb))
- return (renderer,canvas,t,mouse,index,heat,beat)=>{
+ function port(renderer,canvas,t,mouse,index,heat,beat){
   const a=innerWidth/Math.max(1,innerHeight),boss=index===5
   if(camera.aspect!==a){camera.aspect=a;camera.updateProjectionMatrix()}
   const dx=mouse.x*.26+.067*Math.sin(t*.57),dy=mouse.y*.23+.076*Math.cos(t*.71)
@@ -305,4 +305,6 @@ export function harbor(){
   left.rotation.y=.14;right.rotation.y=-.14;right.scale.x=-1
   renderer.render(scene,camera)
  }
+ port.compile=renderer=>renderer.compileAsync(scene,camera)
+ return port
 }

@@ -63,4 +63,24 @@ export function strip(index){
  }
  return strips[index]
 }
+// a canvas decodes on the game's own thread, so strips needed soon are unpacked off it and kept
+const kept=new Map(),holders=new Map(),stills=new Map()
+const unpack=async(id,...cell)=>createImageBitmap(await (await fetch(urls[id])).blob(),...cell)
+export function hold(holder,ids){
+ const key=ids.join(),last=holders.get(holder)
+ if(last?.key===key)return last.done
+ const now={key,ids}
+ holders.set(holder,now)
+ const wanted=new Set([...holders.values()].flatMap(h=>h.ids))
+ for(const id of kept.keys())if(!wanted.has(id))kept.delete(id)
+ return now.done=Promise.all(ids.filter(id=>!kept.has(id)).map(async id=>{
+  kept.set(id,null)
+  const sheet=await unpack(id).catch(()=>strip(id))
+  if(kept.has(id))kept.set(id,sheet)
+ }))
+}
+export const picture=id=>kept.get(id)??strip(id)
+// the front pose is small enough to keep for every relic, it stands in while a strip is unpacked
+export const still=async id=>{stills.set(id,await unpack(id,160,0,160,160))}
+export const onShelf=id=>kept.get(id)||!stills.has(id)?{sheet:picture(id)}:{front:stills.get(id)}
 export default urls

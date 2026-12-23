@@ -5,7 +5,8 @@ import {drawGlobe} from './globeFx.js'
 import {drawFlight,prizeFaces,warmCoins} from './flight.js'
 import orbs from '../art/globes.webp'
 import numerals from '../art/numeric.webp'
-import {strip} from './sheets.js'
+import {picture,strip} from './sheets.js'
+import {painted as frame} from './ready.js'
 import {readout} from './tally.js'
 function load(src){let img=new Image();img.src=src;return img}
 const ratio=()=>Math.min(devicePixelRatio,2560/innerWidth,1660/innerHeight)
@@ -63,8 +64,8 @@ export function bonus(){
  function show(data,sequence,order){
   chain=order;layout=null;visible=false;empty=false
   slots=order.steps.map(step=>{
-   if(step.artifact!==undefined)images[step.artifact]??=strip(step.artifact)
-   for(const id of step.icon)images[id]??=strip(id)
+   if(step.artifact!==undefined)images[step.artifact]=picture(step.artifact)
+   for(const id of step.icon)images[id]=picture(id)
    for(const id of step.source){
     const node=document.querySelector('.slot[data-relic="'+id+'"]')
     if(node)return node
@@ -74,7 +75,8 @@ export function bonus(){
   // A relic chain can start before the next globe. The first draw clears
   // its backing store, so there is no need for a separate full-size clear.
   canvas.style.visibility='hidden'
-  canvas.hidden=stream.hidden=false;game.classList.add('celebrate')
+  for(const el of [canvas,stream]){el.classList.remove('faint');el.hidden=false}
+  game.classList.add('celebrate')
  }
  function tick(count,camera){
   if(!result||!count||empty)return
@@ -131,25 +133,27 @@ export function bonus(){
   if(assets.coin.naturalWidth)prepare()
   else assets.coin.addEventListener('load',prepare,{once:true})
  }
- // Runs one prize too faint to see, so the first real one does not wait for its paints
- function rehearse(plan,order){
-  if(result)return
-  show({suit:0,value:'+100',headline:'Match!',sub:'50 × 2'},plan,order)
-  game.classList.remove('celebrate')
-  const mine=result,layers=[canvas,stream]
-  const times=[-.7*order.length,-.2*order.length,.05,.4*plan.hold,plan.hold+.6*plan.flight,plan.arrive+.05,plan.end+.1]
-  for(const el of layers)el.classList.add('faint')
-  function step(){
-   const time=result===mine?times.shift():undefined
-   if(time!==undefined){
-    tick({...readout(plan,time),elapsed:time+order.length})
-    requestAnimationFrame(step)
-    return
-   }
-   for(const el of layers)el.classList.remove('faint')
-   if(result===mine)clear()
+ // plays one prize too faint to see, so the first real one finds its pictures and shaders ready
+ function* rehearse(plan,order){
+  const layers=[canvas,stream],from=-order.length
+  let mine
+  yield ()=>{
+   if(result)return
+   show({suit:0,value:'+100',headline:'Match!',sub:'50 × 2'},plan,order)
+   game.classList.remove('celebrate')
+   mine=result
+   for(const el of layers)el.classList.add('faint')
   }
-  step()
+  for(let time=from+.02;time<plan.end+.4;time+=time<0?.21:.07)yield ()=>{
+   if(!mine||result!==mine)return
+   tick({...readout(plan,time),elapsed:time+order.length})
+   return frame()
+  }
+  yield ()=>{
+   if(!mine||result!==mine)return
+   for(const el of layers)el.classList.remove('faint')
+   clear()
+  }
  }
  return {show,clear,tick,voyage,rehearse}
 }

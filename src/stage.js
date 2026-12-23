@@ -1,5 +1,5 @@
 import {seaDial,inlay} from './seaDial.js'
-import {helm,kraken,ornamentTime} from './prizes.js'
+import {helm,kraken,ornament,ornamentTime} from './prizes.js'
 import {strip} from './sheets.js'
 import {treasureBase} from './chain.js'
 import {bakedDanger,engrave} from './skull.js'
@@ -267,6 +267,16 @@ export function display(host,enabled=true){
   if(enabled&&extra){
    try{isolated(extra.after)}catch(e){fail(e)}
   }
+ }
+ // Both ship wheels wait unseen, so the crossing only has to switch them on
+ draw.prepare=function*(){
+  const gems=new T.Group()
+  for(const id of [1,2,3,4,'cache','cannon','saber'])yield ()=>isolated(()=>gems.add(ornament(id)))
+  for(const make of [()=>shipWheel??=helm(),()=>monster??=kraken()])yield ()=>{
+   const part=isolated(make)
+   if(!part.parent){part.visible=false;root.add(part)}
+  }
+  for(const part of [gems,root])yield ()=>renderer.compileAsync(part,camera,scene)
  }
  draw.reset=()=>{if(extra){extra.reset();dirty=true}}
  draw.enable=on=>{draw.reset();enabled=on;if(on)prepare()}

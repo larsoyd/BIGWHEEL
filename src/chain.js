@@ -15,6 +15,12 @@ for(const [i,name] of ['Match','Prism','Burnout','Mirror'].entries()){
 const tones=[1,8,17,5,14,34,16,3,4]
 treasures.forEach(([id,name],i)=>items.set(id,{name,sample:tones[i],icon:[piece(id)],source:[id]}))
 for(const [id,name,,i] of marksAtSea)items.set(id,{name:name+' slice',sample:tones[i],icon:[treasureBase+i],source:[],slice:true})
+// Every strip that a payout of this run can show
+const common=[0,1,8,10,11,12,16,17],afloat=[0,1,3,5,6,...marksAtSea.map(m=>m[3])].map(i=>treasureBase+i)
+export function plates(rel,sea){
+ const pairs=[...items.values()].filter(v=>v.artifact!==undefined&&v.source.every(id=>rel.includes(id)))
+ return [...new Set([...common,...rel.map(piece),...pairs.map(v=>v.artifact),...sea?afloat:[]])]
+}
 export function example(){
  return evaluate({...newRun(),floor:3,boost:2,rel:['small','echo','hunt']},1)
 }
