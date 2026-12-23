@@ -65,6 +65,15 @@ Read `*-summary.json` first. The runner also preserves system information, bundl
 * **GPU** uses nonblocking disjoint timer queries when exposed. Elapsed windows begin at a Three.js clear and end at a transfer, next pass or callback boundary. They can include submission gaps. Disjoint samples are discarded. A bounded queue avoids waiting for the GPU. Empty samples indicate unavailable timing. GPU process wall time is not a GPU execution timer.
 * **Sound and memory** include buffer starts, scheduling lead, five music loops, AudioHandlers, DOM nodes, heap and process snapshots. Zero lead includes deliberately immediate cues. Never infer audible dropouts from it alone. Linux RSS and high-water marks come from readable process status files after a cycle. Shared pages can be counted in more than one process. These are not VRAM figures.
 
+## Things that show for the first time
+
+```console
+node build.mjs perf-results/site --site
+node perf/shows.mjs perf-results/site
+```
+
+Eight scenes open the playstyle cards, a relic pack, a relic pair, the gold star, a lost run, the windfall, the relic gallery and the sea stage in a fresh browser. The check fails if a shader is linked, a picture requested or a model still blank after the lobby is ready. One more presses Play before the lobby is ready and fails if the preparation locks a button. It counts and does not time, so the scenes share the machine. Set `CHROMIUM` to test another browser.
+
 ## Neon Artifacts
 
 During a run, **Relics → Artifacts** opens the nine-piece collection. Select a piece to see its animation and activation condition. Hidden rewards use Nudge, Spin and Reroll. Pair bonuses keep their two original sources and gain Skeleton Crew, Black Hole, Supernova, Showtime, Arc Flash and Aurora. They use the existing rules and save fields. All 36 draft entries keep their indices. In the collection grid, the game draws compact animation sheets. Individual pieces and reward toasts use the shared 3D icon renderer when available. Reduced motion holds a still pose.
