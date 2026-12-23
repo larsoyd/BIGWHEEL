@@ -20,7 +20,7 @@ Object.assign(globalThis,{innerWidth:3440,innerHeight:1440,devicePixelRatio:1,ad
 const {outputFiles}=await build({stdin:{contents:`
  export {showtime} from './src/show.js';export {bonus} from './src/bonus.js';export {makeFX,cabinetWave} from './src/fx.js'
  export {tally} from './src/tally.js';export {chainPlan,example} from './src/chain.js'`,resolveDir:'.'},
- bundle:true,write:false,format:'esm',platform:'browser',define:{'Math.random':'Math.random'},
+ bundle:true,target:'es2022',write:false,format:'esm',platform:'browser',
  loader:{'.webp':'dataurl','.bin':'binary','.vert':'text','.frag':'text','.png':'dataurl'},logLevel:'error'})
 const {showtime,bonus,makeFX,cabinetWave,tally,chainPlan,example}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 const plan=tally(900),order=chainPlan(example())
