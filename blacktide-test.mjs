@@ -28,6 +28,13 @@ draft(carried,rng);pick(carried,carried.choices[0])
 assert.equal(carried.wins,3)
 assert.equal(carried.total,old.total+old.bank)
 resume(carried)
+// A fortune is a legal score. Only totals that a double can't hold exactly start over.
+for(const chips of [1e9,45_619_350_000,Number.MAX_SAFE_INTEGER]){
+ const rich={...newRun(chips,2),floor:3,rel:casino.slice(0,3),total:chips-700,bank:700,spins:14}
+ assert.equal(load(rich).total,rich.total,'total='+rich.total+' was lost on reload')
+ resume(rich)
+}
+for(const chips of [2**53,1e300,-1,.5])assert.equal(load({...newRun(),floor:1,rel:['echo'],total:chips}).floor,0,'total='+chips+' was accepted')
 // Complete through either exit. The passage itself and the boarding draft
 // must both be resumable, with no way to bank the sixth floor twice.
 for(const early of [true,false]){

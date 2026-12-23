@@ -281,7 +281,7 @@ export function resolveSpin(s,i,nudged=false,die){
 export function recover(data){
  const input=data?.state
  if(!input)return newRun()
- const valid=(n,min=0,max=999999999)=>Number.isSafeInteger(n)&&n>=min&&n<=max
+ const valid=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max
  const baseline=newRun(valid(input.best)?input.best:0,valid(input.wins)?input.wins:0)
  const s={...baseline,...input}
  if(input.rules===undefined&&(input.spins||input.floor||input.prev||s.phase!=='ready'))s.rules=1
