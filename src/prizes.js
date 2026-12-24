@@ -201,11 +201,11 @@ export function animatePrizes(){
   for(const node of marks){
    // one that is covered holds still, but never stays empty
    if(node.closest('[hidden]')||node.lastPaint!==undefined&&node.closest('[inert]'))continue
-   const id=Number(node.dataset.model),useMesh=live&&!node.closest('.tiles,.artcase')
-   if(!useMesh)shelf.push(id)
-   const {sheet,front}=useMesh?{}:onShelf(id)
+   const id=Number(node.dataset.model),calm=!!node.closest('.strip'),useMesh=live&&!calm&&!node.closest('.tiles,.artcase')
+   if(!useMesh&&!calm)shelf.push(id)
+   const {sheet,front}=useMesh?{}:onShelf(id,calm)
    if(sheet&&!useMesh)node.firstPose??=clock
-   const f=soft||front?2:!useMesh?(2+Math.max(0,clock-node.firstPose-(id*3)%23))%48:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(id*3)%23)%48
+   const f=soft||front||calm?2:!useMesh?(2+Math.max(0,clock-node.firstPose-(id*3)%23))%48:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(id*3)%23)%48
    // The sprite sheet holds 24 distinct poses for 48 animation ticks.
    const pose=useMesh?f:48+(f>>1)
    if(node.lastPaint===pose)continue

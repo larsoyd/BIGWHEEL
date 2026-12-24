@@ -121,5 +121,5 @@ export async function still(id){
  front(one.getContext('2d'),id,0,0)
  stills.set(id,one)
 }
-export const onShelf=id=>kept.get(id)||!stills.has(id)?{sheet:picture(id)}:{front:stills.get(id)}
+export const onShelf=(id,calm)=>stills.has(id)&&(calm||!kept.get(id))?{front:stills.get(id)}:{sheet:picture(id)}
 export default urls

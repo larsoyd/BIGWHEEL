@@ -50,12 +50,13 @@ export function tale(said){
  return out
 }
 export const story=words=>tale(move('story',words))
-// The landing where two cards pay the most, or the least, beyond what each brings alone.
-// Before is 1 when it takes a match on the spin before, and 2 when it takes a miss
+// The landing where two cards do the most for each other, or against. After is the bank with both
+// or without the first, the second or either, all the run's bank with and without the first
 function landing(said){
  if(!said.length)return null
+ // before is 1 when it takes a match on the spin before, and 2 when it takes a miss
  const [gap,turn,before,pick,nudged,bank,...rest]=said
- return {...tale(rest.slice(4)),gap,turn,before,pick,nudged,bank,after:rest.slice(0,4)}
+ return {...tale(rest.slice(6)),gap,turn,before,pick,nudged,bank,after:rest.slice(0,4),all:rest.slice(4,6)}
 }
 // What one card does with each of the others, with its gain in millionths, or null if nobody can tell
 export function readTies(said){

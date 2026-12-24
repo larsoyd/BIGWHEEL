@@ -372,7 +372,7 @@ abbrev pub bond-bond {𝓁} : bond-bond-given {𝓁, _}
 bond-bond = record {
   loop-before = λ now. ⊤;
   loop-turn = λ now. ⊤;
-  loop-k = λ now. (j : ℕ) (m : Moment) → get_elem? now.from j ≡ Some m → 0 < m.turn;
+  loop-k = λ now. ((j : ℕ) (m : Moment) → get_elem? now.from j ≡ Some m → 0 < m.turn);
   loop-code = λ now. ⊤;
   loop-k-in-Some = λ now. ⊤;
   loop-k-in-Some-measure = λ now. 4 - now.k;
@@ -384,7 +384,7 @@ abbrev pub bond-ties {𝓁} : bond-ties-given {𝓁, _}
 bond-ties = record {
   loop-i = λ now. ⊤;
   loop-n = λ now. length now.pair ≡ now.n;
-  loop-k = λ now. length now.sides ≡ now.k;
+  loop-k = λ now. (length now.sides ≡ now.k) × (length now.alone ≡ now.k);
   loop-up = λ now. ⊤;
   loop-up-measure = λ now. length now.up-iterator;
   loop-n-2 = λ now. ⊤;

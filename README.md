@@ -78,7 +78,7 @@ Packs at sea draw from 18 relics that never show up in Neon Royale. After the th
 
 **A card shows your real odds.** The figures below its text are your chance to clear the next floor without it and with it, for the best possible play. A **?** means that the wheel has changed too much for an exact answer.
 
-**The synergy window** beside the cards lists what a card does with each one you have, best match first. Its percentage comes on top of what the two bring alone.
+**The window beside the cards** shows the three of your relics that matter most to a card: the line that counts, a landing, and what that landing pays with and without the card. The strip below marks every relic you have, green if the two help each other, red if they get in each other's way.
 
 **Drafts.** Three face-down cards arrive together and turn over one at a time. A Legendary pauses the deal for its own buildup, gold rays, flying foil and crowd response. Press Space or Enter during a reveal to skip to the choice, then 1, 2 or 3 to pick. No relic appears twice in a pack, and a reroll excludes the cards on the table. At 165% of the target one card is at least Rare, at 225% at least Epic. You keep the guarantee on a reroll. A relic that would lift the next floor by too much is passed over. The limit runs from 20 points for a Common to 42 for a Legendary and grows with each floor and relic. Relics can change the size, odds and guarantee of a pack.
 

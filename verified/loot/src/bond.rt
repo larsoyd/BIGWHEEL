@@ -8,7 +8,7 @@ use crate::rule::*;
 use crate::run::*;
 use crate::view::*;
 
-/// One of the four builds that a pair of relics is compared in
+/// One of the four builds that a pair is compared in
 #[derive(Drop)]
 struct Side {
     rules: Vec<Rule>,
@@ -16,7 +16,7 @@ struct Side {
     start: Moment,
 }
 
-/// The landing where a pair does the most for each other, with every build's moment before and after
+/// The landing where a pair does the most, for the two alone and with all that is owned
 #[derive(Clone, Copy)]
 struct Best {
     gap: u64,
@@ -27,6 +27,7 @@ struct Best {
     nudged: bool,
     from: [Moment; 4],
     to: [Moment; 4],
+    all: [Moment; 4],
     ghost place: { gap ≤ 20000000000000 × turn ≤ 12 × before ≤ 21 × pick < 3 × wedge < 16 },
     ghost behind: { 0 < before → 0 < turn },
     ghost pushed: { nudged ≡ true → (m : types.field-Moment) → get_elem? from 0 ≡ Some m → 0 < m.nudges },
@@ -90,7 +91,8 @@ fn together(sides: &[Side], from: &[Moment; 4], pick: u8, wedge: u8, nudged: boo
     Some(to)
 }
 
-/// All four builds at a spin of the floor, with the same bank and nothing behind them
+/// All four builds at a spin of the floor, with the same bank and nothing behind them.
+/// On the fourth the nudges are used up
 fn poised(sides: &[Side], turn: u8, bank: u64) -> [Moment; 4]
     requires { length sides.now ≡ 4 × turn < 12 × bank ≤ 10000000000000 }
 {
@@ -101,46 +103,67 @@ fn poised(sides: &[Side], turn: u8, bank: u64) -> [Moment; 4]
         m.beat = turn;
         m.left = less(m.left as u64, turn as u64 * sides[k].f.pace as u64) as u8;
         m.bank = bank;
+        if turn == 3 {
+            m.nudges = 0;
+        }
         out[k] = m;
     }
     out
 }
 
-/// The most that a pair of relics adds to a single payout beyond what each brings alone,
-/// or takes from it, with the landing where that happens told in full
-fn bond(e: &Entry, sides: &[Side], up: bool) -> Vec<u64>
-    requires { length sides.now ≡ 4 }
+/// The landing where a card brings the most because of another one, or costs the most, told in full.
+/// The two of them alone say which landing that is, and all that is owned says what it pays
+fn bond(e: &Entry, sides: &[Side], pair: &[Side], late: bool, up: bool) -> Vec<u64>
+    requires { length sides.now ≡ 4 × length pair.now ≡ 4 }
 {
     let mut best: Option<Best> = None;
     let mut most = 0;
     // one landing before it, by its pick and one of the first seven wedges
-    let earlier = if lingers(&sides[0]) { 22 } else { 1 };
+    let earlier = if late { 22 } else { 1 };
     for before in 0..earlier {
         for turn in 0..5 {
             let bank = e.aim * turn as u64 / 24 * 4;
             let mut from = poised(sides, turn, bank);
+            let mut two = poised(pair, turn, bank);
             if before > 0 {
                 let Some(next) = together(sides, &from, (before - 1) / 7, (before - 1) % 7, false) else {
                     continue;
                 };
+                let Some(then) = together(pair, &two, (before - 1) / 7, (before - 1) % 7, false) else {
+                    continue;
+                };
                 from = next;
+                two = then;
                 for k in 0..4 {
                     from[k].bank = bank;
+                    two[k].bank = bank;
                 }
             }
             for code in 0..96 {
                 let nudged = code >= 48;
                 let pick = code / 16 % 3;
                 let wedge = code % 16;
-                let Some(to) = together(sides, &from, pick, wedge, nudged) else {
+                let Some(to) = together(pair, &two, pick, wedge, nudged) else {
                     continue;
                 };
                 let whole = to[0].bank + to[3].bank;
                 let apart = to[1].bank + to[2].bank;
-                let gap = if up { less(whole, apart) } else { less(apart, whole) };
+                let (with, without) = (to[0].bank, to[1].bank);
+                // no more than the card itself changes there, and no more than the two do beyond each alone
+                let gap = if up {
+                    capped(less(whole, apart), less(with, without))
+                } else {
+                    capped(less(apart, whole), less(without, with))
+                };
                 if gap > most {
-                    most = gap;
-                    best = Some(Best { gap, turn: from[0].turn, before, pick, wedge, nudged, from, to });
+                    let Some(all) = together(sides, &from, pick, wedge, nudged) else {
+                        continue;
+                    };
+                    let (with, without) = (all[0].bank, all[1].bank);
+                    if if up { with > without } else { with < without } {
+                        most = gap;
+                        best = Some(Best { gap, turn: from[0].turn, before, pick, wedge, nudged, from, to, all });
+                    }
                 }
             }
         }
@@ -165,6 +188,8 @@ fn bond(e: &Entry, sides: &[Side], up: bool) -> Vec<u64>
         for k in 0..4 {
             out.push(e.coin * b.to[k].bank);
         }
+        out.push(e.coin * b.all[0].bank);
+        out.push(e.coin * b.all[1].bank);
         if b.nudged {
             m.nudges -= 1;
         }
@@ -222,11 +247,15 @@ pub fn ties(t: &mut Table, e: &Entry, build: &[Card], at: usize) -> Vec<u64>
             pair.push(if (n == i) | (n == at) { build[n] } else { blank() });
         }
         let mut sides = Vec::new();
+        let mut alone = Vec::new();
         for k in 0..4 {
-            sides.push(side(&e, &pair, i, at, k));
+            sides.push(side(&e, build, i, at, k));
+            alone.push(side(&e, &pair, i, at, k));
         }
+        // only what these two remember is looked at with a landing before it, and one can silence the other
+        let late = lingers(&alone[0]) | lingers(&alone[1]) | lingers(&alone[2]);
         for up in [true, false] {
-            let said = bond(&e, &sides, up);
+            let said = bond(&e, &sides, &alone, late, up);
             out.push(said.len() as u64);
             for n in said {
                 out.push(n);

@@ -4,13 +4,13 @@ import {entryWords,guess,listWords,move,orders,read,readCards,readTies,report,st
 import {goals as casino} from '../src/run.js'
 import {charts} from '../src/blacktide.js'
 
-// What two relics do for each other in one payout, against a search through real spins
+// What a card brings to a payout because of an owned one, against a search of real spins
 const part=+process.argv[2]||0
 const goals=[...casino,...charts.map(c=>c.goal)].with(2,1500)
 const base=ask(orders.base),fresh=read(ask(orders.deal,1,base)),blank={k:0,rank:0,face:0,parts:[]}
 const deal=(seed,k)=>{const words=ask(orders.card,base,seed,k);return words.length?readCards([1,...words])[0]:null}
 const has=(card,...acts)=>card.parts.some(p=>acts.includes(p.does))
-const wins={pairs:0,up:0,down:0,none:0,landings:0,nudges:0,late:0,odds:0}
+const wins={pairs:0,up:0,down:0,none:0,landings:0,nudges:0,late:0,odds:0,crowds:0}
 
 // A floor that starts with these cards and this entry, as the rules open it
 function opened(entry,build){
@@ -48,33 +48,38 @@ function spin(at,pick,wedge,nudged,sample){
  }
  return {bank:after}
 }
+// The pair alone picks its landing, among those where the whole run agrees with it
 function search(entry,build,i,j){
- const sides=[0,1,2,3].map(k=>opened(entry,build.map((c,n)=>n===j&&k%2||n===i&&k>1?blank:c)))
- const best=[0,0],ways=[new Set,new Set]
+ const sides=[0,1,2,3,4,5].map(k=>opened(entry,build.map((c,n)=>n===j&&k%2||n===i&&(k===2||k===3)||k<4&&n!==i&&n!==j?blank:c)))
+ // what shows on a floor's spins as they are, and with one landing before them as well
+ const best=[0,0],plain=[0,0],ways=[new Set,new Set]
  for(let before=0;before<22;before++)for(let turn=0;turn<5;turn++){
   const bank=Math.floor(entry.aim*turn/24)*4
-  let from=sides.map(({run,seen})=>({...run.play.now,turn,beat:turn,left:Math.max(0,run.play.now.left-turn*seen.pace),bank})),ahead=0
+  let from=sides.map(({run,seen})=>({...run.play.now,turn,beat:turn,left:Math.max(0,run.play.now.left-turn*seen.pace),bank,nudges:turn===3?0:run.play.now.nudges})),ahead=0
   if(before){
    const first=from.map((m,k)=>poised(sides[k],m)),pick=Math.floor((before-1)/7),wedge=(before-1)%7
    from=first.map(at=>spin(at,pick,wedge,false))
    if(from.some(m=>!m))continue
-   ahead=story(land(first[0],pick,wedge)).hit?1:2
+   ahead=story(land(first[4],pick,wedge)).hit?1:2
    from=from.map(m=>({...m,bank}))
   }
   const at=from.map((m,k)=>poised(sides[k],m))
   for(let code=0;code<96;code++){
    const to=[]
-   for(let k=0;k<4;k++){const m=spin(at[k],Math.floor(code/16)%3,code%16,code>=48,(code+turn+before)%7===0);if(!m)break;to.push(m.bank)}
-   if(to.length<4)continue
+   for(let k=0;k<6;k++){const m=spin(at[k],Math.floor(code/16)%3,code%16,code>=48,(code+turn+before)%7===0);if(!m)break;to.push(m.bank)}
+   if(to.length<6)continue
    wins.landings++
-   const gap=to[0]+to[3]-to[1]-to[2],way=[from[0].turn,Math.floor(code/16)%3,+(code>=48),ahead].join()
-   for(const [d,more] of [gap,-gap].entries()){
+   // never more than the card itself changes, and never more than the two do beyond each alone
+   const gap=to[0]+to[3]-to[1]-to[2],own=to[0]-to[1],way=[from[0].turn,Math.floor(code/16)%3,+(code>=48),ahead,to[4]*25,to[5]*25].join()
+   for(const [d,more] of [Math.min(gap,own),Math.min(-gap,-own)].entries()){
+    if((to[4]-to[5])*(d?-1:1)<=0)continue
+    if(!before&&more>plain[d])plain[d]=more
     if(more>best[d]){best[d]=more;ways[d].clear()}
     if(more&&more===best[d])ways[d].add(way)
    }
   }
  }
- return {best,ways}
+ return {best,plain,ways}
 }
 const rule=(does,size,...facts)=>({needs:facts.reduce((a,b)=>a+2**b,0),counts:0,does,size})
 const made=(k,...parts)=>({k,rank:0,face:k%72,parts})
@@ -93,7 +98,7 @@ function covered(entry){
 const crafted=[
  ['nudged hearts',[ADD,8,1,4,8,17],[TIMES,2,1,4,8,17]],['in a row',[ADD,4,18],[TIMES,2,18]],['after a miss',[ADD,4,27],[TIMES,2,27]],['with another suit after a miss',[ADD,4,10,27],[TIMES,2,10,27]],
  ['on wedges that only a nudge reaches',[ADD,8,4,8],[TIMES,2,4,8],rule(SHUN,1,4,8)],
- ['on wedges that nothing reaches',[ADD,8,4,8],[TIMES,2,4,8],rule(SHUN,1,4,8),rule(SNAG,1,OPENS)],['with the last nudge',[ADD,8,17,24],[TIMES,2,17,24]],
+ ['on wedges that nothing reaches',[ADD,8,4,8],[TIMES,2,4,8],rule(SHUN,1,4,8),rule(SNAG,1,OPENS)],['with the last nudge',[ADD,8,17,24],[TIMES,2,17,24]],['with no nudge left',[ADD,8,12+3,24],[TIMES,2,14,24]],
  ['with a suit that is shut',[ADD,8,11],[TIMES,2,11],rule(BAR,1,OPENS)],['through a bank that is the same for all',[ADD,8,1],[YIELD,3,18]],
  ['on hearts after another suit',[ADD,8,1,4,8,10],[TIMES,2,1,4,8,10]],
  ['on a last spin that is the third',[ADD,8,13,16],[TIMES,2,13,16],rule(PACE,1,OPENS)],
@@ -102,21 +107,25 @@ const crafted=[
 const high=[17,30,41,49,58,66],low=[2,7,11,19,26,33]
 const started=performance.now()
 function compare(entry,list,name){
- const {best,ways}=search(entry,list,0,1),said=readTies(ask(tiesWords(entry,list,1)))
+ const at=list.length-1,alone=at===1,{best,plain,ways}=search(entry,list,0,at),said=readTies(ask(tiesWords(entry,list,at)))
  // both cards, without the first, without the second, and without either
- const [both,one,other,none]=[[],[0],[1],[0,1]].map(gone=>ask(orders.odds,entryWords(entry),listWords(list.map((c,i)=>gone.includes(i)?blank:c)))[0])
- assert.equal(said.length,1);assert.equal(said[0].i,0)
+ const [both,one,other,none]=[[],[0],[at],[0,at]].map(gone=>ask(orders.odds,entryWords(entry),listWords(list.map((c,i)=>gone.includes(i)?blank:c)))[0])
+ assert.deepEqual(said.map(t=>t.i),list.slice(1).map((_,i)=>i))
  assert.equal(said[0].gain,both-one-other+none,name+' changes the odds')
  wins.odds+=!!said[0].gain
  for(const [d,up] of [[0,true],[1,false]]){
   const tie=said[0][up?'up':'down'],what=name+(up?' helps':' harms')
-  if(!tie){wins.none++;assert.equal(best[d],0,what+' and was missed');continue}
-  assert.equal(tie.gap,best[d]*25,what)
-  assert(ways[d].has([tie.turn,tie.pick,tie.nudged,tie.before].join()),what+' somewhere else')
+  // what the other cards remember from earlier spins is not looked for
+  if(!tie){wins.none++;assert.equal(alone?best[d]:plain[d],0,what+' and was missed');continue}
+  if(alone)assert.equal(tie.gap,best[d]*25,what)
+  else assert(tie.gap>=plain[d]*25&&tie.gap<=best[d]*25,what+' '+tie.gap+' of '+plain[d]*25+' to '+best[d]*25)
+  if(tie.gap===best[d]*25)assert(ways[d].has([tie.turn,tie.pick,tie.nudged,tie.before,...tie.all].join()),what+' somewhere else')
   const [both,one,other,none]=tie.after
-  assert.equal(up?both+none-one-other:one+other-both-none,tie.gap,what)
-  // the sum that is told is the payout that the pair really gets there
-  if(!list.some(c=>has(c,38,YIELD,22,23)))assert.equal(Math.max(0,tie.points),both-tie.bank,what)
+  assert.equal(up?Math.min(both-one,both+none-one-other):Math.min(one-both,one+other-both-none),tie.gap,what)
+  assert((tie.all[0]-tie.all[1])*(up?1:-1)>0,what)
+  // what is told of the landing is the payout that the run really gets there
+  if(!list.some(c=>has(c,38,YIELD,22,23)))assert.equal(Math.max(0,tie.points),tie.all[0]-tie.bank,what)
+  if(!alone)wins.crowds++
   if(tie.before)wins.late++
   wins[up?'up':'down']++
  }
@@ -140,8 +149,12 @@ else for(let n=0;n<6;n++){
  const places=site>5?high:low,a=n%3?deal(seed,places[n]):run.offers[0],b=deal(seed,places[(n+2)%6])
  // what is spent between floors or keeps a first payout is no part of a single landing
  if([a,b].some(c=>!c||has(c,38,19,71)))continue
- const list=[a,b],entry={...run.entry,site,aim:goals[site]/25,held:1,scars:list.filter(c=>c.parts.some(p=>p.does>19&&p.does<32||p.does>63&&p.does<80)).length}
- compare(entry,list,'the pair of seed '+seed+' on floor '+(site+1))
+ // a floor counts the relics after the first card and those that carry a cost
+ const over=list=>({...run.entry,site,aim:goals[site]/25,held:list.length-1,scars:list.filter(c=>c.parts.some(p=>p.does>19&&p.does<32||p.does>63&&p.does<80)).length})
+ compare(over([a,b]),[a,b],'the pair of seed '+seed+' on floor '+(site+1))
+ // the same two among other cards, as they are in a run
+ const more=[places[(n+3)%6],places[(n+4)%6]].map(k=>deal(seed,k)).filter(c=>c&&!has(c,38,19,71))
+ if(more.length)compare(over([a,...more,b]),[a,...more,b],'the pair of seed '+seed+' among others')
 }
 assert(wins.up+wins.down)
 console.log('[bond] '+Object.entries(wins).map(([k,v])=>k+'='+v).join(' ')+' ms='+Math.round(performance.now()-started))

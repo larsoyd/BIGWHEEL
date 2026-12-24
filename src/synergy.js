@@ -2,22 +2,22 @@ import {prize} from './prizes.js'
 import {card} from './run.js'
 import {known} from './dealt.js'
 import {chances} from './cards.js'
-import {change,grip,reason} from './words.js'
-const fmt=new Intl.NumberFormat('en-US').format
-// Nobody notices a smaller difference
-const LEAST=500,STRONG=5000
-const chips=n=>(n<0?'−':'+')+fmt(Math.abs(n))+' chips'
-const way=gain=>gain===null||gain===undefined||Math.abs(gain)<LEAST?'even':gain>0?'gain':'cost'
-// What a card does with everything else in the run, the best match first
+import {grip,pairing} from './words.js'
+const ROWS=3,STRONG=5000
+// The best of many, the first one on top. What hurts is never left out
+export function foremost(all){
+ const list=all.toSorted((a,b)=>b.value-a.value),good=list.filter(e=>e.value>0),bad=list.slice(good.length)
+ const harms=Math.min(bad.length,Math.max(1,ROWS-good.length))
+ return [...good.slice(0,ROWS-harms),...bad.slice(bad.length-harms)]
+}
+// What the relics of a run change about a card. Without an answer yet there are no rows
 export function ledger(s,id,ties){
- const others=s.cards.filter(c=>c!==id)
- if(!ties)return {rows:others.map(id=>({id,gain:undefined,change:'…',way:'even',text:'',sum:'',chips:''})),apart:[]}
- const all=[...s.cards,id],at=all.indexOf(id)
- const told=ties.map(tie=>{
-  const other=all[tie.i],a=known(other),b=known(id),{text,sum,more}=reason(tie,a,b,grip(tie.i,at,a,b))
-  return {id:other,gain:tie.gain,change:tie.gain===null?'?':change(tie.gain),way:way(tie.gain),text,sum,chips:more?chips(more):''}
+ const all=s.cards.includes(id)?s.cards:[...s.cards,id],at=all.indexOf(id)
+ const told=(ties??[]).flatMap(tie=>{
+  const own=known(all[tie.i]),mine=known(id),e=pairing(tie,own,mine,grip(tie.i,at,own,mine))
+  return e?[{id:all[tie.i],...e}]:[]
  })
- return {rows:told.filter(e=>e.text).sort((a,b)=>(b.gain??-Infinity)-(a.gain??-Infinity)),apart:told.filter(e=>!e.text).map(e=>e.id)}
+ return {rows:ties?foremost(told):null,marks:s.cards.filter(c=>c!==id).map(id=>({id,way:told.find(e=>e.id===id)?.way??''}))}
 }
 export const medals=['Supernova','Black Hole','Aurora','Arc Flash','Showtime','Skeleton Crew']
 // The pairs of a run that bring the most together, each with a model of its own
@@ -26,52 +26,62 @@ export function strongest(s,tiesOf){
  return pairs.sort((x,y)=>y.gain-x.gain).slice(0,medals.length).map((pair,i)=>({...pair,name:medals[i]}))
 }
 const named=id=>'<b class="grade g'+card(id).rank+'">'+card(id).name+'</b>'
-const listed=ids=>ids.map(named).join(', ').replace(/, (?=[^,]*$)/,ids.length>2?', and ':' and ')
 
 // Keeps the figures on the cards and in the window up to date with what the solver has found out
 export function advisor(insight){
- let root,run,state,id='',heading,panel,rows=new Map()
+ let root,run,state,id='',heading,panel,rows=new Map(),icons=new Map(),shown=''
  const written=new WeakMap()
  function write(node,html){
   if(written.get(node)===html)return
   written.set(node,html);node.innerHTML=html
  }
- function row(id){
-  if(!rows.has(id)){
-   const node=document.createElement('li')
-   node.innerHTML=prize(card(id).model)+'<p>'+named(id)+' <span></span></p><em></em>'
-   rows.set(id,node)
-  }
-  return rows.get(id)
+ // Each relic keeps its picture, wherever it comes up next
+ function once(made,id,tag,html){
+  if(!made.has(id))made.set(id,Object.assign(document.createElement(tag),{innerHTML:html()}))
+  return made.get(id)
+ }
+ function row(e){
+  const node=once(rows,e.id,'li',()=>prize(card(e.id).model)+'<p></p><em></em>'),[,text,number]=node.children
+  node.className=e.way
+  write(text,named(e.id)+e.effect+'<strong>'+[e.when,e.sum].filter(Boolean).join('<br>')+'</strong>')
+  write(number,e.big+(e.small?'<small>'+e.small+'</small>':''))
+  return node
+ }
+ function icon({id,way}){
+  const node=once(icons,id,'i',()=>prize(card(id).model))
+  node.className=way;node.title=card(id).name
+  return node
+ }
+ function note(text){
+  const node=once(rows,'note','li',()=>'')
+  node.className='note';write(node,text)
+  return node
  }
  function paint(){
   if(!root?.isConnected)return
   for(const node of root.querySelectorAll('[data-chance]'))write(node,chances(insight(state,node.dataset.chance)))
   for(const node of root.querySelectorAll('.pocket .face'))node.classList.toggle('at',node.dataset.action==='take-'+id)
   if(!panel||!id)return
-  const {rows:list,apart}=ledger(state,id,insight(state,id).ties),[title,ties,rest]=panel.children
-  write(title,named(id)+' <span>'+heading+'</span>')
-  for(const e of list){
-   const node=row(e.id),[,text,share]=node.children
-   node.className=e.way
-   write(text.lastElementChild,e.text+(e.sum?': <span>'+e.sum+'</span>':''))
-   write(share,e.change.replace(/^[+−]/,'<i>$&</i>')+(e.chips?'<small>'+e.chips+'</small>':''))
-  }
-  ties.replaceChildren(...list.map(e=>row(e.id)))
-  ties.classList.toggle('dense',list.length>7)
-  write(rest,apart.length?'Nothing in common with '+listed(apart)+'.':list.length?'':'Every relic you pick shows up here with what the two do for each other.')
+  const {rows:list,marks}=ledger(state,id,insight(state,id).ties),now=JSON.stringify([id,list,marks])
+  if(shown===now)return
+  shown=now
+  const [title,ties,foot]=panel.children
+  write(title,named(id)+'<span>'+heading+'</span>')
+  ties.replaceChildren(...list?.length?list.map(row):[note(list?marks.length?'This card has little to do with your relics.':'Every relic you take shows up here with what the two do together.':'Working it out…')])
+  foot.lastElementChild.replaceChildren(...marks.map(icon))
+  foot.hidden=!marks.length
  }
  return {
   paint,
   // The cards lie in this part of the page
   open(node,s,first,words){
-   if(root!==node||run!==s)rows=new Map()
+   if(root!==node||run!==s)rows=new Map(),icons=new Map()
    // the run may move on while its cards are still on their way out
-   root=node;run=s;state={...s};id=first;heading=words;panel=node.querySelector('.synergy');paint()
+   root=node;run=s;state={...s};id=first;heading=words;panel=node.querySelector('.synergy');shown='';paint()
   },
   point(next){id=next},
   get at(){return id}
  }
 }
 // An empty window. The advisor fills it
-export const windowFrame='<aside class="synergy" aria-label="Synergies"><h4></h4><ol></ol><p></p></aside>'
+export const windowFrame='<aside class="synergy" aria-label="With your relics"><h4></h4><ol></ol><footer><span>All your relics</span><div class="strip"></div></footer></aside>'

@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
-const {known,face,pocket,chances,ledger,strongest,dealt,run,read,write,foresight,ask,names}=await bundled(`
+const {known,face,pocket,chances,foremost,ledger,strongest,dealt,run,read,write,foresight,ask,names}=await bundled(`
  export {face,pocket,chances} from './src/cards.js'
- export {ledger,strongest} from './src/synergy.js'
+ export {foremost,ledger,strongest} from './src/synergy.js'
  export * as dealt from './src/dealt.js'
  export {known} from './src/dealt.js'
  export * as run from './src/run.js'
@@ -53,9 +53,9 @@ assert.deepEqual(seen({now:500000,after:null}),['50% → ?','even'])
 assert.deepEqual(seen({now:620000,after:710000}),['62% → 71%','gain']);assert.deepEqual(seen({now:620000,after:610000}),['62% → 61%','cost'])
 assert.deepEqual(seen({now:620000,after:620400}),['62% → 62%','even'])
 
-// the window has each thing in the run once, the best match first
+// the window names the three relics that matter most to a card, and marks every relic of the run
 const mind={seek:words=>ask(words)},eye=foresight(mind)
-let windows=0,rows=0,apart=0,priced=0
+let windows=0,rows=0,harms=0,idle=0,squeezed=0
 for(let seed=3;seed<24;seed+=4){
  const s=dealt.deal(seed*31)
  dealt.take(s,s.choices[0])
@@ -65,32 +65,34 @@ for(let seed=3;seed<24;seed+=4){
  const build=more.reduce((list,w)=>{const [k,rank,face,...rest]=w;return [...list,{k,rank,face,parts:[0,1,2,3].map(i=>({needs:rest[4*i],counts:rest[4*i+1],does:rest[4*i+2],size:rest[4*i+3]})).filter(p=>p.does)}]},r.build)
  const full=dealt.settle({...s},write({...r,build,entry:{...r.entry,site:5}}))
  for(const id of [...full.cards,dealt.file(seed*31,build[0].k===2?build[1]:{k:2,rank:0,face:2,parts:[{needs:1,counts:0,does:1,size:1}]})]){
-  const {ties}=eye.insight(full,id),list=ledger(full,id,ties),others=full.cards.filter(c=>c!==id)
-  assert.deepEqual([...list.rows.map(e=>e.id),...list.apart].sort(),[...others].sort())
-  const gains=list.rows.map(e=>e.gain)
-  assert.deepEqual(gains.filter(n=>n!==null),gains.filter(n=>n!==null).sort((a,b)=>b-a),'best first')
-  for(const e of list.rows){
-   assert(e.text,'a row without a reason');assert.match(e.change,/^([+−](<0\.1|\d+(\.\d)?)%|0%|\?)$/)
-   assert.equal(e.way,e.change==='0%'||e.change==='?'?'even':e.change[0]==='+'?'gain':'cost');rows++
-   // a row with a sum also says how many chips the two bring beyond each alone
-   assert.equal(!!e.sum,!!e.chips);if(e.chips){assert.match(e.chips,/^[+−]\d{1,3}(,\d{3})* chips$/);assert(e.gain===null||Math.abs(e.gain)<500||e.chips[0]===(e.gain>0?'+':'−'),e.change+' '+e.chips);priced++}
-  }
-  apart+=list.apart.length;windows++
-  // while nobody knows, everything is listed in the order of the run
+  const {ties}=eye.insight(full,id),{rows:list,marks}=ledger(full,id,ties),others=full.cards.filter(c=>c!==id)
+  // every other relic has its mark, in the order of the run
+  assert.deepEqual(marks.map(m=>m.id),others);assert(marks.every(m=>['gain','cost',''].includes(m.way)))
+  const good=marks.filter(m=>m.way==='gain'),bad=marks.filter(m=>m.way==='cost'),values=list.map(e=>e.value)
+  assert.equal(list.length,Math.min(3,good.length+bad.length));assert.deepEqual(values,values.toSorted((a,b)=>b-a),'best first')
+  for(const e of list){assert.equal(marks.find(m=>m.id===e.id).way,e.way);assert.equal(e.value>0,e.way==='gain');rows++}
+  // what hurts is never left out, and nothing is said twice
+  if(bad.length){assert.equal(list.at(-1).way,'cost');harms++;squeezed+=good.length+bad.length>3}
+  assert.equal(new Set(list.map(e=>e.id)).size,list.length)
+  idle+=marks.length-good.length-bad.length;windows++
+  // while nobody knows, no relic is judged
   const early=ledger(full,id,undefined)
-  assert.deepEqual(early.rows.map(e=>[e.id,e.change,e.text]),others.map(id=>[id,'…','']));assert.equal(early.apart.length,0)
+  assert.equal(early.rows,null);assert.deepEqual(early.marks,others.map(id=>({id,way:''})))
  }
- // a relic that silences the pick before it says so in both windows, whatever it does to the odds
+ // a relic that silences the pick before it says so in both windows
  const last=known(full.cards.at(-1)),hush={k:33,rank:0,face:33,parts:[{needs:1,counts:0,does:1,size:4},{needs:2**29,counts:0,does:72,size:1}]}
  const quiet=dealt.settle({...s},write({...r,build:[...build,hush],entry:{...r.entry,site:5}})),[before,mute]=quiet.cards.slice(-2)
- const row=(id,other)=>ledger(quiet,id,eye.insight(quiet,id).ties).rows.find(e=>e.id===other)?.text
- assert.equal(last.k,known(before).k);assert.match(row(mute,before),/^Stops working/);assert.match(row(before,mute),/^Keeps it from working/)
- assert.match(ledger(full,dealt.file(seed*31,hush),eye.insight(full,dealt.file(seed*31,hush)).ties).rows.find(e=>e.id===before).text,/^Stops working/)
+ // on its own with each other, so that no better relic takes the place
+ const row=(id,other)=>{const {ties}=eye.insight(quiet,id);return ledger(quiet,id,ties.filter(t=>quiet.cards[t.i]===other)).rows[0]?.effect}
+ assert.equal(last.k,known(before).k);assert.equal(row(mute,before),'Stops working');assert.equal(row(before,mute),'Keeps this card from working')
  // the strongest pairs of a run carry the models of the older pairs
  const top=strongest(full,id=>eye.insight(full,id).ties)
  assert(top.length<=6&&top.every((p,i)=>p.gain>=5000&&(!i||p.gain<=top[i-1].gain)&&full.cards.includes(p.a)&&full.cards.includes(p.b)&&p.a!==p.b))
  assert.equal(new Set(top.map(p=>p.name)).size,top.length);assert.equal(new Set(top.map(p=>[p.a,p.b].sort().join())).size,top.length)
  assert(top.every(p=>names.includes(p.name)))
 }
-assert(rows>60&&apart>0&&priced>40,'rows='+rows+' apart='+apart)
-console.log('[cards] ok cards='+cards+' windows='+windows+' rows='+rows+' apart='+apart)
+// of many relics the best and the worst are the ones to read, and what hurts keeps its place
+for(const [all,told] of [[[5,4,3,2],[5,4,3]],[[2,5,-1,4,3],[5,4,-1]],[[-9,5,-1,-2],[5,-2,-9]],[[-1,-9,-3,-2],[-2,-3,-9]],[[-1,2],[2,-1]],[[],[]]])
+ assert.deepEqual(foremost(all.map(value=>({value}))).map(e=>e.value),told)
+assert(rows>60&&idle>0&&harms>8&&squeezed>0,'rows='+rows+' idle='+idle+' harms='+harms+' squeezed='+squeezed)
+console.log('[cards] ok cards='+cards+' windows='+windows+' rows='+rows+' harms='+harms+' idle='+idle)

@@ -75,7 +75,7 @@ bond-bond-invariant_of-best known =
             , known.invariant_of-to-3.bank
             , known.invariant_of-to-4.bank)
         , omega known.invariant_of-from.time
-        , grind_qf only (known.loop-before-test.is, known.if-lingers.branch)
+        , grind_qf only (known.loop-before-test.is, known.if-late.branch)
         , omega known.pick.is
         , omega known.wedge.is);
       behind = λ later.
@@ -84,7 +84,7 @@ bond-bond-invariant_of-best known =
           | inr way ↦ absurd (omega (later, way.if-before-gt0.is))
           ];
       pushed = λ on m is.
-        let to = known.in-Some-together.field-0 in
-        let landed = known.together-to.ensures.landed to known.in-Some-together.is 0 m known.element-to.value is known.element-to.is in
+        let all = known.in-Some-together-3.field-0 in
+        let landed = known.together-all.ensures.landed all known.in-Some-together-3.is 0 m known.element-all.value is known.element-all.is in
         landed.1 on;
     }

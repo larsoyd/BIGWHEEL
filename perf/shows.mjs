@@ -60,7 +60,7 @@ const probe=save=>`(()=>{
    lab.blank,c=>c.dataset.model+(c.closest('[id]')?.id??''))
   // a card that has turned over knows its chances, and so does the window beside it
   if(document.querySelector('.hand .face:not([aria-hidden])'))
-   missing(document.querySelectorAll('.hand .face:not([aria-hidden]) .figures,.synergy em'),n=>n.textContent.includes('…'),lab.unknown,n=>n.className||'window')
+   missing(document.querySelectorAll('.hand .face:not([aria-hidden]) .figures,.synergy .note'),n=>n.textContent.includes('…'),lab.unknown,n=>n.className||'window')
  })
  addEventListener('DOMContentLoaded',()=>new MutationObserver(()=>{if(lab.entered&&document.querySelector('#spin').disabled)lab.locked++})
   .observe(document.querySelector('#spin'),{attributeFilter:['disabled']}))

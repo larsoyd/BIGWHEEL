@@ -615,7 +615,7 @@ function show(what,table={}){
   (sub?'<h3>'+sub+'</h3>':'')+'<h2 class="heading" id="modalHeading">'+head+'</h2>'+body,{open,same,soft})
  $('modal').hidden=false;fitLabels()
  focusLayer()
- if(dealt)guide.open(sheetNode,s,dealing?'':looks(what==='gallery'?what:'relics',s,looked,filter),'with what you have')
+ if(dealt)guide.open(sheetNode,s,dealing?'':looks(what==='gallery'?what:'relics',s,looked,filter),'with your relics')
  armed=''
  if(dealing&&!shuffling)openHand(what==='sample',boarding,{calm:boarding,...table},hint)
  else if(!dealing)sheetNode.querySelector('button')?.focus({preventScroll:true})
