@@ -122,7 +122,7 @@ reads (r ∷ rest) set = reads rest (bit_or set (asks r))
 
 -- The target of a floor in its smallest chip. Dealt relics are at their best on the third floor.
 abbrev pub aim_of : (site coin : ℕ) → ℕ
-aim_of site coin = cond (eqb site 2 && eqb coin 25) 58 (goal_of site / coin)
+aim_of site coin = cond (eqb site 2 && eqb coin 25) 60 (goal_of site / coin)
 
 -- What rules may count that no spin changes
 abbrev pub standing_rows : Entry → (goal : ℕ) → List (ℕ × ℕ)

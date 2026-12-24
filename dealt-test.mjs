@@ -3,9 +3,10 @@ import {ask} from './src/engine.js'
 import {orders,read,write} from './src/wire.js'
 import {coin,deal,file,known,offer,offered,pack,sheet} from './src/dealt.js'
 import * as g from './src/run.js'
+import {charts} from './src/blacktide.js'
 
 // Whole runs of dealt relics with random moves, where all that is shown has to follow from the rules
-const part=+process.argv[2]||0,seeds=6
+const part=+process.argv[2]||0,seeds=6,goals=[...g.goals,...charts.map(c=>c.goal)].with(2,1500)
 const dice=seed=>()=>{
  seed=seed+0x6d2b79f5|0
  let t=Math.imul(seed^seed>>>15,1|seed)
@@ -24,7 +25,7 @@ function check(s){
  const {play,build,entry}=read(s.run)
  assert.deepEqual(copy(g.recover({state:copy(s)})),copy(s),'a save reads back the same')
  assert.equal(s.bank,play.now.bank*coin);assert.equal(s.left,play.now.left);assert.equal(s.idx,play.wedge)
- assert.equal(s.stage*6-6+s.floor,entry.site)
+ assert.equal(s.stage*6-6+s.floor,entry.site);assert.equal(entry.aim*coin,goals[entry.site])
  assert.equal(s.rel.length,Math.max(0,build.length-1))
  for(const id of [...s.cards,...s.choices]){
   const card=g.card(id)

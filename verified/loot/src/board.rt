@@ -262,7 +262,7 @@ pub fn goal(site: u8, coin: u64) -> u64
     ensures { result ≡ specs.aim_of site coin }
     ensures size { 4 ≤ result × result ≤ 14500 }
 {
-    if (site == 2) & (coin == 25) { 58 } else { wheel::goal(site as usize) / coin }
+    if (site == 2) & (coin == 25) { 60 } else { wheel::goal(site as usize) / coin }
 }
 
 /// What rules may count that no spin changes

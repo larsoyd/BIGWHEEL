@@ -6,7 +6,7 @@ import {charts} from '../src/blacktide.js'
 
 // What two relics do for each other in one payout, against a search through real spins
 const part=+process.argv[2]||0
-const goals=[...casino,...charts.map(c=>c.goal)].with(2,1450)
+const goals=[...casino,...charts.map(c=>c.goal)].with(2,1500)
 const base=ask(orders.base),fresh=read(ask(orders.deal,1,base)),blank={k:0,rank:0,face:0,parts:[]}
 const deal=(seed,k)=>{const words=ask(orders.card,base,seed,k);return words.length?readCards([1,...words])[0]:null}
 const has=(card,...acts)=>card.parts.some(p=>acts.includes(p.does))

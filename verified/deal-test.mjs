@@ -6,7 +6,7 @@ import {cardWords,entryWords,listWords,orders,read,readCards,write} from '../src
 
 // Part 0 deals relics, 1 playstyles and 2 packs
 const part=process.argv[2]??'all',runs=n=>part==='all'||part===String(n)
-const goals=[...casino,...charts.map(c=>c.goal)].with(2,1450)
+const goals=[...casino,...charts.map(c=>c.goal)].with(2,1500)
 const base=ask(orders.base)
 const deal=(seed,k)=>{const words=ask(orders.card,base,seed,k);return words.length?readCards([1,...words])[0]:null}
 const sea=k=>k>=36&&k<45||k>=54&&k<72

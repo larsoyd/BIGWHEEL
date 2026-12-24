@@ -129,7 +129,7 @@ if(part===1){
  for(let seed=1;seed<48;seed++){
   const run=read(deal(seed*31).run),cards=[run.offers[0]]
   for(const k of [seed%36,(seed*7+3)%36,36+seed%36,(seed*5)%72]){const w=ask(orders.card,base(),seed*31,k);if(w.length)cards.push(readCards([1,...w])[0])}
-  const entry={...run.entry,site:seed%12,aim:[52,80,58,97,120,140,160,180,200,220,240,260][seed%12]}
+  const entry={...run.entry,site:seed%12,aim:[52,80,60,97,120,140,160,180,200,220,240,260][seed%12]}
   for(const tie of readTies(ask(tiesWords(entry,cards,cards.length-1)))){
    for(const shown of [tie,{...tie,gain:-1e6},{...tie,gain:1e6}]){
     const why=reason(shown,cards[tie.i],cards.at(-1))
@@ -194,7 +194,7 @@ if(part===2){
   }
  }
  // before a run starts, each playstyle is judged by the third floor
- const third={...Object.fromEntries('site old aim mild held scars rerolls surplus nudges spins golds escapes nudged matches'.split(' ').map(k=>[k,0])),site:2,aim:58}
+ const third={...Object.fromEntries('site old aim mild held scars rerolls surplus nudges spins golds escapes nudged matches'.split(' ').map(k=>[k,0])),site:2,aim:60}
  for(let seed=1;seed<9;seed++){
   const s=deal(seed*4001)
   eye.prepare(s);await until(()=>!mind.busy,'the playstyles')
