@@ -3,13 +3,8 @@
 (()=>{
  const $=s=>document.querySelector(s),now=()=>performance.now()
  const raf=requestAnimationFrame.bind(window),frame=()=>new Promise(raf)
- const getRandom=crypto.getRandomValues.bind(crypto)
- let wedge=null,seed=773
+ let seed=773
  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- crypto.getRandomValues=a=>{
-  if(wedge===null||!(a instanceof Uint8Array)||a.length!==2)return getRandom(a)
-  a[0]=wedge;a[1]=255;wedge=null;return a
- }
  const gls=[],audio=[],errors=[]
  let phase='',rows=[],previous,serial=0,cycle=-1,contexts=0,stems=0
  const prototypes=[HTMLCanvasElement.prototype]
@@ -174,8 +169,8 @@
  async function run(i){
   if(i){
    click('#settings');click('[data-action=restart]')
-  }else click('[data-door=choose]')
-  click('[data-door=start]')
+  }
+  await opening.begin()
   if($('#game').classList.contains('soft')){
    click('#settings');click('[data-action=effects]');click('[data-action=close]')
   }
@@ -188,8 +183,8 @@
   mark('idle');await idle(1100)
   function spin(id){
    const t=now()
-   wedge=id;click('#spin')
-   if(wedge!==null||!$('#spin').disabled)throw Error('Spin not accepted in '+phase)
+   opening.stop(id);click('#spin')
+   if(!opening.taken||!$('#spin').disabled)throw Error('Spin not accepted in '+phase)
    inputs.push({phase,t,handler:now()-t,first:rows.length})
   }
   mark('ordinary');spin(2);await wait(done)

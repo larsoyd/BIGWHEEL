@@ -1,8 +1,8 @@
 // Compare two built game directories. Does not mix screenshot reads into timing data.
-import {cp,mkdtemp,mkdir,rm,writeFile,readFile,copyFile} from 'node:fs/promises'
+import {cp,mkdtemp,mkdir,rm,writeFile,readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {tmpdir} from 'node:os'
-import {launch} from './transport.mjs'
+import {inject,launch} from './transport.mjs'
 import {loadImage,createCanvas} from '@napi-rs/canvas'
 import assert from 'node:assert/strict'
 const [from,to,out='perf-results/visual',flag]=process.argv.slice(2)
@@ -16,9 +16,7 @@ async function capture(build,folder){
  let b
  try{
   await cp(build,content,{recursive:true})
-  const index=path.join(content,'index.html')
-  await copyFile('perf/freeze.js',path.join(content,'freeze.js'))
-  await writeFile(index,(await readFile(index,'utf8')).replace('<head>','<head><script src="./freeze.js"></script>'))
+  await inject(content,await readFile('perf/freeze.js','utf8'))
   b=await launch('chromium',tmp,content,{width,height,software:flag==='--software'})
   const errors=[]
   b.events.set('Runtime.exceptionThrown',p=>errors.push(p.exceptionDetails.text))

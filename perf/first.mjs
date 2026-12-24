@@ -3,7 +3,7 @@
 import {mkdtemp,cp,readFile,writeFile,mkdir,rm} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {launch} from './transport.mjs'
+import {inject,launch} from './transport.mjs'
 import assert from 'node:assert/strict'
 const [baseline,current,out]=process.argv.slice(2)
 await mkdir(out,{recursive:true})
@@ -13,13 +13,13 @@ assert.ok(source.includes(marker))
 const probe=source.split(marker)[0]+`
  async function gold(){
   const t0=now()
-  click('[data-door=choose]');click('[data-door=start]')
+  await opening.begin()
   if($('#game').classList.contains('soft')){
    click('#settings');click('[data-action=effects]');click('[data-action=close]')
   }
   mark('jackpot')
-  const t=now();wedge=0;click('#spin');const t1=now()
-  if(wedge!==null || !$('#spin').disabled)throw Error('Gold input rejected')
+  const t=now();opening.stop(0);click('#spin');const t1=now()
+  if(!opening.taken || !$('#spin').disabled)throw Error('Gold input rejected')
   await wait(done)
   if($('#bank').textContent!=='500')throw Error('Unexpected bank')
   mark('')
@@ -32,9 +32,7 @@ for(const engine of ['chromium','electron'])for(const [build,name] of [[baseline
  let b
  try{
   await cp(build,site,{recursive:true})
-  await writeFile(join(site,'probe.js'),probe)
-  const index=join(site,'index.html')
-  await writeFile(index,(await readFile(index,'utf8')).replace('<head>','<head><script src="./probe.js"></script>'))
+  await inject(site,probe)
   const t=performance.now()
   b=await launch(engine,tmp,site,{width:3440,height:1440,software:process.argv.includes('--software')})
   const readyMs=performance.now()-t

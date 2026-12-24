@@ -1,13 +1,13 @@
 import {summary} from './metrics.mjs'
 import {createHash} from 'node:crypto'
 import {cpus,platform,arch} from 'node:os'
-import {mkdtemp,readFile,writeFile,rm,cp,mkdir,copyFile,readdir} from 'node:fs/promises'
+import {mkdtemp,readFile,writeFile,rm,cp,mkdir,readdir} from 'node:fs/promises'
 import path from 'node:path'
 import {tmpdir} from 'node:os'
 import {execFileSync} from 'node:child_process'
 import {parseArgs} from 'node:util'
 import {gzipSync} from 'node:zlib'
-import {launch} from './transport.mjs'
+import {inject,launch} from './transport.mjs'
 const arg=type=>({type})
 const {values:v}=parseArgs({options:{
  engine:arg('string'),software:arg('boolean'),out:arg('string'),build:arg('string'),
@@ -70,9 +70,7 @@ for(const engine of (v.engine||'chromium,electron').split(',')){
  try{
   if(v.build)await cp(path.resolve(v.build),content,{recursive:true})
   else execFileSync(process.execPath,['build.mjs',content,'--site'])
-  await copyFile('perf/probe.js',path.join(content,'probe.js'))
-  const index=path.join(content,'index.html')
-  await writeFile(index,(await readFile(index,'utf8')).replace('<head>','<head><script src="./probe.js"></script>'))
+  await inject(content,await readFile('perf/probe.js','utf8'))
   b=await launch(engine,tmp,content,opt)
   const {call,page,evaluate}=b
   console.log('Connected',engine)

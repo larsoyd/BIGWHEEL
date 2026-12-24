@@ -20,12 +20,12 @@ An RTX 4070 device match and a 180 Hz scheduler interval are separate checks. Ev
 
 One first-play cycle on a fresh process and profile, then ten new runs in the same process, per engine. The cold measurement includes the first payout and the first reveals. Startup and initial page load are outside the timed region. The game uses its real clocks, animation loop, Web Audio and production shader paths. No screenshot readbacks, artificial frame waits or pixel captures occur in the timed loop.
 
-1. Start a new run with Hyper, music, sound and choir on, normal spin speed, then idle for at least 1.1 seconds.
+1. Start a new run with Hyper, music, sound and choir on, normal spin speed, then idle for at least 1.1 seconds. The run always deals the same playstyles, and the one that is picked leaves these spins alone.
 2. Spin the 100-chip wedge, then the gold 500. The floor target is 500. The run passes through clear and surplus.
 3. Issue the next 100-chip spin on the first enabled frame, checking the payout overlay, the accepted input and the resulting bank of 700. Verify actual concurrent rendering with `rollingPayout`. Slow machines may unlock between frames or miss the visible overlap.
 4. Trigger the real Settings previews for the 3,200-chip Supernova and three-relic 900-chip chain. They restore the original score. Previews exercise the payout paths without modifying run state.
 
-The probe seeds visual randomness, supplies two bytes for each benchmark spin and dispatches the same button handlers as the UI. Input latency here measures handler time and time to the next game callback. It excludes physical input, display scanout and system audio latency.
+The probe seeds visual randomness, decides where each benchmark spin stops and dispatches the same button handlers as the UI. Input latency here measures handler time and time to the next game callback. It excludes physical input, display scanout and system audio latency.
 
 ## Compare an existing revision
 
@@ -72,11 +72,21 @@ node build.mjs perf-results/site --site
 node perf/shows.mjs perf-results/site
 ```
 
-Eight scenes open the playstyle cards, a relic pack, a relic pair, the gold star, a lost run, the windfall, the relic gallery and the sea stage in a fresh browser. The check fails if a shader is linked, a picture requested or a model still blank after the lobby is ready. One more presses Play before the lobby is ready and fails if the preparation locks a button. It counts and does not time, so the scenes share the machine. Set `CHROMIUM` to test another browser.
+Eighteen scenes each run in a fresh browser. The check fails if a shader is linked, a picture requested, a model still blank or a figure still worked out when it shows. It counts and does not time, so the scenes share the machine. Name scenes behind the folder to run only those. Set `CHROMIUM` to test another browser.
+
+| Scenes | What they open |
+| --- | --- |
+| `hurry` | Play before the lobby is ready, which must not lock a button |
+| `cards` `picker` | the three playstyles of a new run, once and three times in a row |
+| `floor` `wheel` | a floor with relics, and a wheel that relics have changed |
+| `hand` `reveals` | a pack with its synergy window, then three rerolls in a row |
+| `build` `sheets` | a run with eleven relics, and every page of the dialog three times in a row |
+| `sail` `lives` | the crossing, and a floor that is played again |
+| `pack` `pair` `gold` `loss` `windfall` `gallery` `sea` | runs from older saves |
 
 ## Neon Artifacts
 
-During a run, **Relics → Artifacts** opens the nine-piece collection. Select a piece to see its animation and activation condition. Hidden rewards use Nudge, Spin and Reroll. Pair bonuses keep their two original sources and gain Skeleton Crew, Black Hole, Supernova, Showtime, Arc Flash and Aurora. They use the existing rules and save fields. All 36 draft entries keep their indices. In the collection grid, the game draws compact animation sheets. Individual pieces and reward toasts use the shared 3D icon renderer when available. Reduced motion holds a still pose.
+During a run, **Relics → Artifacts** opens the nine-piece collection. Select a piece to see its animation and activation condition. Hidden rewards use Nudge, Spin and Reroll. Supernova, Black Hole, Aurora, Arc Flash, Showtime and Skeleton Crew are medals for the pairs of cards that help each other the most. In runs from older saves they still belong to six fixed pairs of relics. In the collection grid, the game draws compact animation sheets. Individual pieces and reward toasts use the shared 3D icon renderer when available. Reduced motion holds a still pose.
 
 With **Settings → Hyper effects** on, spin to see a trail keyed to the selected style and an accent on landing. A gold wedge starts 14 brass chips, sparks and a localized pulse. A payout of 2,500 or more gathers sparks at the hub, then launches a single 18-chip cascade. Only **Settings → Debug → 3,200 test** uses the Supernova payout title. Try **Preview jackpot** and **Relic chain** for the other cues. The original score and audio clock drives the transitions. The effects stop on reset, visibility changes or Hyper shutdown. They never write the save.
 

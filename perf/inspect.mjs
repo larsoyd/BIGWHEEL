@@ -1,8 +1,8 @@
 // Fixed simulation diagnostic. CPU submission time includes any driver
 // backpressure. No cadence or GPU claims. All pixel reads follow the sampling.
-import {launch} from './transport.mjs'
+import {inject,launch} from './transport.mjs'
 import {stats} from './metrics.mjs'
-import {copyFile,cp,mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
+import {cp,mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {loadImage,createCanvas} from '@napi-rs/canvas'
@@ -15,8 +15,7 @@ async function capture(name){
  let b
  try{
   await cp(join(variants,name),site,{recursive:true})
-  await copyFile('perf/freeze.js',site+'/freeze.js')
-  await writeFile(site+'/index.html',(await readFile(site+'/index.html','utf8')).replace('<head>','<head><script src="./freeze.js"></script>'))
+  await inject(site,await readFile('perf/freeze.js','utf8'))
   b=await launch('chromium',tmp,site,{width:640,height:480,software:process.argv.includes('--software')})
   const errors=[]
   b.events.set('Runtime.exceptionThrown',p=>errors.push(p.exceptionDetails.text))

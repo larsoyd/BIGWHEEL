@@ -1,6 +1,6 @@
 // Injected in a temporary site only. Inspect actual GL calls and inputs.
 // node perf/celebration.mjs SITE OUT [--software] [--quick]
-import {launch} from './transport.mjs'
+import {inject,launch} from './transport.mjs'
 import {cp,mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -9,8 +9,8 @@ import {newRun} from '../src/run.js'
 const [build,out]=process.argv.slice(2),quick=process.argv.includes('--quick')
 const tmp=await mkdtemp(join(tmpdir(),'bw-replay-')),site=tmp+'/site'
 await mkdir(out,{recursive:true});await cp(build,site,{recursive:true})
-const freeze=(await readFile('perf/freeze.js','utf8')).replace('let next','let next,die=255')
- .replace('a[1]=255','a[1]=die').replace('  cues\n','  cues,clock,snap,settle,click,spin(i,d=255){next=i;die=d;click("#spin")},get t(){return t}\n')
+const freeze=(await readFile('perf/freeze.js','utf8'))
+ .replace('  cues\n','  cues,clock,snap,settle,click,spin(i,d){opening.stop(i,d);click("#spin")},get t(){return t}\n')
 const probe=`
 window.logWheel={draws:0,post:0,instances:[],layers:0}
 for(const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','copyTexSubImage2D']){
@@ -32,8 +32,7 @@ for(const name of ['fill','stroke']){
  }
 }
 `
-await writeFile(site+'/freeze.js',probe+freeze)
-await writeFile(site+'/index.html',(await readFile(site+'/index.html','utf8')).replace('<head>','<head><script src="./freeze.js"></script>'))
+await inject(site,probe+freeze)
 const errors=[],records={}
 let b
 try{
@@ -59,6 +58,17 @@ try{
   }
   return r
  }
+ // Only older saves still hold the four fixed playstyles and the relic pairs
+ const stage=async state=>{
+  const save=JSON.stringify({state:{...newRun(),...state},started:true,config:{enabled:true,music:true},soft:false,fast:false})
+  await ev('localStorage.setItem("BigWheel.Neon.3",'+JSON.stringify(save)+')')
+  await page('Page.reload',{ignoreCache:true})
+  for(let k=0;k<100;k++){
+   await new Promise(r=>setTimeout(r,100))
+   if(await ev('!!document.querySelector("[data-door=resume]")&&!!window.bench'))break
+  }
+  await ev('bench.settle()');await click('[data-door=resume]');await advance(200)
+ }
  await ev('bench.start()')
  await click('#relics');await action('artifacts');await advance(100)
  await advance(100,'artifacts')
@@ -66,9 +76,7 @@ try{
  await action('artifact-8');await advance(100,'aurora')
  await action('close')
  for(let i=0;i<(quick?1:4);i++){
-  if(i){
-   await click('#settings');await action('restart');await click('[data-pick="'+i+'"]');await click('[data-door=start]')
-  }
+  if(i)await stage({style:i})
   await spin(i===0?0:2,[0,18,26,255][i])
   assert.equal((await read()).state.bank,i===0?500:i===2?200:100)
   for(let k=0;k<5;k++)await advance(k?24:615)
@@ -97,8 +105,8 @@ try{
   await action('testStop')
   await action('testDrawer')
   await action('testDiamonds')
-  const strikes=await ev('bench.cues.slice(-4)')
-  const clips=JSON.parse(await readFile('art/impact.json','utf8'))
+  const clips=JSON.parse(await readFile('art/impact.json','utf8')),own=[0,1,2,3].map(i=>clips['diamond'+i][0])
+  const strikes=(await ev('bench.cues')).filter(([,,,offset])=>own.includes(offset)).slice(-4)
   for(const [i,[,rate,at,offset]] of strikes.entries()){
    assert.equal(offset,clips['diamond'+i][0])
    assert.equal(rate,1)
@@ -120,21 +128,14 @@ try{
   await action('effects');await action('speed');await action('mute');await action('debug');await action('demo')
   assert.equal((await advance(98,'restored')).post,1)
   await advance(4000)
-  await click('#settings');await action('restart');await click('[data-pick="0"]');await click('[data-door=start]')
+  await click('#settings');await action('restart');await ev('opening.begin()');await advance(200)
   await spin(13);await advance(1250,'escape')
   assert.equal((await read()).state.phase,'escape')
   await click('[data-nudge="-1"]');await advance(581,'rescued');await advance(3900)
   await spin(13);const skull=await advance(1250,'fatal')
   assert.equal((await read()).state.phase,'lost')
   assert.ok(!skull.post&&skull.instances.length<=1)
-  const fixture={state:{...newRun(),floor:2,rel:['echo','hunt']},started:true,config:{enabled:true,music:true},soft:false,fast:false}
-  await ev('localStorage.setItem("BigWheel.Neon.3",'+JSON.stringify(JSON.stringify(fixture))+')')
-  await page('Page.reload',{ignoreCache:true})
-  for(let k=0;k<100;k++){
-   await new Promise(r=>setTimeout(r,100))
-   if(await ev('!!document.querySelector("[data-door=resume]")&&!!window.bench'))break
-  }
-  await ev('bench.settle()');await click('[data-door=resume]');await advance(200)
+  await stage({floor:2,rel:['echo','hunt']})
   await spin(0);assert.equal((await read()).state.bank,3000)
   await advance(2570);await advance(284,'live-chain')
   await advance(1230,'live-gather');await advance(240,'live-nova')

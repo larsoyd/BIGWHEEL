@@ -5,6 +5,12 @@ import {readFile,mkdir,writeFile,copyFile,readdir,cp} from 'node:fs/promises'
 import path from 'node:path'
 import {createRequire} from 'node:module'
 const require=createRequire(import.meta.url)
+// Puts the opening and a probe ahead of the game's own script
+export async function inject(site,probe){
+ const index=path.join(site,'index.html')
+ await writeFile(path.join(site,'probe.js'),await readFile('perf/opening.js','utf8')+';'+probe)
+ await writeFile(index,(await readFile(index,'utf8')).replace('<head>','<head><script src="./probe.js"></script>'))
+}
 export async function launch(engine,tmp,content,opt){
  const electron=engine==='electron'
  const {width,height,software}=opt
