@@ -31,12 +31,14 @@ export function showtime(){
   const w=innerWidth,h=innerHeight,r=size()
   c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h)
   const {x,y,scale,roll}=punch(age,active.kind)
-  game.style.transform='translate('+x*58+'%,'+y*58+'%) rotate('+roll*.6+'rad) scale('+(1+.36*(scale-1))+')'
+  // a table that sinks still has to cover the screen up to its edges
+  const cabinet=scale<1?1+3*Math.abs(y)+Math.abs(roll):1+.36*(scale-1)
+  game.style.transform='translate('+x*58+'%,'+y*58+'%) rotate('+roll*.6+'rad) scale('+cabinet+')'
   const zoom=1+.58*(scale-1)
   for(const el of zoomTargets)el.style.scale=zoom
   active.charge=counter
   drawSurge(c,assets,active,age,w,h)
-  return {x:x*.58*w,y:y*.58*h,roll:roll*.6,scale:1+.36*(scale-1),zoom}
+  return {x:x*.58*w,y:y*.58*h,roll:roll*.6,scale:cabinet,zoom}
  }
  // Chrome builds a shader per way of drawing, so each kind of moment is drawn once, too faint to see
  function* rehearse(plan){

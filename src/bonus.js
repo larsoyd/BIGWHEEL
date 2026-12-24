@@ -71,12 +71,12 @@ export function bonus(){
     if(node)return node
    }
   })
-  result={...data,noDigits:true};plan=sequence;stamp=null
+  result={...data,noDigits:true,loss:sequence.loss};plan=sequence;stamp=null
   // A relic chain can start before the next globe. The first draw clears
   // its backing store, so there is no need for a separate full-size clear.
   canvas.style.visibility='hidden'
   for(const el of [canvas,stream]){el.classList.remove('faint');el.hidden=false}
-  game.classList.add('celebrate')
+  if(!plan.loss)game.classList.add('celebrate')
  }
  function tick(count,camera){
   if(!result||!count||empty)return
@@ -88,7 +88,7 @@ export function bonus(){
   }
   ink.setTransform(r,0,0,r,0,0);ink.clearRect(0,0,w,h)
   const {time,flight}=count
-  if(time>plan.end+.46){retireGlobe();empty=true;return}
+  if(time>plan.end+(plan.loss?.62:.46)){retireGlobe();empty=true;return}
   // Resolve on the first render, before any part of the award needs it.
   if(!stamp){
    if(layer===undefined)layer=globePass()

@@ -14,7 +14,7 @@ export function awardDisplay(onImpact){
  <stop offset=".57" stop-color="#fff5bb"/><stop offset=".83" stop-color="#ffbf3d"/><stop offset="1" stop-color="#bb4c0a"/>
  </linearGradient>
  <linearGradient id="awardText" x2="0" y2="1">
- <stop stop-color="white"/><stop offset=".46" stop-color="#fff9cd"/><stop offset=".49" stop-color="var(--gleam)"/><stop offset="1" stop-color="var(--glint)"/>
+ <stop stop-color="white"/><stop offset=".46" stop-color="#fff9cd"/><stop offset=".49" stop-color="var(--figure,var(--gleam))"/><stop offset="1" stop-color="var(--ink,var(--glint))"/>
  </linearGradient>
  </defs>
  <g transform="translate(330 126)"><g class="raysGold" fill="var(--gleam)">${rays}

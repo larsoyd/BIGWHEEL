@@ -87,7 +87,8 @@ export function attachNumbers(rotor,values=nums,materials=[]){
  }
  return batch.finish()
 }
-const colors=[[1,.004,.191],[0,.55,1],[.48,.04,1],[1,.505,.005]]
+// The four suits and, for a loss, a ball that has gone out
+const colors=[[1,.004,.191],[0,.55,1],[.48,.04,1],[1,.505,.005],[.27,.012,.02]]
 export function globePass(){
  const canvas=document.createElement('canvas'),gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
  if(!gl)return null
@@ -100,7 +101,7 @@ export function globePass(){
  const rows=Array.from({length:16},()=>[digitMat,shadow].map(material=>{let m=new T.Mesh(digits[0],material);group.add(m);return m}))
  return (c,sequence,t,i,type=false)=>{
   if(type){
-   digitMat.uniforms.time.value=t
+   digitMat.uniforms.time.value=t;digitMat.uniforms.tint.value.setScalar(i)
    rows.forEach(([obj,dim],j)=>{
     let v=sequence[j]
     obj.visible=dim.visible=!!(v&&v.size>.001)

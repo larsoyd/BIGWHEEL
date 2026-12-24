@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {read,frames,decode} from './mix.mjs'
-for(const bank of ['impact','counter','press','cabinet-fx','milestones','landing','foil','feedback']){
+for(const bank of ['impact','counter','press','cabinet-fx','milestones','landing','foil','feedback','loss']){
  const audio=decode('art/'+bank+'.mp3')
  const map=read('art/'+(bank==='cabinet-fx'?'cues':bank)+'.json')
  const distinct=new Set()

@@ -39,6 +39,9 @@
  paint-order:stroke fill;-webkit-text-stroke:calc(.105em * var(--focus)) var(--edge);
  text-shadow:0 .06em rgb(255 99 0 / var(--focus)),0 .095em var(--edge),0 0 .2em rgb(255 133 0 / var(--focus))
 }
+#stats.losing #score{--gold:color-mix(in srgb,#ff9a86 calc(100% * var(--hit)),#ff3d33);--edge:rgb(62 0 6 / min(1,1.55 * var(--focus)));text-shadow:0 .06em rgb(150 0 12 / var(--focus)),0 .095em var(--edge),0 0 .2em rgb(255 40 30 / calc(.7 * var(--focus)))}
+#stats.losing #fill{background:linear-gradient(#ff8f7d,#c4161c)}
+#stats.losing #fill:after{background:#ffd9cf;box-shadow:0 0 1.2em .56em #ff3226}
 #stats.counting{box-shadow:none;filter:drop-shadow(0 .45em .35em #0009158a) drop-shadow(0 0 calc(.4em + var(--focus)*1.51em) rgb(255 163 60 / calc(.56 * var(--focus))))}
 #stats #floor{position:absolute;left:8.6%;top:51%;height:13%;font:2.76em Tall;color:#fff4d7;text-shadow:0 .052em #111;letter-spacing:.018em;padding:0}
 #stats #floor small{color:#dfbb73}
@@ -230,7 +233,7 @@ body{background:#060d1b}
 /* Meter awards use the same dark enamel, stepped wings and gold trim as the cabinet. */
 #award{position:absolute;top:calc(50% - 6.7em);left:50%;translate:-50% -50%;width:61em;z-index:5;pointer-events:none;
  --edge:#037876;--enamel:#04232f;--gleam:#94ffe4;--glint:#10f5bc}
-#award.over{--edge:#ae2646;--enamel:#3a0b29;--gleam:#ffe27e;--glint:#ffa217}
+#award.over{--edge:#ae2646;--enamel:#3a0b29;--gleam:#ffe27e;--glint:#ffa217;--figure:#8df7a4;--ink:#25c25d}
 #award.extra{width:49em}
 #award svg{height:auto}
 #award .headline{font:74px Head;letter-spacing:2px}

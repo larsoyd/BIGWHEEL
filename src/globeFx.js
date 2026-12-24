@@ -34,7 +34,72 @@ function paints(c,suit,col){
  g.addColorStop(0,'#fffbc1');g.addColorStop(.43,'white');g.addColorStop(.48,'#ffec92');g.addColorStop(1,'#ffbe13')
  return list[suit]={glow,metal,headlineInk:g}
 }
+// The word above the globe
+function title(c,headline,inks){
+ c.save()
+ c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
+ c.font='124px Head';c.scale(.00268,.00268)
+ const n=headline.toUpperCase()
+ c.strokeStyle=inks.edge;c.lineWidth=24;c.strokeText(n,0,-204,919)
+ c.strokeStyle=inks.rim;c.lineWidth=13;c.strokeText(n,0,-212,919)
+ c.fillStyle=inks.under;c.fillText(n,0,-211,919)
+ c.fillStyle=inks.face;c.fillText(n,0,-220,919);c.restore()
+}
+// The way each crack runs from the point where the ball was struck, as turns and lengths
+const cracks=[[.35,[.32,.3,.34],[.5,-.7,.4]],[1.5,[.26,.36,.3],[-.5,.6,-.4]],[2.6,[.34,.24,.36],[.6,-.5,.5]],[3.6,[.24,.34,.38],[-.6,.5,-.3]],[4.7,[.3,.3,.3],[.4,-.6,.6]],[5.6,[.28,.32,.34],[-.4,.7,-.5]]]
+// A ball that has gone out: it drops in, cracks and goes down. It has no gold, no rays and no orbits
+function deadGlobe(c,{headline,sub},t,layer,soft){
+ const w=c.canvas.width,k=w/3.35,leave=soft?0:sat((t-1.69)/.36)
+ const land=soft?1:sat(t/.2),knock=soft?0:.045*Math.sin(sat((t-.2)/.26)*Math.PI),split=soft?1:sat((t-.19)/.16)
+ c.save();c.translate(w/2,w/2+k*(-.75*(1-land)**2+knock+.34*leave**2));c.scale(k*(1-.12*leave),k*(1-.12*leave))
+ c.globalAlpha=sat(t*14)*(1-leave**2)
+ const smoke=c.createRadialGradient(0,0,.8,0,0,1.6)
+ smoke.addColorStop(0,'#120003f2');smoke.addColorStop(.4,'#46060daa');smoke.addColorStop(1,'#46060d00')
+ c.fillStyle=smoke;c.fillRect(-1.6,-1.6,3.2,3.2)
+ c.save();c.rotate(.04)
+ if(layer)layer(c,null,2,4)
+ else{
+  const g=c.createRadialGradient(-.3,-.4,.1,0,0,1)
+  g.addColorStop(0,'#8c2a2e');g.addColorStop(.5,'#4a0a12');g.addColorStop(1,'#170005')
+  circ(c,0,0,1);c.fillStyle=g;c.fill()
+ }
+ circ(c,0,0,.97);c.clip()
+ for(const [ink,width] of [['#080001',.06],['#ff5a36',.016]]){
+  c.strokeStyle=ink;c.lineWidth=width;c.lineJoin='bevel';c.beginPath()
+  for(const [start,lengths,turns] of cracks){
+   let a=start,x=.12,y=-.1,left=split*3
+   c.moveTo(x,y)
+   for(const [i,length] of lengths.entries()){
+    const part=sat(left-i)
+    if(!part)break
+    a+=turns[i]*(i?1:.3);x+=Math.cos(a)*length*part;y+=Math.sin(a)*length*part;c.lineTo(x,y)
+   }
+  }
+  c.stroke()
+ }
+ c.restore()
+ circ(c,0,0,.999);c.strokeStyle='#1c0408';c.lineWidth=.075;c.stroke()
+ circ(c,0,0,.985);c.strokeStyle='#8d3a35';c.lineWidth=.02;c.stroke()
+ const head=soft?1:sat((t-.16)/.14)
+ if(head){
+  c.save();c.globalAlpha*=head
+  title(c,headline,{edge:'#1a0004',rim:'#5c0a10',under:'#a5201d',face:'#ffb9a4'});c.restore()
+ }
+ if(t>.34&&sub){
+  c.save();c.scale(.0025,.0025)
+  c.fillStyle='#1d0208';c.strokeStyle='#b8443a';c.lineWidth=5
+  c.beginPath();c.roundRect(-250,211,500,86,14);c.fill();c.stroke()
+  c.font='56px Tall';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ffcdbc';c.fillText(sub,0,254,460)
+  c.restore()
+ }
+ c.restore()
+}
 export function drawGlobe(c,assets,data,t,layer,soft=false){
+ if(data.loss){
+  c.clearRect(0,0,c.canvas.width,c.canvas.width)
+  if(t<=2.05)deadGlobe(c,data,t,layer,soft)
+  return
+ }
  const {suit,value,headline,sub}=data,col=hue[suit]
  const w=c.canvas.width,center=w/2,k=w/3.35
  c.clearRect(0,0,w,w)
@@ -95,7 +160,7 @@ export function drawGlobe(c,assets,data,t,layer,soft=false){
  chips()
  orbit(0,true);orbit(1,true)
  // The screen-space type has its own depth pass so the orbit cannot obscure the award.
- if(!data.noDigits&&layer)layer(c,digits,t,suit,true)
+ if(!data.noDigits&&layer)layer(c,digits,t,'+−'.indexOf(value[0])+1,true)
  else if(!data.noDigits)for(const {id,x,y,angle,size:h} of digits){
   if(h<.01)continue
   let d=h*1.17
@@ -107,13 +172,7 @@ export function drawGlobe(c,assets,data,t,layer,soft=false){
   c.save()
   c.scale(1-(1-headU)**2,1-(1-headU)**2)
   c.rotate(-.07+.085*(1-headU))
-  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
-  c.font='124px Head';c.scale(.00268,.00268)
-  const n=headline.toUpperCase()
-  c.strokeStyle='#370329';c.lineWidth=24;c.strokeText(n,0,-204,919)
-  c.strokeStyle='#bd2416';c.lineWidth=13;c.strokeText(n,0,-212,919)
-  c.fillStyle='#ff8922';c.fillText(n,0,-211,919)
-  c.fillStyle=headlineInk;c.fillText(n,0,-220,919);c.restore()
+  title(c,headline,{edge:'#370329',rim:'#bd2416',under:'#ff8922',face:headlineInk});c.restore()
   const icon=assets.charms[suit],f=2*Math.floor(t*12)%48
   if(icon&&icon.width>0){
    const q=f/2,sz=.557

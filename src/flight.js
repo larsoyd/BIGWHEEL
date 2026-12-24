@@ -1,19 +1,25 @@
 import {smooth} from './chain.js'
 import {glyph,layout} from './globeFx.js'
+import {green,red} from './signs.js'
 const clamp=x=>Math.min(1,Math.max(0,x)),tau=2*Math.PI
 const stamps=new WeakMap()
+// Metals for the raised digits: gold for nothing, green for a gain and red for a loss
+export const shade=value=>['+','−'].indexOf(value[0])+1
+const dyes=['none','hue-rotate(74deg)','hue-rotate(-42deg) saturate(1.3)']
 // Render one immutable face of the actual award. The score is a separate instrument.
 export function stampPrize(c,assets,result,layer,ratio=1){
  const w=c.canvas.width,u=w/2.58
  c.clearRect(0,0,w,w);c.save();c.translate(w/2,w/2);c.scale(u,u)
  const digits=layout(result.value,1.3).map(d=>({...d,y:0,angle:0}))
- if(layer)layer(c,digits,1.3,result.suit,true)
+ if(layer)layer(c,digits,1.3,shade(result.value),true)
  else if(assets.numerals.width){
+  c.filter=dyes[shade(result.value)]
   for(const {id,x,size} of digits){
    glyph(c,assets.numerals,id,0,x,0,size*1.17)
   }
+  c.filter='none'
  }else{
-  c.fillStyle='#ffde53';c.font='90px Head';c.textAlign='center'
+  c.fillStyle=['#ffde53',green,red][shade(result.value)];c.font='90px Head';c.textAlign='center'
   c.scale(.008,.008);c.fillText(result.value,0,31,205)
  }
  c.restore()
@@ -91,7 +97,7 @@ function spark(c,x,y,r){
 }
 const palette=['#ff42ae','#ff9400','#ffdc3c','#ffffd7']
 const widths=[.23,.117,.066,.021],gains=[.23,.51,.85,.98]
-function ribbon(c,a,b,head,tail,s,gain,width,point){
+function ribbon(c,a,b,head,tail,s,gain,width,point,inks=palette){
  if(head<=tail)return
  c.save();c.lineCap='round';c.lineJoin='round'
  c.beginPath()
@@ -100,7 +106,7 @@ function ribbon(c,a,b,head,tail,s,gain,width,point){
   c.lineTo(p.x,p.y)
  }
  for(let i=0;i<4;i++){
-  c.strokeStyle=palette[i];c.lineWidth=a.r*width*widths[i]
+  c.strokeStyle=inks[i];c.lineWidth=a.r*width*widths[i]
   c.globalAlpha=gain*gains[i];c.stroke()
  }
  c.restore()
@@ -155,7 +161,60 @@ export function warmCoins(coin,ratio,schedule){
  }
  schedule(next)
 }
+function face(c,stamp,size,ratio){
+ const width=size*2.58,cache=stamps.get(stamp)
+ if(cache?.ratio===ratio){
+  const w=width*cache.plate.width/stamp.width
+  c.drawImage(cache.plate,-w*.5,-w*.5,w,w)
+ }else{
+  c.shadowColor='#300128';c.shadowBlur=size*.046;c.shadowOffsetY=size*.039
+  c.drawImage(stamp,-width*.5,-width*.5,width,width)
+  c.shadowBlur=0;c.shadowOffsetY=0
+ }
+}
+// Where a chip is that has dropped out of the score. It leaves with its tick and falls off
+const FALL=.6
+export function falling(b,r,{at,index},t){
+ const age=t-at
+ if(age<0||age>=FALL)return null
+ const side=Math.cos(index*2.4)
+ return {x:b.x+side*(b.size*.2+r*1.3*age),y:b.y+r*(6.4*age*age-.3*age),alpha:1-(age/FALL)**3,age}
+}
+const embers=['#4a0410','#930f1a','#df3029','#ffc0a4']
+function drawLoss(c,stamp,coin,a,b,plan,{time:t,flight:f},ratio){
+ const {arrive,flight,hold,soft}=plan,r=a.r,after=t-arrive
+ if(!soft&&t>=hold&&after<flight){
+  const tail=clamp((after+flight*.3)/flight)
+  ribbon(c,a,b,f,tail,0,smooth((t-hold)*13)*(1-smooth(after/flight)),.52,{},embers)
+ }
+ if(after>=0){
+  if(soft)return
+  if(after<.42){
+   const u=after/.42
+   c.save();c.globalAlpha=(1-u)**2;c.strokeStyle='#ff4a3d';c.lineWidth=r*.03
+   c.beginPath();c.ellipse(b.x,b.y,b.size*(.52+.2*u),r*(.3+.2*u),0,0,tau);c.stroke();c.restore()
+  }
+  for(const tick of plan.ticks){
+   const chip=falling(b,r,tick,t)
+   if(!chip)continue
+   const size=r*(.19+.05*Math.cos(tick.index)),frame=Math.floor(chip.age*26+tick.index*2)%24
+   c.save();c.globalAlpha=chip.alpha;c.translate(chip.x,chip.y);c.rotate(chip.age*5+tick.index)
+   if(coin?.width)c.drawImage(coin,frame%6*160,Math.floor(frame/6)*160,160,160,-size/2,-size/2,size,size)
+   else{c.fillStyle='#d8a04a';c.fillRect(-size*.3,-size*.3,size*.6,size*.6)}
+   c.restore()
+  }
+  return
+ }
+ // It drops into place, hangs there and sinks into the score
+ const down=clamp(t/.17),p=soft?a:path(a,b,f),size=r*1.2*(soft?1:1-.74*f**1.7)
+ const drop=soft?0:-r*.62*(1-down)**2+r*.05*Math.sin(Math.PI*clamp((t-.17)/.2))
+ c.save();c.translate(p.x,p.y+drop)
+ c.globalAlpha=soft?1-smooth(f):smooth(t/.09)*(1-smooth((f-.8)/.2))
+ if(!soft)c.rotate(.05*smooth((t-.2)/.3))
+ face(c,stamp,size,ratio);c.restore()
+}
 export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
+ if(plan.loss){drawLoss(c,stamp,coin,a,b,plan,ctr,ratio);return}
  const {time:t,flight:f}=ctr,{rank,arrive,end,soft,hold,flight}=plan
  const r=a.r,energy=rank/7,after=t-arrive
  if(!soft&&t>=hold&&t<end){
@@ -204,16 +263,7 @@ export function drawFlight(c,stamp,coin,a,b,plan,ctr,ratio=1){
  c.save();c.translate(p.x,p.y)
  c.globalAlpha=(soft?1-smooth(f):1-smooth((f-.78)/.22))*(.63+.37*smooth(t/.065))
  if(!soft)c.rotate(-.048*(1-pop)-.026*Math.sin(t*7)*(1-f)-.145*Math.sin(Math.PI*f))
- const width=size*2.58
- const cache=stamps.get(stamp)
- if(cache?.ratio===ratio){
-  const w=width*cache.plate.width/stamp.width
-  c.drawImage(cache.plate,-w*.5,-w*.5,w,w)
- }else{
-  c.shadowColor='#300128';c.shadowBlur=size*.046;c.shadowOffsetY=size*.039
-  c.drawImage(stamp,-width*.5,-width*.5,width,width)
-  c.shadowBlur=0;c.shadowOffsetY=0
- }
+ face(c,stamp,size,ratio)
  if(!soft&&t<hold){
   c.globalCompositeOperation='lighter'
   for(let i=0;i<3;i++){

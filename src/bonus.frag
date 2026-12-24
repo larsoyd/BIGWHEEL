@@ -26,14 +26,23 @@ void main(){
    c+=vec3(1.,.8,.72)*streak(b,.045)*smoothstep(-.64,.09,-refl.x);
    c+=vec3(1.,.63,.88)*streak(z-.125,.041);
    c+=vec3(.49,.6,1.)*pow(max(0.,dot(n,normalize(vec3(.11,-.81,.49)))),21.);
+   // a ball that has gone out keeps its shape and loses its colors
+   if(tint.x<.4&&tint.z<.1){
+    float l=dot(c,vec3(.34,.42,.24));
+    c=mix(vec3(.035,.0,.006),vec3(.42,.045,.035),smoothstep(.02,.62,l))+vec3(.5,.24,.19)*smoothstep(.6,1.3,l);
+   }
    gl_FragColor=vec4(c,1.);
  }else if(mode==1){
    float g=.44+.48*d+.19*cos(n.y*13.+n.x*5.);
-   vec3 body=mix(vec3(.51,.058,.018),vec3(1.,.617,.01),smoothstep(.08,.51,g));
-   body=mix(body,vec3(1.,1.,.73),smoothstep(.56,.85,g));
+   bool up=tint.x>.5&&tint.x<1.5,down=tint.x>1.5;
+   vec3 dark=up?vec3(.004,.17,.07):down?vec3(.2,.0,.012):vec3(.51,.058,.018);
+   vec3 metal=up?vec3(.04,.68,.22):down?vec3(.86,.05,.03):vec3(1.,.617,.01);
+   vec3 shine=up?vec3(.86,1.,.8):down?vec3(1.,.74,.62):vec3(1.,1.,.73);
+   vec3 body=mix(dark,metal,smoothstep(.08,.51,g));
+   body=mix(body,shine,smoothstep(.56,.85,g));
    float e=clamp(.65+.9*P.y,0.,1.);
-   vec3 face=mix(vec3(1.,.5,.008),vec3(1.,.935,.25),e);
-   face+=vec3(.04,.19,.4)*smoothstep(-.03,.001,P.y-.14*P.x);
+   vec3 face=mix(up?vec3(.03,.62,.2):down?vec3(.76,.02,.02):vec3(1.,.5,.008),up?vec3(.36,1.,.44):down?vec3(1.,.26,.16):vec3(1.,.935,.25),e);
+   face+=(up?vec3(.16,.1,.18):down?vec3(.05,.1,.09):vec3(.04,.19,.4))*smoothstep(-.03,.001,P.y-.14*P.x);
    face+=vec3(.59)*streak(P.x+.36*P.y-.56*sin(time*6.),.1);
    gl_FragColor=vec4(mix(body,face,smoothstep(.75,.964,n.z)),1.);
  }else if(mode==2){

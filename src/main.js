@@ -223,10 +223,10 @@ function update(){
  })
  const steer=canNudge(s)&&!busy()?moves(s):[]
  markup($('nudges'),steer.length?steering(steer,s.nudges):'<button id="nudgeInfo" data-action="nudge">'+icon('nudge')+'<b>Nudge</b><i>×'+s.nudges+'</i></button>')
- let text=spin?(spin.nudge?'NUDGE':'SPINNING'):s.phase==='escape'?'ESCAPE':s.phase==='chance'?'NUDGE':s.phase==='ready'?(awake.length&&secured(s)?'RISK IT':'SPIN'):'CONTINUE'
+ let text=spin?(spin.nudge?'NUDGE':'SPINNING'):anim&&!anim.unlocked&&!bustAt?(anim.previewOnly?'PREVIEW':'COUNTING'):s.phase==='escape'?'ESCAPE':s.phase==='chance'?'NUDGE':s.phase==='ready'?(awake.length&&secured(s)?'RISK IT':'SPIN'):'CONTINUE'
  S.disabled=busy()
  S.classList.toggle('long',text.length>6);labelText($('spintext'),text)
- markup($('hint'),spin?(spin.nudge?'Shifting':'Good luck'):bustAt?'Skull':busy()?(anim.previewOnly?'Preview · Esc to close':anim.chain.length?'Relic chain':'Collecting chips'):s.phase==='escape'?'A / D to dodge · Space for best':s.phase==='chance'?'Last chance · Take the best nudge':s.phase!=='ready'?'Press Space to continue':secured(s)?(awake.length>hazards.length?'<kbd>F</kbd> to bank · A spin wakes '+(awake.length-hazards.length)+' more':'<kbd>F</kbd> to bank · Spin for more'):s.fate>=0?'Next stop · '+fmt(sheet(s).faces[s.fate])+(awake.includes(s.fate)?' · Skull':''):'Press <kbd>Space</kbd> to spin')
+ markup($('hint'),spin?(spin.nudge?'Shifting':'Good luck'):bustAt?'Skull':busy()?(anim.previewOnly?'Preview · Esc to close':anim.chain.length?'Relic chain':anim.plan.loss?'Losing chips':'Collecting chips'):s.phase==='escape'?'A / D to dodge · Space for best':s.phase==='chance'?'Last chance · Take the best nudge':s.phase!=='ready'?'Press Space to continue':secured(s)?(awake.length>hazards.length?'<kbd>F</kbd> to bank · A spin wakes '+(awake.length-hazards.length)+' more':'<kbd>F</kbd> to bank · Spin for more'):s.fate>=0?'Next stop · '+fmt(sheet(s).faces[s.fate])+(awake.includes(s.fate)?' · Skull':''):'Press <kbd>Space</kbd> to spin')
  save()
 }
 function choose(i){
@@ -307,7 +307,7 @@ function resetMeter(){
  }
  const hud=$('stats')
  for(const name of ['--hit','--focus','--active'])hud.style.setProperty(name,0)
- hud.classList.remove('counting','preview')
+ hud.classList.remove('counting','preview','losing')
  $('game').classList.remove('deposit','stacking')
  for(const node of document.querySelectorAll('.slot.proc'))node.classList.remove('proc')
  orb.clear();surge.clear();paintBank(state.bank)
@@ -323,7 +323,7 @@ function payout(t,old,r,award,previewOnly=false){
  r={...r,link:previewOnly?r.link:linked(r,award)}
  const victory=!previewOnly&&old<targetFor(s)&&s.bank>=targetFor(s)
  const jackpot=r.i===0&&!r.spared,big=jackpot||victory||r.points>=300
- const kind=tier(r,victory,!previewOnly&&s.phase==='lost')
+ const kind=tier(r,victory,!previewOnly&&s.phase==='lost',award),gone=award<0
  const revealRate=previewOnly?1:floorTempo(s,fast,soft).revealRate
  const plan=tally(award,previewOnly?false:fast,soft,revealRate)
  const chain=chainPlan(r,plan.fast,revealRate)
@@ -338,10 +338,12 @@ function payout(t,old,r,award,previewOnly=false){
   icons[1]=finalFloor(s)?treasureBase+5:last?.icon[0]??treasureBase
  }
  const tag=r.link||r.flash||(chain.length?chain.steps.length+' HIT'+(chain.steps.length>1?'S':''):jackpot?'Gold star':victory?'Floor clear':r.hit?'Match ×'+r.mult:'')
- const title=r.spared?'Spared!':previewOnly&&award===3200?'Supernova!':!previewOnly&&s.phase==='won'?'Seas conquered!':!previewOnly&&atSea(s)&&jackpot?'Treasure!':!previewOnly&&s.phase==='passage'?'Set sail!':jackpot?'Jackpot!':victory?'Floor clear!':r.nudged?'Nudged!':award<0?'Chips lost':r.hit?'Suit match!':r.points>=500?'Mega win!':big?'Big win!':'Chips!'
+ const title=gone?'Chips lost':r.spared?'Spared!':previewOnly&&award===3200?'Supernova!':!previewOnly&&s.phase==='won'?'Seas conquered!':!previewOnly&&atSea(s)&&jackpot?'Treasure!':!previewOnly&&s.phase==='passage'?'Set sail!':jackpot?'Jackpot!':victory?'Floor clear!':!award?'No chips':r.nudged?'Nudged!':r.hit?'Suit match!':r.points>=500?'Mega win!':big?'Big win!':'Chips!'
  const formula=fmt(r.base)+' × '+r.mult+(r.bonus?' + '+fmt(r.bonus):'')
  // a short formula where it tells the whole story, else what the wheel showed
- const line=previewOnly?'PREVIEW':r.spared?'A relic took the skull':r.nudged?fmt(r.points)+' − '+fmt(r.points-award):!isDealt(s)||r.base*r.mult+r.bonus===award?formula:fmt(r.n)+' on the wheel'
+ // or, for a loss, the step that took the most
+ const thief=gone&&chain.steps.filter(e=>e.total<e.from).sort((a,b)=>a.total-a.from-b.total+b.from)[0]
+ const line=previewOnly?'PREVIEW':thief?thief.name+' '+thief.sign:r.spared?'A relic took the skull':r.nudged?fmt(r.points)+' − '+fmt(r.points-award):!isDealt(s)||r.base*r.mult+r.bonus===award?formula:fmt(r.n)+' on the wheel'
  const show={kind,big,jackpot,choir,marked:!!(marks.length||lamps.length),match:!!(r.hit||r.flash),scratch:kind==='match'&&!!r.flash}
  const room=exitDuration(plan.fast,previewOnly)
  const hud=$('stats')
@@ -352,18 +354,22 @@ function payout(t,old,r,award,previewOnly=false){
  const auto=['clear','passage','won'].includes(s.phase)
  const tail=auto&&marks.length?Math.max(room,marks[0].at+marks.reduce((v,m)=>v+m.span,0)-plan.end-.14):room
  anim={old,plan,chain,t,clock,marks,lamps,goal,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+tail,room}
- anim.light=awardCues(accent,r.i,plan,chain.steps,kind==='out')
+ anim.light=awardCues(accent,r.i,plan,chain.steps,kind==='out'||gone)
  anim.reveal=(stamp)=>{
-  settle=stamp;lastWin=big?1:.58
-  react.hit(kind==='royal'?1.04:.56,'#ffcb3d')
+  hud.classList.toggle('losing',gone)
+  if(gone)react.hit(.86,'#b3121f')
+  else{
+   settle=stamp;lastWin=big?1:award?.58:0
+   react.hit(kind==='royal'?1.04:.56,'#ffcb3d')
+  }
   $('game').classList.remove('stacking')
-  fx.burst(stamp,jackpot?4:big?2.45+.19*plan.rank:r.hit?1.8:1,soft)
+  if(award>0)fx.burst(stamp,jackpot?4:big?2.45+.19*plan.rank:r.hit?1.8:1,soft)
   if(kind&&!soft)surge.show(stamp,{kind,style:flair(s),tag,icons,plan},plan.hold+plan.flight*.77)
   $('result').textContent=previewOnly?'Preview. No chips awarded.':title+' '+signed(award)+' '+line
  }
  $('result').className='orbOnly';$('result').textContent=''
  if(chain.length)$('game').classList.add('stacking')
- orb.show({suit:symbol(r.i),value:(award<0?'−':'+')+Math.abs(award),headline:title,sub:line},plan,chain)
+ orb.show({suit:symbol(r.i),value:signed(award).replaceAll(',',''),headline:title,sub:line},plan,chain)
  paintBank(old);update()
 }
 function land(t){
@@ -454,7 +460,7 @@ function advance(t){
    if(state.prev.flash||state.prev.hit)keys.style()
    if(!spin)for(const button of $('nudges').querySelectorAll('button.good'))keys.pop(button,1.065)
   }
-  react.hit(.42+.062*plan.rank,'#ffe26f')
+  react.hit(.42+.062*plan.rank,plan.loss?'#ff3f35':'#ffe26f')
  }
  const hud=$('stats')
  const focus=scoreLight(plan,ctr,room)

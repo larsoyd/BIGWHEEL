@@ -1,8 +1,9 @@
 const clamp=v=>Math.min(1,Math.max(0,v)),tau=Math.PI*2
 const tint=['#ff5835','#28eaff','#fc1570','#a853ff']
 const rainbow=['#ff2258','#ffac18','#fff672','#68ffc7','#2adaff','#9459ff','#ff67df']
-export function tier(r,win,loss){
- if(loss)return 'out'
+export function tier(r,win,out,award=0){
+ if(out)return 'out'
+ if(award<0)return 'loss'
  if(win||r.i===0||r.points>=500||r.link||r.flash==='Prism burst')return 'royal'
  if(r.hit||r.points>=300||r.flash)return 'match'
  return r.details.length?'perk':''
@@ -10,6 +11,10 @@ export function tier(r,win,loss){
 export function punch(t,kind){
  const k=kind==='royal'?1:kind==='match'?.68:.33
  const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
+ if(kind==='loss'){
+  const sag=ease(t/.15)*Math.exp(-Math.max(0,t-.15)*3.2)*(1-ease((t-1.5)/.4))
+  return {x:0,y:.011*sag,scale:1-.05*sag,roll:-.011*sag}
+ }
  const p=d=>ease((t-d)/.085)*Math.exp(-Math.max(0,t-d)*6.7)
  const tail=1-ease((t-(kind==='royal'||kind==='match'?1.77:.84))/.26)
  const hit=k*tail*(p(.013)+.5*p(.211)+(kind==='royal'?.64*p(1.235)+.25*p(1.697):0))
@@ -76,8 +81,22 @@ function charm(c,img,phase,x,y,size,theta){
  c.drawImage(img,n%6*160,Math.floor(n/6)*160,160,160,-size/2,-size/2,size,size)
  c.restore()
 }
+// The light goes out from the edges and ash comes down
+function sink(c,t,w,h){
+ const u=Math.min(1,t/.24),out=clamp((t-1.3)/.7),dark=u*(2-u)*(1-out*out*(3-2*out))
+ const far=Math.hypot(w,h)*.54,g=c.createRadialGradient(w/2,h/2,h*.3,w/2,h/2,far)
+ g.addColorStop(0,'#26000500');g.addColorStop(.42,'#3d040b8c');g.addColorStop(1,'#120003ee')
+ c.save();c.globalAlpha=dark;c.fillStyle=g;c.fillRect(0,0,w,h)
+ for(let j=0;j<54;j++){
+  const {dx,dy,opacity}=streaks[j],fall=(j*.618+t*(.34+.2*Math.abs(dy)))%1
+  c.globalAlpha=dark*opacity*Math.sin(fall*Math.PI);c.fillStyle=j%3?'#8e1a1c':'#e0533c'
+  c.fillRect(w*(.5+.5*dx)+w*.01*Math.sin(t*3+j),h*fall,h*.0022,h*(.006+.013*Math.abs(dx)))
+ }
+ c.restore()
+}
 export function drawSurge(c,assets,result,t,w,h){
  if(!result||t<0||t>=2.05)return
+ if(result.kind==='loss'){sink(c,t,w,h);return}
  const {kind,style=0,icons=[],tag,charge,plan}=result
  const big=kind==='royal',minor=kind==='perk'||kind==='out'
  const end=minor?1.12:2.05

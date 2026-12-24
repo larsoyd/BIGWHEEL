@@ -1,6 +1,7 @@
 import {sounds} from './tally.js'
 import {chainCues} from './chain.js'
 import {novaTime} from './awardCues.js'
+import {lean} from './signs.js'
 // Each reveal gets one pre-rendered continuation after the physical lock.
 // Choose an edit for the size of the throw, never pitch the cabinet up.
 export function landing(plan,show,variation){
@@ -25,9 +26,17 @@ export function payoutCues(plan,chain,show,variation=0,sea=false){
  }
  const leads=list.filter(c=>c.lead)
  leads.forEach(({at},i)=>{
+  if(lean(chain.steps[i].sign)==='cost'){list.push({bank:'loss',sample:'step',at,gain:.62,rate:1-.03*Math.min(i,4),pan:0});return}
   list.push({bank:'impact',sample:i===0?'key':'punch',at,gain:.55+.056*Math.min(i,5),rate:1,pan:0})
   list.push({bank:'landing',sample:'step'+(i<4?i:2+i%2),at,gain:.355+.056*Math.min(i,4),rate:1,pan:0})
  })
+ // Chips that go make low, falling sounds of their own. No bell, drawer or coin of a win joins in
+ if(plan.loss){
+  add('loss','land',0,.86+.03*plan.rank)
+  for(const {at,index,pitch} of plan.ticks)add('loss','fall'+(index*(variation&1?3:1)&3),at,.36+.12*(1-index/plan.ticks.length),pitch,Math.sin(index*2.17)*.3)
+  add('loss','settle',plan.end,.6)
+  return list.sort((a,b)=>a.at-b.at)
+ }
  const burst=novaTime(plan)
  if(Number.isFinite(burst)){
   add('impact','unlock',0,.70)

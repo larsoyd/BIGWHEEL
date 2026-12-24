@@ -28,6 +28,8 @@ import choir from '../art/hallelujah.mp3'
 import rewind from '../art/rewind.mp3'
 import landing from '../art/landing.mp3'
 import motionMap from '../art/landing.json'
+import losses from '../art/loss.mp3'
+import lossMap from '../art/loss.json'
 import tape from '../art/cabinet-fx.mp3'
 import score from '../art/neon-royale.mp3'
 import cues from '../art/cues.json'
@@ -55,7 +57,7 @@ export function audio(){
    }catch{return null}
   }
   banks={impact:[decode(impacts),impactMap],cannon:[decode(broadside)],chimes:[decode(chimes),chimeMap],switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
-   anthem:[decode(choir)],scratch:[decode(rewind)],landing:[decode(landing),motionMap]}
+   anthem:[decode(choir)],scratch:[decode(rewind)],landing:[decode(landing),motionMap],loss:[decode(losses),lossMap]}
   // Keep the decoded samples available synchronously. A long WebGL
   // submission must not postpone the strike until the next microtask.
   for(const entry of Object.values(banks))entry[0].then(buffer=>entry.decoded=buffer)
@@ -103,7 +105,7 @@ export function audio(){
    const [start,dur]=index?index[sample]:[0,buffer.duration]
    const when=Math.max(at,ctx.currentTime)
    // Keep the entire metal attack if decoding finished a few frames late.
-   const attackFirst=bank==='chimes'||bank==='landing'||bank==='ship'||bank==='impact'||bank==='switch'||bank==='foil'||
+   const attackFirst=bank==='chimes'||bank==='landing'||bank==='ship'||bank==='impact'||bank==='switch'||bank==='foil'||bank==='loss'||
     (bank==='meter'&&(sample===11||sample===12||(sample>=15&&sample<=21)))
    if(bank==='ship'&&when-at>.5)return
    const skip=attackFirst&&(bank==='ship'||when-at<.35)?0:(when-at)*rate
@@ -122,7 +124,7 @@ export function audio(){
    }else env.gain.setValueAtTime(gain,end-fade)
    env.gain.linearRampToValueAtTime(0,end)
    player.connect(env)
-   const output=group?.bus??(bank==='chimes'||bank==='impact'||bank==='landing'?master:fx)
+   const output=group?.bus??(['chimes','impact','landing','loss'].includes(bank)?master:fx)
    if(pan||buffer.numberOfChannels===1){
     const st=ctx.createStereoPanner()
     st.pan.value=pan;env.connect(st);st.connect(output)
@@ -148,7 +150,7 @@ export function audio(){
  function counter(plan,chain,show){
   release(rollup);release(award)
   const group=rollup=channel(master),start=ctx.currentTime+.019
-  deposit=show.kind==='out'?-Infinity:start+chain.length+drawerTime(plan)
+  deposit=show.kind==='out'||plan.loss?-Infinity:start+chain.length+drawerTime(plan)
   playCounter(group,start,plan,chain,show,throws++)
   // The sprite owns its natural decay. A following payout can still release
   // the group, but spin-up alone never cuts off the falling coins.

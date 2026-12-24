@@ -1,23 +1,24 @@
 // One transport for the unchanging prize, its flight and the score it feeds.
 export function tally(amount,fast=false,soft=false,revealRate=1){
- const rank=[50,100,150,300,500,1000,2500].filter(v=>amount>=v).length
+ const loss=amount<0,size=Math.abs(amount)
+ const rank=[50,100,150,300,500,1000,2500].filter(v=>size>=v).length
  const rate=fast?1.66:1
  // Move the first chip up without losing count ticks or crowding the bells.
  const reveal=rate*revealRate
  const hold=(.52+.055*rank)/reveal,flight=(soft?.075:.36+.024*rank)/reveal
  const arrive=hold+flight
  const span=[.295,.346,.422,.525,.65,.79,.925,1.08][rank]/rate,end=arrive+span
- const count=Math.max(1,Math.min(amount,Math.round([7,9,12,16,20,25,31,38][rank]/rate)))
+ const count=Math.max(1,Math.min(size,Math.round([7,9,12,16,20,25,31,38][rank]/rate)))
  const ticks=[]
  for(let i=0;i<count;i++){
   const u=(i+1)/count,x=i/Math.max(count-1,1)
-  const at=arrive+span*x*(1.28-.28*x),value=Math.round(amount*u)
+  const at=arrive+span*x*(1.28-.28*x),value=(loss?-1:1)*Math.round(size*u)
   const gear=Math.floor(u*(1+rank*.5))
-  const pitch=(.762+.058*gear+.58*u+.23*rank/7*u)*[1.004,.99,1.017,.981,1.012][i%5]
+  const pitch=(loss?1.24-.045*gear-.42*u:.762+.058*gear+.58*u+.23*rank/7*u)*[1.004,.99,1.017,.981,1.012][i%5]
   ticks.push({at,value,pitch,accent:i%4===0,gear,index:i})
  }
  if(count>1)ticks[count-1].at=end
- return {rank,amount,ticks,hold,flight,arrive,end:count>1?end:arrive+.052,fast,soft}
+ return {rank,amount,loss,ticks,hold,flight,arrive,end:count>1?end:arrive+.052,fast,soft}
 }
 const clamp=v=>Math.min(1,Math.max(0,v))
 export function readout(plan,time){
