@@ -5,7 +5,7 @@ export function surprise(kind,audio,react,soft){
  const node=document.getElementById('secret')
  const label=rewards[kind]
  if(current){current.onfinish=null;current.cancel()}
- node.innerHTML='<i>'+prize(label)+'</i><div><small>Hidden bonus</small><b>+1 '+label+'</b></div>'
+ node.innerHTML='<i>'+prize(label)+'</i><div><small>Hidden bonus</small><b><span class="gain">+1</span> '+label+'</b></div>'
  node.hidden=false
  audio.start()?.windfall(kind)
  react.hit(.86,'#5bffda')

@@ -29,7 +29,7 @@ function open(what,s,more={}){
  shown++
  return {...page,text:strip(page.body),all}
 }
-const fmt=new Intl.NumberFormat('en-US').format,signed=n=>(n<0?'−':'+')+fmt(Math.abs(n))
+const fmt=new Intl.NumberFormat('en-US').format,told=n=>'<div class="value '+(n>0?'gain">+':n<0?'cost">−':'">')+fmt(Math.abs(n))+'</div>'
 const rng=dice(5),random=n=>Math.floor(rng()*n),name=id=>run.card(id).name
 // a dealt run, page by page
 for(let seed=1;seed<14;seed++){
@@ -50,7 +50,7 @@ for(let seed=1;seed<14;seed++){
    s=Array.from({length:20},()=>run.launch(s,random)).sort((a,b)=>(b.phase!=='lost')-(a.phase!=='lost')||b.bank-a.bank)[0]
    const stats=open('stats',s),r=s.prev
    if(!r.skull){
-    assert(stats.text.includes(fmt(r.points)));assert(stats.body.includes('<div class="value">'+signed(s.bank-r.before.bank)+'</div>'))
+    assert(stats.text.includes(fmt(r.points)));assert(stats.body.includes(told(s.bank-r.before.bank)))
     for(const e of r.steps)assert(stats.text.includes(dealt.nameOf(e.id)+' '+e.sign),e.id+e.sign+' is missing in '+stats.text)
    }
   }
@@ -111,7 +111,7 @@ for(const [does,width] of [[69,2],[49,4]]){
   s=[0,3,5,7,9,11].map(w=>run.launch(s,n=>n===256?255:w%n)).sort((a,b)=>b.bank-a.bank)[0]
   if(s.prev.skull)break
   const change=s.bank-s.prev.before.bank
-  assert(open('stats',s).body.includes('<div class="value">'+signed(change)+'</div>'));differ+=change!==s.prev.points
+  assert(open('stats',s).body.includes(told(change)));differ+=change!==s.prev.points
  }
  assert(differ>0)
 }

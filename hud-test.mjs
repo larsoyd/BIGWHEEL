@@ -4,7 +4,7 @@ import {guess,orders,read,write} from './src/wire.js'
 import {base,begin,coin,deal,sheet} from './src/dealt.js'
 import * as g from './src/run.js'
 import {isActive,startRun} from './src/session.js'
-import {about,danger,moves,outlooks,perk,pips,rises,status} from './src/hud.js'
+import {about,danger,moves,onWheel,outlooks,perk,pips,rises,status,steering} from './src/hud.js'
 
 // What the panels beside the wheel say, for runs of both kinds
 const ALWAYS=1,OPENS=2**29,rule=(does,size=1,needs=ALWAYS,counts=0)=>({needs,counts,does,size})
@@ -113,3 +113,24 @@ assert.deepEqual(begin(words),deal(77))
 s=run([rule(1,1,2**40)]);assert(isActive(s,false)||isActive(s,true))
 assert.equal(isActive({...s,phase:'lost',lives:0},true),false);assert.equal(isActive({...s,phase:'lost',lives:1},true),true);assert.equal(isActive({...s,phase:'won',lives:1},true),false)
 console.log('[hud] ok')
+
+// skulls that wake with the target wait for the spin that risks them
+for(const kind of ['dealt','older']){
+ const fresh=kind==='dealt'?run([rule(1,1,2**40)]):g.newRun(),early=g.skulls(fresh)
+ assert.deepEqual(onWheel(fresh,null),early,'a floor that has just opened shows its skulls')
+ const met=kind==='dealt'?at(fresh,g.targetFor(fresh)):{...fresh,bank:g.targetFor(fresh)}
+ assert(g.secured(met));assert(g.skulls(met).length>early.length,'no skull wakes with the target')
+ assert.deepEqual(onWheel(met,early),early,'skulls woke before anybody spun on')
+ assert.deepEqual(onWheel(met,early,true),g.skulls(met),'a spin hides the skulls that it risks')
+ assert.deepEqual(onWheel(met,null),early,'a page that opens here shows the skulls that wake')
+ const over=structuredClone(met);g.cashOut(over)
+ assert.equal(over.phase,'clear');assert.deepEqual(onWheel(over,early),early,'skulls came up on a floor that is over');assert.deepEqual(onWheel(over,null),early)
+}
+const calm=run([rule(35,1,OPENS)]);assert.deepEqual(onWheel(at(calm,g.targetFor(calm)),g.skulls(calm)),g.skulls(calm))
+
+// a nudge button has the colour of what it does to the chips
+const press=(delta,more={})=>steering([{d:-1,valid:true,skull:false,n:50,points:50,delta,...more}],1)
+assert.match(press(50),/<b class="gain">\+50<\/b>/);assert.match(press(-1250),/<b class="cost">−1,250<\/b>/)
+assert.match(press(0),/<b>0<\/b>/);assert.match(press(0,{valid:false,skull:true}),/ disabled>.*<b>Skull<\/b>/)
+assert.match(press(50),/1 nudge left/)
+console.log('[hud] ok skulls and nudges')

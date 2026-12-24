@@ -7,6 +7,7 @@ import {inscription} from './lettering.js'
 import {prize} from './prizes.js'
 import {card,collection,combos,fusions,guarantee,isDealt,rarity,readyStyle,sheet,styles,suits,symbol,targetFor,tiers} from './run.js'
 import {badgeFor} from './seaDial.js'
+import {lean,signed,toned,way} from './signs.js'
 import {medals,windowFrame} from './synergy.js'
 import {change} from './words.js'
 const fmt=new Intl.NumberFormat('en-US').format
@@ -14,7 +15,6 @@ const btn=(text,act,css='action')=>'<button class="'+css+'" data-action="'+act+'
 const line=(html,css='')=>'<div class="line'+css+'">'+html+'</div>'
 const para=text=>'<p>'+text+'</p>'
 const place=s=>chartOf(s)?.name??'Floor '+(s.floor+1)
-const signed=n=>(n<0?'−':'+')+fmt(Math.abs(n))
 const relic=id=>prize(card(id).model)
 // The pairs of an older run that a relic is part of, as further lines on its card
 const paired=(s,id)=>isDealt(s)?[]:combos(s,id).map(([a,b,name,text])=>({sign:1,text:name+' with '+card(a===id?b:a).name+': '+text}))
@@ -36,8 +36,8 @@ function artifacts({s,pairs}){
  })]
  return [...found,...medals.map((name,i)=>{
   const pair=pairs[i],place=['Strongest','Second','Third','Fourth','Fifth','Sixth'][i]
-  return {name,active:!!pair,label:pair?change(pair.gain):place,sub:place+' pair of this run',need:pair?card(pair.a).name+' + '+card(pair.b).name:'Not found yet',
-   text:pair?'Together they bring '+change(pair.gain)+' to your chance of clearing this floor, on top of what each brings alone.':'Two cards of your run earn this medal once they help each other clear a floor.'}
+  return {name,active:!!pair,label:pair?toned(change(pair.gain)):place,sub:place+' pair of this run',need:pair?card(pair.a).name+' + '+card(pair.b).name:'Not found yet',
+   text:pair?'Together they bring '+toned(change(pair.gain))+' to your chance of clearing this floor, on top of what each brings alone.':'Two cards of your run earn this medal once they help each other clear a floor.'}
  })]
 }
 
@@ -64,15 +64,16 @@ function album(what,{s,looked,filter}){
 
 // How the last payout came about, one line for each step with what it led to
 function ladder(r){
- const row=(name,sign,total,css='')=>'<li'+css+'><b>'+name+'</b> <i>'+sign+'</i> <span>'+total+'</span></li>'
- return '<ol class="ladder">'+row(r.n?'The wheel':'Nothing on the wheel','',fmt(r.n))+
-  r.steps.map(e=>row(nameOf(e.id),e.sign+(e.round?' rounded':''),e.total<0?'−'+fmt(-e.total):fmt(e.total),' class="'+(/^[−÷≤]/.test(e.sign)?'cost':'gain')+'"')).join('')+'</ol>'
+ const total=n=>n<0?'<span class="cost">−'+fmt(-n)+'</span>':'<span>'+fmt(n)+'</span>'
+ const row=(name,sign,sum,css='')=>'<li'+css+'><b>'+name+'</b> <i>'+sign+'</i> '+total(sum)+'</li>'
+ return '<ol class="ladder">'+row(r.n?'The wheel':'Nothing on the wheel','',r.n)+
+  r.steps.map(e=>row(nameOf(e.id),e.sign+(e.round?' rounded':''),e.total,' class="'+lean(e.sign)+'"')).join('')+'</ol>'
 }
 function stats({s}){
  const r=s.prev
  let body='<p>Spin the wheel to see your last payout here.</p>'
  if(r?.skull)body='<p>Skull · No payout. Spend a nudge to escape.</p>'
- else if(r)body='<div class="value">'+signed(s.bank-r.before.bank)+'</div><p>'+(r.spared?'Spared by a relic · No payout from the wheel':'Last spin · '+r.n+' '+(suits[symbol(r.i)]??'Gold star'))+(r.nudged?' · Nudged':'')+'</p>'+
+ else if(r)body='<div class="value '+way(s.bank-r.before.bank)+'">'+signed(s.bank-r.before.bank)+'</div><p>'+(r.spared?'Spared by a relic · No payout from the wheel':'Last spin · '+r.n+' '+(suits[symbol(r.i)]??'Gold star'))+(r.nudged?' · Nudged':'')+'</p>'+
   (isDealt(s)?ladder(r):r.base?para(fmt(r.base)+' × '+r.mult+(r.bonus?' + '+fmt(r.bonus):'')+(Math.abs(r.base*r.mult+r.bonus-r.points)>.001?' ≈ ':' = ')+'<strong>'+fmt(r.points)+'</strong>')+para(r.details.join(' · ')):'')
  return {head:'Score breakdown',sub:place(s)+' · '+fmt(s.bank)+' chips',body:body+para('Run total · '+fmt(s.total+s.bank))+btn('Back','close')}
 }
@@ -85,7 +86,7 @@ function pack({s,pending,again}){
  const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),more:paired(s,id),goal:dealt?'Clear next floor':'',foot:boarding?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
  const arrival=!boarding?'':'<aside class="arrival"><div id="landfall"></div><div class="port">Stage II · '+next.name+'</div>'+
   '<p><strong>'+fmt(s.total+s.bank)+' chips</strong> · '+s.rel.length+' relics kept</p>'+
-  '<div class="bonusTitle">Wheel bonuses</div><div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+effect+'</span></div>').join('')+'</div></aside>'
+  '<div class="bonusTitle">Wheel bonuses</div><div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+toned(effect)+'</span></div>').join('')+'</div></aside>'
  return {back:false,css:'wide deck',
   head:again?'Pick '+many[s.picks]+' more':boarding?'Choose your treasure':ship?'Choose your loot':'Pick '+(s.picks>1?many[s.picks]+' relics':'a relic'),
   hint:boarding?'Take one treasure to set sail':'Pick '+many[s.picks||1]+' to keep · '+s.choices.map((_,i)=>i+1).join(' / '),
@@ -106,7 +107,7 @@ function help({older,s}){
   '<strong>Use your nudge.</strong> Start each floor with one nudge. Spend it to move one wedge after a spin. The buttons show the change in chips. Spin again to keep your result.',
   ...older?['<strong>Choose a style.</strong> Press S before the first spin of each floor. Overdrive builds heat, Prism collects suits, Burnout spends two spins and Mirror rewards switching.']:
   ['<strong>No two runs are alike.</strong> Every new run deals its own relics and three playstyles. You keep your playstyle for the whole run. Rarer cards do more and cost less, and Legendary ones cost nothing.',
-   '<strong>Read a card.</strong> A blue + line helps you, a red − line costs you and a ± line can do both. The figures below them are your chance to clear the next floor without the card and with it, worked out exactly for the best play.',
+   '<strong>Read a card.</strong> A green + line helps you, a red − line costs you and a ± line can do both. The figures below them are your chance to clear the next floor without the card and with it, worked out exactly for the best play.',
    '<strong>Look for synergies.</strong> The window beside the cards lists what a card does with everything you have, best match first. Its percentage comes on top of what the two bring alone. Your strongest pairs earn medals under Artifacts.'],
   'Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
   '<strong>Hidden bonuses.</strong> A normal spin can uncover a spare nudge, an extra spin or a pack reroll. One surprise per floor. Only rerolls carry forward.',

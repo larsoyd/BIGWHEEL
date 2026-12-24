@@ -1,7 +1,8 @@
 // What the panels beside the wheel say of a run, whichever kind it is
-import {read} from './wire.js'
+import {read,write} from './wire.js'
 import {coin} from './dealt.js'
-import {card,cost,isDealt,preview,sheet,styleStatus,threatened,tiers,turnCount} from './run.js'
+import {card,cost,isDealt,preview,secured,sheet,skulls,styleStatus,threatened,tiers,turnCount} from './run.js'
+import {signed,way} from './signs.js'
 const fmt=new Intl.NumberFormat('en-US').format
 const short=new Intl.NumberFormat('en-US',{notation:'compact',maximumSignificantDigits:3}).format
 const has=(s,test)=>s.cards.some(id=>card(id).parts.some(test))
@@ -26,6 +27,21 @@ export function perk(s){
 // Every nudge that the wheel could take, from the far left to the far right
 export const moves=s=>(sheet(s).reach>1?[-2,-1,1,2]:[-1,1]).map(d=>({d,...preview(s,d)}))
 
+// The buttons of a nudge, each with what it does to the chips
+export const steering=(ways,left)=>'<div class="nudgeRow'+(ways.length>2?' wide':'')+'">'+ways.map(({d,valid,skull,n,points,delta})=>{
+ const color=skull?'':way(delta)
+ return '<button class="nudge '+(valid?'good':'')+'" data-nudge="'+d+'" title="'+(skull?'A skull is there, or wakes there with the target':'Move to '+fmt(n)+' for '+fmt(points)+' chips')+'"'+(valid?'':' disabled')+'><span>'+(d<0?'Left':'Right')+(ways.length>2?' '+Math.abs(d):'')+'</span><b'+(color&&' class="'+color+'"')+'>'+(skull?'Skull':signed(delta))+'</b></button>'
+}).join('')+'</div><p>'+left+' nudge'+(left===1?'':'s')+' left this floor</p>'
+
+// The skulls to draw. Those that wake with the target stay off the wheel until a spin risks them,
+// and a floor that is over keeps the ones it ended with
+export const isOver=s=>['clear','passage','draft','won'].includes(s.phase)
+const asleep=s=>{
+ if(!isDealt(s))return skulls({...s,bank:0})
+ const r=read(s.run)
+ return skulls({...s,run:write({...r,play:{...r.play,now:{...r.play.now,bank:0}}})})
+}
+export const onWheel=(s,shown,spinning)=>spinning||!isOver(s)&&!secured(s)?skulls(s):shown??asleep(s)
 // What stands between the next skull and the end of the run
 export function danger(s){
  const spared=isDealt(s)&&read(s.run).play.now.ward>0

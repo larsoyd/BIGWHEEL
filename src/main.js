@@ -24,9 +24,10 @@ import {bonus} from './bonus.js'
 import {animatePrizes,names,prize} from './prizes.js'
 import {begin,deal,offer,pack as draw} from './dealt.js'
 import {canNudge,card,cashOut,draft,glimpse,goals,guarantee,isDealt,launch,newRun,pick,rarity,readyStyle,recover,revive,secured,setStyle,sheet,shove,skulls,styles,suits,symbol,targetFor,threatened,tiers,wrap} from './run.js'
-import {about,danger,moves,outlooks,perk,pips,rises,status} from './hud.js'
+import {about,danger,isOver,moves,onWheel,outlooks,perk,pips,rises,status,steering} from './hud.js'
 import {looks,mount,pages} from './pages.js'
 import {scout} from './scout.js'
+import {lean,signed,toned} from './signs.js'
 import {dialOf} from './dial.js'
 import {motion,step,ease,floorTempo} from './motion.js'
 import {audio} from './audio.js'
@@ -57,7 +58,6 @@ const tone=s=>isDealt(s)?shades[rarity(s.style)]:styles[s.style].tone
 const marquee=logo()
 const prizeFrame=animatePrizes()
 const fmt=new Intl.NumberFormat('en-US').format
-const signed=n=>(n<0?'−':'+')+fmt(Math.abs(n))
 const meter=goalMeter()
 const keys=cabinet(()=>soft)
 const medal=awardDisplay((cue,soft)=>{
@@ -98,7 +98,8 @@ function save(){
 let render=display($('wheel'),!soft),ang=state.idx*step,lastTime=0,spin=null,settle=-3,dialog='',lastWin=0,anim=null
 const accent=(...args)=>{if(!soft&&!document.hidden)render.cue?.(...args)}
 document.addEventListener('visibilitychange',()=>render.reset?.())
-let pack=null,hazards=[],bustAt=0
+// The skulls on the wheel, and those that the next spin has to miss
+let pack=null,hazards=null,awake=[],bustAt=0
 const guide=scout()
 const coast=waterfront($('sky'))
 const react=reactions(audioBus,()=>soft)
@@ -145,8 +146,9 @@ onpointermove=e=>{target.x=2*e.clientX/innerWidth-1;target.y=2*e.clientY/innerHe
 const S=$('spin')
 const switchFX=plunger(S,$('wheel'),audioBus,react,()=>soft,()=>!screenName&&!busy()&&!dialog)
 function risk(s){
- hazards=skulls(s)
- const count=hazards.length,{exposed,text}=danger(s)
+ hazards=onWheel(s,hazards,!!spin&&!spin.nudge)
+ awake=isOver(s)?hazards:skulls(s)
+ const count=awake.length,{exposed,text}=danger(s)
  const alert=$('danger'),warning=$('warning')
  const escape=s.phase==='escape'
  $('game').classList.toggle('rescue',!spin&&threatened(s))
@@ -171,7 +173,7 @@ function sceneFor(s){
  // treasure lies on the wheels of the sea, and wherever a relic puts it
  const dial=dialOf(s),marks=marksAtSea.filter(([id])=>dial?.[id]?.length)
  $('game').classList.toggle('marked',!!marks.length)
- markup($('seaKey'),marks.map(([id,label,desc])=>'<span title="'+label+'">'+badgeFor(id)+desc+'</span>').join(''))
+ markup($('seaKey'),marks.map(([id,label,desc])=>'<span title="'+label+'">'+badgeFor(id)+toned(desc)+'</span>').join(''))
  if(chart===voyageChart)return
  voyageChart=chart
  $('game').classList.toggle('kraken',!!chart?.kraken)
@@ -212,7 +214,7 @@ function update(){
  }
  const label=$('style').lastElementChild
  labelText(label.firstElementChild,!isDealt(s)&&readyStyle(s)?'Choose style':'Playstyle')
- labelText(label.lastElementChild,status(s))
+ markup(label.lastElementChild,toned(status(s)))
  $('style').disabled=$('stats').disabled=busy()
  const odds=outlooks(s)
  Array.from($('suits').children).forEach((el,i)=>{
@@ -220,20 +222,18 @@ function update(){
   el.disabled=busy()||s.phase!=='ready'||!odds[i].open
  })
  const steer=canNudge(s)&&!busy()?moves(s):[]
- markup($('nudges'),steer.length?'<div class="nudgeRow'+(steer.length>2?' wide':'')+'">'+steer.map(({d,valid,skull,n,points,delta})=>
-  '<button class="nudge '+(valid?'good':'')+'" data-nudge="'+d+'" title="'+(skull?'Skull':'Move to '+fmt(n)+' for '+fmt(points)+' chips')+'" '+(valid?'':'disabled')+'><span>'+(d<0?'Left':'Right')+(steer.length>2?' '+Math.abs(d):'')+'</span><b>'+(skull?'Skull':delta?signed(delta):'0')+'</b></button>'
- ).join('')+'</div><p>'+s.nudges+' nudge'+(s.nudges===1?'':'s')+' left this floor</p>':'<button id="nudgeInfo" data-action="nudge">'+icon('nudge')+'<b>Nudge</b><i>×'+s.nudges+'</i></button>')
- let text=spin?(spin.nudge?'NUDGE':'SPINNING'):s.phase==='escape'?'ESCAPE':s.phase==='chance'?'NUDGE':s.phase==='ready'?(hazards.length&&secured(s)?'RISK IT':'SPIN'):'CONTINUE'
+ markup($('nudges'),steer.length?steering(steer,s.nudges):'<button id="nudgeInfo" data-action="nudge">'+icon('nudge')+'<b>Nudge</b><i>×'+s.nudges+'</i></button>')
+ let text=spin?(spin.nudge?'NUDGE':'SPINNING'):s.phase==='escape'?'ESCAPE':s.phase==='chance'?'NUDGE':s.phase==='ready'?(awake.length&&secured(s)?'RISK IT':'SPIN'):'CONTINUE'
  S.disabled=busy()
  S.classList.toggle('long',text.length>6);labelText($('spintext'),text)
- markup($('hint'),spin?(spin.nudge?'Shifting':'Good luck'):bustAt?'Skull':busy()?(anim.previewOnly?'Preview · Esc to close':anim.chain.length?'Relic chain':'Collecting chips'):s.phase==='escape'?'A / D to dodge · Space for best':s.phase==='chance'?'Last chance · Take the best nudge':s.phase!=='ready'?'Press Space to continue':secured(s)?(hazards.length?'<kbd>F</kbd> to bank · Extra skulls live':'Floor clear · Spin for more'):s.fate>=0?'Next stop · '+fmt(sheet(s).faces[s.fate])+(hazards.includes(s.fate)?' · Skull':''):'Press <kbd>Space</kbd> to spin')
+ markup($('hint'),spin?(spin.nudge?'Shifting':'Good luck'):bustAt?'Skull':busy()?(anim.previewOnly?'Preview · Esc to close':anim.chain.length?'Relic chain':'Collecting chips'):s.phase==='escape'?'A / D to dodge · Space for best':s.phase==='chance'?'Last chance · Take the best nudge':s.phase!=='ready'?'Press Space to continue':secured(s)?(awake.length>hazards.length?'<kbd>F</kbd> to bank · A spin wakes '+(awake.length-hazards.length)+' more':'<kbd>F</kbd> to bank · Spin for more'):s.fate>=0?'Next stop · '+fmt(sheet(s).faces[s.fate])+(awake.includes(s.fate)?' · Skull':''):'Press <kbd>Space</kbd> to spin')
  save()
 }
 function choose(i){
  if(screenName||dialog||busy()||state.phase!=='ready')return
  if(!outlooks(state)[i].open){sound('reject',.26);return}
  state.boost=i;sound(['hearts','diamonds','spades'][i],.44,(i-1)*.32);update()
- keys.suit(i,sheet(state).kinds,state.idx,hazards)
+ keys.suit(i,sheet(state).kinds,state.idx,awake)
  if(!isDealt(state)&&state.style===3&&state.last>=0&&state.last!==i)keys.style()
  react.touch($('suits').children[i]);react.hit(.39,['#ff3589','#31dfff','#da6eff'][i])
 }
@@ -527,7 +527,7 @@ function frame(ms){
  // The lobby is temporarily removed during debug payouts.
  const lobby=foyer.hidden?'':screenName,boarding=dialog==='draft'&&crossing(state)
  guide.tick()
- if(lobby!=='choose'&&!boarding)render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards,!soft&&spin&&!document.hidden?flair(state):-1,state.heat,dialOf(state),screenName?-1:state.fate??-1)
+ if(lobby!=='choose'&&!boarding)render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards??[],!soft&&spin&&!document.hidden?flair(state):-1,state.heat,dialOf(state),screenName?-1:state.fate??-1)
  const pirate=$('game').classList.contains('blacktide')
  coast(t,mouse,soft,pirate?(atSea(state)?state.floor:0):-1,heat,beat)
  react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft,boarding||!!lobby)
@@ -621,7 +621,8 @@ function take(id){
  if(dialog!=='draft'||!pack)return
  if(!pack.ready&&crossing(state))pack.skip()
  if(!pack.ready)return
- medal.clear();pick(state,id);again=state.phase==='draft';react.relic(id);sound('advance',.37)
+ medal.clear();pick(state,id);again=state.phase==='draft';if(!again)hazards=null
+ react.relic(id);sound('advance',.37)
  if(again){show('draft',true);return}
  guide.leave();close(false)
  keys.floor()
@@ -633,7 +634,7 @@ function take(id){
  const cards=grantsNow.map(g=>({id:g.id,sign:g.sign}))
  if(!cards.find(g=>g.id===id))cards.unshift({id,sign:''})
  const span=fast?.64:.97
- $('result').innerHTML=cards.map(({id,sign},i)=>'<div class="claimed" style="--span:'+span+'s;--at:'+i*span+'s">'+relic(id)+'<b>'+card(id).name+(sign?' '+sign:'')+'</b></div>').join('')
+ $('result').innerHTML=cards.map(({id,sign},i)=>'<div class="claimed" style="--span:'+span+'s;--at:'+i*span+'s">'+relic(id)+'<b>'+card(id).name+(sign?' <span class="gain">'+sign+'</span>':'')+'</b></div>').join('')
  $('result').className='show'
  settle=now();lastWin=.42;claimEnd=settle+span*cards.length+.11
  fx.burst(settle,1.5,soft)
@@ -702,7 +703,7 @@ function enterGame(fresh){
   settle=now();lastWin=.42;react.hit(.81,tone(state))
  }else sound('advance',.44)
  if(pack){pack.cancel();pack=null}
- screenName='';returnTo=''
+ screenName='';returnTo='';hazards=null
  delete $('game').dataset.lobby
  foyer.hidden=true;foyer.textContent=''
  focusLayer();update();fitLabels()
@@ -733,7 +734,7 @@ function practice(floor){
 }
 function endPractice(){
  if(!parked)return
- state=parked.state;started=parked.started;parked=null;ang=state.idx*step
+ state=parked.state;started=parked.started;parked=null;hazards=null;ang=state.idx*step
  $('game').classList.remove('practice')
  $('stats').querySelector('.runTitle').textContent='Run score'
  update()

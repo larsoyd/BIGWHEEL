@@ -1,5 +1,7 @@
 /* A relic or playstyle. All sizes are shares of its width, so the same card fits every screen */
-:root{--gain:#9ed8ff;--cost:#ff8a78;--twist:#f4e7c6}
+:root{--gain:#5fe88a;--cost:#ff5f57;--twist:#f4e7c6}
+.gain{color:var(--gain)}
+.cost{color:var(--cost)}
 .hand{display:grid;grid-template-columns:repeat(var(--cards,3),minmax(0,1fr));gap:2em;perspective:149em}
 .pocket,.mount{position:relative;display:grid;container-type:inline-size}
 .pocket{perspective:117em;isolation:isolate}
@@ -116,8 +118,11 @@
 .ladder li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;column-gap:1.3em;align-items:baseline;padding:.3em .7em .34em;border-bottom:.05em solid #b78a4b52;font:2.25em/1.12 Tall;text-align:left;color:#fff3cf}
 .ladder li:last-child{border:0}
 .ladder i{font-style:normal;color:#ecdcb4}
-.ladder .gain i{color:var(--gain)}
-.ladder .cost i{color:var(--cost)}
+.ladder .gain i,.ladder span.gain{color:var(--gain)}
+.ladder .cost i,.ladder span.cost{color:var(--cost)}
+.ladder .gain,.ladder .cost{color:#fff3cf}
+#sheet .value.gain{color:var(--gain);text-shadow:0 .055em #0c4a2a}
+#sheet .value.cost{color:var(--cost);text-shadow:0 .055em #57100f}
 .ladder span{font:1em/1 Head;letter-spacing:.02em;text-align:right;font-variant-numeric:tabular-nums}
 
 /* What a dealt run can bring to the panels beside the wheel */

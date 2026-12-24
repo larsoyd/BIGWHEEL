@@ -86,7 +86,9 @@
 #nudgeInfo,.nudge{color:#ffdf91;height:7.24em}
 #nudgeInfo svg{color:#ffdf91}
 .nudge.good{color:#fff6be;filter:drop-shadow(0 0 .72em #17ffcf)}
-.nudge.good b{color:#7bffda}
+.nudge.good b{color:#fff6be}
+.nudge b.gain{color:var(--gain)}
+.nudge b.cost{color:var(--cost)}
 .nudge:disabled{filter:saturate(.38) brightness(.77)}
 #cash{filter:drop-shadow(0 0 .86em #fca52b8a)}
 #cash.cash2{background:var(--panelArt) center / 100% 100% no-repeat}
@@ -222,7 +224,8 @@ body{background:#060d1b}
 #sky:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,#060d1b07 15%,#09122820 45%,#060e2182 71%,#070c1eca 100%)}
 .rays{opacity:calc(.018 + var(--heat)*.143)}
 #nudges .nudge.good{background:var(--panelArt) center/100% 100% no-repeat;border:0}
-#nudges .nudge.good b{color:#aeffdf}
+#nudges .nudge b.gain{color:var(--gain)}
+#nudges .nudge b.cost{color:var(--cost)}
 
 /* Meter awards use the same dark enamel, stepped wings and gold trim as the cabinet. */
 #award{position:absolute;top:calc(50% - 6.7em);left:50%;translate:-50% -50%;width:61em;z-index:5;pointer-events:none;
