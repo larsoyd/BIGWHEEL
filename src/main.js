@@ -971,6 +971,7 @@ function* wings(){
  yield* render.prepare?.()??[]
  yield marquee.prepare
  yield* coast.prepare?.()??[]
+ yield* audioBus.prepare()
 }
 ahead(wings()).then(()=>performance.mark('ready'))
 requestAnimationFrame(frame)

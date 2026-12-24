@@ -6,7 +6,7 @@
 #game[data-lobby] #sky:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#09081875,#080e1908 75%),linear-gradient(0deg,#060614e0,transparent 41%)}
 #game[data-lobby]{--house:min(43.6em,24vw);--table:min(36.8em,20.5vw)}
 #game[data-lobby=home] #brand{width:60em;top:calc(50% - 45.7em);left:calc(50% - var(--house));transform:translateX(-50%) rotate(-5deg);filter:drop-shadow(0 1.6em 1.1em #140014aa) drop-shadow(0 0 2em #ff30594a)}
-#game[data-lobby=home] #wheel{left:calc(50% + var(--table));top:50%;width:96em;height:96em;filter:drop-shadow(0 1em 1.3em #000a) drop-shadow(0 0 1.9em #febb5647)}
+#game[data-lobby=home] #wheel{left:calc(50% + var(--table));top:50%;scale:calc(96/88);filter:drop-shadow(0 .9em 1.2em #000a) drop-shadow(0 0 1.7em #febb5647)}
 #game[data-lobby=home] .rays{left:calc(50% + var(--table) - 71em);top:calc(50% - 71em);opacity:.163}
 #game[data-lobby=home] #wheel:before{opacity:.43}
 #game[data-lobby=choose] :is(#wheel,#brand){visibility:hidden}
@@ -57,7 +57,7 @@
 @media(max-aspect-ratio:11/10){
  #game[data-lobby]{--house:0px;--table:0px}
  #game[data-lobby=home] #brand{top:calc(50% - 83em);width:52em;z-index:2}
- #game[data-lobby=home] #wheel{width:81em;height:81em;top:calc(50% - 17em)}
+ #game[data-lobby=home] #wheel{scale:calc(81/88);top:calc(50% - 17em)}
  #game[data-lobby=home] .rays{top:calc(50% - 88em)}
  .billboard{top:calc(50% + 26.3em);width:96em}
  .audition .edition{font-size:3.46em}

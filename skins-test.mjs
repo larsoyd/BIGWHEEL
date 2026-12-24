@@ -24,4 +24,8 @@ await assert.rejects(shorten(root,sheets(rule(':root',{'--case':"url('./broken.w
 // the styles name their pictures where they are looked for
 const names=[...read('src/deco.css','utf8').matchAll(/(--\w+):url\('SKIN_/g)].map(m=>m[1])
 assert(names.length>=11);assert(read('src/deco.css','utf8').split('\n').find(l=>l.startsWith(':root')).split('SKIN_').length===names.length+1)
+// A lobby wheel of its own size would be drawn anew on the way in
+const lobbyWheel=[...read('src/lobby.css','utf8').matchAll(/#game\[data-lobby=home\] #wheel\{([^}]*)\}/g)].map(m=>m[1])
+assert.equal(lobbyWheel.length,2)
+for(const rule of lobbyWheel){assert(!/(^|;)(width|height):/.test(rule),'the lobby resizes the wheel: '+rule);assert.match(rule,/(^|;)scale:/)}
 console.log('[skins] ok pictures='+names.length)

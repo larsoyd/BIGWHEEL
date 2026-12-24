@@ -50,11 +50,7 @@ export function audio(){
   fx.connect(master);band.connect(master)
   master.connect(safety);safety.connect(trim);trim.connect(ctx.destination)
   decode=async uri=>{
-   try{
-    if(!uri.startsWith('data:'))return await ctx.decodeAudioData(await (await fetch(uri)).arrayBuffer())
-    const str=atob(uri.split(',')[1]),arr=Uint8Array.from(str,c=>c.charCodeAt(0))
-    return await ctx.decodeAudioData(arr.buffer)
-   }catch{return null}
+   try{return await ctx.decodeAudioData(await (await fetch(uri)).arrayBuffer())}catch{return null}
   }
   banks={impact:[decode(impacts),impactMap],cannon:[decode(broadside)],chimes:[decode(chimes),chimeMap],switch:[decode(press),pressMap],foil:[decode(foil),fold],ui:[decode(panel),buttons],meter:[decode(meterFile),offsets],chain:[decode(triggers),positions],deck:[decode(tape),cues],
    anthem:[decode(choir)],scratch:[decode(rewind)],landing:[decode(landing),motionMap],loss:[decode(losses),lossMap]}
@@ -349,6 +345,12 @@ export function audio(){
    if(!sea)loop.slice(1).forEach((mp3,j)=>mp3.then(buf=>{if(id===version)install(buf,j+1)}))
   })
  }
+ // The sea has music of its own, which is long enough to hold up the step into the game
+ function* prepare(){
+  if(!ctx)return
+  yield prepareShip
+  yield ()=>voyageLoop??=decode(shanty)
+ }
  function voyage(on){
   if(sea===on)return
   sea=on
@@ -395,5 +397,5 @@ export function audio(){
    if(document.hidden)ctx.suspend().catch(()=>{})
    else ctx.resume().catch(()=>{})
  })
- return {config,set,start,ui,level,voyage,stopTest,beat:()=>zero!==null&&config.enabled&&config.music?Math.max(0,(ctx.currentTime-zero)/(sea?60/128:.375)):null}
+ return {config,set,start,ui,level,voyage,prepare,stopTest,beat:()=>zero!==null&&config.enabled&&config.music?Math.max(0,(ctx.currentTime-zero)/(sea?60/128:.375)):null}
 }
