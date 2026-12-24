@@ -4,7 +4,7 @@ const tau=2*Math.PI
 const digits=new Intl.NumberFormat('en-US',{maximumFractionDigits:5}).format,fmt=n=>(n<0?'−':'')+digits(Math.abs(n))
 // A step that costs chips has a colour of its own, the others take turns
 const GONE='#8f1a24',hue=(step,i)=>lean(step.sign)==='cost'?GONE:colors[i%colors.length]
-const faces={gold:[[0,'#fff'],[.46,'#fffbd8'],[.48,'#ffe161'],[1,'#ffb20e']],gain:[[0,'#fff'],[.46,'#e4ffe2'],[.48,'#83f79b'],[1,'#22c55c']],cost:[[0,'#fff'],[.46,'#ffe3dc'],[.48,'#ff8f7d'],[1,'#e3261f']]}
+const faces={gold:[[0,'#fff'],[.46,'#fffbd8'],[.48,'#ffe161'],[1,'#ffb20e']],cost:[[0,'#ff8054'],[.5,'#ed1219'],[1,'#8f001a']]}
 const colors=['#09c0ff','#fe3088','#ff7705','#ac3afe','#33efbf','#ed2163']
 function circ(c,r){c.beginPath();c.arc(0,0,r,0,tau)}
 function disk(c,r,fill,edge,width=4){
@@ -137,7 +137,7 @@ function panel(c,images,step,i,u,time,soft){
  }
  c.restore()
  c.save();c.rotate(-.05)
- title(c,step.sign,0,43,134+12*m,403,cost?'#4d0509':'#0b4d28',cost?'cost':'gain')
+ title(c,step.sign,0,43,134+12*m,403,cost?'#4d0509':'#912050',cost?'cost':'gold')
  c.restore()
  plate(c,0,151,408,62,'#250632','#ffda6d')
  sumLine(c,[[fmt(step.from)+' ',INK],[step.sign,tint(step.sign)],[' '+(step.round?'≈':'=')+' '+fmt(step.total),step.total<0?red:INK]],152,378)

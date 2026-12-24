@@ -5,7 +5,8 @@ import {payoutCues,landing} from './src/payoutSound.js'
 import {drawSurge,punch,tier} from './src/surge.js'
 import {drawFlight,falling,shade} from './src/flight.js'
 import {drawGlobe} from './src/globeFx.js'
-import {red} from './src/signs.js'
+import {green,red} from './src/signs.js'
+import {drawChain} from './src/chainFx.js'
 
 // the kind of a landing follows the chips and not what the wheel showed
 const plain={i:5,points:100,hit:false,details:[],flash:'',link:''}
@@ -38,7 +39,7 @@ for(const amount of [-25,-450,-3000])for(const variation of [0,1,2]){
 
 // a canvas that writes down what is painted on it
 function paper(){
- const log=[],ink=()=>new Proxy({addColorStop:(at,c)=>log.push(['stop',c])},{get:(o,k)=>o[k]})
+ const log=[],ink=(stops=[])=>new Proxy({stops,addColorStop:(at,c)=>{stops.push(c);log.push(['stop',c])}},{get:(o,k)=>o[k]})
  const c=new Proxy({canvas:{width:800,height:800},log},{
   get:(o,k)=>k in o?o[k]:/Gradient$/.test(k)?(...a)=>(log.push([k,...a]),ink()):(...a)=>{log.push([k,...a])},
   set:(o,k,v)=>{o[k]=v;log.push(['='+k,v]);return true}})
@@ -54,6 +55,19 @@ assert(low>.004);const rest=punch(2,'loss');assert(Math.abs(rest.y)<1e-3&&Math.a
 
 // the big number is gold for every win and red only for a loss
 assert.deepEqual(['+25','+3800','0','−1','−3000'].map(shade),[0,0,0,1,1])
+
+// so is the big number of a relic chain, whose sum below stays green or red
+for(const [sign,total] of [['+50',150],['×3',450],['−75',-75]]){
+ const c=paper();c.measureText=text=>({width:20*text.length})
+ drawChain(c,{},{x:0,y:0,r:207},{steps:[{at:0,duration:1,strength:.5,sample:0,icon:[],name:'Test',sign,from:0,total}],length:1},.3,true)
+ let ink;const words={}
+ for(const [k,a] of c.log){if(k==='=fillStyle')ink=a;if(k==='fillText')(words[a.trim()]??=[]).push(ink)}
+ const [big,small]=words[sign].sort((a,b)=>!!b.stops-!!a.stops),gold=words.TEST[0].stops
+ assert.equal(small,sign[0]==='−'?red:green,sign)
+ if(sign[0]!=='−'){assert.deepEqual(big.stops,gold,sign);continue}
+ const rgb=big.stops.map(c=>c.match(/[0-9a-f]{2}/g).map(h=>parseInt(h,16)))
+ assert(rgb.every(([r,g,b])=>r>1.6*g&&r>1.6*b),'not red all the way');assert(rgb.at(-1)[0]<rgb[0][0]-60,'no fall to a darker red')
+}
 
 // the plate under it names the step that took the most, with its amount in red
 {
