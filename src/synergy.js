@@ -46,7 +46,7 @@ export function advisor(insight){
   node.querySelector('details')?.remove()
   node.removeAttribute('title')
   node.className=e.way
-  if(root.classList.contains('holdings')&&e.withCard!==undefined){
+  if(root.matches('.holdings,.deck')&&e.withCard!==undefined){
    const details=document.createElement('details'),selected=id,run=state
    details.innerHTML='<summary>Why '+e.big+' chips?</summary><div></div>'
    details.ontoggle=()=>{
@@ -78,10 +78,12 @@ export function advisor(insight){
   if(shown===now)return
   shown=now
   const [title,ties,foot]=panel.children
-  const inventory=root.classList.contains('holdings')
+  const comparing=root.matches('.holdings,.deck')
+  for(const key of panel.querySelectorAll('[data-preview]'))key.setAttribute('aria-pressed',String(key.dataset.preview===id))
+  if(root.matches('.deck'))ties.scrollTop=0
   const examples=list?.some(e=>e.withCard!==undefined)
-  write(title,named(id)+'<span>'+(inventory?(examples?'Example payouts without and with this card':'How this card interacts') :heading)+'</span>')
-  if(inventory)foot.firstElementChild.textContent='Other cards'
+  write(title,named(id)+'<span>'+(comparing?(examples?'Example payouts without and with this card':'How this card interacts') :heading)+'</span>')
+  if(comparing)foot.firstElementChild.textContent=root.matches('.deck')?'Current build':'Other cards'
   ties.replaceChildren(...list?.length?list.map(row):[note(list?marks.length?'No strong interaction found with your other cards.':'Pick up a relic to see how it works with your playstyle.':'Working it out…')])
   foot.lastElementChild.replaceChildren(...marks.map(icon))
   foot.hidden=!marks.length

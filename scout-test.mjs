@@ -2,6 +2,10 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 class Node{
+ matches(){return false}
+ querySelector(){return null}
+ querySelectorAll(){return []}
+ removeAttribute(name){delete this[name]}
  constructor(){this.children=[];this.dataset={};this.isConnected=true;this.writes=0;this.classList={toggle(){}}}
  set innerHTML(html){this.html=html;this.writes++;this.children=html.startsWith('<canvas')?[new Node(),new Node(),new Node()]:[]}
  get innerHTML(){return this.html}

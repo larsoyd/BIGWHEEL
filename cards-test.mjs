@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
-const {explain,known,face,pocket,chances,foremost,ledger,strongest,dealt,run,read,write,foresight,ask,names}=await bundled(`
+const {aboard,cleared,explain,known,face,pocket,chances,foremost,ledger,strongest,dealt,run,read,write,foresight,ask,names}=await bundled(`
+ export {aboard,cleared} from './perf/staged.mjs'
  export {explain} from './src/explain.js'
  export {face,pocket,chances} from './src/cards.js'
  export {foremost,ledger,strongest} from './src/synergy.js'
@@ -71,6 +72,24 @@ const mind={seek:words=>ask(words)},eye=foresight(mind)
  const saved=JSON.stringify(full),why=strip(explain(full,full.style,row))
  for(const part of ['Frosted Impostor','10 wedges','Diamonds count as a match','Wheel 75 (miss)','Match ×2 → 100','Humble Cocktail','60% of 300','+175','275 − 75 = +200'])assert(why.includes(part),why)
  assert.equal(JSON.stringify(full),saved)
+}
+// Every candidate occupies the next slot in its own projection, even in a four-card pack.
+{
+ const s=cleared(aboard(1,3,dealt.pack(dealt.deal(1),1)))
+ dealt.offer(s,dealt.pack(s))
+ const saved=JSON.stringify(s)
+ assert.equal(s.choices.length,4)
+ for(const id of s.choices){
+  const {ties}=eye.insight(s,id)
+  const rows=ledger(s,id,ties).rows.filter(e=>e.landing)
+  assert(rows.length)
+  for(const row of rows){
+   const why=strip(explain(s,id,row))
+   assert(why.includes('Full build change')&&why.includes(row.big+' chips'),why)
+   assert(!/NaN|undefined/.test(why),why)
+  }
+  assert.equal(JSON.stringify(s),saved)
+ }
 }
 let windows=0,rows=0,harms=0,idle=0,squeezed=0
 for(let seed=3;seed<24;seed+=4){

@@ -646,6 +646,7 @@ function openHand(preview,boarding,table,hint){
    if(skip)skip.hidden=true
    const reroll=node.querySelector('[data-action=reroll]')
    if(reroll)reroll.disabled=false
+   for(const b of node.querySelectorAll('[data-preview]'))b.disabled=false
    if(!preview)node.querySelector('.face').focus({preventScroll:true})
   }})
  if(boarding&&!pack.ready)skip?.focus({preventScroll:true})
@@ -814,6 +815,15 @@ document.addEventListener('click',e=>{
  if(b.dataset.door){door(b.dataset.door);return}
  if(b===S){if(!e.detail)switchFX.tap();roll();return}
  if(b.id==='cash'){leaveFloor();return}
+ if(b.dataset.preview){
+  if(dialog==='draft'&&pack?.ready){
+   armed=''
+   guide.point(b.dataset.preview)
+   sound('inspect',.34)
+   $('sheet').querySelector('.dealhint').textContent='Preview only · Choose a card to take it'
+  }
+  return
+ }
  if(b.dataset.filter!==undefined){
   filter=+b.dataset.filter
   sound('toggleOn',.37,0,1+filter*.094);show('gallery');return

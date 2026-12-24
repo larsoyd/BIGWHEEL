@@ -237,21 +237,38 @@
  #sheet.holdings .leaf .sub,#sheet.holdings .leaf .action{font-size:max(15px,3.3em)}
  #sheet.holdings .synergy p,.inventory .synergy .note{font-size:max(14px,2.8em)}
 }
-.holdings .synergy h4 span{display:block;margin-top:.35em;text-transform:none;letter-spacing:.01em}
-.holdings .synergy p span{display:block;margin:.2em 0}
-#sheet.holdings .synergy p{font-size:max(14px,1.88em);line-height:1.2;text-wrap:initial}
-.holdings .synergy em{font-size:max(20px,3.1em)}
-.holdings .synergy{contain:none}
-.holdings .synergy ol:only-of-type{grid-template-rows:none;grid-auto-rows:1fr}
-.holdings .synergy li.note{grid-area:auto}
-.holdings .synergy li:only-child{align-self:start;padding-block:1.5em}
+:is(.holdings,.deck) .synergy h4 span{display:block;margin-top:.35em;text-transform:none;letter-spacing:.01em}
+:is(.holdings,.deck) .synergy p span{display:block;margin:.2em 0}
+#sheet:is(.holdings,.deck) .synergy p{font-size:max(14px,1.88em);line-height:1.2;text-wrap:initial}
+:is(.holdings,.deck) .synergy em{font-size:max(20px,3.1em)}
+:is(.holdings,.deck) .synergy{contain:none}
+:is(.holdings,.deck) .synergy ol:only-of-type{grid-template-rows:none;grid-auto-rows:1fr}
+:is(.holdings,.deck) .synergy li.note{grid-area:auto}
+:is(.holdings,.deck) .synergy li:only-child{align-self:start;padding-block:1.5em}
 @media(max-aspect-ratio:11/10){
- .holdings .synergy li{padding-block:2em}
- .holdings .synergy h4 span{font-size:14px}
+ :is(.holdings,.deck) .synergy li{padding-block:2em}
+ :is(.holdings,.deck) .synergy h4 span{font-size:14px}
 }
-.holdings .synergy ol:has(details[open]){grid-auto-rows:auto}
-.holdings .synergy details{grid-column:1/-1;width:100%;font:max(15px,1.8em)/1.28 Tall,Arial,sans-serif;color:#fff1d0;text-align:left}
-.holdings .synergy summary{cursor:pointer;color:#ffdd88;padding:.48em .65em;border-top:1px solid #ffdf9440}
-.holdings .synergy details>div{padding:.6em .7em;background:#061f25;border-radius:.5em}
-.holdings .synergy details div+div{margin-top:.55em}
-.holdings .synergy details b{display:block;color:#ffdc95}
+:is(.holdings,.deck) .synergy ol:has(details[open]){grid-auto-rows:auto}
+:is(.holdings,.deck) .synergy details{grid-column:1/-1;width:100%;font:max(15px,1.8em)/1.28 Tall,Arial,sans-serif;color:#fff1d0;text-align:left}
+:is(.holdings,.deck) .synergy summary{cursor:pointer;color:#ffdd88;padding:.48em .65em;border-top:1px solid #ffdf9440}
+:is(.holdings,.deck) .synergy details>div{padding:.6em .7em;background:#061f25;border-radius:.5em}
+:is(.holdings,.deck) .synergy details div+div{margin-top:.55em}
+:is(.holdings,.deck) .synergy details b{display:block;color:#ffdc95}
+
+/* Keep the hand still while the player compares offers. */
+.deck .synergy{contain:size}
+.deck .synergy ol:only-of-type{overflow-y:auto;grid-auto-rows:max-content;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cf9f53 #10292b}
+.deck .synergy li{padding-block:.7em;row-gap:.3em}
+.deck .synergy h4{margin-bottom:.35em}
+.deck .synergy .compare{order:-1;display:flex;align-items:center;justify-content:center;gap:.55em;margin-bottom:.55em;font:max(15px,2em)/1 Tall;color:#ffe5aa}
+.compare button{border:1px solid #be9050;border-radius:.45em;min-width:2.15em;min-height:2.15em;background:#082327}
+.compare button[aria-pressed=true]{background:#ffe199;color:#192524}
+.compare button:disabled{opacity:.55}
+@media(max-aspect-ratio:11/10){
+ .deck .synergy{contain:none;flex:none}
+ .deck .synergy ol:only-of-type{overflow:visible}
+ .deck .synergy li{padding-block:1.6em}
+ .deck .synergy .compare{font-size:max(17px,3.6em)}
+ .compare button{min-width:44px;min-height:44px}
+}

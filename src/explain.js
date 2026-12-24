@@ -1,5 +1,6 @@
 // Reconstruct the same hypothetical floor as the pair search in verified/bond-test.mjs.
 // Only run on expansion. Never modify the player's build or advance the live game.
+import {coming} from './foresight.js'
 import {guess,move,read,report,write} from './wire.js'
 import {coin,known,ladder,nameOf} from './dealt.js'
 
@@ -42,7 +43,14 @@ function account(spin,steps){
  }
  return rows.join('<br>')
 }
-export function explain(s,id,e){
+// Add just the inspected offer to a copy. Its slot also identifies it in the payout trace.
+function projected(s,id){
+ if(s.phase!=='draft'||!s.choices.includes(id))return s
+ const r=read(s.run)
+ return {...s,cards:[...s.cards,id],run:write({...r,stage:1,entry:coming(s),build:[...r.build,known(id)],offers:[]})}
+}
+export function explain(state,id,e){
+ const s=projected(state,id)
  const t=e.landing,other=nameOf(e.id),selected=known(id)
  const before=replay(s,id,t),withSteps=trace(s,t,t.bank,t.all[0]),withoutSteps=trace(s,before,t.bank,t.all[1])
  const lines=[]

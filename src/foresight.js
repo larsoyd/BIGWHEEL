@@ -15,14 +15,15 @@ const blank={k:0,rank:0,face:0,parts:[]}
 const oddsWords=(entry,cards)=>[orders.odds,...entryWords(needed(entry,cards)),...listWords(cards)]
 const pairWords=(entry,cards,at)=>tiesWords(needed(entry,cards),cards,at)
 
+// The offer preview and its payout replay must use the same next floor.
+export function coming(s){
+ const said=move('next',s.run)
+ return Object.fromEntries(fields.entry.map((name,i)=>[name,said[i]]))
+}
 export function foresight(mind){
  // The cards of a pack depend on the floor's start and not on how it is played
  function packWords(r,least,rolled){
   return [orders.pack,...base(),least,rolled,...write({...r,stage:1,play:still,offers:rolled?r.offers:[],...zeros(fields.tail)})]
- }
- const coming=s=>{
-  const said=move('next',s.run)
-  return Object.fromEntries(fields.entry.map((name,i)=>[name,said[i]]))
  }
  const chance=(entry,cards,rank)=>{
   const said=mind.seek(oddsWords(entry,cards),rank)

@@ -95,6 +95,8 @@ function pack({s,pending,again}){
  const next=ship?charts[boarding?0:s.floor+1]:null,goal=dealt?sheet(s).next:next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1)
  const width=pending?sheet(s).width??3:s.choices.length
  const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),more:paired(s,id),goal:dealt?'Clear next floor':'',foot:boarding?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
+ const compare=dealt&&!pending?'<div class="compare" role="group" aria-label="Preview a relic without taking it">Preview'+
+  s.choices.map((id,i)=>'<button disabled data-preview="'+id+'" aria-label="Preview '+card(id).name+'" aria-pressed="false">'+(i+1)+'</button>').join('')+'</div>':''
  const arrival=!boarding?'':'<aside class="arrival"><div id="landfall"></div><div class="port">Stage II · '+next.name+'</div>'+
   '<p><strong>'+fmt(s.total+s.bank)+' chips</strong> · '+s.rel.length+' relics kept</p>'+
   '<div class="bonusTitle">Wheel bonuses</div><div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+toned(effect)+'</span></div>').join('')+'</div></aside>'
@@ -102,7 +104,7 @@ function pack({s,pending,again}){
   head:again?'Pick '+many[s.picks]+' more':boarding?'Choose your treasure':ship?'Choose your loot':'Pick '+(s.picks>1?many[s.picks]+' relics':'a relic'),
   hint:boarding?'Take one treasure to set sail':'Pick '+many[s.picks||1]+' to keep · '+s.choices.map((_,i)=>i+1).join(' / '),
   sub:(boarding?'Neon Royale':place(s))+' cleared · '+fmt(s.bank)+' chips'+(sure?' · '+tiers[sure]+(sure<3?'+':'')+' guaranteed':''),
-  body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame:'')+'</div>'+
+  body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame.replace('</aside>',compare+'</aside>'):'')+'</div>'+
    '<div class="dealer"><p class="dealhint">'+(pending?'Shuffling':'Opening pack')+'</p>'+(pending?'':btn('Skip reveal · Space','skip','sub'))+
    (s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+
    '<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(goal)+' chips</p></div>'}
