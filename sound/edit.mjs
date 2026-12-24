@@ -3,7 +3,7 @@
 import {read,frames,stereo,rate,decode,encode,cut,dub,print,reflect,pack,verify} from './mix.mjs'
 
 import {attack,length,search} from './balance.mjs'
-import {beds,strike,struck} from './hits.mjs'
+import {beds,strike,struck,store,contact} from './hits.mjs'
 import {writeFileSync} from 'node:fs'
 const fit=process.argv[2]==='--fit'
 const profile=fit?null:read('sound/attack.json')
@@ -185,17 +185,11 @@ function foil(){
   const [start,duration]=source[id]
   return print(old.slice(frames(start)*2,frames(start+duration)*2))
  }
- // Preserve the applause and wrapper. Replace every pitched reveal.
- const clips={peel:get('peel'),flip:get('flip'),lift:stereo(.81),hall:get('hall'),claps:get('claps')}
- // A bank of real pins winds into gold. No oscillator sweep.
- for(const [j,at] of [.006,.136,.243,.332,.409,.473,.522,.56,.59].entries()){
-  hit(clips.lift,261178,snaps[j],at,.102,.135+.018*j)
-  hit(clips.lift,633997,chips[j%8],at+.014,.111,.107+.01*j,j%2?.32:-.32)
+ const clips={hall:get('hall'),claps:get('claps')}
+ const levels={peel:1.85,flip:3.2,flip2:3.2,flip3:3.2,lift:2.35,drop:1.94,ring:1.58}
+ for(const [name,level] of Object.entries(levels)){
+  clips[name]=store('foil',name,contact(name,level))
  }
- cut(clips.lift,643500,3.823,.065,.604,.158)
- cut(clips.lift,874643,3.581,.192,.436,.139,.28)
- print(clips.lift)
- for(let i=0;i<clips.lift.length;i++)clips.lift[i]*=.86
  for(const sea of [false,true])for(const [slot,name] of ['common','rare','epic','gold','gold2','gold3'].entries()){
   const i=Math.min(slot,3),repeat=slot-i
   const x=stereo([.61,.76,.918,3.12][i])
@@ -203,22 +197,13 @@ function foil(){
   // A double and a triple gold get a new answer on each reveal.
   if(repeat===1)notes[3]=[84,89,92,96,101,99,96,92,96]
   if(repeat===2)notes[3]=[89,96,92,99,96,101,96,99,101]
-  double(x,i+2+repeat,1.04,sea)
-  hit(x,201809,.01272,.002,.11,.158)
-  hit(x,637820,wood[i],.009,.175,.148)
-  cascade(x,.009,notes[i],.221,sea,[.088,.071,.064,.083][i])
-  cut(x,874643,[.24,3.82,7.404,10.8][i],.066,.38+.121*i,.091,.33,.92)
-  cut(x,707910,.462,.038,.392+.15*i,.112,-.37)
-  if(i)cut(x,172266,[0,3.299,4.788,5.842][i],.034,.273+.108*i,.125,.27)
-  if(i===3){
-   cut(x,72571,.235+.63*repeat,.322,.796,.098,repeat===1?.31:-.31,.86)
-   cut(x,320006,45.738+repeat*2,.16,1.73,.166,repeat===1?-.46:.46)
-   cut(x,209578,.077,.551,.914,.124,-.25,.94)
-   dub(x,clips.hall,.417,.093)
-  }
+  // Let the paper land before the rank answers
+  cascade(x,.081,notes[i],i===3?.026:.061,sea,[.088,.071,.064,.083][i])
+  if(i===3)dub(x,clips.hall,.24,.16)
   reflect(x)
   const id=(sea?'sea-':'')+name
-  clips[id]=struck('foil',id,print(x))
+  dub(x,contact(i===3?'gold':name,[2.72,2.88,2.52,2.39][i]),1)
+  clips[id]=store('foil',id,x)
  }
  pack('foil',clips)
 }
@@ -261,7 +246,7 @@ for(const [bank,edit] of Object.entries(editors)){
   const early=bank==='impact'||bank==='press'&&name.startsWith('push')||
    bank==='counter'&&[11,12,15,16,17,18,19,20,21].includes(Number(id))
   if(!short)reflect(x)
-  const gain=bank==='landing'?.855:bank==='feedback'?.755:short?.858:.968
+  const gain=bank==='landing'?(name==='brake'||name.startsWith('step')?.855:.39):bank==='feedback'?.755:short?.858:.968
   for(let i=0;i<dst.length;i++)dst[i]*=gain
   if(fit){
    if(early)rows.push({id:bank+'-'+id,bed:dst.slice(0,length),direct:x.slice(0,length),
@@ -277,7 +262,7 @@ for(const [bank,edit] of Object.entries(editors)){
    dst[i]*=1-.065*Math.min(1,Math.max(0,(i/(2*rate)-.006)/.009))
  }
  if(fit)continue
- encode(bank,strike(bank,tape,index,file))
+ strike(bank,tape,index)
  console.log(bank)
 }
 if(fit){

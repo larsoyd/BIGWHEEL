@@ -7,6 +7,7 @@ import {rarity,gifts,pick,draft,newRun} from './src/run.js'
 const ranks=['common','rare','epic','gold']
 const pool=ranks.map((_,r)=>gifts.filter(([id])=>rarity(id)===r).map(([id])=>id))
 const bank=JSON.parse(read('art/foil.json'))
+const isDraw=cue=>/^flip[23]?$/.test(cue.sample)
 assert.deepEqual(previewHand.map(rarity),[0,2,3])
 let checked=0
 for(let n=0;n<64;n++)for(const fast of [true,false])for(const soft of [true,false]){
@@ -14,13 +15,15 @@ for(let n=0;n<64;n++)for(const fast of [true,false])for(const soft of [true,fals
  const {cards,cues,unlock}=dealPlan(hand,fast,soft)
  assert.equal(cues[0].sample,'peel')
  assert.equal(cues.filter(x=>x.sample==='lift').length,cards.filter(c=>c.gold).length)
- assert.equal(cues.filter(x=>x.sample==='flip').length,3)
+ const draws=cues.filter(isDraw)
+ assert.deepEqual(draws.map(q=>q.sample),['flip','flip2','flip3'])
  for(const cue of cues){
   assert(bank[cue.sample]&&bank[cue.sample][1]>0)
   assert(cue.at>=0&&cue.at<unlock&&cue.rate>0)
  }
  for(const [i,c] of cards.entries()){
   assert.equal(c.id,hand[i])
+  assert(Math.abs((c.hit-draws[i].at)*draws[i].rate-.323)<1e-8)
   assert(c.charge>(i?cards[i-1].stop:0))
   assert(c.start<c.hit&&c.hit<c.stop&&c.stop<unlock)
   assert(cues.some(q=>q.sample===ranks[rarity(c.id)]&&q.at===c.hit))
@@ -35,10 +38,19 @@ for(let n=0;n<64;n++)for(const fast of [true,false])for(const soft of [true,fals
 // packs of two and four are dealt around the same middle
 for(const n of [2,3,4]){
  const {cards,cues,unlock}=dealPlan(Array.from({length:n},(_,i)=>pool[i%4][0]))
- assert.equal(cards.length,n);assert.equal(cues.filter(x=>x.sample==='flip').length,n)
- const pans=cues.filter(x=>x.sample==='flip').map(x=>x.pan)
+ assert.equal(cards.length,n);assert.equal(cues.filter(isDraw).length,n)
+ const pans=cues.filter(isDraw).map(x=>x.pan)
  assert(pans.every((p,i)=>Math.abs(p)<=.76&&(!i||p>pans[i-1])&&Math.abs(p+pans[n-1-i])<1e-9),pans.join())
  assert(cards.every((c,i)=>c.stop<unlock&&(!i||c.start>cards[i-1].stop)))
+}
+for(const hand of [[3,3,3,3],[3,0,3,3],[1,3],[0,2]]){
+ const {cards,cues}=dealPlan(hand.map(rank=>pool[rank][0]))
+ const hits=cards.filter(c=>c.gold).map(c=>c.hit)
+ const drops=cues.filter(q=>q.sample==='drop'),rings=cues.filter(q=>q.sample==='ring')
+ assert.deepEqual(drops.map(q=>q.at),hits.map(t=>t+.012))
+ assert.deepEqual(rings.map(q=>q.at),hits.map(t=>t+.025))
+ assert(drops.every(q=>q.rate===1))
+ assert(rings.every((q,i)=>i?q.rate>rings[i-1].rate:q.rate===1))
 }
 // A hand on a table without a page, and a clock that only this test moves
 let frame=null,time=0

@@ -11,7 +11,7 @@ The eight updated banks use 21 additional CC0 recordings. See [the source ledger
 * The switch and ten wheel pins use close arcade stick and button contacts. The motor has an internal pinball recording and a steel key turning. The lock combines a slot cabinet hit, a pipe striking concrete and spring clips.
 * Eight score teeth have discrete chip and clip takes. The final throw is one sprite starting at drawerTime. Its rail precedes the hammer. Staggered quarters and wooden table chip throws leave space for the bell. Larger scores have longer mechanical rolls, with a separate four-note return on Supernova.
 * Both stages get register and pinball mechanisms, pitched brass, glockenspiel and chime pendant recordings, with the note and rhythm determined by the event. The four diamond intervals and floor identities remain intact. The higher Blacktide contacts shadow its stage pitches. The two Supernova sprites peak within 3 ms of their scheduled burst.
-* All card ranks have distinct bell phrases. A real accelerating rack replaces the upward sweep before gold. A double or triple gold hand continues with different phrases. The card hit stays at unit speed. Only the wrapper and lift follow the speed of the animation.
+* All card ranks have distinct bell phrases. A rush of air builds into each Legendary. The draw and buildup follow the animation speed. The landing and bass stay at unit speed.
 * The new details are printed into the existing bank layout. The direct attacks stay dry, with five stereo reflections beginning after 16 ms. The game requires no new DSP or additional simultaneous voices. The legacy score and existing choir arrangement remain in place.
 
 ## Offline build
@@ -50,7 +50,13 @@ The 424-spin, 12-floor sequence measured −14.3 LUFS integrated, 3.7 LU range, 
 
 ## Hits
 
-Low, short hits sit on top of the edited banks. `hits.mjs` lays each one at the attack of its bed, keeps a part of the bed above 320 Hz and measures the loudness of the hottest 120 ms. A small hit plays 2.5 dB below its bed. The big ones play at its level or above it, with stereo booms, a falling bass, a crash, taiko or timpani under them. `edit.mjs` and `loss.mjs` call it before they encode.
+Spin alternates three piston and vault catches. The return, motor and wheel pins play separately. Each card uses one of three paper slides. At normal speed the slide begins 323 ms before the slap and peaks about 35 ms before contact. A recorded slap and a deck on wood land together. The rank bell enters 81 ms later.
+
+A Legendary adds a bass drop at 12 ms, a metallic ring at 25 ms and a quieter prize hit at 58 ms. The ring plays 19% faster with each further Legendary in the hand. Other cards leave the count alone. A new hand starts at the original pitch.
+
+The fifteen stereo FLAC files in `sound/contacts` are the 48 kHz masters. REAPER applies ReaEQ and ReaVerbate to four groups. The room starts after 12 ms for paper, 13 ms for the board, 16 ms for the mechanism and 17 ms for the case. The reverb is high-passed at 245–380 Hz and low-passed at 4.7–6.8 kHz. The offline editor reads the original switch positions from `sound/stems/press.json` and writes new positions after packing the full decays. See [the source ledger](CREDITS.txt).
+
+For payout impacts, `hits.mjs` keeps the attack, mixes in the cabinet above 320 Hz and measures the loudness of the hottest 120 ms. Safe knocks and pendant rattles carry smaller wins into the count. Larger wins have stereo booms, a falling bass, a crash or timpani under them. The original impact positions live in `sound/stems/impact.json` so the editor can extend the tails and write new positions to `art/impact.json` on every build.
 
 No limiter touches a hit or the mix. Every hit is stored at the same ceiling and `art/lift.json` holds how much louder the game plays it. The game's output leaves room above its loudest overlap instead. `check_banks.mjs` refuses a hit that is stored too tall.
 

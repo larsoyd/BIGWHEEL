@@ -94,7 +94,7 @@ The large counter follows your total for the run. The smaller counter tracks the
 
 When the ship departs, the band fades into a 60-second, 128 BPM instrumental arrangement of the traditional *Drunken Sailor*. The concertina and horn melody rides over a centered sub, stereo bass, kick, claps, rolling toms and ship bells. Both scores share the club synthesizers in sound/club.py. The broadside and bell sound effect has its own mix. Music and mute settings apply to both stages.
 
-The Spin switch depresses on contact and springs back on release. Its three variations lay a low, generated hit over a recorded arcade button, microswitch and plunger. The wheel lock, payouts, cards, losses and skulls have such hits too, heavier for a suit match, a jackpot and Supernova. Devices that support browser vibration also get a short pulse with effects and sound on. Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
+The Spin switch depresses on contact and springs back on release. Each press plays one of three variations built from a piston, a vault bolt and the cabinet impact. The wheel lock and payouts have their own impacts. Each card slides out, snaps down and plays a bell phrase by rarity. Legendaries add a deep impact and a metallic ring that rises with each Legendary in the pack. Devices that support browser vibration also get a short pulse with effects and sound on. Click or press a control to start audio. Sound credits are in Settings and [sound/CREDITS.txt](sound/CREDITS.txt). The crowd mix includes recordings by qubodup and Gregor Quendel.
 
 Press Escape and select **Debug → Relic chain** to try three of the older relics, Bottoms Up, Opening Act and Crown Jewel. The 50-chip wedge gains 100, doubles to 300 and triples to 900. Each step lights its relic, plays its own sound and shows the running total. The 3,200 test previews the highest count tier. Previews temporarily animate the balance, then restore it without spending a spin or adding chips.
 
@@ -163,6 +163,6 @@ The included editable Blender scenes and exported game assets are ready to use. 
 * RelicChain.mp4 shows a scripted three-relic spin and another spin during the count, with a simplified score panel. After generating the audio banks and Wheel-Mechanism.wav, run `node chain-reel.mjs`, then `python sound/reel.py`. Combine the numbered frames from ../tests/chain/%03d.jpg at 30 fps with ../proof/RelicChain.wav using FFmpeg.
 * Run `python sound/crescendo.py` after rebuilding the music to generate the interaction cues, four non-percussive layers and a twelve-second comparison. Finish with `npm run audio:build` for the current interaction and card banks. The browser schedules each clip from src/deal.js and plays its tail through a separate gain envelope.
 
-* Run `python3 sound/press.py` to regenerate the spin switch, plunger and skull samples individually.
+* Run `npm run audio:build` for the current Spin switch, plunger and skull samples.
 
 See [Neon Artifacts](perf/README.md#neon-artifacts) for the hidden bonuses, fusion models, effect triggers, Blender exports and performance comparison.

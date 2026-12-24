@@ -254,10 +254,42 @@ https://cdn.freesound.org/previews/184/184343_3018613-hq.mp3
 https://freesound.org/people/portwain/sounds/261178/
 https://cdn.freesound.org/previews/261/261178_1092443-hq.mp3
 
+Switch and card source archive, CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+362622.mp3   kermite607   Stamp
+https://freesound.org/people/kermite607/sounds/362622/
+https://cdn.freesound.org/previews/362/362622_3165091-hq.mp3
+
+403559.mp3   LamaMakesMusic   Button_Heavy_On_Off.wav
+https://freesound.org/people/LamaMakesMusic/sounds/403559/
+https://cdn.freesound.org/previews/403/403559_3012788-hq.mp3
+
+447918.mp3   Breviceps   Shuffle cards
+https://freesound.org/people/Breviceps/sounds/447918/
+https://cdn.freesound.org/previews/447/447918_9159316-hq.mp3
+
+451933.mp3   kyles   switch big breaker metal click on, off.flac
+https://freesound.org/people/kyles/sounds/451933/
+https://cdn.freesound.org/previews/451/451933_612689-hq.mp3
+
+466789.mp3   HogantheLogan   Pounding Cards On Table
+https://freesound.org/people/HogantheLogan/sounds/466789/
+https://cdn.freesound.org/previews/466/466789_8451485-hq.mp3
+
+486536.mp3   TILIADESIGN   Light - Heavy lights turned on
+https://freesound.org/people/TILIADESIGN/sounds/486536/
+https://cdn.freesound.org/previews/486/486536_2735094-hq.mp3
+
+774754.mp3   mmarin2358   Card Slap1
+https://freesound.org/people/mmarin2358/sounds/774754/
+https://cdn.freesound.org/previews/774/774754_16693400-hq.mp3
+
 Hits
 
 sound/hits holds 30 short mono hits. They are laid over the recordings above for
-the switch, the wheel lock, payouts, cards, losses, skulls, the drawer and the cannon.
+the wheel lock, payouts, losses, skulls, the drawer and the cannon.
+The current Spin and card contact masters are described separately below.
 Every layer was generated for the game with Stable Audio 3 Medium by Stability AI,
 from the text prompts and seeds in sound/hits/sources.json. No recording was used as input.
 https://huggingface.co/stabilityai/stable-audio-3-medium
@@ -280,3 +312,39 @@ faded and mixed. https://creativecommons.org/publicdomain/zero/1.0/
 369394  Timpani C2                       Terry93D        https://freesound.org/s/369394/
 486140  taiko.wav                        Anuj_Shrestha1  https://freesound.org/s/486140/
 102130  Hard_Subby_Kick.mp3              NoirPantalon    https://freesound.org/s/102130/
+
+Spin and card masters
+
+The fifteen stereo masters in sound/contacts were mixed with ReaEQ and
+ReaVerbate in REAPER. Stable Audio 3 Medium in ComfyUI generated the piston,
+vault bolt, cabinet, metal, deck body, paper slides, card release, air pull,
+bass drop and metallic ring. The slap also uses recording 774754.
+https://huggingface.co/stabilityai/stable-audio-3-medium
+
+The current slap and earlier paper and tabletop recordings use Freesound CC0 1.0 previews.
+https://creativecommons.org/publicdomain/zero/1.0/
+They include 447918, 466789 and 774754 above and the following recordings.
+
+108394   filmfan87   card flick.wav
+https://freesound.org/people/filmfan87/sounds/108394/
+https://cdn.freesound.org/previews/108/108394_1817800-hq.mp3
+
+423769   SomeoneCool15   Playing cards being delt.mp3
+https://freesound.org/people/SomeoneCool15/sounds/423769/
+https://cdn.freesound.org/previews/423/423769_8326967-hq.mp3
+
+466796   HogantheLogan   Throwing Cards On Table
+https://freesound.org/people/HogantheLogan/sounds/466796/
+https://cdn.freesound.org/previews/466/466796_8451485-hq.mp3
+
+571574   el_boss   Playing Card Slide Left
+https://freesound.org/people/el_boss/sounds/571574/
+https://cdn.freesound.org/previews/571/571574_9129912-hq.mp3
+
+571576   el_boss   Playing Card Deal Variation 2
+https://freesound.org/people/el_boss/sounds/571576/
+https://cdn.freesound.org/previews/571/571576_9129912-hq.mp3
+
+571581   el_boss   Playing Card Slide Right
+https://freesound.org/people/el_boss/sounds/571581/
+https://cdn.freesound.org/previews/571/571581_9129912-hq.mp3

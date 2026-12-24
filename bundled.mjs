@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 export async function bundled(contents){
- const {outputFiles}=await build({stdin:{contents,resolveDir:import.meta.dirname},bundle:true,write:false,format:'esm',
+ const {outputFiles}=await build({stdin:{contents,resolveDir:import.meta.dirname},bundle:true,write:false,format:'esm',target:'es2022',
   loader:{'.bin':'binary','.vert':'text','.frag':'text','.webp':'empty'}})
  // from a file, so that an error shows one line of it and not all
  const dir=mkdtempSync(join(tmpdir(),'bigwheel-')),file=join(dir,'page.mjs')

@@ -78,7 +78,7 @@ export function audio(){
   if(!group||group.closed)return
   group.closed=true
   const t=ctx.currentTime,g=group.bus.gain
-  hold(g,t);g.setTargetAtTime(0,t,duration/5.8)
+  hold(g,t);g.linearRampToValueAtTime(0,t+duration)
   for(const node of group.nodes)node.stop(node.when>t?t:t+duration)
  }
  function cancelMeter(duration=.29){
@@ -262,7 +262,7 @@ export function audio(){
    if(config.enabled)shot('chimes',sample,ctx.currentTime+.005,gain*.76,rate*.92,pan)
   },
   switchDown(){shot('switch','push'+(pressNumber++%3),ctx.currentTime+.003,.88)},
-  switchUp(){shot('switch','up',ctx.currentTime+.003,.47,1)},
+  switchUp(){shot('switch','up',ctx.currentTime+.003,.35,1)},
   skull(fatal){
    const t=ctx.currentTime
    aboard(fatal?'wreck':'danger',fatal?.58:.41)
@@ -275,13 +275,10 @@ export function audio(){
    let gold=0
    for(const cue of plan.cues){
     const {sample,at,gain,rate,pan}=cue
-    const card=['common','rare','epic','gold'].indexOf(sample)
-    const voice=card===3&&++gold>1?'gold'+gold:sample
-    const level=card<0?.58:card===3?.8:1.05+.095*card
-    shot('foil',voice,origin+at,gain*level,rate,pan,group)
-    if(card!==-1)shot('landing',card===3?'vault':'step'+card,origin+at,card===3?.29:.23+.084*card,1,pan,group)
-    if(sample==='gold')shot('impact','prize',origin+at,.92,1,0,group)
-    if(sample==='epic'||sample==='rare')shot('impact','punch',origin+at,sample==='epic'?.61:.4,1,0,group)
+    const variant=sample==='gold'?gold++%3:0
+    const voice=variant?'gold'+(variant+1):sample
+    shot('foil',voice,origin+at,gain,rate,pan,group)
+    if(sample==='gold')shot('impact','prize',origin+at+.058,.18,1,0,group)
    }
    return ()=>ctx.state==='running'?ctx.currentTime-origin:null
   },

@@ -13,7 +13,7 @@ fs.mkdirSync(out,{recursive:true})
 
 async function render(){
  const page=path.join(tmp,'index.html')
- fs.writeFileSync(page,'<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; media-src data:; connect-src data:"><script src="capture.js"></script>')
+ fs.writeFileSync(page,`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src data:; connect-src data:"><script src="capture.js"></script>`)
  const main=fs.readFileSync(path.join(root,'src/main.js'),'utf8')
  const legacyLanding=main.includes("sound('land',")
  await build({define:{forceMute:String(muted),legacyLanding:String(legacyLanding)},stdin:{contents:fs.readFileSync(path.join(__dirname,'scenes.js'),'utf8'),resolveDir:root},
