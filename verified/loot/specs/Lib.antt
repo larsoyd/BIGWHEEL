@@ -8,6 +8,7 @@ pub mod Table
 pub mod Deal
 pub mod Draft
 pub mod Gains
+pub mod Count
 pub mod Words
 pub from Rule use *
 pub from Board use *
@@ -19,5 +20,6 @@ pub from Table use *
 unfoldable pub from Deal use *
 pub from Draft use *
 pub from Gains use *
+unfoldable pub from Count use *
 pub from Words use *
 pub mod Saves

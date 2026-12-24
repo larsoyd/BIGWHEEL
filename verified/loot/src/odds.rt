@@ -547,6 +547,10 @@ pub fn chance(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<u6
     requires { m.now.turn ≡ 0 × 0 < m.now.left }
     ensures { (n : ℕ) → result ≡ Some n → n ≡ specs.value f.now rules.now m.now * 1000000 / specs.ways f.now 0 }
     ensures small { (n : ℕ) → result ≡ Some n → n ≤ 1000000 }
+    ensures plain {
+        (n : ℕ) → (wedge : ℕ) → result ≡ Some n → m.now ≡ specs.first f.now rules.now
+        → n ≡ specs.played f.now rules.now 12 (specs.begin f.now rules.now wedge) * 1000000 / specs.ways f.now 0
+    }
 {
     let n = wins(t, f, m, rules)?;
     Some((n as u128 * 1000000 / ways(f, 0) as u128) as u64)

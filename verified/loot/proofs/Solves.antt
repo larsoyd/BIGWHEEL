@@ -10,20 +10,21 @@ from native.Nat use div-lt_iff_lt-mul, mul-pos, one-le-pow
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.needs use
-    odds-chance-nonzero_div-result-goal, odds-solve-loop-bank-preserved-goal, odds-solve-loop-n-preserved-goal,
-    odds-solve-loop-v-preserved-goal, odds-solve-returns-clause-filled-goal, odds-solve-returns-clause-kept-goal,
-    odds-solve-returns-clause-unnamed-3-goal, odds-survey-loop-x-preserved-goal, odds-wins-returns-clause-small-goal,
-    odds-wins-returns-goal, odds-wins-returns-then-bank-goal-goal
+    odds-chance-nonzero_div-result-goal, odds-chance-returns-clause-plain-goal, odds-solve-loop-bank-preserved-goal,
+    odds-solve-loop-n-preserved-goal, odds-solve-loop-v-preserved-goal, odds-solve-returns-clause-filled-goal,
+    odds-solve-returns-clause-kept-goal, odds-solve-returns-clause-unnamed-3-goal, odds-survey-loop-x-preserved-goal,
+    odds-wins-returns-clause-small-goal, odds-wins-returns-goal, odds-wins-returns-then-bank-goal-goal
 from Rattle.loot.crate.proofs.Fled use moved_either
 from Rattle.loot.crate.proofs.Added use row_ends
 from Rattle.loot.crate.proofs.Board use read_is
+from Rattle.loot.crate.proofs.Counts use counted
 from Rattle.loot.crate.proofs.Judging use judged_worth
 from Rattle.loot.crate.proofs.Keeps use kept_on, kept_same, laid_kept, moved_kept, told_kept
 from Rattle.loot.crate.proofs.Surveys use laid_on, laid_still, moved_told, spread
 from Rattle.loot.crate.proofs.Table use step, wide
 from Rattle.loot.crate.proofs.Worth use worth_low, worth_met
 from Rattle.loot.specs use
-    Filled, Kept, Laid, Moved, Solved, Told, glimpse, has, judged, seen_as, skulls, value, view, ways
+    Filled, Kept, Laid, Moved, Solved, Told, begin, glimpse, has, judged, played, seen_as, skulls, value, view, ways
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Board as Board, odds-Spot as Spot,
     odds-Table as Table, odds-Way as Way, rule-Rule as Rule
@@ -358,3 +359,14 @@ pub odds-chance-nonzero_div-result {𝓁} : odds-chance-nonzero_div-result-goal 
 odds-chance-nonzero_div-result known =
     let f = known.args.f.now in
     subst (λ n. 0 < n) (sym known.ways.ensures.value) (some_ways f known.ranges.f-invariant.shares.1)
+
+pub odds-chance-returns-clause-plain {𝓁} : odds-chance-returns-clause-plain-goal {𝓁}
+odds-chance-returns-clause-plain known n wedge is starts =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let same : known.in_ok-n.field-0 * 1000000 / known.ways.result ≡ n = grind_qf is in
+    let count : known.in_ok-n.field-0 ≡ played f rules 12 (begin f rules wedge) =
+      known.wins-n.ensures.value known.in_ok-n.field-0 known.in_ok-n.is ∙ ap (value f rules) starts
+      ∙ sym (counted f rules known.ranges.f-odds-length known.ranges.f-invariant.shares.0 known.ranges.f-invariant.steps.2 wedge) in
+    sym same ∙ ap (λ k. k * 1000000 / known.ways.result) count
+    ∙ ap (λ k. played f rules 12 (begin f rules wedge) * 1000000 / k) known.ways.ensures.value

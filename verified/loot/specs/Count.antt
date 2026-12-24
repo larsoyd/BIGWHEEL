@@ -1,0 +1,48 @@
+-- A plain count of how often best play clears a floor. Of the rules it knows only the game's own moves
+
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, cond, eqb, false, leb, max, true, ◌&&◌, ◌||◌
+from Rattle.loot.specs.Odds use summed, ways
+from Rattle.loot.specs.Play use can_cash, look, nudge, spin, veiled
+from Rattle.loot.types use board-Floor as Floor, play-Play as Play, play-Throw as Throw, rule-Rule as Rule
+
+-- The parts of the wheel that a spin stops on, with a die that finds nothing hidden
+abbrev pub thrown : (roll again : ℕ) → Throw
+thrown roll again = record { roll = roll; again = again; die = 255 }
+
+-- A move that the game refuses leads nowhere
+abbrev pub led_to : (Play → ℕ) → Option Play → ℕ
+led_to count None = 0
+led_to count (Some p) = count p
+
+abbrev pub best_third : (ℕ → ℕ) → ℕ
+best_third h = max (h 0) (max (h 1) (h 2))
+
+mod _ (f : Floor) (rules : List Rule) where
+  -- Either side, one wedge or two
+  abbrev pub best_nudge : (Play → ℕ) → Play → ℕ
+  best_nudge count p =
+      max (max (led_to count (nudge f p rules true 1)) (led_to count (nudge f p rules true 2)))
+        (max (led_to count (nudge f p rules false 1)) (led_to count (nudge f p rules false 2)))
+
+  -- A landing can be kept, nudged, or nudged and then nudged on
+  abbrev pub rested : (Play → ℕ) → Play → ℕ
+  rested count p = max (count p) (best_nudge (λ q. max (count q) (best_nudge count q)) p)
+
+  -- Cleared, or the player can stop with the target met
+  abbrev pub finished : Play → Bool
+  finished p = (leb 3 p.phase && leb p.phase 5) || can_cash f p
+
+  -- Of all ways that the wheel can fall in the turns to come, how many end in a cleared floor
+  unfoldable pub played : (turns : ℕ) → Play → ℕ
+  played zero p = cond (finished p) (ways f p.now.turn) 0
+  played (suc n) p =
+      cond (finished p) (ways f p.now.turn)
+        (cond (veiled f p rules)
+          (summed f.parts λ a.
+            best_third λ pick.
+              led_to (λ seen. led_to (rested (played n)) (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+          (best_third λ pick.
+            cond (f.twice && eqb p.now.turn 0)
+              (summed f.parts λ a. summed f.parts λ b. led_to (rested (played n)) (spin f p rules pick (thrown a b)))
+              (summed f.parts λ a. led_to (rested (played n)) (spin f p rules pick (thrown a 0)))))

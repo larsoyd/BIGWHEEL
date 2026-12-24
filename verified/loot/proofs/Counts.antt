@@ -1,0 +1,1006 @@
+-- The odds of a floor are a plain count of the ways to play it
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, max, min, not, refl, take, true,
+    ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_or, get_or-take, lengths, replicate
+from native.Nat use mod-eq_of_lt, mul_assoc, mul_comm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Banks use leave_left, leave_turn
+from Rattle.loot.crate.proofs.Sums use summed_front, summed_same, summed_scaled, total_summed
+from Rattle.loot.crate.proofs.Worth use side_low, worth_low, worth_met, worth_over, worth_spun
+from Rattle.loot.specs use
+    bank_first, begin, beside, best_nudge, best_pick, best_third, blanked, due, fall, fall_from, fallen, finished,
+    first, foreseen, gifted, has, helped, is_some, land, landed, leave, led_to, limit, lost, look, may_pick, nudge,
+    nudge_landing, nudge_moment, nudge_outcome, nudge_play, nudge_start, of_two, on_reef, outcome, paid_first, picked,
+    played, pushed, reachable, rested, same_side, saved, settle, shove, shut_first, side, skulls, spin, spin_found,
+    spin_found_turn, spin_landed, spin_outcome, spin_start, spot, spun, stage, stay, stayed, struck, stuck, summed,
+    thrown, total, value, vault, veiled, view, ways, worth
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, play-Play as Play,
+    play-Throw as Throw, rule-Rule as Rule
+
+summed_split : (n m : ℕ) (h : ℕ → ℕ) → summed (n + m) h ≡ summed n h + summed m (λ i. h (n + i))
+summed_split n zero h = grind
+summed_split n (suc m) h =
+    let next : n + suc m ≡ suc (n + m) = omega in
+    ap (λ k. summed k h) next ∙ grind (summed_split n m h)
+
+summed_flat : (n c : ℕ) → summed n (λ _. c) ≡ n * c
+summed_flat zero c = omega
+summed_flat (suc n) c = grind (summed_flat n c)
+
+-- Every wedge comes up as often as it has parts, and what is left over is the last wedge's
+falls : (xs : List ℕ) (last i : ℕ) (h : ℕ → ℕ)
+    → summed (total xs + last) (λ a. h (fall_from a i xs))
+      ≡ summed (length xs) (λ j. get_or xs j 0 * h (i + j)) + last * h (i + length xs)
+falls [] last i h =
+    let none : 0 + last ≡ last = omega in
+    let same : i + 0 ≡ i = omega in
+    ap (λ n. summed n (λ _. h i)) none ∙ summed_flat last (h i) ∙ sym (omega (ap (λ k. last * h k) same))
+falls (x ∷ xs) last i h =
+    let all = total xs + last in
+    let size = length xs in
+    let here : summed x (λ a. h (fall_from a i (x ∷ xs))) ≡ x * h i =
+      summed_same x (λ a. h (fall_from a i (x ∷ xs))) (λ _. h i) (λ a low. ap h (stops a low)) ∙ summed_flat x (h i) in
+    let past : summed all (λ a. h (fall_from (x + a) i (x ∷ xs))) ≡ summed all (λ a. h (fall_from a (suc i) xs)) =
+      summed_same all (λ a. h (fall_from (x + a) i (x ∷ xs))) (λ a. h (fall_from a (suc i) xs)) (λ a _. ap h (goes_on a)) in
+    let front : summed (suc size) (λ j. get_or (x ∷ xs) j 0 * h (i + j))
+      ≡ x * h (i + 0) + summed size (λ j. get_or xs j 0 * h (i + suc j)) =
+      summed_front size (λ j. get_or (x ∷ xs) j 0 * h (i + j)) in
+    let shift : summed size (λ j. get_or xs j 0 * h (i + suc j)) ≡ summed size (λ j. get_or xs j 0 * h (suc i + j)) =
+      summed_same size (λ j. get_or xs j 0 * h (i + suc j)) (λ j. get_or xs j 0 * h (suc i + j))
+        (λ j _. ap (λ k. get_or xs j 0 * h k) omega) in
+    let sizes : x + total xs + last ≡ x + all = omega in
+    let ends : last * h (i + suc size) ≡ last * h (suc i + size) = ap (λ k. last * h k) omega in
+    let starts : x * h (i + 0) ≡ x * h i = ap (λ k. x * h k) omega in
+    ap (λ n. summed n (λ a. h (fall_from a i (x ∷ xs)))) sizes ∙ summed_split x all (λ a. h (fall_from a i (x ∷ xs)))
+    ∙ omega (here, past, falls xs last (suc i) h, front, shift, ends, starts)
+  where
+    stops : (a : ℕ) → a < x → fall_from a i (x ∷ xs) ≡ i
+    stops a low = grind_qf only (low)
+    goes_on : (a : ℕ) → fall_from (x + a) i (x ∷ xs) ≡ fall_from a (suc i) xs
+    goes_on a =
+        let less : ltb (x + a) x ≡ false = grind_qf in
+        let left : x + a - x ≡ a = omega in
+        ap (λ c. cond c i (fall_from (x + a - x) (suc i) xs)) less ∙ ap (λ n. fall_from n (suc i) xs) left
+
+mod _ (f : Floor) (size : length f.odds ≡ 16) (sum : total f.odds ≡ f.parts) where
+  -- A sum over all parts of the wheel is one over its wedges
+  over_wedges : (h : ℕ → ℕ) → summed f.parts (λ a. h (fall f a)) ≡ summed 16 (λ i. get_or f.odds i 0 * h i)
+  over_wedges h =
+      let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
+      let first = take 15 f.odds in
+      let long : length first ≡ 15 = grind only (lengths, size) in
+      let heads : summed 15 (λ i. get_or first i 0) ≡ summed 15 odds =
+        summed_same 15 (λ i. get_or first i 0) odds (λ i low. get_or-take 15 f.odds i 0 low) in
+      let parts : total first + odds 15 ≡ f.parts =
+        omega
+          ( total_summed first ∙ ap (λ n. summed n (λ i. get_or first i 0)) long ∙ heads
+          , total_summed f.odds ∙ ap (λ n. summed n odds) size, sum) in
+      let whole : (a : ℕ) → a < f.parts → a % f.parts ≡ a = λ a low. mod-eq_of_lt low in
+      let same : summed f.parts (λ a. h (fall f a)) ≡ summed f.parts (λ a. h (fall_from a 0 first)) =
+        summed_same f.parts (λ a. h (fall f a)) (λ a. h (fall_from a 0 first))
+          (λ a low. ap (λ n. h (fall_from n 0 first)) (whole a low)) in
+      let each : summed 15 (λ i. get_or first i 0 * h (0 + i)) ≡ summed 15 (λ i. odds i * h i) =
+        summed_same 15 (λ i. get_or first i 0 * h (0 + i)) (λ i. odds i * h i)
+          (λ i low. ap (λ n. n * h (0 + i)) (get_or-take 15 f.odds i 0 low) ∙ ap (λ k. odds i * h k) omega) in
+      same ∙ ap (λ n. summed n (λ a. h (fall_from a 0 first))) (sym parts) ∙ falls first (odds 15) 0 h
+      ∙ ap (λ n. summed n (λ i. get_or first i 0 * h (0 + i)) + odds 15 * h (0 + n)) long
+      ∙ omega (each)
+
+-- Between two spins, with nothing hidden found
+abbrev Ready : Floor → Play → Type 0
+Ready f p =
+    (p.phase ≡ stage f p.now) × (p.fate ≡ 0) × (p.found ≡ 0) × (p.now.bank ≤ vault) × (p.now.left + p.now.turn ≤ 12)
+
+leave_bank : (f : Floor) (m : Moment) (l : Landing) (o : Outcome) → (leave f m l o).bank ≤ vault
+unfolding leave
+leave_bank f m l o = omega
+
+led_if : (count : Play → ℕ) (c : Bool) (q : Play) → led_to count (cond c (Some q) None) ≡ cond c (count q) 0
+led_if count true q = refl
+led_if count false q = refl
+
+-- Whether a nudge leaves the floor lost, or in older runs pays no more
+abbrev wasted : Floor → (from to : Moment) → Bool
+wasted f from to = stuck f to || (eqb f.round 100 && leb to.bank from.bank)
+
+mod _ (f : Floor) (rules : List Rule) (q : Play) (right : Bool) (by : ℕ) where
+  nudge_led :
+      (count : Play → ℕ)
+      → led_to count (nudge f q rules right by)
+        ≡ cond (reachable f q right by && not (wasted f q.now (nudge_moment f q rules right by)))
+            (count (nudge_play f q rules right by)) 0
+  unfolding nudge
+  nudge_led count =
+      led_if count (reachable f q right by && not (wasted f q.now (nudge_moment f q rules right by)))
+          (nudge_play f q rules right by)
+
+  nudge_shut : (count : Play → ℕ) → reachable f q right by ≡ false → led_to count (nudge f q rules right by) ≡ 0
+  nudge_shut count is =
+      nudge_led count
+      ∙ ap (λ c. cond (c && not (wasted f q.now (nudge_moment f q rules right by)))
+          (count (nudge_play f q rules right by)) 0) is
+
+  no_third : q.pushed ≡ 2 → reachable f q right by ≡ false
+  unfolding reachable
+  no_third is = grind_qf only (is)
+
+  no_repeat : q.pushed ≡ 1 → (eqb by 2 && same_side q.right right) ≡ false → reachable f q right by ≡ false
+  unfolding reachable
+  no_repeat is other = grind_qf only (is, other)
+
+-- A phase after the wheel was let go of only decides whether nudges are allowed at all
+mod _ (f : Floor) (rules : List Rule) (q : Play) (phase : ℕ) (count : Play → ℕ) where
+  abbrev phased : Play
+  phased = record q { phase = phase }
+
+  nudge_kept : leb phase 2 ≡ true → (right : Bool) (by : ℕ)
+      → nudge f phased rules right by ≡ nudge f (record q { phase = 0 }) rules right by
+  unfolding nudge reachable
+  nudge_kept low right by = rw low refl
+
+  nudges_kept : leb phase 2 ≡ true → best_nudge f rules count phased ≡ best_nudge f rules count (record q { phase = 0 })
+  nudges_kept low =
+      rw (nudge_kept low true 1, nudge_kept low true 2, nudge_kept low false 1, nudge_kept low false 2) refl
+
+  out_of_reach : leb phase 2 ≡ false → (right : Bool) (by : ℕ) → reachable f phased right by ≡ false
+  unfolding reachable
+  out_of_reach high right by = grind_qf only (high)
+
+  nudges_shut : leb phase 2 ≡ false → best_nudge f rules count phased ≡ 0
+  nudges_shut high =
+      let none : (right : Bool) (by : ℕ) → led_to count (nudge f phased rules right by) ≡ 0 =
+        λ right by. nudge_shut f rules phased right by count (out_of_reach high right by) in
+      omega (none true 1, none true 2, none false 1, none false 2)
+
+none_led : (count : Play → ℕ) (o : Option Play) → is_some o ≡ false → led_to count o ≡ 0
+none_led count None none = refl
+none_led count (Some q) none = absurd (grind_qf only (none))
+
+helpless : (f : Floor) (rules : List Rule) (q : Play) (count : Play → ℕ) → helped f q rules ≡ false
+    → best_nudge f rules count q ≡ 0
+helpless f rules q count none =
+    let four =
+      none_of (is_some (nudge f q rules false 1)) (is_some (nudge f q rules true 1)) (is_some (nudge f q rules false 2))
+      (is_some (nudge f q rules true 2)) none in
+    omega
+      ( none_led count (nudge f q rules false 1) four.0, none_led count (nudge f q rules true 1) four.1
+      , none_led count (nudge f q rules false 2) four.2, none_led count (nudge f q rules true 2) four.3)
+  where
+    none_of :
+        (a b c d : Bool) → (a || b || c || d) ≡ false → (a ≡ false) × (b ≡ false) × (c ≡ false) × (d ≡ false)
+    none_of a b c d is = (grind_qf only (is), grind_qf only (is), grind_qf only (is), grind_qf only (is))
+
+-- One side of a landing, by the moves and by the odds. Going on after a nudge by one adds nothing
+two_ways :
+    (held shut past far old lost lost' open' : Bool) (one two bank bank' from : ℕ) → (lost ≡ true → one ≡ 0)
+        → (lost' ≡ true → two ≡ 0)
+    → max
+        (cond ((held && not shut) && not (lost || (old && leb bank from)))
+          (max one (cond ((open' && far && held && not shut && not past) && not (lost' || (old && leb bank' bank))) two 0)) 0)
+        (cond ((far && held && not shut && not past) && not (lost' || (old && leb bank' from))) (max two 0) 0)
+      ≡ cond held
+          (cond shut 0
+          (max (cond (old && leb bank from) 0 one) (cond (far && not past) (cond (old && leb bank' from) 0 two) 0))) 0
+two_ways false shut past far old lost lost' open' one two bank bank' from none none' = grind_qf
+two_ways true true past far old lost lost' open' one two bank bank' from none none' = grind_qf
+two_ways true false past far old lost lost' open' one two bank bank' from none none' = grind_qf only (none, none')
+
+one_open : (rest near_enough held shut : Bool) → rest ≡ true → near_enough ≡ true
+    → (rest && true && true && near_enough && held && not shut && true) ≡ (held && not shut)
+one_open rest near_enough held shut one two = grind_qf only (one, two)
+
+two_open :
+    (rest far held shut past : Bool) → rest ≡ true
+    → (rest && true && true && far && held && not shut && not past) ≡ (far && held && not shut && not past)
+two_open rest far held shut past one = grind_qf only (one)
+
+on_open :
+    (rest ends side far held shut past : Bool) → rest ≡ true → side ≡ true
+    → (rest && ends && side && far && held && not shut && not past) ≡ (ends && far && held && not shut && not past)
+on_open rest ends side far held shut past one two = grind_qf only (one, two)
+
+side_same : (right : Bool) → same_side right right ≡ true
+side_same true = refl
+side_same false = refl
+
+bank_by : (c : Bool) (a b : Moment) (bank : ℕ) → a.bank ≡ bank → (cond c a b).bank ≡ cond c bank b.bank
+bank_by true a b bank is = is
+bank_by false a b bank is = refl
+
+-- One spin from a play, for a pick and the wedge that the wheel falls on
+mod _ (f : Floor) (rules : List Rule) (p : Play) (pick : ℕ) where
+  -- A play right after its landing
+  abbrev laid_down : (now : Moment) (fell wedge rest shut first found turn : ℕ) → Play
+  laid_down now fell wedge rest shut first found turn = record {
+      now = now;
+      before = p.now;
+      pick = pick;
+      fell = fell;
+      wedge = wedge;
+      origin = p.wedge;
+      stood = wedge;
+      rest = rest;
+      phase = 0;
+      pushed = 0;
+      right = p.right;
+      shut = shut;
+      first = first;
+      fate = 0;
+      found = found;
+      found_turn = turn;
+    }
+
+  abbrev sunk : (wedge : ℕ) → Moment
+  sunk wedge = leave f p.now (spot f rules p.now pick wedge) (blanked (outcome f rules p.now pick wedge))
+
+  sunk_bank : p.now.bank ≤ vault → (wedge : ℕ) → (sunk wedge).bank ≡ p.now.bank
+  unfolding leave replicate
+  sunk_bank room wedge = omega room
+
+  -- The same play in the words that the odds are counted in
+  abbrev lies : (turn wedge : ℕ) → Play
+  lies turn wedge =
+      laid_down (cond (lost f rules p.now pick wedge) (sunk wedge) (stayed f rules p.now pick wedge)) wedge
+        (outcome f rules p.now pick wedge).wedge
+            (cond (lost f rules p.now pick wedge) 2 (cond (on_reef f rules p.now pick wedge) 3 1))
+        (shut_first f rules p.now pick wedge) (paid_first f rules p.now pick wedge) 0 turn
+
+  nothing_hidden : (throw : Throw) → throw.die ≡ 255 → p.found ≡ 0 → spin_found f p rules pick throw ≡ 0
+  nothing_hidden throw die found = grind_qf only (die, found)
+
+  laid_same :
+      {now now' : Moment} {fell wedge wedge' rest shut shut' first first' found found' : ℕ} (turn : ℕ) → now ≡ now'
+          → wedge ≡ wedge'
+      → shut ≡ shut' → first ≡ first' → found ≡ found'
+      → laid_down now fell wedge rest shut first found turn ≡ laid_down now' fell wedge' rest shut' first' found' turn
+  laid_same turn a b c d e = rw (a, b, c, d, e) refl
+
+  spun_to :
+      (throw : Throw) → throw.die ≡ 255 → p.found ≡ 0
+      → spin_landed f p rules pick throw ≡ lies (spin_found_turn f p rules pick throw) (fallen f p rules pick throw)
+  unfolding settle
+  spun_to throw die found =
+      let w = fallen f p rules pick throw in
+      let turn = spin_found_turn f p rules pick throw in
+      let l = spot f rules p.now pick w in
+      let o = outcome f rules p.now pick w in
+      let on = on_reef f rules p.now pick w in
+      let dry = eqb p.now.ward 0 in
+      let hid = nothing_hidden throw die found in
+      let next = leave f (spin_start f p rules pick throw) l (spin_outcome f p rules pick throw) in
+      laid_same turn
+        (ap (λ n. gifted n turn false next) hid
+          ∙ now_by on dry (record p.now { ward = p.now.ward - 1 }) p.now l (blanked o) o)
+        (kept_by (on && dry) o) (shut_by on dry (record p.now { ward = p.now.ward - 1 }) p.now l (blanked o) o)
+            (paid_by (on && dry) o) hid
+    where
+      now_by :
+          (on dry : Bool) (from m : Moment) (l : Landing) (a b : Outcome)
+          → leave f (cond (on && not (on && dry)) from m) l (cond (on && dry) a b)
+            ≡ cond (on && dry) (leave f m l a) (leave f (cond on from m) l b)
+      now_by true true from m l a b = refl
+      now_by true false from m l a b = refl
+      now_by false dry from m l a b = refl
+      kept_by : (c : Bool) (o : Outcome) → (cond c (blanked o) o).wedge ≡ o.wedge
+      kept_by true o = refl
+      kept_by false o = refl
+      paid_by : (c : Bool) (o : Outcome) → (cond c (blanked o) o).points ≡ cond c 0 o.points
+      paid_by true o = refl
+      paid_by false o = refl
+      shut_by :
+          (on dry : Bool) (from m : Moment) (l : Landing) (a b : Outcome)
+          → cond on l.skulls (skulls f (leave f (cond (on && not (on && dry)) from m) l (cond (on && dry) a b)))
+            ≡ cond on l.skulls (skulls f (leave f (cond on from m) l b))
+      shut_by true dry from m l a b = refl
+      shut_by false dry from m l a b = refl
+
+  -- Where a nudge ends, and the moment that it leads to
+  abbrev near : (wedge : ℕ) → (right : Bool) → ℕ
+  near wedge right = beside (outcome f rules p.now pick wedge).wedge right
+
+  abbrev far : (wedge : ℕ) → (right : Bool) → ℕ
+  far wedge right = beside (near wedge right) right
+
+  abbrev shoved_on : (wedge : ℕ) → (right : Bool) → (by : ℕ) → Moment
+  shoved_on wedge right by = pushed f rules p.now pick wedge (cond (eqb by 2) (far wedge right) (near wedge right))
+
+  nudged_to_same :
+      (turn wedge : ℕ) (right : Bool) (by : ℕ) → nudge_moment f (lies turn wedge) rules right by ≡ shoved_on wedge right by
+  unfolding settle struck
+  nudged_to_same turn wedge right by =
+      let m = p.now in
+      let on = on_reef f rules m pick wedge in
+      let dry = eqb m.ward 0 in
+      let to = cond (eqb by 2) (far wedge right) (near wedge right) in
+      let l = shove f rules m pick wedge to in
+      let less = record m { nudges = m.nudges - 1 } in
+      let paid = paid_first f rules m pick wedge in
+      let one : (fled : Bool) (n : ℕ) → Moment =
+        λ fled n.
+          let l = record (shove f rules m pick wedge to) { fled = fled } in
+          let from = record m { nudges = n - 1 } in
+          let o = cond (has (skulls f m) to && false) (saved f to rules) (land f from rules l) in
+          leave f from l (cond f.both (record o { points = min (o.points + paid) limit }) o) in
+      let two : (dead : Bool) → Moment =
+        λ dead.
+          let o = cond dead (saved f to rules) (land f less rules l) in
+          leave f less l (cond f.both (record o { points = min (o.points + paid) limit }) o) in
+      ap (λ fled. one fled (m.nudges + 0)) (fled_by on dry) ∙ ap (one on) omega ∙ ap two (never (has (skulls f m) to))
+    where
+      fled_by : (on dry : Bool) → ltb 1 (cond (on && dry) 2 (cond on 3 1)) ≡ on
+      fled_by true true = refl
+      fled_by true false = refl
+      fled_by false dry = refl
+      never : (c : Bool) → (c && false) ≡ false
+      never true = refl
+      never false = refl
+
+  mod _
+    (count : Play → ℕ) (next : Moment → ℕ) (same : (q : Play) → Ready f q → count q ≡ next q.now) (early : p.now.turn < 12)
+    (turn wedge : ℕ)
+    where
+    abbrev shoved_play : (right : Bool) (by : ℕ) → Play
+    shoved_play right by = nudge_play f (lies turn wedge) rules right by
+
+    shoved_ready : (right : Bool) (by : ℕ) → Ready f (shoved_play right by)
+    unfolding settle
+    shoved_ready right by =
+        let s = lies turn wedge in
+        let start = nudge_start f s rules right by in
+        let l = nudge_landing f s rules right by in
+        let o = nudge_outcome f s rules right by in
+        (refl, refl, refl, leave_bank f start l o, leave_left f start l o early)
+
+    -- After a nudge by one the wheel can only go on to the next wedge on that side, and after two it stays
+    abbrev goes_on : (right : Bool) → Bool
+    goes_on right =
+        reachable f (shoved_play right 1) right 2 && not (wasted f (shoved_on wedge right 1) (shoved_on wedge right 2))
+
+    on_that_side :
+        (right : Bool)
+        → led_to count (nudge f (shoved_play right 1) rules right 2) ≡ cond (goes_on right) (next (shoved_on wedge right 2)) 0
+    unfolding settle
+    on_that_side right =
+        let q = shoved_play right 1 in
+        let further = nudge_play f q rules right 2 in
+        let open_now = reachable f q right 2 in
+        let start = nudge_start f q rules right 2 in
+        let l = nudge_landing f q rules right 2 in
+        let o = nudge_outcome f q rules right 2 in
+        let ready : Ready f further = (refl, refl, refl, leave_bank f start l o, leave_left f start l o early) in
+        nudge_led f rules q right 2 count
+        ∙ ap (λ n. cond (open_now && not (wasted f q.now (nudge_moment f q rules right 2))) n 0) (same further ready)
+        ∙ ap (λ m. cond (open_now && not (wasted f q.now m)) (next m) 0) (nudged_to_same turn wedge right 2)
+        ∙ ap (λ m. cond (open_now && not (wasted f m (shoved_on wedge right 2))) (next (shoved_on wedge right 2)) 0)
+            (nudged_to_same turn wedge right 1)
+
+    once_more : (right : Bool)
+        → best_nudge f rules count (shoved_play right 1) ≡ cond (goes_on right) (next (shoved_on wedge right 2)) 0
+    once_more true =
+        let q = shoved_play true 1 in
+        omega
+          ( nudge_shut f rules q true 1 count (no_repeat f rules q true 1 refl refl), on_that_side true
+          , nudge_shut f rules q false 1 count (no_repeat f rules q false 1 refl refl)
+          , nudge_shut f rules q false 2 count (no_repeat f rules q false 2 refl refl))
+    once_more false =
+        let q = shoved_play false 1 in
+        omega
+          ( nudge_shut f rules q false 1 count (no_repeat f rules q false 1 refl refl), on_that_side false
+          , nudge_shut f rules q true 1 count (no_repeat f rules q true 1 refl refl)
+          , nudge_shut f rules q true 2 count (no_repeat f rules q true 2 refl refl))
+
+    no_more : (right : Bool) → best_nudge f rules count (shoved_play right 2) ≡ 0
+    no_more right =
+        let q = shoved_play right 2 in
+        let none : (side : Bool) (by : ℕ) → led_to count (nudge f q rules side by) ≡ 0 =
+          λ side by. nudge_shut f rules q side by count (no_third f rules q side by refl) in
+        omega (none true 1, none true 2, none false 1, none false 2)
+
+    abbrev again : Play → ℕ
+    again q = max (count q) (best_nudge f rules count q)
+
+    abbrev pair : (right : Bool) → ℕ
+    pair right =
+        max (led_to again (nudge f (lies turn wedge) rules right 1)) (led_to again (nudge f (lies turn wedge) rules right 2))
+
+    -- Which nudges a landing allows
+    abbrev shut_near : (right : Bool) → Bool
+    shut_near right = has (shut_first f rules p.now pick wedge) (near wedge right)
+
+    abbrev shut_far : (right : Bool) → Bool
+    shut_far right = has (shut_first f rules p.now pick wedge) (far wedge right)
+
+    rest_some : (a b : Bool) → ltb 0 (cond a 2 (cond b 3 1)) ≡ true
+    rest_some true b = refl
+    rest_some false true = refl
+    rest_some false false = refl
+
+    allows_one : 1 ≤ f.reach → (right : Bool)
+        → reachable f (lies turn wedge) right 1 ≡ (ltb 0 p.now.nudges && not (shut_near right))
+    unfolding reachable
+    allows_one steps right =
+        let rest = ltb 0 (lies turn wedge).rest in
+        let none : p.now.nudges + 0 ≡ p.now.nudges = omega in
+        ap (λ n. rest && true && true && leb 1 f.reach && ltb 0 n && not (shut_near right) && true) none
+        ∙ one_open rest (leb 1 f.reach) (ltb 0 p.now.nudges) (shut_near right)
+          (rest_some (lost f rules p.now pick wedge) (on_reef f rules p.now pick wedge)) (grind_qf only (steps))
+
+    allows_two :
+        (right : Bool) → reachable f (lies turn wedge) right 2
+        ≡ (leb 2 f.reach && ltb 0 p.now.nudges && not (shut_near right) && not (shut_far right))
+    unfolding reachable
+    allows_two right =
+        let rest = ltb 0 (lies turn wedge).rest in
+        let none : p.now.nudges + 0 ≡ p.now.nudges = omega in
+        ap (λ n. rest && true && true && leb 2 f.reach && ltb 0 n && not (shut_near right) && not (shut_far right)) none
+        ∙ two_open rest (leb 2 f.reach) (ltb 0 p.now.nudges) (shut_near right) (shut_far right)
+          (rest_some (lost f rules p.now pick wedge) (on_reef f rules p.now pick wedge))
+
+    allows_on :
+        (right : Bool) → reachable f (shoved_play right 1) right 2
+        ≡ (leb (stage f (shoved_play right 1).now) 2 && leb 2 f.reach && ltb 0 p.now.nudges && not (shut_near right)
+          && not (shut_far right))
+    unfolding reachable
+    allows_on right =
+        let rest = ltb 0 (lies turn wedge).rest in
+        let ends = leb (stage f (shoved_play right 1).now) 2 in
+        let none : p.now.nudges + 0 ≡ p.now.nudges = omega in
+        ap (λ n. rest && ends && same_side right right && leb 2 f.reach && ltb 0 n && not (shut_near right)
+            && not (shut_far right)) none
+        ∙ on_open rest ends (same_side right right) (leb 2 f.reach) (ltb 0 p.now.nudges) (shut_near right) (shut_far right)
+          (rest_some (lost f rules p.now pick wedge) (on_reef f rules p.now pick wedge)) (side_same right)
+
+    bank_is : p.now.bank ≤ vault → (lies turn wedge).now.bank ≡ bank_first f rules p.now pick wedge
+    bank_is room =
+        bank_by (lost f rules p.now pick wedge) (sunk wedge) (stayed f rules p.now pick wedge) p.now.bank
+            (sunk_bank room wedge)
+
+    -- Each side is worth what the odds say of it, while the wheel lies where it fell
+    pair_is :
+        (over : (m : Moment) → stuck f m ≡ true → next m ≡ 0) → p.now.bank ≤ vault → 1 ≤ f.reach → (right : Bool)
+        → pair right ≡ cond (ltb 0 p.now.nudges) (side f rules p.now pick next wedge right) 0
+    pair_is over room steps right =
+        let s = lies turn wedge in
+        let one = shoved_on wedge right 1 in
+        let two = shoved_on wedge right 2 in
+        let from = bank_first f rules p.now pick wedge in
+        let old = eqb f.round 100 in
+        let held = ltb 0 p.now.nudges in
+        let near_shut = shut_near right in
+        let far_shut = shut_far right in
+        let ends = leb (stage f (shoved_play right 1).now) 2 in
+        let on = (ends && leb 2 f.reach && held && not near_shut && not far_shut) && not (wasted f one two) in
+        let first : again (shoved_play right 1) ≡ max (next one) (cond on (next two) 0) =
+          ap (λ n. max n (best_nudge f rules count (shoved_play right 1)))
+            (same (shoved_play right 1) (shoved_ready right 1) ∙ ap next (nudged_to_same turn wedge right 1))
+          ∙ ap (max (next one))
+              (once_more right ∙ ap (λ c. cond (c && not (wasted f one two)) (next two) 0) (allows_on right)) in
+        let second : again (shoved_play right 2) ≡ max (next two) 0 =
+          ap (λ n. max n (best_nudge f rules count (shoved_play right 2)))
+            (same (shoved_play right 2) (shoved_ready right 2) ∙ ap next (nudged_to_same turn wedge right 2))
+          ∙ ap (max (next two)) (no_more right) in
+        let worse : (to : Moment) → ℕ → Bool = λ to bank. stuck f to || (old && leb to.bank bank) in
+        let left : led_to again (nudge f s rules right 1)
+            ≡ cond ((held && not near_shut) && not (worse one from)) (max (next one) (cond on (next two) 0)) 0 =
+          nudge_led f rules s right 1 again
+          ∙ ap (λ c. cond (c && not (wasted f s.now (nudge_moment f s rules right 1))) (again (shoved_play right 1)) 0)
+              (allows_one steps right)
+          ∙ ap (λ m. cond ((held && not near_shut) && not (wasted f s.now m)) (again (shoved_play right 1)) 0)
+              (nudged_to_same turn wedge right 1)
+          ∙ ap (λ b. cond ((held && not near_shut) && not (worse one b)) (again (shoved_play right 1)) 0) (bank_is room)
+          ∙ ap (λ n. cond ((held && not near_shut) && not (worse one from)) n 0) first in
+        let open_far = leb 2 f.reach && held && not near_shut && not far_shut in
+        let past : led_to again (nudge f s rules right 2) ≡ cond (open_far && not (worse two from)) (max (next two) 0) 0 =
+          nudge_led f rules s right 2 again
+          ∙ ap (λ c. cond (c && not (wasted f s.now (nudge_moment f s rules right 2))) (again (shoved_play right 2)) 0)
+              (allows_two right)
+          ∙ ap (λ m. cond (open_far && not (wasted f s.now m)) (again (shoved_play right 2)) 0)
+              (nudged_to_same turn wedge right 2)
+          ∙ ap (λ b. cond (open_far && not (worse two b)) (again (shoved_play right 2)) 0) (bank_is room)
+          ∙ ap (λ n. cond (open_far && not (worse two from)) n 0) second in
+        ap (λ n. max n (led_to again (nudge f s rules right 2))) left
+        ∙ ap (max (cond ((held && not near_shut) && not (worse one from)) (max (next one) (cond on (next two) 0)) 0)) past
+        ∙ two_ways held near_shut far_shut (leb 2 f.reach) old (stuck f one) (stuck f two) ends (next one) (next two) one.bank
+          two.bank from (over one) (over two)
+
+    mod _
+      (over : (m : Moment) → stuck f m ≡ true → next m ≡ 0) (room : p.now.bank ≤ vault) (steps : 1 ≤ f.reach)
+      (closed : (q : Play) → (q.phase ≡ 1) ⊎ ((q.phase ≡ 2) ⊎ (q.phase ≡ 6)) → count q ≡ 0)
+      (full : (m : Moment) → leb f.goal m.bank ≡ true → m.turn ≡ p.now.turn + 1 → next m ≡ ways f (p.now.turn + 1))
+      (low : (right : Bool) → side f rules p.now pick next wedge right ≤ ways f (p.now.turn + 1))
+      where
+      abbrev sides : ℕ
+      sides =
+          cond (ltb 0 p.now.nudges)
+            (max (side f rules p.now pick next wedge true) (side f rules p.now pick next wedge false)) 0
+
+      sides_is : best_nudge f rules again (lies turn wedge) ≡ sides
+      sides_is =
+          grind_qf only (pair_is over room steps true, pair_is over room steps false)
+
+      abbrev here : Play
+      here = lies turn wedge
+
+      abbrev at : ℕ → Play
+      at phase = record here { phase = phase }
+
+      abbrev Worth : ℕ → Type 0
+      Worth phase =
+          max (count (at phase)) (best_nudge f rules again (at phase)) ≡ max (stay f rules p.now pick next wedge) sides
+
+      abbrev phase_by : (sink halted help : Bool) → ℕ
+      phase_by sink halted help = cond (not sink && not halted) (stage f here.now) (cond help (cond sink 2 1) 6)
+
+      phase_is : due f here rules ≡ phase_by (lost f rules p.now pick wedge) (stuck f here.now) (helped f here rules)
+      unfolding due
+      phase_is =
+          ap (λ sink. phase_by sink (stuck f here.now) (helped f here rules))
+            (on_skull (lost f rules p.now pick wedge) (on_reef f rules p.now pick wedge))
+        where
+          on_skull : (a b : Bool) → (eqb (cond a 2 (cond b 3 1)) 2 && true) ≡ a
+          on_skull true b = refl
+          on_skull false true = refl
+          on_skull false false = refl
+
+      start_turn : (c : Bool) → (cond c (record p.now { ward = p.now.ward - 1 }) p.now).turn ≡ p.now.turn
+      start_turn true = refl
+      start_turn false = refl
+
+      now_fits :
+          (c : Bool)
+          → let now = cond c (sunk wedge) (stayed f rules p.now pick wedge) in
+            (now.bank ≤ vault) × (now.left + now.turn ≤ 12)
+      now_fits true =
+          let l = spot f rules p.now pick wedge in
+          let o = blanked (outcome f rules p.now pick wedge) in
+          (leave_bank f p.now l o, leave_left f p.now l o early)
+      now_fits false =
+          let on = on_reef f rules p.now pick wedge in
+          let from = cond on (record p.now { ward = p.now.ward - 1 }) p.now in
+          let l = spot f rules p.now pick wedge in
+          let o = outcome f rules p.now pick wedge in
+          (leave_bank f from l o, leave_left f from l o (subst (λ n. n < 12) (sym (start_turn on)) early))
+
+      now_turn : (c : Bool) → (cond c (sunk wedge) (stayed f rules p.now pick wedge)).turn ≡ p.now.turn + 1
+      now_turn true = leave_turn f p.now (spot f rules p.now pick wedge) (blanked (outcome f rules p.now pick wedge))
+      now_turn false =
+          let on = on_reef f rules p.now pick wedge in
+          leave_turn f (cond on (record p.now { ward = p.now.ward - 1 }) p.now) (spot f rules p.now pick wedge)
+            (outcome f rules p.now pick wedge)
+          ∙ ap (λ n. n + 1) (start_turn on)
+
+      -- A nudge can help, and nothing else
+      idle : (phase : ℕ) → (phase ≡ 1) ⊎ (phase ≡ 2) → stay f rules p.now pick next wedge ≡ 0 → Worth phase
+      idle phase is none =
+          let still : count (at phase) ≡ 0 = closed (at phase) (elim is [ inl one ↦ inl one | inr two ↦ inr (inl two) ]) in
+          let open_now : leb phase 2 ≡ true = grind_qf only (is) in
+          omega (still, none, nudges_kept f rules here phase again open_now ∙ sides_is)
+
+      lost_all : stay f rules p.now pick next wedge ≡ 0 → helped f here rules ≡ false → Worth 6
+      lost_all none help =
+          omega
+            ( closed (at 6) (inr (inr refl)), none, nudges_shut f rules here 6 again refl
+            , sym sides_is ∙ helpless f rules here again help)
+
+      -- The floor goes on or is cleared
+      going_on : lost f rules p.now pick wedge ≡ false → stuck f here.now ≡ false → Worth (stage f here.now)
+      going_on dry free = by_reach (leb (stage f here.now) 2) refl
+        where
+          still : count (at (stage f here.now)) ≡ next here.now
+          still =
+              same (at (stage f here.now))
+                (refl, refl, refl, (now_fits (lost f rules p.now pick wedge)).0, (now_fits (lost f rules p.now pick wedge)).1)
+          kept : stay f rules p.now pick next wedge ≡ next here.now
+          kept =
+              ap (λ c. cond c 0 (next (stayed f rules p.now pick wedge))) dry
+              ∙ sym (ap (λ c. next (cond c (sunk wedge) (stayed f rules p.now pick wedge))) dry)
+          by_reach : (open_now : Bool) → leb (stage f here.now) 2 ≡ open_now → Worth (stage f here.now)
+          by_reach true is =
+              omega (still, kept, nudges_kept f rules here (stage f here.now) again is ∙ sides_is)
+          by_reach false is =
+              let met : leb f.goal here.now.bank ≡ true = grind_qf only (is) in
+              let all = full here.now met (now_turn (lost f rules p.now pick wedge)) in
+              let less : sides ≤ ways f (p.now.turn + 1) = grind_qf only (low true, low false) in
+              omega (still, kept, all, less, nudges_shut f rules here (stage f here.now) again is)
+
+      nothing_here : lost f rules p.now pick wedge ≡ true → stay f rules p.now pick next wedge ≡ 0
+      nothing_here is = ap (λ c. cond c 0 (next (stayed f rules p.now pick wedge))) is
+
+      nothing_more : lost f rules p.now pick wedge ≡ false → stuck f here.now ≡ true → stay f rules p.now pick next wedge ≡ 0
+      nothing_more dry over_now =
+          ap (λ c. cond c 0 (next (stayed f rules p.now pick wedge))) dry
+          ∙ over (stayed f rules p.now pick wedge)
+            (sym (ap (λ c. stuck f (cond c (sunk wedge) (stayed f rules p.now pick wedge))) dry) ∙ over_now)
+
+      each :
+          (sink halted help : Bool) → lost f rules p.now pick wedge ≡ sink → stuck f here.now ≡ halted
+              → helped f here rules ≡ help
+          → Worth (phase_by sink halted help)
+      each true halted true one two three = idle 2 (inr refl) (nothing_here one)
+      each true halted false one two three = lost_all (nothing_here one) three
+      each false true true one two three = idle 1 (inl refl) (nothing_more one two)
+      each false true false one two three = lost_all (nothing_more one two) three
+      each false false help one two three = going_on one two
+
+      -- The landing with its phase counts for what the odds say
+      rested_is :
+          rested f rules count (record (lies turn wedge) { phase = due f (lies turn wedge) rules })
+          ≡ landed f rules p.now pick next wedge
+      rested_is =
+          by_case (lost f rules p.now pick wedge) (stuck f (lies turn wedge).now)
+              (helped f (lies turn wedge) rules) refl refl refl
+        where
+          by_case :
+              (sink halted help : Bool) → lost f rules p.now pick wedge ≡ sink → stuck f here.now ≡ halted
+                  → helped f here rules ≡ help
+              → Worth (due f here rules)
+          by_case sink halted help one two three =
+              subst Worth
+                (sym
+                  (phase_is ∙ ap (λ c. phase_by c (stuck f here.now) (helped f here rules)) one
+                    ∙ ap (λ c. phase_by sink c (helped f here rules)) two ∙ ap (phase_by sink halted) three))
+                (each sink halted help one two three)
+
+summed_if : (n : ℕ) (c : Bool) (h : ℕ → ℕ) → summed n (λ a. cond c (h a) 0) ≡ cond c (summed n h) 0
+summed_if n true h = refl
+summed_if n false h = summed_flat n 0 ∙ omega
+
+best_if : (allowed : ℕ → Bool) (h : ℕ → ℕ) → best_third (λ pick. cond (allowed pick) (h pick) 0) ≡ best_pick allowed h 3
+best_if allowed h = grind_qf
+
+third_same : (g h : ℕ → ℕ) → ((pick : ℕ) → g pick ≡ h pick) → best_third g ≡ best_third h
+third_same g h same = rw (same 0, same 1, same 2) refl
+
+-- A play between two spins is over once its target is met
+finished_is : (f : Floor) (rules : List Rule) (p : Play) → Ready f p → finished f rules p ≡ leb f.goal p.now.bank
+finished_is f rules p ready = grind_qf only (ready.0)
+
+mod _ (f : Floor) (rules : List Rule) where
+  open_for : Play → (pick : ℕ) → Bool
+  open_for p pick = eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f p rules)
+
+  refused : (count : Play → ℕ) (p : Play) (pick : ℕ) (throw : Throw) → (eqb p.phase 0 && ltb 0 p.now.left) ≡ false
+      → led_to count (spin f p rules pick throw) ≡ 0
+  unfolding spin
+  refused count p pick throw none =
+      let q = spin_landed f p rules pick throw in
+      led_if count (eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f p rules))
+          (record q { phase = due f q rules })
+      ∙ ap (λ c. cond (c && may_pick f p.now pick && not (veiled f p rules))
+          (count (record q { phase = due f q rules })) 0) none
+
+  -- What a blind spin counts for, for each pick
+  abbrev blind : (Play → ℕ) → Play → (pick : ℕ) → ℕ
+  blind count p pick =
+      cond (f.twice && eqb p.now.turn 0)
+        (summed f.parts λ a. summed f.parts λ b. led_to count (spin f p rules pick (thrown a b)))
+        (summed f.parts λ a. led_to count (spin f p rules pick (thrown a 0)))
+
+  nothing_spun :
+      (count : Play → ℕ) (p : Play) → (eqb p.phase 0 && ltb 0 p.now.left) ≡ false → best_third (blind count p) ≡ 0
+  nothing_spun count p none =
+      let zero_at : (pick : ℕ) → blind count p pick ≡ 0 =
+        λ pick.
+          let once : (b : ℕ) → summed f.parts (λ a. led_to count (spin f p rules pick (thrown a b))) ≡ 0 =
+            λ b.
+              summed_same f.parts (λ a. led_to count (spin f p rules pick (thrown a b))) (λ _. 0)
+                (λ a _. refused count p pick (thrown a b) none)
+              ∙ summed_flat f.parts 0 ∙ omega in
+          let twice : summed f.parts (λ a. summed f.parts (λ b. led_to count (spin f p rules pick (thrown a b)))) ≡ 0 =
+            summed_same f.parts (λ a. summed f.parts (λ b. led_to count (spin f p rules pick (thrown a b)))) (λ _. 0)
+              (λ a _.
+                summed_same f.parts (λ b. led_to count (spin f p rules pick (thrown a b))) (λ _. 0)
+                  (λ b _. refused count p pick (thrown a b) none)
+                ∙ summed_flat f.parts 0 ∙ omega)
+            ∙ summed_flat f.parts 0 ∙ omega in
+          grind_qf only (once 0, twice) in
+      third_same (blind count p) (λ _. 0) zero_at
+
+  -- One turn of the count
+  abbrev played_turn : (Play → ℕ) → Play → ℕ
+  played_turn count p =
+      cond (veiled f p rules)
+        (summed f.parts
+            (λ a. best_third λ pick. led_to (λ seen. led_to count (spin f seen rules pick (thrown 0 0))) (look f p rules a)))
+        (best_third (blind count p))
+
+  played_over : (n : ℕ) (p : Play) → finished f rules p ≡ true → played f rules n p ≡ ways f p.now.turn
+  unfolding played
+  played_over zero p is = ap (λ c. cond c (ways f p.now.turn) 0) is
+  played_over (suc n) p is = ap (λ c. cond c (ways f p.now.turn) (played_turn (rested f rules (played f rules n)) p)) is
+
+  played_on :
+      (n : ℕ) (p : Play) → finished f rules p ≡ false
+          → played f rules (suc n) p ≡ played_turn (rested f rules (played f rules n)) p
+  unfolding played
+  played_on n p is = ap (λ c. cond c (ways f p.now.turn) (played_turn (rested f rules (played f rules n)) p)) is
+
+  played_out : (count : Play → ℕ) (p : Play) → p.now.left ≡ 0 → played_turn count p ≡ 0
+  played_out count p none =
+      let bare : veiled f p rules ≡ false = grind_qf only (none) in
+      let shut : (eqb p.phase 0 && ltb 0 p.now.left) ≡ false = grind_qf only (none) in
+      ap
+        (λ c.
+          cond c
+            (summed f.parts
+              (λ a. best_third λ pick. led_to (λ seen. led_to count (spin f seen rules pick (thrown 0 0)))
+                  (look f p rules a)))
+            (best_third (blind count p))) bare
+      ∙ nothing_spun count p shut
+
+  played_closed : (n : ℕ) (q : Play) → (q.phase ≡ 1) ⊎ ((q.phase ≡ 2) ⊎ (q.phase ≡ 6)) → played f rules n q ≡ 0
+  unfolding played
+  played_closed zero q is = grind_qf only (is)
+  played_closed (suc n) q is =
+      let none : (eqb q.phase 0 && ltb 0 q.now.left) ≡ false = grind_qf only (is) in
+      grind_qf only (is, nothing_spun (rested f rules (played f rules n)) q none)
+
+  mod _ (size : length f.odds ≡ 16) (sum : total f.odds ≡ f.parts) (steps : 1 ≤ f.reach) where
+    mod _
+      (n : ℕ) (same : (q : Play) → Ready f q → played f rules n q ≡ worth f rules n q.now) (p : Play)
+          (early : p.now.turn < 12)
+      (room : p.now.bank ≤ vault) (found : p.found ≡ 0)
+      where
+      -- One spin of the game counts for the landing that it leads to
+      spin_counts :
+          (pick : ℕ) (throw : Throw) → throw.die ≡ 255
+          → led_to (rested f rules (played f rules n)) (spin f p rules pick throw)
+            ≡ cond (eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f p rules))
+              (landed f rules p.now pick (worth f rules n) (fallen f p rules pick throw)) 0
+      unfolding spin
+      spin_counts pick throw die =
+          let open_now = eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f p rules) in
+          let q = spin_landed f p rules pick throw in
+          let count = rested f rules (played f rules n) in
+          let turn = spin_found_turn f p rules pick throw in
+          let wedge = fallen f p rules pick throw in
+          led_if count open_now (record q { phase = due f q rules })
+          ∙ ap (λ n. cond open_now n 0)
+              (ap (λ q. count (record q { phase = due f q rules })) (spun_to f rules p pick throw die found)
+                ∙ rested_is f rules p pick (played f rules n) (worth f rules n) same early turn wedge
+                  (λ m is. worth_over f rules n m (grind_qf only (is)) (grind only (is))) room steps (played_closed n)
+                  (λ m met late. worth_met f rules n m met ∙ ap (ways f) late)
+                  (side_low f rules (worth f rules n) p.now early
+                    (λ after late fits. subst (λ t. worth f rules n after ≤ ways f t) late
+                        (worth_low f rules size sum n after fits))
+                    pick wedge))
+
+      mod _ (some : 0 < p.now.left) (ready : p.phase ≡ 0) (unknown : p.fate ≡ 0) where
+        abbrev count : Play → ℕ
+        count = rested f rules (played f rules n)
+
+        abbrev lands : (pick wedge : ℕ) → ℕ
+        lands pick wedge = landed f rules p.now pick (worth f rules n) wedge
+
+        abbrev both_of : (pick one two : ℕ) → ℕ
+        both_of pick one two = of_two f rules p.now pick (worth f rules n) one two
+
+        open_is : (pick : ℕ) → veiled f p rules ≡ false
+            → (eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f p rules)) ≡ may_pick f p.now pick
+        open_is pick bare = grind_qf only (some, ready, bare)
+
+        falls_once : (pick a : ℕ) → (f.twice && eqb p.now.turn 0) ≡ false → fallen f p rules pick (thrown a 0) ≡ fall f a
+        unfolding fallen
+        falls_once pick a single = grind_qf only (unknown, single)
+
+        falls_twice : (pick a b : ℕ) → (f.twice && eqb p.now.turn 0) ≡ true
+            → fallen f p rules pick (thrown a b) ≡ both_of pick (fall f a) (fall f b)
+        unfolding fallen
+        falls_twice pick a b double = grind_qf only (unknown, double)
+
+        blind_once :
+            (pick : ℕ) → veiled f p rules ≡ false → (f.twice && eqb p.now.turn 0) ≡ false
+            → summed f.parts (λ a. led_to count (spin f p rules pick (thrown a 0)))
+              ≡ cond (may_pick f p.now pick) (summed 16 (λ i. get_or f.odds i 0 * lands pick i)) 0
+        blind_once pick bare single =
+            let may = may_pick f p.now pick in
+            let each : (a : ℕ) → led_to count (spin f p rules pick (thrown a 0)) ≡ cond may (lands pick (fall f a)) 0 =
+              λ a.
+                spin_counts pick (thrown a 0) refl
+                ∙ ap (λ c. cond c (lands pick (fallen f p rules pick (thrown a 0))) 0) (open_is pick bare)
+                ∙ ap (λ w. cond may (lands pick w) 0) (falls_once pick a single) in
+            summed_same f.parts (λ a. led_to count (spin f p rules pick (thrown a 0)))
+                (λ a. cond may (lands pick (fall f a)) 0)
+              (λ a _. each a)
+            ∙ summed_if f.parts may (λ a. lands pick (fall f a))
+                ∙ ap (λ n. cond may n 0) (over_wedges f size sum (lands pick))
+
+        blind_twice :
+            (pick : ℕ) → veiled f p rules ≡ false → (f.twice && eqb p.now.turn 0) ≡ true
+            → summed f.parts (λ a. summed f.parts (λ b. led_to count (spin f p rules pick (thrown a b))))
+              ≡ cond (may_pick f p.now pick)
+                (summed 16 λ i. summed 16 λ j. get_or f.odds i 0 * get_or f.odds j 0 * lands pick (both_of pick i j)) 0
+        blind_twice pick bare double =
+            let may = may_pick f p.now pick in
+            let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
+            let row : ℕ → ℕ = λ i. summed 16 (λ j. odds j * lands pick (both_of pick i j)) in
+            let each : (a b : ℕ)
+              → led_to count (spin f p rules pick (thrown a b))
+              ≡ cond may (lands pick (both_of pick (fall f a) (fall f b))) 0 =
+              λ a b.
+                spin_counts pick (thrown a b) refl
+                ∙ ap (λ c. cond c (lands pick (fallen f p rules pick (thrown a b))) 0) (open_is pick bare)
+                ∙ ap (λ w. cond may (lands pick w) 0) (falls_twice pick a b double) in
+            let across : (a : ℕ)
+              → summed f.parts (λ b. led_to count (spin f p rules pick (thrown a b))) ≡ cond may (row (fall f a)) 0 =
+              λ a.
+                summed_same f.parts (λ b. led_to count (spin f p rules pick (thrown a b)))
+                  (λ b. cond may (lands pick (both_of pick (fall f a) (fall f b))) 0) (λ b _. each a b)
+                ∙ summed_if f.parts may (λ b. lands pick (both_of pick (fall f a) (fall f b)))
+                ∙ ap (λ n. cond may n 0) (over_wedges f size sum (λ j. lands pick (both_of pick (fall f a) j))) in
+            let spread : (i : ℕ) → odds i * row i ≡ summed 16 (λ j. odds i * odds j * lands pick (both_of pick i j)) =
+              λ i.
+                mul_comm (odds i) (row i) ∙ sym (summed_scaled 16 (λ j. odds j * lands pick (both_of pick i j)) (odds i))
+                ∙ summed_same 16 (λ j. odds j * lands pick (both_of pick i j) * odds i)
+                    (λ j. odds i * odds j * lands pick (both_of pick i j))
+                  (λ j _.
+                    omega
+                      ( mul_assoc (odds i) (odds j) (lands pick (both_of pick i j))
+                      , mul_comm (odds i) (odds j * lands pick (both_of pick i j)))) in
+            summed_same f.parts (λ a. summed f.parts (λ b. led_to count (spin f p rules pick (thrown a b))))
+                (λ a. cond may (row (fall f a)) 0)
+              (λ a _. across a)
+            ∙ summed_if f.parts may (λ a. row (fall f a))
+            ∙ ap (λ n. cond may n 0)
+                (over_wedges f size sum row
+                  ∙ summed_same 16 (λ i. odds i * row i)
+                      (λ i. summed 16 (λ j. odds i * odds j * lands pick (both_of pick i j)))
+                    (λ i _. spread i))
+
+        -- Every pick of a blind spin is worth what the odds say
+        blind_is :
+            (pick : ℕ) → veiled f p rules ≡ false
+            → blind count p pick ≡ cond (may_pick f p.now pick) (picked f rules (worth f rules n) p.now pick) 0
+        blind_is pick bare = by_fall (f.twice && eqb p.now.turn 0) refl
+          where
+            two : ℕ
+            two = summed f.parts (λ a. summed f.parts (λ b. led_to count (spin f p rules pick (thrown a b))))
+            one : ℕ
+            one = summed f.parts (λ a. led_to count (spin f p rules pick (thrown a 0)))
+            two' : ℕ
+            two' = summed 16 (λ i. summed 16 (λ j. get_or f.odds i 0 * get_or f.odds j 0 * lands pick (both_of pick i j)))
+            one' : ℕ
+            one' = summed 16 (λ i. get_or f.odds i 0 * lands pick i)
+            by_fall :
+                (double : Bool) → (f.twice && eqb p.now.turn 0) ≡ double
+                → cond (f.twice && eqb p.now.turn 0) two one
+                    ≡ cond (may_pick f p.now pick) (cond (f.twice && eqb p.now.turn 0) two' one') 0
+            by_fall true is =
+                ap (λ c. cond c two one) is ∙ blind_twice pick bare is
+                ∙ sym (ap (λ c. cond (may_pick f p.now pick) (cond c two' one') 0) is)
+            by_fall false is =
+                ap (λ c. cond c two one) is ∙ blind_once pick bare is
+                ∙ sym (ap (λ c. cond (may_pick f p.now pick) (cond c two' one') 0) is)
+
+    mod _
+      (n : ℕ) (same : (q : Play) → Ready f q → played f rules n q ≡ worth f rules n q.now) (p : Play)
+          (early : p.now.turn < 12)
+      (room : p.now.bank ≤ vault) (found : p.found ≡ 0) (some : 0 < p.now.left) (ready : p.phase ≡ 0) (unknown : p.fate ≡ 0)
+      where
+      abbrev counts : Play → ℕ
+      counts = rested f rules (played f rules n)
+
+      abbrev lands_at : (pick wedge : ℕ) → ℕ
+      lands_at pick wedge = landed f rules p.now pick (worth f rules n) wedge
+
+      -- A spin seen ahead, with the wedge that one part of the wheel leads to
+      abbrev seen_at : (a : ℕ) → Play
+      seen_at a = record p { fate = fall f a + 1; rest = 0 }
+
+      shown_to : (a : ℕ) → veiled f p rules ≡ true → look f p rules a ≡ Some (seen_at a)
+      unfolding look
+      shown_to a ahead = rw ahead refl
+
+      falls_there : (pick a : ℕ) → fallen f (seen_at a) rules pick (thrown 0 0) ≡ fall f a
+      unfolding fallen
+      falls_there pick a = grind_qf only
+
+      seen_open :
+          (pick a : ℕ)
+          → (eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f (seen_at a) rules))
+              ≡ may_pick f p.now pick
+      seen_open pick a = grind_qf only (some, ready)
+
+      seen_counts :
+          (pick a : ℕ)
+          → led_to counts (spin f (seen_at a) rules pick (thrown 0 0))
+              ≡ cond (may_pick f p.now pick) (lands_at pick (fall f a)) 0
+      seen_counts pick a =
+          spin_counts n same (seen_at a) early room found pick (thrown 0 0) refl
+          ∙ ap (λ c. cond c (lands_at pick (fallen f (seen_at a) rules pick (thrown 0 0))) 0) (seen_open pick a)
+          ∙ ap (λ w. cond (may_pick f p.now pick) (lands_at pick w) 0) (falls_there pick a)
+
+      -- The best pick for every part of the wheel
+      ahead_is :
+          veiled f p rules ≡ true
+          → summed f.parts
+              (λ a. best_third λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0)))
+                  (look f p rules a))
+            ≡ summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f p.now) (λ pick. lands_at pick i) 3)
+      ahead_is ahead =
+          let best : ℕ → ℕ = λ i. best_pick (may_pick f p.now) (λ pick. lands_at pick i) 3 in
+          let each : (pick a : ℕ)
+              → led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a)
+                ≡ cond (may_pick f p.now pick) (lands_at pick (fall f a)) 0 =
+            λ pick a.
+              ap (led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0)))) (shown_to a ahead)
+                  ∙ seen_counts pick a in
+          let here : (a : ℕ)
+              → best_third (λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+                  ≡ best (fall f a) =
+            λ a.
+              third_same (λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+                (λ pick. cond (may_pick f p.now pick) (lands_at pick (fall f a)) 0) (λ pick. each pick a)
+              ∙ best_if (may_pick f p.now) (λ pick. lands_at pick (fall f a)) in
+          summed_same f.parts
+            (λ a. best_third λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+            (λ a. best (fall f a)) (λ a _. here a)
+          ∙ over_wedges f size sum best
+
+      veiled_is : veiled f p rules ≡ foreseen f p.now (view f p.now.bank) rules
+      veiled_is = grind_qf only (some, ready, unknown)
+
+      abbrev ahead_sum : ℕ
+      ahead_sum =
+          summed f.parts
+              (λ a. best_third λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0)))
+              (look f p rules a))
+
+      -- One turn of the plain count is one turn of the odds
+      turn_is : cond (veiled f p rules) ahead_sum (best_third (blind counts p)) ≡ spun f rules (worth f rules n) p.now
+      turn_is = by_sight (veiled f p rules) refl
+        where
+          ahead : ℕ
+          ahead = summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f p.now) (λ pick. lands_at pick i) 3)
+          bare : ℕ
+          bare = best_pick (may_pick f p.now) (picked f rules (worth f rules n) p.now) 3
+          by_sight : (seen : Bool) → veiled f p rules ≡ seen
+              → cond (veiled f p rules) ahead_sum (best_third (blind counts p))
+                  ≡ cond (foreseen f p.now (view f p.now.bank) rules) ahead bare
+          by_sight true is =
+              ap (λ c. cond c ahead_sum (best_third (blind counts p))) is ∙ ahead_is is
+              ∙ sym (ap (λ c. cond c ahead bare) (sym veiled_is ∙ is))
+          by_sight false is =
+              ap (λ c. cond c ahead_sum (best_third (blind counts p))) is
+              ∙ third_same (blind counts p)
+                  (λ pick. cond (may_pick f p.now pick) (picked f rules (worth f rules n) p.now pick) 0)
+                  (λ pick. blind_is n same p early room found some ready unknown pick is)
+              ∙ best_if (may_pick f p.now) (picked f rules (worth f rules n) p.now)
+              ∙ sym (ap (λ c. cond c ahead bare) (sym veiled_is ∙ is))
+
+    -- The odds of a play between two spins are the plain count of the ways to play on from it
+    pub played_is : (n : ℕ) (p : Play) → Ready f p → played f rules n p ≡ worth f rules n p.now
+    unfolding played worth
+    played_is zero p ready = ap (λ c. cond c (ways f p.now.turn) 0) (finished_is f rules p ready)
+    played_is (suc n) p ready = by_case (leb f.goal p.now.bank) (eqb p.now.left 0) refl refl (played_is n)
+      where
+        by_case :
+            (met none : Bool) → leb f.goal p.now.bank ≡ met → eqb p.now.left 0 ≡ none
+            → ((q : Play) → Ready f q → played f rules n q ≡ worth f rules n q.now)
+                → played f rules (suc n) p ≡ worth f rules (suc n) p.now
+        by_case true none one two same =
+            played_over (suc n) p (finished_is f rules p ready ∙ one) ∙ sym (worth_met f rules (suc n) p.now one)
+        by_case false true one two same =
+            played_on n p (finished_is f rules p ready ∙ one)
+                ∙ played_out (rested f rules (played f rules n)) p (grind only (two))
+            ∙ sym (worth_over f rules (suc n) p.now one (grind only (two)))
+        by_case false false one two same =
+            let some : 0 < p.now.left = grind only (two) in
+            let phase : p.phase ≡ 0 = grind_qf only (ready.0, one) in
+            played_on n p (finished_is f rules p ready ∙ one)
+            ∙ turn_is n same p (omega (some, ready.4)) ready.3 ready.2 some phase ready.1
+            ∙ sym (worth_spun f rules n p.now one some)
+
+    -- A floor begins with odds that are a plain count over every way to play it
+    pub counted : (wedge : ℕ) → played f rules 12 (begin f rules wedge) ≡ value f rules (first f rules)
+    unfolding first
+    counted wedge =
+        let m = first f rules in
+        let going : stage f m ≡ 0 = grind_qf only in
+        let bank : m.bank ≤ vault = omega in
+        let left : m.left + m.turn ≤ 12 = omega in
+        played_is 12 (begin f rules wedge) (sym going, refl, refl, bank, left)
