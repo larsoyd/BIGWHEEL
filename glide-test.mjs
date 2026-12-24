@@ -90,12 +90,12 @@ let ready
 Object.assign(globalThis,{Element:{prototype:{animate(){}}},matchMedia:()=>({matches:false}),requestAnimationFrame:run=>setTimeout(run,0)})
 document.body={append(){order.push('up')}}
 document.createElement=()=>Object.assign(node(),{setAttribute(){},animate:(frames)=>({finished:Promise.resolve(order.push(frames[1].transform))}),remove(){order.push('gone')}})
-const crossed=crossTide(false,()=>{order.push('arrive');return new Promise(done=>{ready=done})},()=>order.push('leaving'))
+const crossed=crossTide(false,covered=>{order.push('arrive '+covered);return new Promise(done=>{ready=done})},()=>order.push('leaving'))
 await new Promise(done=>setTimeout(done,30))
-assert.deepEqual(order,['up','translateY(0%)','arrive'])
+assert.deepEqual(order,['up','translateY(0%)','arrive true'])
 ready();await crossed
 assert.deepEqual(order.slice(3),['translateY(-128%)','leaving','gone'])
 // without motion the cards are still told that nothing covers them
-const calm=[];await crossTide(true,async()=>{calm.push('arrive')},()=>calm.push('leaving'))
-assert.deepEqual(calm,['arrive','leaving'])
+const calm=[];await crossTide(true,async covered=>{calm.push('arrive '+covered)},()=>calm.push('leaving'))
+assert.deepEqual(calm,['arrive false','leaving'])
 console.log('[glide] ok')
