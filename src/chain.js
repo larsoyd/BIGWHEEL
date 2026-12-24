@@ -1,8 +1,10 @@
 import {treasures,marksAtSea} from './blacktide.js'
-import {gifts,fusions,newRun,evaluate} from './run.js'
+import {card,gifts,fusions,newRun,evaluate} from './run.js'
 export const treasureBase=gifts.length+3+fusions.length
+// The place of a card's model among all models. The hidden bonuses and pairs lie between the relics
 export function piece(id){
- const i=treasures.findIndex(r=>r[0]===id)
+ const {face}=card(id),i=treasures.findIndex(r=>r[0]===id)
+ if(face!==undefined)return face<gifts.length?face:face+treasureBase-gifts.length
  return i<0?gifts.findIndex(r=>r[0]===id):treasureBase+i
 }
 const items=new Map()
@@ -15,8 +17,19 @@ for(const [i,name] of ['Match','Prism','Burnout','Mirror'].entries()){
 const tones=[1,8,17,5,14,34,16,3,4]
 treasures.forEach(([id,name],i)=>items.set(id,{name,sample:tones[i],icon:[piece(id)],source:[id]}))
 for(const [id,name,,i] of marksAtSea)items.set(id,{name:name+' slice',sample:tones[i],icon:[treasureBase+i],source:[],slice:true})
+// What a floor remembers from earlier spins
+for(const [i,id,name] of [[17,'grow','Raised numbers'],[18,'rust','Lowered numbers'],[16,'charge','Charged match']])items.set(id,{name,sample:i,icon:[i],source:[]})
+const dealt=new Map()
+function info(id){
+ if(items.has(id))return items.get(id)
+ if(!dealt.has(id)){
+  const {name,face}=card(id)
+  dealt.set(id,{name,sample:face<gifts.length?face:face*7%gifts.length,icon:[piece(id)],source:[id]})
+ }
+ return dealt.get(id)
+}
 // Every strip that a payout of this run can show
-const common=[0,1,8,10,11,12,16,17],afloat=[0,1,3,5,6,...marksAtSea.map(m=>m[3])].map(i=>treasureBase+i)
+const common=[0,1,8,10,11,12,16,17,18],afloat=[0,1,3,5,6,...marksAtSea.map(m=>m[3])].map(i=>treasureBase+i)
 export function plates(rel,sea){
  const pairs=[...items.values()].filter(v=>v.artifact!==undefined&&v.source.every(id=>rel.includes(id)))
  return [...new Set([...common,...rel.map(piece),...pairs.map(v=>v.artifact),...sea?afloat:[]])]
@@ -28,23 +41,29 @@ export function grants(rel){
  const labels={key:'+1 nudge',vip:'+150',extra:'+1 spin'}
  return rel.filter(id=>labels[id]).map(id=>({...items.get(id),id,sign:labels[id]}))
 }
+// The longest that a payout may take to add up, in seconds at normal speed
+const LONG=4.3
+const pause=(i,both)=>Math.max(.39,.692-.047*i)+(both?.095:0)
 export function chainPlan(r,fast=false,revealRate=1){
- const steps=[]
- if(!r?.steps?.some(event=>items.get(event.id)?.source.length||items.get(event.id)?.slice))return {steps,length:0}
- // The score engine adds to the base, multiplies, rounds once and then adds independent bonuses.
- const ordered=['add','mul','extra'].flatMap(op=>r.steps.filter(e=>e.op===op))
- const speed=(fast?1.64:1)*revealRate
+ const steps=[],told=r?.steps??[]
+ if(!told.some(({id})=>info(id).source.length||info(id).slice))return {steps,length:0}
+ // Dealt relics tell their steps in order and with totals. The older rules add to the base,
+ // multiply, round once and then add independent bonuses.
+ const ready=told[0].total!==undefined
+ const ordered=ready?told:['add','mul','extra'].flatMap(op=>told.filter(e=>e.op===op))
+ const whole=ordered.reduce((sum,e,i)=>sum+pause(i,info(e.id).source.length===2),0)
+ const speed=(fast?1.64:1)*revealRate*Math.max(1,whole/LONG)
  let value=r.n,at=0
  for(const [i,event] of ordered.entries()){
-  const {op,id,amount}=event,info=items.get(id)
-  const from=value,sign=(op==='mul'?'×':'+')+amount
-  value=op==='mul'?value*amount:value+amount
-  const round=op==='mul'&&ordered[i+1]?.op!=='mul'&&!Number.isInteger(value)
-  if(round)value=Math.round(value)
-  const duration=(Math.max(.39,.692-.047*i)+(info.source.length===2?.095:0))/speed
+  const {op,id,amount}=event,about=info(id),from=value
+  const sign=event.sign??(op==='mul'?'×':'+')+amount
+  value=event.total??(op==='mul'?value*amount:value+amount)
+  const round=ready?!!event.round:op==='mul'&&ordered[i+1]?.op!=='mul'&&!Number.isInteger(value)
+  if(round&&!ready)value=Math.round(value)
+  const duration=pause(i,about.source.length===2)/speed
   const strength=Math.min(1,i*.2)
-  const rate=(fast?1.09:1)*(.94+.087*i)
-  steps.push({...event,...info,from,sign,total:value,round,at,duration,rate,strength})
+  const rate=(fast?1.09:1)*(.94+.087*Math.min(i,9))
+  steps.push({...event,...about,from,sign,total:value,round,at,duration,rate,strength})
   at+=duration
  }
  return {steps,length:at,fast}

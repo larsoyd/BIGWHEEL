@@ -5,6 +5,7 @@ import {legible,lines,title} from './words.js'
 import {models} from './casts.js'
 
 export const coin=25
+const fmt=new Intl.NumberFormat('en-US').format
 const finds=['','spin','nudge','reroll']
 let plain
 // How strong no relic at all is, which every deal is measured from
@@ -14,7 +15,7 @@ const shelf=new Map()
 export const known=id=>shelf.get(id)
 export function file(seed,card){
  const id=card.k.toString(36)+'_'+seed.toString(36)
- if(!shelf.has(id))shelf.set(id,{...card,id,name:title(card),model:models[card.face],lines:lines(card.parts)})
+ if(!shelf.has(id))shelf.set(id,{...card,id,name:title(card),model:models[card.face],lines:lines(card.parts,card.k>=100)})
  return id
 }
 const sheets=new WeakMap()
@@ -40,33 +41,33 @@ export function ladder(t,{who,dead,first,from}){
  const tell=(id,op,sign,total)=>{value=total;steps.push({id,op,sign,total})}
  const every=(does,op,run)=>{for(const [by,amount] of sums.get(does))if(amount)run(who(by),op,amount)}
  if(!dead){
-  if(t.grow)tell('grow','add','+'+t.grow,value+t.grow)
-  every(1,'add',(id,op,n)=>tell(id,op,'+'+n*coin,value+n*coin))
-  if(t.mark===2&&t.facing)tell('cannon','add','+'+t.facing,value+t.facing)
-  every(20,'add',(id,op,n)=>tell(id,op,'−'+n*coin,Math.max(0,value-n*coin)))
-  if(t.rust)tell('rust','add','−'+t.rust,Math.max(0,value-t.rust))
+  if(t.grow)tell('grow','add','+'+fmt(t.grow),value+t.grow)
+  every(1,'add',(id,op,n)=>tell(id,op,'+'+fmt(n*coin),value+n*coin))
+  if(t.mark===2&&t.facing)tell('cannon','add','+'+fmt(t.facing),value+t.facing)
+  every(20,'add',(id,op,n)=>tell(id,op,'−'+fmt(n*coin),Math.max(0,value-n*coin)))
+  if(t.rust)tell('rust','add','−'+fmt(t.rust),Math.max(0,value-t.rust))
   const from=value
   let halves=2,times=1,parts=1
   const now=()=>from*halves/2*times/parts
   if(t.hit){halves=4;tell('match','mul','×2',now())}
   every(2,'mul',(id,op,n)=>{halves+=n;tell(id,op,'+'+(n>1?n>>1:'')+(n%2?'½':'')+'×',now())})
-  every(3,'mul',(id,op,n)=>{times*=n;tell(id,op,'×'+n,now())})
-  if(t.charge>1&&t.hit){times*=t.charge;tell('charge','mul','×'+t.charge,now())}
+  every(3,'mul',(id,op,n)=>{times*=n;tell(id,op,'×'+fmt(n),now())})
+  if(t.charge>1&&t.hit){times*=t.charge;tell('charge','mul','×'+fmt(t.charge),now())}
   if(t.mark===3&&t.hit){times*=2;tell('saber','mul','×2',now())}
-  every(21,'mul',(id,op,n)=>{parts*=2**n;tell(id,op,'÷'+2**n,now())})
+  every(21,'mul',(id,op,n)=>{parts*=2**n;tell(id,op,'÷'+fmt(2**n),now())})
   // one rounding, to whole chips of the wheel, with a half going up
   const whole=coin*Math.floor(value/coin+.5)
   if(whole!==value){steps.at(-1).round=true;value=steps.at(-1).total=whole}
  }
- every(4,'extra',(id,op,n)=>tell(id,op,'+'+n*coin,value+n*coin))
+ every(4,'extra',(id,op,n)=>tell(id,op,'+'+fmt(n*coin),value+n*coin))
  if(t.mark===1)tell('cache','extra','+250',value+250)
- every(14,'extra',(id,op,n)=>{if(value<n*coin)tell(id,op,'≥'+n*coin,n*coin)})
+ every(14,'extra',(id,op,n)=>{if(value<n*coin)tell(id,op,'≥'+fmt(n*coin),n*coin)})
  // all that round up start from the same payout, and the largest result counts
  const raised=t.parts.filter(e=>e.does===15).map(({by,amount:n})=>[Math.ceil(value/(2*n*coin))*2*n*coin,by]).sort((a,b)=>b[0]-a[0])[0]
- if(raised?.[0]>value)tell(who(raised[1]),'extra','↑'+raised[0],raised[0])
- if(t.also)every(16,'extra',(id,op)=>{if(!steps.some(e=>e.far)){tell(id,op,'+'+t.also,value+t.also);steps.at(-1).far=true}})
- every(28,'extra',(id,op,n)=>{if(value>n*coin)tell(id,op,'≤'+n*coin,n*coin)})
- if(first)every(38,'extra',(id,op)=>tell(id,op,'+'+first,value+first))
+ if(raised?.[0]>value)tell(who(raised[1]),'extra','↑'+fmt(raised[0]),raised[0])
+ if(t.also)every(16,'extra',(id,op)=>{if(!steps.some(e=>e.far)){tell(id,op,'+'+fmt(t.also),value+t.also);steps.at(-1).far=true}})
+ every(28,'extra',(id,op,n)=>{if(value>n*coin)tell(id,op,'≤'+fmt(n*coin),n*coin)})
+ if(first)every(38,'extra',(id,op)=>tell(id,op,'+'+fmt(first),value+first))
  // shares of the bank are added up before they are rounded down
  const share=(does,run)=>{
   let sum=0,done=0
@@ -77,9 +78,9 @@ export function ladder(t,{who,dead,first,from}){
    if(part)run(id,op,part)
   })
  }
- share(13,(id,op,n)=>tell(id,op,'+'+n,value+n))
- every(22,'bank',(id,op,n)=>tell(id,op,'−'+n*coin,value-n*coin))
- share(23,(id,op,n)=>tell(id,op,'−'+n,value-n))
+ share(13,(id,op,n)=>tell(id,op,'+'+fmt(n),value+n))
+ every(22,'bank',(id,op,n)=>tell(id,op,'−'+fmt(n*coin),value-n*coin))
+ share(23,(id,op,n)=>tell(id,op,'−'+fmt(n),value-n))
  // nobody loses more than the floor holds
  if(value+from<0)steps.at(-1).total=0-from
  return steps
@@ -113,11 +114,14 @@ export function settle(s,list){
  if(p.found)s.windfall={kind:finds[p.found],turn:p.foundTurn}
  else delete s.windfall
  s.prev=landing(s,r);s.hit=!!s.prev?.hit
+ // a suit that is closed for now gives way to the open one that pays best
+ const {suits}=sheet(s)
+ if(s.phase==='ready'&&!suits[s.boost].open)s.boost=suits.map((e,i)=>[e.open?e.pays:-1,i]).sort((a,b)=>b[0]-a[0])[0][1]
  return s
 }
-export function deal(seed,best=0,wins=0){
- return settle({rules:3,best,wins,boost:0,met:[]},ask(orders.deal,seed,base()))
-}
+// A run from the list that a deal came up with, which may have been worked out ahead
+export const begin=(words,best=0,wins=0)=>settle({rules:3,best,wins,boost:0,met:[]},words)
+export const deal=(seed,best,wins)=>begin(ask(orders.deal,seed,base()),best,wins)
 // Puts a move to the rules and takes over what comes of it
 export function play(s,name,order,refusal){
  const next=move(name,s.run,order)
@@ -133,12 +137,7 @@ export function preview(s,d){
  return {i,n:seen.faces[i],points:one.points,bank:one.bank,delta:one.open?one.bank-s.bank:0,valid:!!one.open,skull}
 }
 export const canNudge=s=>sheet(s).nudges.some(n=>n.open)
-// A roll that lands on a wedge, for whoever needs to choose where the wheel stops
-export function rollFor(s,i){
- const {odds}=sheet(s)
- return odds[i]?odds.slice(0,i).reduce((a,b)=>a+b,0):-1
-}
-export function toss(s,random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n){
+export function toss(s,random){
  const {parts}=sheet(s)
  return {a:random(parts),b:random(parts),die:random(256)}
 }
