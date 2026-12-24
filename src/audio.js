@@ -30,6 +30,7 @@ import landing from '../art/landing.mp3'
 import motionMap from '../art/landing.json'
 import losses from '../art/loss.mp3'
 import lossMap from '../art/loss.json'
+import lift from '../art/lift.json'
 import tape from '../art/cabinet-fx.mp3'
 import score from '../art/neon-royale.mp3'
 import cues from '../art/cues.json'
@@ -44,8 +45,8 @@ export function audio(){
   ctx=new AudioContext({latencyHint:'interactive'})
   master=ctx.createGain();fx=ctx.createGain();band=ctx.createGain()
   const safety=ctx.createDynamicsCompressor(),trim=ctx.createGain()
-  safety.threshold.value=-2.75;safety.knee.value=2;safety.ratio.value=6;safety.attack.value=.004;safety.release.value=.055
-  trim.gain.value=.635
+  safety.threshold.value=0;safety.knee.value=2;safety.ratio.value=6;safety.attack.value=.004;safety.release.value=.055
+  trim.gain.value=.744
   // The score stays at a fixed level during play. No shared ducking bus.
   fx.connect(master);band.connect(master)
   master.connect(safety);safety.connect(trim);trim.connect(ctx.destination)
@@ -96,6 +97,7 @@ export function audio(){
  const ended=()=>{incidental--}
  function schedule(buffer,index,bank,sample,at,gain,rate,pan,group){
    if(!buffer||group?.closed)return
+   gain*=lift[bank]?.[sample]??1
    const limited=!group&&(bank==='ui'||bank==='switch'||bank==='foil')
    if(limited&&incidental>=10)return
    const [start,dur]=index?index[sample]:[0,buffer.duration]

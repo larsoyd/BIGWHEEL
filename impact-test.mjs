@@ -57,6 +57,21 @@ import {drawerTime,drawerSample,sounds} from './src/tally.js'
  assert(/shot\('impact','prize'/.test(code),'gold in a pack shares the hit of a jackpot')
  assert(/shot\('switch','nudge'/.test(code),'a nudge has no click of its own')
 }
+// A hit is stored with room above it, and the game gives it its level back
+{
+ const file={impact:'impact',foil:'foil',switch:'press',loss:'loss',meter:'counter',deck:'cues',ui:'feedback'},lift=JSON.parse(readFileSync('art/lift.json')),code=readFileSync('src/audio.js','utf8')
+ assert.deepEqual(Object.keys(lift).sort(),[...Object.keys(file),'cannon'].sort())
+ assert(/gain\*=lift\[bank\]\?\.\[sample\]\?\?1/.test(code),'the game leaves the hits at the level they are stored at')
+ for(const [bank,levels] of Object.entries(lift)){
+  const map=file[bank]?JSON.parse(readFileSync('art/'+file[bank]+'.json')):{0:[0,1]}
+  for(const [id,up] of Object.entries(levels)){
+   assert(map[id],bank+' has a level for '+id+' and no such sound')
+   assert(up>=1&&up<=1.52,bank+' '+id+' plays at '+up+' times its height')
+   const twin=id.startsWith('sea-')?id.slice(4):'sea-'+id
+   if(map[twin])assert(Math.abs(20*Math.log10(levels[twin]/up))<1.5,bank+' '+id+' and '+twin+' differ in level, '+up+' and '+levels[twin])
+  }
+ }
+}
 const bells=JSON.parse(readFileSync('art/milestones.json'))
 const meter=JSON.parse(readFileSync('art/counter.json'))
 const credits=readFileSync('sound/CREDITS.txt','utf8')

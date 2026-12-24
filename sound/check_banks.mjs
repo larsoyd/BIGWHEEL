@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {read,frames,decode} from './mix.mjs'
+import {ceiling,isHit} from './hits.mjs'
 for(const bank of ['impact','counter','press','cabinet-fx','milestones','landing','foil','feedback','loss','broadside']){
  const audio=decode('art/'+bank+'.mp3')
  const map=bank==='broadside'?{}:read('art/'+(bank==='cabinet-fx'?'cues':bank)+'.json')
@@ -13,6 +14,10 @@ for(const bank of ['impact','counter','press','cabinet-fx','milestones','landing
   const start=2*frames(at)
   const wave=audio.subarray(start,start+2*frames(duration))
   assert.equal(wave.length,2*frames(duration))
+  if(isHit(bank,key)){
+   const top=wave.reduce((a,v)=>Math.max(a,Math.abs(v)),0)
+   assert(top<ceiling+.05,bank+' '+key+' is '+top.toFixed(3)+' tall, a hit that ran into the curve sounds clipped')
+  }
   const isTick=bank==='counter'&&+key<8
   const isGold=bank==='foil'&&key.includes('gold')
   if(isTick||isGold)distinct.add(createHash('sha256').update(wave).digest('hex'))
@@ -31,6 +36,7 @@ for(const bank of ['impact','counter','press','cabinet-fx','milestones','landing
   }
  }
  assert(max<1,bank+' decoded above full scale')
+ if(isHit(bank,'all'))assert(max<ceiling+.05,bank+' ran into the curve')
  if(bank==='counter')assert.equal(distinct.size,8)
  if(bank==='foil')assert.equal(distinct.size,6)
 }

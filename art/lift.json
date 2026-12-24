@@ -1,0 +1,71 @@
+{
+ "impact": {
+  "match": 1.125,
+  "prize": 1,
+  "sea-match": 1.169,
+  "sea-prize": 1,
+  "stop": 1.239,
+  "unlock": 1.433,
+  "key": 1.512,
+  "punch": 1.348,
+  "clear": 1.327,
+  "vault": 1,
+  "nova": 1.067,
+  "sea-key": 1.512,
+  "sea-punch": 1.361,
+  "sea-clear": 1.37,
+  "sea-vault": 1,
+  "sea-nova": 1.113
+ },
+ "switch": {
+  "nudge": 1.512,
+  "push0": 1.512,
+  "push1": 1.512,
+  "push2": 1.512,
+  "escape": 1.512,
+  "death": 1.447
+ },
+ "meter": {
+  "11": 1.483,
+  "12": 1.512,
+  "15": 1.372,
+  "16": 1.458,
+  "17": 1.509,
+  "18": 1.412,
+  "19": 1.443,
+  "20": 1.512,
+  "21": 1.426
+ },
+ "deck": {
+  "slam": 1.237
+ },
+ "ui": {
+  "press": 1.512
+ },
+ "foil": {
+  "common": 1.512,
+  "rare": 1.512,
+  "epic": 1.359,
+  "gold": 1.413,
+  "gold2": 1.232,
+  "gold3": 1.414,
+  "sea-common": 1.512,
+  "sea-rare": 1.512,
+  "sea-epic": 1.46,
+  "sea-gold": 1.402,
+  "sea-gold2": 1.242,
+  "sea-gold3": 1.401
+ },
+ "cannon": {
+  "0": 1.512
+ },
+ "loss": {
+  "land": 1,
+  "fall0": 1,
+  "fall1": 1,
+  "fall2": 1,
+  "fall3": 1,
+  "settle": 1,
+  "step": 1.074
+ }
+}

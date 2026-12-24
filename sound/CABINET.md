@@ -50,7 +50,9 @@ The 424-spin, 12-floor sequence measured −14.3 LUFS integrated, 3.7 LU range, 
 
 ## Hits
 
-Low, short hits sit on top of the edited banks. `hits.mjs` lays each one at the attack of its bed, keeps a part of the bed above 320 Hz and matches the loudness of the hottest 120 ms, so a new hit changes the weight of a sound and not its level or timing. `edit.mjs` and `loss.mjs` call it before they encode.
+Low, short hits sit on top of the edited banks. `hits.mjs` lays each one at the attack of its bed, keeps a part of the bed above 320 Hz and measures the loudness of the hottest 120 ms. A hit plays 2.5 dB below its bed, and further below where much else sounds at once. `edit.mjs` and `loss.mjs` call it before they encode.
+
+A peak is never bent. The volume comes down and back around it, more slowly than a low wave turns, and every hit is stored with room above it. `art/lift.json` holds how much louder the game plays each one. `check_banks.mjs` refuses a hit that is stored too tall.
 
 | Folder or file | Content |
 |---|---|

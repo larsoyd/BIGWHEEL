@@ -217,7 +217,8 @@ function foil(){
    dub(x,clips.hall,.417,.093)
   }
   reflect(x)
-  clips[(sea?'sea-':'')+name]=struck('foil',name,print(x))
+  const id=(sea?'sea-':'')+name
+  clips[id]=struck('foil',id,print(x))
  }
  pack('foil',clips)
 }
