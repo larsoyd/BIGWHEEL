@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {Worker as Thread} from 'node:worker_threads'
 import {ask} from './src/engine.js'
-import {entryWords,listWords,move,orders,read,readCards,readTies,tiesWords,write} from './src/wire.js'
+import {entryWords,listWords,move,orders,read,readCards,readTies,tiesWords} from './src/wire.js'
 import {base,deal,known,offer,pack,sheet,take} from './src/dealt.js'
-import {change,percent,reason,sum} from './src/words.js'
+import {change,grip,percent,reason,sum} from './src/words.js'
 import {script,solver} from './src/solver.js'
 import {foresight} from './src/foresight.js'
 import * as g from './src/run.js'
@@ -63,20 +63,69 @@ if(part===0){
 // The line under a synergy, worked out again from its text alone
 function solve(line){
  const n=t=>t.endsWith('½')?+(t.slice(0,-1)||0)+.5:+t.replaceAll(',','')
- const [,all,total,rounded]=/^(.*) = (−?[\d,]+)( rounded)?$/.exec(line),head=/^(?:\(([^)]*)\)|(\d+(?:,\d{3})*))((?: [×÷] [\d½]+)*)/.exec(all)
+ // a number that nothing changes
+ if(/^[\d,]+ chips$/.test(line))return
+ const [,all,total,rounded]=/^(.*)\u00a0=\u00a0(−?[\d,]+)( rounded)?$/.exec(line),head=/^(?:\(([^)]*)\)|(\d+(?:,\d{3})*))((?: [×÷] [\d½]+)*)/.exec(all)
  const add=t=>[...('+ '+t).matchAll(/([+−]) ([\d,]+)/g)].reduce((a,[,op,x])=>a+(op==='+'?1:-1)*n(x),0)
  let value=Math.max(0,add(head[1]??head[2]))
  for(const [,op,x] of head[3].matchAll(/([×÷]) ([\d½]+)/g))value=op==='×'?value*n(x):value/n(x)
- const whole=25*Math.floor(value/25+.5)
- assert.equal(whole!==value,!!rounded,line);value=whole
+ let pure=value
+ value=25*Math.floor(value/25+.5)
  for(const [,op,x] of all.slice(head[0].length).matchAll(/(, at least|, at most|, rounded up to the next| \+| −) (\d+(?:,\d{3})*)/g)){
-  const by=n(x)
-  value=op===' +'?value+by:op===' −'?value-by:op===', at least'?Math.max(value,by):op===', at most'?Math.min(value,by):Math.ceil(value/by)*by
+  const by=n(x),step=v=>op===' +'?v+by:op===' −'?v-by:op===', at least'?Math.max(v,by):op===', at most'?Math.min(v,by):Math.ceil(v/by)*by
+  value=step(value);pure=step(pure)
  }
  assert.equal(value,total[0]==='−'?-n(total.slice(1)):n(total),line)
+ assert.equal(pure!==value,!!rounded,line)
 }
 if(part===1){
- let lines=0,plain=0,longest=''
+ // What two cards pay together, each alone and without them, and the word for it
+ const at=(...after)=>({face:75,hit:0,pick:0,turn:0,before:0,nudged:0,after,gap:Math.abs(after[0]-after[1]-after[2]+after[3]),bank:0,grow:0,mark:0,rust:0,plus:2,times:1,charge:1,halves:0,also:0,parts:[]})
+ const word=(...after)=>{const t=at(...after),more=after[0]-after[1]-after[2]+after[3];return reason({gain:0,up:more>0?t:null,down:more<0?t:null},{parts:[]},{parts:[]}).text}
+ // both take 50 of 75, and together no more than the 75
+ assert.equal(word(0,25,25,75),'Their costs overlap')
+ // both raise 75 to 500
+ assert.equal(word(500,500,500,75),'Their gains overlap')
+ // each alone costs, together they pay
+ assert.equal(word(1200,25,50,75),'Miss on 75')
+ // only one of them does anything alone
+ assert.equal(word(75,25,75,75),'Miss on 75');assert.equal(word(75,500,75,75),'Miss on 75')
+ // each alone helps, together they cost
+ assert.equal(word(25,100,100,75),'Miss on 75')
+ // Cards that act on another say what they do to it, and the odds agree that there is no more to it
+ const rule=(needs,does,size)=>({needs,counts:0,does,size}),made=(k,...parts)=>({k,rank:0,face:k,parts}),opens=2**29
+ // a landing that takes another before it says which kind, and so does one that only waits for a miss
+ const when=(how,...facts)=>reason({gain:0,up:{...at(100,75,75,75),...how},down:null},{parts:facts.map(f=>rule(2**f,1,1))},{parts:[]}).text
+ assert.equal(when({turn:1,before:1}),'Miss on 75, after a match');assert.equal(when({turn:1,before:2}),'Miss on 75, after a miss')
+ assert.equal(when({turn:1,before:0}),'Miss on 75');assert.equal(when({turn:1,before:0},27),'Miss on 75, after a miss');assert.equal(when({turn:1,before:1},27),'Miss on 75, after a match')
+ const other=made(7,rule(16,3,2),rule(2,1,6),rule(4,22,3)),blank=made(8),gains=other.parts.slice(0,2)
+ const entry={...read(deal(7).run).entry,site:3,aim:78},chance=list=>ask([orders.odds,...entryWords(entry),...listWords(list)])[0]
+ const twin={
+  72:(list,i)=>list.with(i,blank),56:(list,i)=>list.with(i,made(7,...gains)),
+  57:(list,i)=>list.with(i,made(7,...gains.map(p=>({...p,needs:1})),other.parts[2])),55:(list,i,by)=>list.with(by,made(9,...gains))
+ }
+ const told={72:['Stops working','Keeps it from working'],55:['Its gains count twice','Copies its gains'],56:['Loses its cost','Takes away its cost'],57:['Works on every spin','Makes it work on every spin']}
+ let near=0
+ for(const does of [55,56,57,72])for(let i=0;i<5;i++)for(let by=0;by<5;by++)if(i!==by){
+  const list=Array(5).fill(blank).with(i,other).with(by,made(9,rule(opens,does,1))),acts=chance(list)===chance(twin[does](list,i,by))
+  assert.equal(grip(i,by,other,list[by]),acts?told[does][0]:'',does+' at '+by+' and a card at '+i)
+  assert.equal(grip(by,i,list[by],other),acts?told[does][1]:'');near+=acts
+ }
+ assert.equal(near,4*5)
+ // it comes before the landing, and there is something in common even when the odds stay
+ const same={gain:0,up:null,down:null},hurt={gain:-9e4,up:null,down:at(75,500,75,75)}
+ assert.deepEqual(reason(same,other,blank),{text:'',sum:'',more:0});assert.equal(reason(same,other,blank,'Stops working').text,'Stops working')
+ assert.equal(reason(hurt,other,blank,'Stops working').text,'Stops working. Miss on 75')
+ assert.equal(reason({...same,gain:null},other,blank).text,'Too many outcomes to count')
+ // a payout that no card changes is no sum
+ assert.equal(sum({...at(75,75,75,75),bank:0}),'75 chips')
+ // half a multiplier leaves the sum between two chips, unless a step after it settles the result
+ const uneven={...at(800),face:225,plus:7},part=(does,amount)=>({by:0,does,amount}),flat=text=>text.replaceAll('\u00a0',' ')
+ assert.equal(flat(sum(uneven)),'225 × 3½ = 800 rounded');assert.equal(flat(sum({...uneven,face:200})),'200 × 3½ = 700')
+ assert.equal(flat(sum({...uneven,parts:[part(4,4)]})),'225 × 3½ + 100 = 900 rounded')
+ assert.equal(flat(sum({...uneven,parts:[part(15,12)]})),'225 × 3½, rounded up to the next 600 = 1,200')
+ assert.equal(flat(sum({...uneven,parts:[part(14,40)]})),'225 × 3½, at least 1,000 = 1,000');assert.equal(flat(sum({...uneven,parts:[part(28,20)]})),'225 × 3½, at most 500 = 500')
+ let lines=0,plain=0,overlaps=0,longest=''
  for(let seed=1;seed<48;seed++){
   const run=read(deal(seed*31).run),cards=[run.offers[0]]
   for(const k of [seed%36,(seed*7+3)%36,36+seed%36,(seed*5)%72]){const w=ask(orders.card,base(),seed*31,k);if(w.length)cards.push(readCards([1,...w])[0])}
@@ -84,14 +133,20 @@ if(part===1){
   for(const tie of readTies(ask(tiesWords(entry,cards,cards.length-1)))){
    for(const shown of [tie,{...tie,gain:-1e6},{...tie,gain:1e6}]){
     const why=reason(shown,cards[tie.i],cards.at(-1))
-    assert(why.text&&!/undefined|NaN/.test(why.text+why.sum),why.text+why.sum)
-    if(why.sum){solve(why.sum);lines++;if((why.text+why.sum).length>longest.length)longest=why.text+': '+why.sum}else plain++
+    assert(!/undefined|NaN/.test(why.text+why.sum),why.text+why.sum);assert.equal(!why.text,!shown.up&&!shown.down&&Math.abs(shown.gain)<500)
+    if(why.sum){
+     // what the pair does beyond the two alone, and a word for two that do the same thing
+     const [both,other,own,none]=(why.more>0?shown.up:shown.down).after,alone=[other-none,own-none]
+     assert.equal(why.more,both-other-own+none)
+     const costs=both<none&&alone.every(n=>n<0),gains=both>none&&alone.every(n=>n>0),same=why.more>0?costs:gains
+     assert.match(why.text,!same?/^(Nudged )?([a-z]+ match|miss|Miss|[A-Z][a-z]+ match) on \d/:why.more>0?/^Their costs overlap$/:/^Their gains overlap$/);if(same)overlaps++
+     solve(why.sum);lines++;if((why.text+why.sum).length>longest.length)longest=why.text+': '+why.sum}else plain++
    }
-   for(const at of [tie.up,tie.down])if(at)assert.equal(+sum(at).match(/= (−?)([\d,]+)/).slice(1).join('').replace('−','-').replaceAll(',',''),at.after[0]-at.bank)
+   for(const at of [tie.up,tie.down])if(at)assert.equal(+sum(at).match(/(?:^|=\u00a0)(−?)([\d,]+)(?: chips| rounded)?$/).slice(1).join('').replace('−','-').replaceAll(',',''),at.after[0]-at.bank)
   }
  }
- assert(lines>150&&plain>100)
- console.log('[foresight] sums='+lines+' plain='+plain+' longest="'+longest+'"')
+ assert(lines>150&&plain>100&&overlaps>20,'overlaps='+overlaps)
+ console.log('[foresight] sums='+lines+' plain='+plain+' overlaps='+overlaps+' longest="'+longest+'"')
 }
 if(part===2){
  // What was asked ahead is what the real pack and the real odds come to
@@ -136,6 +191,16 @@ if(part===2){
     if(!s.reroll)break
    }
    take(s,s.choices[random(s.choices.length)])
+  }
+ }
+ // before a run starts, each playstyle is judged by the third floor
+ const third={...Object.fromEntries('site old aim mild held scars rerolls surplus nudges spins golds escapes nudged matches'.split(' ').map(k=>[k,0])),site:2,aim:58}
+ for(let seed=1;seed<9;seed++){
+  const s=deal(seed*4001)
+  eye.prepare(s);await until(()=>!mind.busy,'the playstyles')
+  for(const id of s.choices){
+   const seen=eye.insight(s,id),odds=cards=>ask(orders.odds,entryWords(third),listWords(cards))[0]
+   assert.deepEqual([seen.now,seen.after,seen.ties],[odds([{k:0,rank:0,face:0,parts:[]}]),odds([known(id)]),undefined]);figures+=2
   }
  }
  assert(packs>12&&ahead>packs)

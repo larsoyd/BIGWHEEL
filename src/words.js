@@ -104,7 +104,9 @@ export function line({needs,counts,does,size}){
  return s.text+' '+what
 }
 export const kind=does=>does>=80?0:does>=20&&does<32||does>=64?-1:1
-export const lines=parts=>parts.map(p=>({sign:kind(p.does),text:line(p)}))
+// A playstyle acts on the first relic where a relic acts on the pick before it
+const firsts={55:'Also has the gains of your first relic',56:'Your first relic loses its cost',57:'Your first relic works on every spin',72:'Your first relic stops working'}
+export const lines=(parts,style)=>parts.map(p=>({sign:kind(p.does),text:style&&firsts[p.does]||line(p)}))
 
 const nouns=('Deck Medal Gem Key Cocktail Star Bell Chip Crown Flame Heart Sapphire Spade Seven Die Ticket Bolt Rocket Planet Storm Watch Bullseye Rainbow Heartbreak '+
  'Cherries Horseshoe Clover Hourglass Moon Top Magnet Scarab Potion Drum Eye Eclipse Doubloon Chest Cannon Compass Helm Pearl Cutlass Anchor Rum '+
@@ -124,7 +126,7 @@ export function title({k,face,parts}){
  if(k<100)return mood(first)+' '+(nouns[face]===mood(first)?'Arch':nouns[face])
  return first.needs===OPENS?manners[first.does]:mood(first)+' '+manners[first.does]
 }
-const picks=['Heart','Diamond','Spade'],timing=[12,13,14,15,16,32,41]
+const picks=['Heart','Diamond','Spade'],timing=[12,13,14,15,16,32,41],MISSED=27
 // The sum of a payout in one line
 export function sum(t){
  const of=does=>t.parts.filter(p=>p.does===does).map(p=>p.amount),chips=does=>of(does).reduce((a,b)=>a+b,0)*25
@@ -135,34 +137,44 @@ export function sum(t){
  let out=fmt(t.face)+adds.map(signed).join('')+(t.face+adds.reduce((a,b)=>a+b,0)<0?', at least 0':'')
  if(adds.length&&(factors.length||parts>1||out.endsWith('0')&&out.includes('least')))out='('+out+')'
  out+=factors.map(n=>' × '+n).join('')+(parts>1?' ÷ '+parts:'')
- let value=25*Math.floor(exact/25+.5)
+ let value=25*Math.floor(exact/25+.5),rough=value!==exact
  const extra=chips(4)+(t.mark===1?250:0)
  if(extra){out+=signed(extra);value+=extra}
  const least=Math.max(0,...of(14))*25,most=Math.min(Infinity,...of(28))*25
- if(least>value){out+=', at least '+fmt(least);value=least}
+ if(least>value){out+=', at least '+fmt(least);value=least;rough=false}
  const step=of(15).map(n=>n*50).sort((a,b)=>Math.ceil(value/b)*b-Math.ceil(value/a)*a)[0]
- if(step&&value%step){out+=', rounded up to the next '+fmt(step);value=Math.ceil(value/step)*step}
+ if(step&&value%step){out+=', rounded up to the next '+fmt(step);value=Math.ceil(value/step)*step;rough=false}
  if(t.also){out+=signed(t.also)+' from another wedge';value+=t.also}
- if(most<value){out+=', at most '+fmt(most);value=most}
+ if(most<value){out+=', at most '+fmt(most);value=most;rough=false}
  // nobody loses more than the floor holds
  const own=Math.max(-t.bank-value,share(13)-chips(22)-share(23))
  if(own){out+=signed(own)+' of your chips';value+=own}
- return out+' = '+(value<0?'−':'')+fmt(Math.abs(value))+(exact%25?' rounded':'')
+ const total=(value<0?'−':'')+fmt(Math.abs(value))
+ return out===total?total+' chips':out+'\u00a0=\u00a0'+total+(rough?' rounded':'')
 }
 const help=[[32,'A lower target makes every payout go further'],[6,'One more spin is one more chance for the other'],[54,'A second try on a lost floor'],
  [33,'Fewer skulls leave more spins to play'],[34,'A spared skull leaves more spins to play'],[35,'Fewer skulls leave more spins to play'],[10,'Sleeping skulls leave more spins to play'],
  [5,'A nudge can bring the other about'],[37,'Longer nudges can bring the other about'],[36,'Spare nudges become spins for the other'],[46,'Seeing the wedge lets you pick for the other'],
  [39,'The better of two landings suits both'],[44,'The wheel stops more often where the other pays'],[45,'The wheel stops more often where the other pays'],[41,'More wedges have the suit that the other needs']]
+// What a card does to the one it acts on, once told of that card and once of the acting one
+const grips={55:['Its gains count twice','Copies its gains'],56:['Loses its cost','Takes away its cost'],57:['Works on every spin','Makes it work on every spin'],72:['Stops working','Keeps it from working']}
+// Relics act on the pick before them and playstyles on the first relic
+const acting=(card,from,on)=>on===from-1||!from&&on===1?grips[card.parts.find(p=>grips[p.does])?.does]:undefined
+export const grip=(i,at,a,b)=>acting(b,at,i)?.[0]??acting(a,i,at)?.[1]??''
 // Why two cards help or hurt each other. The landing where it shows best comes first
-export function reason({gain,up,down},a,b){
+export function reason({gain,up,down},a,b,held=''){
  const tie=gain<=-500?down:gain>=500?up:up??down,acts=new Set([a,b].flatMap(c=>c.parts.map(p=>p.does)))
  if(tie){
-  const timed=[a,b].some(c=>c.parts.some(p=>[1,3].includes(p.counts)||bits(p.needs).some(f=>timing.includes(f))))
-  const where=(tie.nudged?'nudged ':'')+(tie.hit?picks[tie.pick].toLowerCase()+' match':'miss')+' on '+fmt(tie.face)+(timed?', spin '+(tie.turn+1):'')+(tie.before?', after another':'')
-  return {text:where[0].toUpperCase()+where.slice(1),sum:sum(tie),more:tie===up?tie.gap:-tie.gap}
+  const rules=[...a.parts,...b.parts],asks=facts=>rules.some(p=>bits(p.needs).some(f=>facts.includes(f)))
+  const timed=asks(timing)||rules.some(p=>[1,3].includes(p.counts)),ahead=tie.before||(tie.turn&&asks([MISSED])?2:0)
+  const where=(tie.nudged?'nudged ':'')+(tie.hit?picks[tie.pick].toLowerCase()+' match':'miss')+' on '+fmt(tie.face)+(timed?', spin '+(tie.turn+1):'')+['',', after a match',', after a miss'][ahead]
+  // two costs or two gains that land on the same chips can't do the whole of it twice
+  const [both,other,own,none]=tie.after,way=tie===up?-1:1,same=[both,other,own].every(n=>(n-none)*way>0)
+  const text=same?'their '+(tie===up?'costs':'gains')+' overlap':where
+  return {text:(held&&held+'. ')+text[0].toUpperCase()+text.slice(1),sum:sum(tie),more:tie===up?tie.gap:-tie.gap}
  }
- if(!gain||Math.abs(gain)<500)return {text:'Nothing in common',sum:'',more:0}
- return {text:gain<0?'Each already does part of the other’s work':help.find(([does])=>acts.has(does))?.[1]??'Together they reach the target more often',sum:'',more:0}
+ if(held||gain!==null&&Math.abs(gain)<500)return {text:held,sum:'',more:0}
+ return {text:gain===null?'Too many outcomes to count':gain<0?'Each already does part of the other’s work':help.find(([does])=>acts.has(does))?.[1]??'Together they reach the target more often',sum:'',more:0}
 }
 // A chance in millionths as a player reads it, and the change that a card brings
 export function percent(n){
