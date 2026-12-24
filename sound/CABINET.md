@@ -50,9 +50,9 @@ The 424-spin, 12-floor sequence measured −14.3 LUFS integrated, 3.7 LU range, 
 
 ## Hits
 
-Low, short hits sit on top of the edited banks. `hits.mjs` lays each one at the attack of its bed, keeps a part of the bed above 320 Hz and measures the loudness of the hottest 120 ms. A hit plays 2.5 dB below its bed, and further below where much else sounds at once. `edit.mjs` and `loss.mjs` call it before they encode.
+Low, short hits sit on top of the edited banks. `hits.mjs` lays each one at the attack of its bed, keeps a part of the bed above 320 Hz and measures the loudness of the hottest 120 ms. A small hit plays 2.5 dB below its bed. The big ones play at its level or above it, with stereo booms, a falling bass, a crash, taiko or timpani under them. `edit.mjs` and `loss.mjs` call it before they encode.
 
-A peak is never bent. The volume comes down and back around it, more slowly than a low wave turns, and every hit is stored with room above it. `art/lift.json` holds how much louder the game plays each one. `check_banks.mjs` refuses a hit that is stored too tall.
+No limiter touches a hit or the mix. Every hit is stored at the same ceiling and `art/lift.json` holds how much louder the game plays it. The game's output leaves room above its loudest overlap instead. `check_banks.mjs` refuses a hit that is stored too tall.
 
 | Folder or file | Content |
 |---|---|
@@ -60,6 +60,7 @@ A peak is never bent. The volume comes down and back around it, more slowly than
 | hits/sources.json | Prompt, seed, seconds and batches of each material |
 | hits/mix.json | Layers of each hit: take, start in ms, length in ms, speed, level in dB, delay in ms |
 | hits/effects.json | REAPER effects of each material |
+| booms/*.mp3 | CC0 recordings from Freesound laid under the big hits, credited in CREDITS.txt |
 
 The generated takes are not kept. Another graphics card or library version can give other takes from the same seed, so a changed mix starts with a listen. A suit match, gold in a pack, the links of a relic chain and a nudge have samples of their own, which share the bed of a similar sound.
 

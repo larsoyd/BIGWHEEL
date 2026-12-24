@@ -66,7 +66,7 @@ import {drawerTime,drawerSample,sounds} from './src/tally.js'
   const map=file[bank]?JSON.parse(readFileSync('art/'+file[bank]+'.json')):{0:[0,1]}
   for(const [id,up] of Object.entries(levels)){
    assert(map[id],bank+' has a level for '+id+' and no such sound')
-   assert(up>=1&&up<=1.52,bank+' '+id+' plays at '+up+' times its height')
+   assert(up>=1&&up<=6,bank+' '+id+' plays at '+up+' times its height')
    const twin=id.startsWith('sea-')?id.slice(4):'sea-'+id
    if(map[twin])assert(Math.abs(20*Math.log10(levels[twin]/up))<1.5,bank+' '+id+' and '+twin+' differ in level, '+up+' and '+levels[twin])
   }

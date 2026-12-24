@@ -44,12 +44,12 @@ export function audio(){
  try{
   ctx=new AudioContext({latencyHint:'interactive'})
   master=ctx.createGain();fx=ctx.createGain();band=ctx.createGain()
-  const safety=ctx.createDynamicsCompressor(),trim=ctx.createGain()
-  safety.threshold.value=0;safety.knee.value=2;safety.ratio.value=6;safety.attack.value=.004;safety.release.value=.055
-  trim.gain.value=.744
+  const trim=ctx.createGain()
+  // room above the loudest overlap instead of a limiter
+  trim.gain.value=.43
   // The score stays at a fixed level during play. No shared ducking bus.
   fx.connect(master);band.connect(master)
-  master.connect(safety);safety.connect(trim);trim.connect(ctx.destination)
+  master.connect(trim);trim.connect(ctx.destination)
   decode=async uri=>{
    try{return await ctx.decodeAudioData(await (await fetch(uri)).arrayBuffer())}catch{return null}
   }

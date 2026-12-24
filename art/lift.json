@@ -1,63 +1,63 @@
 {
  "impact": {
-  "match": 1.125,
-  "prize": 1,
-  "sea-match": 1.169,
-  "sea-prize": 1,
+  "match": 1.954,
+  "prize": 1.534,
+  "sea-match": 2.03,
+  "sea-prize": 1.604,
   "stop": 1.239,
-  "unlock": 1.433,
-  "key": 1.512,
-  "punch": 1.348,
-  "clear": 1.327,
-  "vault": 1,
-  "nova": 1.067,
-  "sea-key": 1.512,
-  "sea-punch": 1.361,
-  "sea-clear": 1.37,
-  "sea-vault": 1,
-  "sea-nova": 1.113
+  "unlock": 2.035,
+  "key": 1.59,
+  "punch": 1.573,
+  "clear": 1.865,
+  "vault": 1.861,
+  "nova": 1.652,
+  "sea-key": 1.65,
+  "sea-punch": 1.628,
+  "sea-clear": 1.926,
+  "sea-vault": 1.935,
+  "sea-nova": 1.727
  },
  "switch": {
-  "nudge": 1.512,
-  "push0": 1.512,
-  "push1": 1.512,
-  "push2": 1.512,
-  "escape": 1.512,
+  "nudge": 1.644,
+  "push0": 2.213,
+  "push1": 1.616,
+  "push2": 1.862,
+  "escape": 2.115,
   "death": 1.447
  },
  "meter": {
-  "11": 1.483,
-  "12": 1.512,
-  "15": 1.372,
-  "16": 1.458,
-  "17": 1.509,
-  "18": 1.412,
-  "19": 1.443,
-  "20": 1.512,
-  "21": 1.426
+  "11": 1.819,
+  "12": 2.031,
+  "15": 1.823,
+  "16": 2.059,
+  "17": 2.156,
+  "18": 1.981,
+  "19": 1.846,
+  "20": 2.054,
+  "21": 1.841
  },
  "deck": {
   "slam": 1.237
  },
  "ui": {
-  "press": 1.512
+  "press": 1.556
  },
  "foil": {
-  "common": 1.512,
-  "rare": 1.512,
+  "common": 2.545,
+  "rare": 1.788,
   "epic": 1.359,
-  "gold": 1.413,
+  "gold": 1.53,
   "gold2": 1.232,
-  "gold3": 1.414,
-  "sea-common": 1.512,
-  "sea-rare": 1.512,
+  "gold3": 1.527,
+  "sea-common": 2.759,
+  "sea-rare": 1.986,
   "sea-epic": 1.46,
-  "sea-gold": 1.402,
+  "sea-gold": 1.452,
   "sea-gold2": 1.242,
-  "sea-gold3": 1.401
+  "sea-gold3": 1.454
  },
  "cannon": {
-  "0": 1.512
+  "0": 1.526
  },
  "loss": {
   "land": 1,

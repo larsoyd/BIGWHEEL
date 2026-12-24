@@ -176,11 +176,11 @@ window.captureMix=async (sea,music,floorIndex)=>{
  // Read the live compressor at 20 ms intervals without inserting any nodes.
  let reduction=0,reductionTrace=[],musicMin=Infinity,musicMax=-Infinity
  for(let t=.01;t<seconds;t+=.02)on(t,()=>{
-  reductionTrace.push([ctx.currentTime-pre,compressor.reduction])
-  reduction=Math.min(reduction,compressor.reduction)
+  reductionTrace.push([ctx.currentTime-pre,compressor?.reduction??0])
+  reduction=Math.min(reduction,compressor?.reduction??0)
   let gain=1
   if(!track)throw Error('The score did not start')
-  for(let node=routes.get(track);node!==compressor;node=routes.get(node)){
+  for(let node=routes.get(track);node!==(compressor??ctx.destination);node=routes.get(node)){
    if(!node)throw Error('Score routing is incomplete')
    if(node instanceof GainNode)gain*=node.gain.value
   }

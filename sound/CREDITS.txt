@@ -263,3 +263,20 @@ from the text prompts and seeds in sound/hits/sources.json. No recording was use
 https://huggingface.co/stabilityai/stable-audio-3-medium
 Stability AI Community License. The model itself is not part of this project.
 The layers were mixed in REAPER by sound/hits/mix.json and sound/hits/effects.json.
+
+Booms under the big hits
+
+sound/hits.mjs lays these Freesound recordings, all CC0 1.0, under the jackpot,
+Supernova, floor, gold card and suit match hits. They are filtered, trimmed,
+faded and mixed. https://creativecommons.org/publicdomain/zero/1.0/
+
+255111  Cinematic_Boom_Rhapsodize.wav    rhapsodize      https://freesound.org/s/255111/
+212768  Bass Drop                        qubodup         https://freesound.org/s/212768/
+45102   crashB.wav                       Matias.Reccius  https://freesound.org/s/45102/
+259300  Huge Explosion                   unfa            https://freesound.org/s/259300/
+427803  Cinematic Hit With Horns.wav     DeVern          https://freesound.org/s/427803/
+187535  [Drums] Crash cymbol             waveplaySFX     https://freesound.org/s/187535/
+671306  Cinematic Hit Bass (title)       xkeril          https://freesound.org/s/671306/
+369394  Timpani C2                       Terry93D        https://freesound.org/s/369394/
+486140  taiko.wav                        Anuj_Shrestha1  https://freesound.org/s/486140/
+102130  Hard_Subby_Kick.mp3              NoirPantalon    https://freesound.org/s/102130/

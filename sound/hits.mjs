@@ -1,11 +1,11 @@
 // Lays the hits over the beds of a bank, at the attack and the loudness that each bed has
 import {decode,rate,reflect,frames,read,verify} from './mix.mjs'
 import {writeFileSync} from 'node:fs'
-verify('hits')
+verify('hits');verify('booms')
 const same=(ids,...hit)=>Object.fromEntries(ids.map(id=>[id,hit]))
 // a hit, how much of the bed stays above 320 Hz, and the dB off where much else sounds at once
 const plan={
- impact:{stop:['stop',.22,1],unlock:['unlock',.22],key:['key',.4],punch:['punch',.36],clear:['clear',.6,4],vault:['vault',.275,3.5],nova:['nova',.275,3.5]},
+ impact:{stop:['stop',.22,1],unlock:['unlock',.22],key:['key',.4],punch:['punch',.36],clear:['clear',.6,-1,'clear'],vault:['vault',.275,-2.5,'vault'],nova:['nova',.275,-3.5,'nova']},
  press:{push0:['button0',.165],push1:['button1',.165],push2:['button2',.165],escape:['escape',.55],death:['death',.55]},
  foil:{common:['card0',.55],rare:['card1',.6,1],epic:['card2',.6,1.5],...same(['gold','gold2','gold3'],'card3',.62,1.5)},
  loss:Object.fromEntries(['land','settle','step','fall0','fall1','fall2','fall3'].map(id=>[id,[id,.4]])),
@@ -16,7 +16,7 @@ const plan={
 }
 // a second sample from the same bed, under another hit or bare
 const twins={
- impact:{match:['punch','match',.2,1.5],prize:['vault','prize',.5,3],link0:['key'],link1:['punch']},
+ impact:{match:['punch','match',.2,0,'match'],prize:['vault','prize',.5,-1,'prize'],link0:['key'],link1:['punch']},
  press:{nudge:['push0','nudge',.2]}
 }
 // A link of a chain is a bare bed and keeps its own level
@@ -57,25 +57,6 @@ function store(bank,id,x){
  writeFileSync('art/lift.json',JSON.stringify(all,null,1)+'\n')
  return x
 }
-// Bending peaks clips a low wave, so the volume moves slower than the wave turns
-function seat(x,top,reach){
- const n=x.length/2,h=frames(reach),need=new Float32Array(n),least=new Float32Array(n)
- for(let i=0;i<n;i++)need[i]=Math.min(1,top/Math.max(top,Math.abs(x[2*i]),Math.abs(x[2*i+1])))
- const line=[]
- for(let i=0,j=0;i<n;i++){
-  for(;j<Math.min(n,i+h+1);j++){while(line.length&&need[line.at(-1)]>=need[j])line.pop();line.push(j)}
-  while(line[0]<i-h)line.shift()
-  least[i]=need[line[0]]
- }
- const at=i=>least[Math.max(0,Math.min(n-1,i))]
- let sum=0
- for(let i=-h;i<=h;i++)sum+=at(i)
- for(let i=0;i<n;i++){
-  const k=sum/(2*h+1);x[2*i]*=k;x[2*i+1]*=k
-  sum+=at(i+h+1)-at(i-h)
- }
- return x
-}
 const high=(()=>{const w=2*Math.PI*320/rate,c=Math.cos(w),a=Math.sin(w)*Math.SQRT1_2,k=1+a;return [[(1+c)/2/k,-(1+c)/k,(1+c)/2/k],[-2*c/k,(1-a)/k]]})()
 // A hit starts where it already has a third of its height, a slow rise only takes the punch out of it
 function prompt(x){
@@ -85,21 +66,35 @@ function prompt(x){
  if(from)for(let i=0;i<ramp;i++){y[2*i]*=i/ramp;y[2*i+1]*=i/ramp}
  return y
 }
-function lay(bed,[hit,keep,off=0]){
+// Stereo recordings under the big hits: the sound, dB, delay in ms and a filter
+const crash='highpass=f=450'
+const booms={
+ vault:[[255111,0],[212768,-6,25],[45102,-10,0,crash]],
+ nova:[[259300,0],[427803,-3],[212768,-5,20],[45102,-8,0,crash],[187535,-10,0,crash]],
+ clear:[[671306,0],[369394,-5],[45102,-10,0,crash]],
+ prize:[[255111,-1],[45102,-9,0,crash]],
+ match:[[486140,0],[102130,-3]]
+}
+function under(bus,at,layers){
+ for(const [id,db,delay=0,band='highpass=f=28'] of layers){
+  const x=prompt(decode('sound/booms/'+id+'.mp3',2,band)),o=at+2*frames(delay/1000),n=Math.min(x.length,bus.length-o),tail=.4*n
+  let peak=0
+  for(const v of x)peak=Math.max(peak,Math.abs(v))
+  const g=10**(db/20)/peak
+  for(let i=0;i<n;i++)bus[o+i]+=x[i]*g*Math.min(1,(n-i)/tail)
+ }
+}
+function lay(bed,[hit,keep,off=0,boom]){
  const x=prompt(decode('sound/hits/'+hit+'.flac')),bus=new Float32Array(bed.length),at=2*onset(bed),level=loud(bed),fade=2*frames(.02)
  bus.set(x.subarray(0,bed.length-at),at)
  if(x.length>=bed.length-at)for(let i=0;i<fade;i++)bus[bus.length-fade+i]*=1-i/fade
  reflect(bus)
+ if(boom)under(bus,at,booms[boom])
  const k=level/loud(bus),air=filter(bed,...high)
  for(let i=0;i<bus.length;i++)bus[i]=bus[i]*k+air[i]*keep
  const trim=10**(-(2.5+off)/20)*level/loud(bus)
  for(let i=0;i<bus.length;i++)bus[i]*=trim
- // The low part gives way on its own, so that the start of the hit stays crisp
- const crisp=filter(bus,...high)
- for(let i=0;i<bus.length;i++)bus[i]-=crisp[i]
- seat(bus,1.05,.01)
- for(let i=0;i<bus.length;i++)bus[i]+=crisp[i]
- return seat(bus,1.3,.003)
+ return bus
 }
 export const struck=(bank,id,x)=>{const hit=plan[bank]?.[id.replace(/^sea-/,'')];return hit?store(bank,id,lay(x,hit)):x}
 // the samples of a bank that have a bed of their own
