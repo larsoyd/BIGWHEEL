@@ -44,7 +44,7 @@ export function showtime(){
  function* rehearse(plan){
   const icons=[8,1]
   yield ()=>{if(active)return;for(const i of icons)assets[i]=picture(i);canvas.classList.add('faint');canvas.hidden=false}
-  for(const kind of ['royal','match','perk'])for(let age=.03;age<2.05;age+=.17)yield ()=>{
+  for(const kind of plan.loss?['loss']:['royal','match','perk'])for(let age=.03;age<2.05;age+=.17)yield ()=>{
    if(active)return
    const w=innerWidth,h=innerHeight,r=size()
    c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h)

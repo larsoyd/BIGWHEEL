@@ -1,3 +1,5 @@
+import {rehearsePages} from './backstage.js'
+import {shorten} from './skins.js'
 import {crossTide} from './crossing.js'
 import {glider} from './glide.js'
 import {atSea,chartOf,crossing,finalFloor,marksAtSea,markAt} from './blacktide.js'
@@ -944,6 +946,7 @@ update();lobby('home');shuffle()
 let stocked=false
 // What this save can show soonest comes first, the sea stage last
 function* wings(){
+ yield ()=>shorten()
  yield* prizeFrame.prepare([emblem(state),...state.rel.map(piece)])
  const chain=chainPlan(example())
  yield ()=>{stocked=true;return stock()}
@@ -952,7 +955,11 @@ function* wings(){
   yield* fx.rehearse(()=>!foyer.hidden)
   yield* surge.rehearse(plan)
   for(const order of [chain,chainPlan([])])yield* orb.rehearse(plan,order)
+  const loss=tally(-450)
+  yield* surge.rehearse(loss)
+  yield* orb.rehearse(loss,{...chain,steps:chain.steps.map(step=>({...step,sign:'−300',total:-150}))})
  }
+ yield* rehearsePages($('game'),()=>!foyer.hidden&&!dialog)
  // locked buttons have a look of their own, first seen when a spin starts
  yield async()=>{
   if(foyer.hidden)return

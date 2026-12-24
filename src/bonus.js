@@ -139,7 +139,7 @@ export function bonus(){
   let mine
   yield ()=>{
    if(result)return
-   show({suit:0,value:'+100',headline:'Match!',sub:'50 × 2'},plan,order)
+   show(plan.loss?{suit:0,value:'−100',headline:'Chips lost',sub:'50 − 150'}:{suit:0,value:'+100',headline:'Match!',sub:'50 × 2'},plan,order)
    game.classList.remove('celebrate')
    mine=result
    for(const el of layers)el.classList.add('faint')

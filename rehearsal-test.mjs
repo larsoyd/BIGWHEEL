@@ -13,16 +13,16 @@ function node(id){
  ink.canvas=el;nodes.set(id,el);return el
 }
 let made=0
-Object.assign(globalThis,{innerWidth:3440,innerHeight:1440,devicePixelRatio:1,addEventListener(){},
+Object.assign(globalThis,{ResizeObserver:class{observe(){}},innerWidth:3440,innerHeight:1440,devicePixelRatio:1,addEventListener(){},
  requestAnimationFrame:fn=>setTimeout(fn),Image:class{naturalWidth=960;width=960;addEventListener(){}},
  createImageBitmap:async()=>({width:960}),window:globalThis,
  document:{getElementById:node,querySelector:q=>node(q.replace('#','')),createElement:()=>node('made'+made++),fonts:{status:'loaded'}}})
 const {outputFiles}=await build({stdin:{contents:`
  export {showtime} from './src/show.js';export {bonus} from './src/bonus.js';export {makeFX,cabinetWave} from './src/fx.js'
- export {tally} from './src/tally.js';export {chainPlan,example} from './src/chain.js'`,resolveDir:'.'},
+ export {rehearsePages} from './src/backstage.js';export {tally} from './src/tally.js';export {chainPlan,example} from './src/chain.js'`,resolveDir:'.'},
  bundle:true,target:'es2022',write:false,format:'esm',platform:'browser',
  loader:{'.webp':'dataurl','.bin':'binary','.vert':'text','.frag':'text','.png':'dataurl'},logLevel:'error'})
-const {showtime,bonus,makeFX,cabinetWave,tally,chainPlan,example}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+const {rehearsePages,showtime,bonus,makeFX,cabinetWave,tally,chainPlan,example}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 const plan=tally(900),order=chainPlan(example())
 const real={kind:'royal',style:0,icons:[8,1],tag:'Gold star',plan},faint=id=>node(id).classList.contains('faint')
 const award={suit:0,value:'+500',headline:'Jackpot!',sub:''}
@@ -30,7 +30,8 @@ async function part(pieces,count){for(let i=0;i<count;i++)await pieces.next().va
 async function rest(pieces){for(const piece of pieces)await piece()}
 
 // Started and left alone, a rehearsal is never seen and leaves nothing behind
-for(const [make,ids] of [[()=>showtime().rehearse(plan),['cut']],[()=>bonus().rehearse(plan,order),['globe','haul']]]){
+const bad=tally(-450),spoiled={...order,steps:order.steps.map(step=>({...step,sign:'−300',total:-150}))}
+for(const [make,ids] of [[()=>showtime().rehearse(plan),['cut']],[()=>bonus().rehearse(plan,order),['globe','haul']],[()=>showtime().rehearse(bad),['cut']],[()=>bonus().rehearse(bad,spoiled),['globe','haul']]]){
  const pieces=make()
  await part(pieces,4)
  for(const id of ids)assert.ok(faint(id)&&!node(id).hidden,id+' rehearses in view')
@@ -50,6 +51,20 @@ await part(trial,5);orb.show(award,plan,order)
 for(const id of ['globe','haul'])assert.ok(!faint(id)&&!node(id).hidden,'the '+id+' of a real payout is faint')
 await rest(trial)
 for(const id of ['globe','haul'])assert.ok(!faint(id)&&!node(id).hidden,'the rest of the rehearsal hid a real '+id)
+
+// The pages are drawn once behind the lobby, with a card of each rank among them
+const placed=[],host={append(n){placed.push(n);n.live=true}}
+const createElement=document.createElement
+document.createElement=()=>({live:false,remove(){this.live=false}})
+let covered=true
+const walk=[...rehearsePages(host,()=>covered)]
+await walk[0]();assert.equal(placed.length,1);assert(!placed[0].live&&placed[0].inert&&placed[0].className==='backstage')
+for(const piece of walk.slice(1))await piece()
+const drawn=placed.map(n=>n.innerHTML).join('')
+for(const part of ['grade g0','grade g1','grade g2','grade g3','class="reverse"','class="synergy"','class="tile','class="action"','class="sub"'])assert(drawn.includes(part),part+' is first drawn when a page opens')
+covered=false;for(const piece of walk)await piece()
+assert.equal(placed.length,walk.length,'a page was rehearsed over the game')
+document.createElement=createElement
 
 // Leaving the lobby ends the coin rehearsal on the first frame of the game
 const fx=makeFX(cabinetWave),coins=fx.rehearse(()=>true)

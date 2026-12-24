@@ -228,6 +228,7 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 @starting-style{#modal:not([hidden]) #sheet{scale:.94}}
 #sheet.gliding{overflow:hidden}
 .leaf.past{pointer-events:none}
+.backstage{position:fixed;inset:0;display:grid;place-items:center;opacity:.001;pointer-events:none}
 #haul,#globe,#cut{transition:opacity .12s,display .12s allow-discrete}
 #haul[hidden],#cut[hidden],#globe[hidden]{opacity:0!important}
 .faint{opacity:.001!important}
