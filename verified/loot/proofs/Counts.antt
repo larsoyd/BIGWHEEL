@@ -27,7 +27,7 @@ summed_split n (suc m) h =
     let next : n + suc m ≡ suc (n + m) = omega in
     ap (λ k. summed k h) next ∙ grind (summed_split n m h)
 
-summed_flat : (n c : ℕ) → summed n (λ _. c) ≡ n * c
+pub summed_flat : (n c : ℕ) → summed n (λ _. c) ≡ n * c
 summed_flat zero c = omega
 summed_flat (suc n) c = grind (summed_flat n c)
 
@@ -99,7 +99,7 @@ leave_bank : (f : Floor) (m : Moment) (l : Landing) (o : Outcome) → (leave f m
 unfolding leave
 leave_bank f m l o = omega
 
-led_if : (count : Play → ℕ) (c : Bool) (q : Play) → led_to count (cond c (Some q) None) ≡ cond c (count q) 0
+pub led_if : (count : Play → ℕ) (c : Bool) (q : Play) → led_to count (cond c (Some q) None) ≡ cond c (count q) 0
 led_if count true q = refl
 led_if count false q = refl
 
@@ -652,7 +652,7 @@ summed_if n false h = summed_flat n 0 ∙ omega
 best_if : (allowed : ℕ → Bool) (h : ℕ → ℕ) → best_third (λ pick. cond (allowed pick) (h pick) 0) ≡ best_pick allowed h 3
 best_if allowed h = grind_qf
 
-third_same : (g h : ℕ → ℕ) → ((pick : ℕ) → g pick ≡ h pick) → best_third g ≡ best_third h
+pub third_same : (g h : ℕ → ℕ) → ((pick : ℕ) → g pick ≡ h pick) → best_third g ≡ best_third h
 third_same g h same = rw (same 0, same 1, same 2) refl
 
 -- A play between two spins is over once its target is met
@@ -674,7 +674,7 @@ mod _ (f : Floor) (rules : List Rule) where
           (count (record q { phase = due f q rules })) 0) none
 
   -- What a blind spin counts for, for each pick
-  abbrev blind : (Play → ℕ) → Play → (pick : ℕ) → ℕ
+  abbrev pub blind : (Play → ℕ) → Play → (pick : ℕ) → ℕ
   blind count p pick =
       cond (f.twice && eqb p.now.turn 0)
         (summed f.parts λ a. summed f.parts λ b. led_to count (spin f p rules pick (thrown a b)))
@@ -701,19 +701,19 @@ mod _ (f : Floor) (rules : List Rule) where
       third_same (blind count p) (λ _. 0) zero_at
 
   -- One turn of the count
-  abbrev played_turn : (Play → ℕ) → Play → ℕ
+  abbrev pub played_turn : (Play → ℕ) → Play → ℕ
   played_turn count p =
       cond (veiled f p rules)
         (summed f.parts
             (λ a. best_third λ pick. led_to (λ seen. led_to count (spin f seen rules pick (thrown 0 0))) (look f p rules a)))
         (best_third (blind count p))
 
-  played_over : (n : ℕ) (p : Play) → finished f rules p ≡ true → played f rules n p ≡ ways f p.now.turn
+  pub played_over : (n : ℕ) (p : Play) → finished f rules p ≡ true → played f rules n p ≡ ways f p.now.turn
   unfolding played
   played_over zero p is = ap (λ c. cond c (ways f p.now.turn) 0) is
   played_over (suc n) p is = ap (λ c. cond c (ways f p.now.turn) (played_turn (rested f rules (played f rules n)) p)) is
 
-  played_on :
+  pub played_on :
       (n : ℕ) (p : Play) → finished f rules p ≡ false
           → played f rules (suc n) p ≡ played_turn (rested f rules (played f rules n)) p
   unfolding played

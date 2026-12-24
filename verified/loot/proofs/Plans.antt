@@ -1,0 +1,754 @@
+-- No way to play a floor beats its odds, and one way reaches them
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, leb, ltb, max, min, not, refl, take, true, ⊤, ◌&&◌,
+    ◌++◌, ◌||◌, ◌∷◌, ◌≡◌
+from native.List use get_or
+from native.Nat use div-mul-le_self, le-div_iff_mul-le, pow-succ', pow-zero
+from std.Path use ap, fun_ext, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Banks use leave_turn
+from Rattle.loot.crate.proofs.Counts use blind, played_on, played_over, played_turn, summed_flat
+from Rattle.loot.crate.proofs.Sums use summed_low, summed_same
+from Rattle.loot.specs use
+    Plan, Push, answered, begin, best_nudge, best_third, cleared, due, fall, falls_twice_now, finished, first, follow,
+    led_to, look, may_pick, nudge, nudge_landing, nudge_moment, nudge_outcome, nudge_play, nudge_start, on_skull, picks,
+    played, pushes, reachable, rested, rolls_of, rolls_with, settle, spin, spin_landed, spin_landing, spin_lost, share,
+    spin_outcome, spin_start, spun_by, stuck, summed, thrown, veiled, ways
+from Rattle.loot.types use
+    board-Floor as Floor, field-Moment as Moment, play-Play as Play, play-Throw as Throw, rule-Rule as Rule
+
+mod _ (parts : ℕ) where
+  with_none : (many : ℕ) → rolls_with parts many (λ _. false) ≡ 0
+  with_none zero = refl
+  with_none (suc n) =
+      summed_same parts (λ _. rolls_with parts n (λ _. false)) (λ _. 0) (λ _ _. with_none n) ∙ summed_flat parts 0 ∙ omega
+
+  with_all : (many : ℕ) → rolls_with parts many (λ _. true) ≡ parts ^ many
+  with_all zero = sym (pow-zero parts)
+  with_all (suc n) =
+      summed_same parts (λ _. rolls_with parts n (λ _. true)) (λ _. parts ^ n) (λ _ _. with_all n)
+      ∙ summed_flat parts (parts ^ n) ∙ sym (pow-succ' parts n)
+
+  with_same : (many : ℕ) (g h : List ℕ → Bool) → ((rolls : List ℕ) → g rolls ≡ h rolls)
+      → rolls_with parts many g ≡ rolls_with parts many h
+  with_same many g h same = ap (rolls_with parts many) (fun_ext same)
+
+  -- Rolls that come after a move count for what the move leads to
+  with_move :
+      (many : ℕ) (goes_on : Play → List ℕ → Bool) (o : Option Play)
+      → rolls_with parts many (λ rest. follow (λ q. goes_on q rest) false o)
+          ≡ led_to (λ q. rolls_with parts many (goes_on q)) o
+  with_move many goes_on None = with_none many
+  with_move many goes_on (Some q) = refl
+
+-- Every way that a floor can fall from a turn on
+all_ways : (f : Floor) (turn n : ℕ) → turn + n ≡ 12 → f.parts ^ (n + cond (f.twice && eqb turn 0) 1 0) ≡ ways f turn
+all_ways f turn n sum = by_fall (f.twice && eqb turn 0)
+  where
+    left : 12 - turn ≡ n
+    left = omega sum
+    by_fall : (double : Bool) → f.parts ^ (n + cond double 1 0) ≡ cond double f.parts 1 * f.parts ^ (12 - turn)
+    by_fall true =
+        let next : n + 1 ≡ suc n = omega in
+        ap (λ k. f.parts ^ k) next ∙ pow-succ' f.parts n ∙ ap (λ k. f.parts * f.parts ^ k) (sym left)
+    by_fall false =
+        let same : n + 0 ≡ 12 - turn = omega sum in
+        ap (λ k. f.parts ^ k) same ∙ omega
+
+-- A floor right after a spin on some turn, or after a nudge that followed it
+abbrev Reached : (turn : ℕ) → Play → Type 0
+Reached turn q = (q.now.turn ≡ turn + 1) × (q.before.turn ≡ turn) × (q.fate ≡ 0)
+
+abbrev Gives : (Play → Type 0) → Option Play → Type 0
+Gives P None = ⊤
+Gives P (Some q) = P q
+
+gives_if : (P : Play → Type 0) (c : Bool) (q : Play) → P q → Gives P (cond c (Some q) None)
+gives_if P true q holds = holds
+gives_if P false q holds = tt
+
+led_same : (P : Play → Type 0) (g h : Play → ℕ) (o : Option Play) → Gives P o → ((q : Play) → P q → g q ≡ h q)
+    → led_to g o ≡ led_to h o
+led_same P g h None gives same = refl
+led_same P g h (Some q) gives same = same q gives
+
+led_low : (P : Play → Type 0) (g h : Play → ℕ) (o : Option Play) → Gives P o → ((q : Play) → P q → g q ≤ h q)
+    → led_to g o ≤ led_to h o
+led_low P g h None gives low = omega
+led_low P g h (Some q) gives low = low q gives
+
+either_turn : (c : Bool) (a b : Moment) (n : ℕ) → a.turn ≡ n → b.turn ≡ n → (cond c a b).turn ≡ n
+either_turn true a b n one two = one
+either_turn false a b n one two = two
+
+mod _ (f : Floor) (rules : List Rule) (turn : ℕ) where
+  nudge_reached :
+      (q : Play) (right : Bool) (by : ℕ) → Reached turn q → Gives (Reached turn) (nudge f q rules right by)
+  unfolding nudge settle
+  nudge_reached q right by is =
+      gives_if (Reached turn)
+        (reachable f q right by
+          && not
+              (stuck f (nudge_moment f q rules right by) ||
+              (eqb f.round 100 && leb (nudge_moment f q rules right by).bank q.now.bank)))
+        (nudge_play f q rules right by)
+        ( leave_turn f (nudge_start f q rules right by) (nudge_landing f q rules right by) (nudge_outcome f q rules right by)
+          ∙ ap (λ n. n + 1) is.1
+        , is.1, refl)
+
+  pushes_reached : (push : Push) (q : Play) → Reached turn q → Gives (Reached turn) (pushes f rules push q)
+  pushes_reached None q is = tt
+  pushes_reached (Some (right, far)) q is = nudge_reached q right (cond far 2 1) is
+
+  follow_reached :
+      (o : Option Play) (goes : Play → Play) (else_ : Play) → Gives (Reached turn) o
+      → ((q : Play) → Reached turn q → Reached turn (goes q)) → Reached turn else_ → Reached turn (follow goes else_ o)
+  follow_reached None goes else_ gives on stays = stays
+  follow_reached (Some q) goes else_ gives on stays = on q gives
+
+  answered_reached :
+      (plan : Plan) (past : List ℕ) (n : ℕ) (q : Play) → Reached turn q → Reached turn (answered f rules plan past n q)
+  answered_reached plan past n q is =
+      follow_reached (pushes f rules (plan.first past n q) q)
+        (λ q. follow (λ r. r) q (pushes f rules (plan.second past n q) q)) q (pushes_reached (plan.first past n q) q is)
+        (λ q is.
+          follow_reached (pushes f rules (plan.second past n q) q) (λ r. r) q (pushes_reached (plan.second past n q) q is)
+            (λ r is. is) is) is
+
+  spin_reached :
+      (p : Play) (pick : ℕ) (throw : Throw) → p.now.turn ≡ turn → Gives (Reached turn) (spin f p rules pick throw)
+  unfolding spin settle
+  spin_reached p pick throw is =
+      let start = spin_start f p rules pick throw in
+      let warded = on_skull f p rules pick throw && not (spin_lost f p rules pick throw) in
+      gives_if (Reached turn) (eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f p rules))
+        (record (spin_landed f p rules pick throw) { phase = due f (spin_landed f p rules pick throw) rules })
+        ( leave_turn f start (spin_landing f p rules pick throw) (spin_outcome f p rules pick throw)
+          ∙ ap (λ n. n + 1) (either_turn warded (record p.now { ward = p.now.ward - 1 }) p.now turn is is)
+        , is, refl)
+
+led_if_then : (count : Play → ℕ) (c : Bool) (goes : Play → Option Play) (o other : Option Play)
+    → led_to count (cond c (follow goes None o) other) ≡ cond c (led_to (λ q. led_to count (goes q)) o) (led_to count other)
+led_if_then count true goes None other = refl
+led_if_then count true goes (Some q) other = refl
+led_if_then count false goes o other = refl
+
+mod _ (f : Floor) (rules : List Rule) (plan : Plan) (n : ℕ) where
+  -- How many of the rolls after a landing clear the floor
+  abbrev won_after : (past : List ℕ) → Play → ℕ
+  won_after past q = rolls_with f.parts n (cleared f rules plan past n (answered f rules plan past n q))
+
+  mod _ (past : List ℕ) where
+    abbrev one_spin : Play → (a b : ℕ) → Option Play
+    one_spin p a b =
+        cond (veiled f p rules)
+          (follow (λ seen. spin f seen rules (picks f rules plan past n seen) (thrown 0 0)) None (look f p rules a))
+          (spin f p rules (picks f rules plan past n p) (thrown a b))
+
+    -- What the rolls still to come lead to, if the first of them are used up
+    abbrev goes_with : (used : ℕ) (rolls : List ℕ) → Play → Bool
+    goes_with used rolls q =
+        cleared f rules plan (take used rolls ++ past) n (answered f rules plan (take used rolls ++ past) n q)
+            (drop used rolls)
+
+    goes_on :
+        (p : Play) (rolls : List ℕ) → finished f rules p ≡ false
+        → cleared f rules plan past (suc n) p rolls
+          ≡ follow (goes_with (cond (falls_twice_now f rules p) 2 1) rolls) false (spun_by f rules plan past n p rolls)
+    unfolding cleared
+    goes_on p rolls is =
+        ap
+          (λ c.
+            c || follow (goes_with (cond (falls_twice_now f rules p) 2 1) rolls) false
+                (spun_by f rules plan past n p rolls)) is
+
+    turn_once :
+        (p : Play) → finished f rules p ≡ false → falls_twice_now f rules p ≡ false
+        → rolls_with f.parts (suc n) (cleared f rules plan past (suc n) p)
+          ≡ summed f.parts (λ a. led_to (won_after (a ∷ past)) (one_spin p a 0))
+    turn_once p is once =
+        summed_same f.parts (λ a. rolls_with f.parts n (λ rest. cleared f rules plan past (suc n) p (a ∷ rest)))
+          (λ a. led_to (won_after (a ∷ past)) (one_spin p a 0))
+          (λ a _.
+            with_same f.parts n (λ rest. cleared f rules plan past (suc n) p (a ∷ rest))
+              (λ rest. follow (goes_with 1 (a ∷ rest)) false (one_spin p a 0))
+              (λ rest.
+                goes_on p (a ∷ rest) is
+                ∙ ap
+                    (λ t.
+                      follow (goes_with (cond t 2 1) (a ∷ rest)) false (one_spin p a (cond t (get_or (a ∷ rest) 1 0) 0)))
+                    once)
+            ∙ with_move f.parts n (λ q. cleared f rules plan (a ∷ past) n (answered f rules plan (a ∷ past) n q))
+                (one_spin p a 0))
+
+    turn_twice :
+        (p : Play) → finished f rules p ≡ false → falls_twice_now f rules p ≡ true
+        → rolls_with f.parts (suc (suc n)) (cleared f rules plan past (suc n) p)
+          ≡ summed f.parts (λ a. summed f.parts (λ b. led_to (won_after (a ∷ b ∷ past)) (one_spin p a b)))
+    turn_twice p is twice =
+        summed_same f.parts (λ a. rolls_with f.parts (suc n) (λ rest. cleared f rules plan past (suc n) p (a ∷ rest)))
+          (λ a. summed f.parts (λ b. led_to (won_after (a ∷ b ∷ past)) (one_spin p a b)))
+          (λ a _.
+            summed_same f.parts (λ b. rolls_with f.parts n (λ rest. cleared f rules plan past (suc n) p (a ∷ b ∷ rest)))
+              (λ b. led_to (won_after (a ∷ b ∷ past)) (one_spin p a b))
+              (λ b _.
+                with_same f.parts n (λ rest. cleared f rules plan past (suc n) p (a ∷ b ∷ rest))
+                  (λ rest. follow (goes_with 2 (a ∷ b ∷ rest)) false (one_spin p a b))
+                  (λ rest.
+                    goes_on p (a ∷ b ∷ rest) is
+                    ∙ ap
+                        (λ t.
+                          follow (goes_with (cond t 2 1) (a ∷ b ∷ rest)) false
+                            (one_spin p a (cond t (get_or (a ∷ b ∷ rest) 1 0) 0))) twice)
+                ∙ with_move f.parts n
+                    (λ q. cleared f rules plan (a ∷ b ∷ past) n (answered f rules plan (a ∷ b ∷ past) n q)) (one_spin p a b)))
+
+    -- The same turn in the words of the plain count, where a landing may count by the rolls that led to it
+    abbrev plan_seen : (List ℕ → Play → ℕ) → Play → ℕ
+    plan_seen count p =
+        summed f.parts
+          (λ a.
+            led_to (λ seen. led_to (count (a ∷ past)) (spin f seen rules (picks f rules plan past n seen) (thrown 0 0)))
+              (look f p rules a))
+
+    abbrev plan_blind : (List ℕ → Play → ℕ) → Play → (twice : Bool) → ℕ
+    plan_blind count p twice =
+        cond twice
+          (summed f.parts
+            (λ a.
+              summed f.parts
+                  (λ b. led_to (count (a ∷ b ∷ past)) (spin f p rules (picks f rules plan past n p) (thrown a b)))))
+          (summed f.parts (λ a. led_to (count (a ∷ past)) (spin f p rules (picks f rules plan past n p) (thrown a 0))))
+
+    abbrev plan_turn : (List ℕ → Play → ℕ) → Play → ℕ
+    plan_turn count p = cond (veiled f p rules) (plan_seen count p) (plan_blind count p (falls_twice_now f rules p))
+
+    turn_is :
+        (p : Play) → finished f rules p ≡ false
+        → rolls_with f.parts (suc n + cond (falls_twice_now f rules p) 1 0) (cleared f rules plan past (suc n) p)
+          ≡ plan_turn won_after p
+    turn_is p is = by_fall (falls_twice_now f rules p) refl
+      where
+        seen_part : ℕ → ℕ
+        seen_part a =
+            led_to (λ seen. led_to (won_after (a ∷ past)) (spin f seen rules (picks f rules plan past n seen) (thrown 0 0)))
+              (look f p rules a)
+        parted : (used : List ℕ) (a b : ℕ)
+            → led_to (won_after used) (one_spin p a b)
+              ≡ cond (veiled f p rules)
+                (led_to (λ seen. led_to (won_after used) (spin f seen rules (picks f rules plan past n seen) (thrown 0 0)))
+                  (look f p rules a)) (led_to (won_after used) (spin f p rules (picks f rules plan past n p) (thrown a b)))
+        parted used a b =
+            led_if_then (won_after used) (veiled f p rules)
+              (λ seen. spin f seen rules (picks f rules plan past n seen) (thrown 0 0)) (look f p rules a)
+              (spin f p rules (picks f rules plan past n p) (thrown a b))
+        apart : (c : Bool) (g h : ℕ → ℕ)
+            → summed f.parts (λ a. cond c (g a) (h a)) ≡ cond c (summed f.parts g) (summed f.parts h)
+        apart true g h = refl
+        apart false g h = refl
+        by_fall : (twice : Bool) → falls_twice_now f rules p ≡ twice
+            → rolls_with f.parts (suc n + cond (falls_twice_now f rules p) 1 0) (cleared f rules plan past (suc n) p)
+              ≡ plan_turn won_after p
+        by_fall true twice =
+            let size : suc n + cond (falls_twice_now f rules p) 1 0 ≡ suc (suc n) =
+              ap (λ t. suc n + cond t 1 0) twice ∙ omega in
+            let bare : veiled f p rules ≡ false = grind_qf only (twice) in
+            let bare_part : (a b : ℕ) → ℕ =
+              λ a b. led_to (won_after (a ∷ b ∷ past)) (spin f p rules (picks f rules plan past n p) (thrown a b)) in
+            ap (λ k. rolls_with f.parts k (cleared f rules plan past (suc n) p)) size ∙ turn_twice p is twice
+            ∙ summed_same f.parts (λ a. summed f.parts (λ b. led_to (won_after (a ∷ b ∷ past)) (one_spin p a b)))
+                (λ a. summed f.parts (bare_part a))
+                (λ a _.
+                  summed_same f.parts (λ b. led_to (won_after (a ∷ b ∷ past)) (one_spin p a b)) (bare_part a)
+                    (λ b _.
+                      parted (a ∷ b ∷ past) a b
+                      ∙ ap
+                          (λ c.
+                            cond c
+                              (led_to
+                                (λ seen.
+                                  led_to (won_after (a ∷ b ∷ past))
+                                    (spin f seen rules (picks f rules plan past n seen) (thrown 0 0))) (look f p rules a))
+                              (bare_part a b)) bare))
+            ∙ sym
+                (ap (λ c. cond (veiled f p rules) (plan_seen won_after p) (plan_blind won_after p c)) twice
+                  ∙ ap (λ c. cond c (plan_seen won_after p) (plan_blind won_after p true)) bare)
+        by_fall false once =
+            let size : suc n + cond (falls_twice_now f rules p) 1 0 ≡ suc n =
+              ap (λ t. suc n + cond t 1 0) once ∙ omega in
+            let bare_part : ℕ → ℕ =
+              λ a. led_to (won_after (a ∷ past)) (spin f p rules (picks f rules plan past n p) (thrown a 0)) in
+            ap (λ k. rolls_with f.parts k (cleared f rules plan past (suc n) p)) size ∙ turn_once p is once
+            ∙ summed_same f.parts (λ a. led_to (won_after (a ∷ past)) (one_spin p a 0))
+                (λ a. cond (veiled f p rules) (seen_part a) (bare_part a)) (λ a _. parted (a ∷ past) a 0)
+            ∙ apart (veiled f p rules) seen_part bare_part
+            ∙ sym (ap (λ c. cond (veiled f p rules) (plan_seen won_after p) (plan_blind won_after p c)) once)
+
+-- The best of three picks is no less than any of them
+third_low : (h : ℕ → ℕ) (pick : ℕ) → h (min pick 2) ≤ best_third h
+third_low h zero = grind_qf
+third_low h (suc zero) = grind_qf
+third_low h (suc (suc k)) =
+    let last : min (suc (suc k)) 2 ≡ 2 = omega in
+    subst (λ i. h i ≤ best_third h) (sym last) (grind_qf)
+
+follow_low :
+    (count high : Play → ℕ) (goes : Play → Play) (q : Play) (o : Option Play) (most : ℕ)
+        → ((r : Play) → count (goes r) ≤ high r)
+    → led_to high o ≤ most → count (follow goes q o) ≤ max (count q) most
+follow_low count high goes q None most low fits = omega
+follow_low count high goes q (Some r) most low fits = omega (low r, fits)
+
+mod _ (f : Floor) (rules : List Rule) where
+  push_low : (count : Play → ℕ) (push : Push) (q : Play) → led_to count (pushes f rules push q) ≤ best_nudge f rules count q
+  push_low count None q = omega
+  push_low count (Some (true, true)) q = omega
+  push_low count (Some (true, false)) q = omega
+  push_low count (Some (false, true)) q = omega
+  push_low count (Some (false, false)) q = omega
+
+  -- No answer to a landing counts for more than the best one
+  answer_low :
+      (plan : Plan) (past : List ℕ) (n : ℕ) (count : Play → ℕ) (q : Play)
+      → count (answered f rules plan past n q) ≤ rested f rules count q
+  answer_low plan past n count q =
+      let second : Play → Play = λ q. follow (λ r. r) q (pushes f rules (plan.second past n q) q) in
+      let again : Play → ℕ = λ q. max (count q) (best_nudge f rules count q) in
+      follow_low count again second q (pushes f rules (plan.first past n q) q) (best_nudge f rules again q)
+        (λ q. follow_low count count (λ r. r) q (pushes f rules (plan.second past n q) q) (best_nudge f rules count q)
+            (λ r. omega)
+          (push_low count (plan.second past n q) q)) (push_low again (plan.first past n q) q)
+
+  look_reached : (p : Play) (a : ℕ) → Gives (λ seen. seen.now.turn ≡ p.now.turn) (look f p rules a)
+  unfolding look
+  look_reached p a =
+      gives_if (λ seen. seen.now.turn ≡ p.now.turn) (veiled f p rules) (record p { fate = fall f a + 1; rest = 0 }) refl
+
+  mod _
+    (plan : Plan) (past : List ℕ) (n : ℕ) (p : Play) (count : List ℕ → Play → ℕ) (high : Play → ℕ)
+    (low : (known : List ℕ) (q : Play) → Reached p.now.turn q → count known q ≤ high q)
+    where
+    spin_low :
+        (known : List ℕ) (from : Play) (pick : ℕ) (throw : Throw) → from.now.turn ≡ p.now.turn
+        → led_to (count known) (spin f from rules pick throw) ≤ led_to high (spin f from rules pick throw)
+    spin_low known from pick throw is =
+        led_low (Reached p.now.turn) (count known) high (spin f from rules pick throw)
+          (spin_reached f rules p.now.turn from pick throw is) (low known)
+
+    seen_low :
+        (known : List ℕ) (o : Option Play) → Gives (λ seen. seen.now.turn ≡ p.now.turn) o
+        → led_to (λ seen. led_to (count known) (spin f seen rules (picks f rules plan past n seen) (thrown 0 0))) o
+          ≤ best_third (λ pick. led_to (λ seen. led_to high (spin f seen rules pick (thrown 0 0))) o)
+    seen_low known None gives = omega
+    seen_low known (Some seen) gives =
+        omega
+          ( spin_low known seen (picks f rules plan past n seen) (thrown 0 0) gives
+          , third_low (λ pick. led_to high (spin f seen rules pick (thrown 0 0))) (plan.pick past n seen))
+
+    blind_low : plan_blind f rules plan n past count p (falls_twice_now f rules p) ≤ blind f rules high p
+        (picks f rules plan past n p)
+    blind_low = by_fall (f.twice && eqb p.now.turn 0)
+      where
+        pick : ℕ
+        pick = picks f rules plan past n p
+        by_fall :
+            (twice : Bool)
+            → plan_blind f rules plan n past count p twice
+              ≤ cond twice (summed f.parts (λ a. summed f.parts (λ b. led_to high (spin f p rules pick (thrown a b)))))
+                (summed f.parts (λ a. led_to high (spin f p rules pick (thrown a 0))))
+        by_fall true =
+            summed_low f.parts (λ a. summed f.parts (λ b. led_to (count (a ∷ b ∷ past)) (spin f p rules pick (thrown a b))))
+              (λ a. summed f.parts (λ b. led_to high (spin f p rules pick (thrown a b))))
+              (λ a _.
+                summed_low f.parts (λ b. led_to (count (a ∷ b ∷ past)) (spin f p rules pick (thrown a b)))
+                  (λ b. led_to high (spin f p rules pick (thrown a b)))
+                  (λ b _. spin_low (a ∷ b ∷ past) p pick (thrown a b) refl))
+        by_fall false =
+            summed_low f.parts (λ a. led_to (count (a ∷ past)) (spin f p rules pick (thrown a 0)))
+              (λ a. led_to high (spin f p rules pick (thrown a 0))) (λ a _. spin_low (a ∷ past) p pick (thrown a 0) refl)
+
+    turn_low : plan_turn f rules plan n past count p ≤ played_turn f rules high p
+    turn_low = by_sight (veiled f p rules)
+      where
+        best : ℕ
+        best =
+            summed f.parts
+              (λ a. best_third λ pick. led_to (λ seen. led_to high (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+        by_sight :
+            (seen : Bool)
+            → cond seen (plan_seen f rules plan n past count p)
+                (plan_blind f rules plan n past count p (falls_twice_now f rules p))
+              ≤ cond seen best (best_third (blind f rules high p))
+        by_sight true =
+            summed_low f.parts
+              (λ a.
+                led_to (λ seen. led_to (count (a ∷ past)) (spin f seen rules (picks f rules plan past n seen) (thrown 0 0)))
+                  (look f p rules a))
+              (λ a. best_third λ pick. led_to (λ seen. led_to high (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+              (λ a _. seen_low (a ∷ past) (look f p rules a) (look_reached p a))
+        by_sight false = omega (blind_low, third_low (blind f rules high p) (plan.pick past n p))
+
+  mod _ (plan : Plan) where
+    cleared_over :
+        (past : List ℕ) (n : ℕ) (p : Play) (rolls : List ℕ) → finished f rules p ≡ true
+        → cleared f rules plan past n p rolls ≡ true
+    unfolding cleared
+    cleared_over past zero p rolls is = is
+    cleared_over past (suc n) p rolls is =
+        ap
+          (λ c.
+            c
+            || follow (goes_with f rules plan n past (cond (falls_twice_now f rules p) 2 1) rolls) false
+                (spun_by f rules plan past n p rolls)) is
+
+    all_clear :
+        (past : List ℕ) (n : ℕ) (p : Play) → p.now.turn + n ≡ 12 → finished f rules p ≡ true
+        → rolls_with f.parts (n + cond (falls_twice_now f rules p) 1 0) (cleared f rules plan past n p) ≡ played f rules n p
+    all_clear past n p sum is =
+        with_same f.parts (n + cond (falls_twice_now f rules p) 1 0) (cleared f rules plan past n p) (λ _. true)
+          (λ rolls. cleared_over past n p rolls is)
+        ∙ with_all f.parts (n + cond (falls_twice_now f rules p) 1 0) ∙ all_ways f p.now.turn n sum
+        ∙ sym (played_over f rules n p is)
+
+    none_clear :
+        (past : List ℕ) (p : Play) → finished f rules p ≡ false
+        → rolls_with f.parts (0 + cond (falls_twice_now f rules p) 1 0) (cleared f rules plan past 0 p) ≡ 0
+    unfolding cleared
+    none_clear past p is =
+        with_same f.parts (0 + cond (falls_twice_now f rules p) 1 0) (cleared f rules plan past 0 p) (λ _. false)
+            (λ rolls. is)
+        ∙ with_none f.parts (0 + cond (falls_twice_now f rules p) 1 0)
+
+    -- Only a first spin falls twice, so later turns take one roll each
+    won_is :
+        (turn : ℕ) (past : List ℕ) (n : ℕ) (q : Play) → Reached turn q
+        → won_after f rules plan n past q
+          ≡ rolls_with f.parts (n + cond (falls_twice_now f rules (answered f rules plan past n q)) 1 0)
+              (cleared f rules plan past n (answered f rules plan past n q))
+    won_is turn past n q gives =
+        let r = answered f rules plan past n q in
+        let there = answered_reached f rules turn plan past n q gives in
+        let late : falls_twice_now f rules r ≡ false = grind_qf only (there.0) in
+        let size : n + cond (falls_twice_now f rules r) 1 0 ≡ n = ap (λ t. n + cond t 1 0) late ∙ omega in
+        ap (λ k. rolls_with f.parts k (cleared f rules plan past n r)) (sym size)
+
+    -- Whatever a player does, it clears a floor on no more rolls than the count of best play says
+    pub plan_is_low :
+        (n : ℕ) (past : List ℕ) (p : Play) → p.now.turn + n ≡ 12
+        → rolls_with f.parts (n + cond (falls_twice_now f rules p) 1 0) (cleared f rules plan past n p) ≤ played f rules n p
+    plan_is_low zero past p sum = by_end (finished f rules p) refl
+      where
+        by_end :
+            (ends : Bool) → finished f rules p ≡ ends
+            → rolls_with f.parts (0 + cond (falls_twice_now f rules p) 1 0)
+                (cleared f rules plan past 0 p) ≤ played f rules 0 p
+        by_end true is = omega (all_clear past 0 p sum is)
+        by_end false is = omega (none_clear past p is)
+    plan_is_low (suc n) past p sum = by_end (finished f rules p) refl (plan_is_low n)
+      where
+        by_end :
+            (ends : Bool) → finished f rules p ≡ ends
+            → ((known : List ℕ) (q : Play) → q.now.turn + n ≡ 12
+              → rolls_with f.parts (n + cond (falls_twice_now f rules q) 1 0) (cleared f rules plan known n q)
+                ≤ played f rules n q)
+            → rolls_with f.parts (suc n + cond (falls_twice_now f rules p) 1 0) (cleared f rules plan past (suc n) p)
+              ≤ played f rules (suc n) p
+        by_end true is before = omega (all_clear past (suc n) p sum is)
+        by_end false is before =
+            let after : (known : List ℕ) (q : Play) → Reached p.now.turn q
+              → won_after f rules plan n known q ≤ rested f rules (played f rules n) q =
+              λ known q gives.
+                let r = answered f rules plan known n q in
+                let there = answered_reached f rules p.now.turn plan known n q gives in
+                omega
+                  ( won_is p.now.turn known n q gives, before known r (omega (there.0, sum))
+                  , answer_low plan known n (played f rules n) q) in
+            omega
+              ( turn_is f rules plan n past p is
+              , turn_low plan past n p (won_after f rules plan n) (rested f rules (played f rules n)) after
+              , played_on f rules n p is)
+
+-- The pick that gives the most, and the nudge that does if one gives more than the landing
+top_third : (ℕ → ℕ) → ℕ
+top_third h = cond (leb (max (h 1) (h 2)) (h 0)) 0 (cond (leb (h 2) (h 1)) 1 2)
+
+top_third_is : (h : ℕ → ℕ) → h (min (top_third h) 2) ≡ best_third h
+unfolding top_third
+top_third_is h = by_most (leb (max (h 1) (h 2)) (h 0)) (leb (h 2) (h 1)) refl refl
+  where
+    by_most : (a b : Bool) → leb (max (h 1) (h 2)) (h 0) ≡ a → leb (h 2) (h 1) ≡ b
+        → h (min (cond a 0 (cond b 1 2)) 2) ≡ best_third h
+    by_most true b one two = grind_qf only (one)
+    by_most false true one two = grind_qf only (one, two)
+    by_most false false one two = grind_qf only (one, two)
+
+abbrev to_right : (Bool → Bool → ℕ) → Bool
+to_right h = leb (max (h false false) (h false true)) (max (h true false) (h true true))
+
+abbrev to_far : (Bool → Bool → ℕ) → Bool
+to_far h = cond (to_right h) (leb (h true false) (h true true)) (leb (h false false) (h false true))
+
+abbrev best_side : (Bool → Bool → ℕ) → ℕ
+best_side h = max (max (h true false) (h true true)) (max (h false false) (h false true))
+
+top_push : (keep : ℕ) → (Bool → Bool → ℕ) → Push
+top_push keep h = cond (leb (best_side h) keep) None (Some (to_right h, to_far h))
+
+best_side_is : (h : Bool → Bool → ℕ) → h (to_right h) (to_far h) ≡ best_side h
+best_side_is h = by_most (to_right h) (leb (h true false) (h true true)) (leb (h false false) (h false true)) refl refl refl
+  where
+    by_most :
+        (a b c : Bool) → to_right h ≡ a → leb (h true false) (h true true) ≡ b → leb (h false false) (h false true) ≡ c
+        → h a (cond a b c) ≡ best_side h
+    by_most true true c one two three = grind_qf only (one, two)
+    by_most true false c one two three = grind_qf only (one, two)
+    by_most false b true one two three = grind_qf only (one, three)
+    by_most false b false one two three = grind_qf only (one, three)
+
+follow_top :
+    (count high : Play → ℕ) (goes : Play → Play) (q : Play) (o : Option Play) → ((r : Play) → count (goes r) ≡ high r)
+    → count q < led_to high o → count (follow goes q o) ≡ led_to high o
+follow_top count high goes q None same more = absurd (omega more)
+follow_top count high goes q (Some r) same more = same r
+
+mod _ (f : Floor) (rules : List Rule) where
+  pushed_best :
+      (count high : Play → ℕ) (goes : Play → Play) (q : Play) → ((r : Play) → count (goes r) ≡ high r)
+      → count
+          (follow goes q
+          (pushes f rules (top_push (count q) (λ right far. led_to high (nudge f q rules right (cond far 2 1)))) q))
+        ≡ max (count q) (best_nudge f rules high q)
+  unfolding top_push
+  pushed_best count high goes q same = by_most (leb (best_side h) (count q)) refl
+    where
+      h : Bool → Bool → ℕ
+      h right far = led_to high (nudge f q rules right (cond far 2 1))
+      by_most :
+          (stays : Bool) → leb (best_side h) (count q) ≡ stays
+          → count (follow goes q (pushes f rules (cond stays None (Some (to_right h, to_far h))) q))
+              ≡ max (count q) (best_side h)
+      by_most true is = grind_qf only (is)
+      by_most false is =
+          let more : count q < best_side h = grind_qf only (is) in
+          follow_top count high goes q (nudge f q rules (to_right h) (cond (to_far h) 2 1)) same
+            (subst (λ n. count q < n) (sym (best_side_is h)) more)
+          ∙ best_side_is h ∙ omega (more)
+
+  mod _ (n : ℕ) where
+    abbrev again : Play → ℕ
+    again q = max (played f rules n q) (best_nudge f rules (played f rules n) q)
+
+  -- The plan that always does what counts for the most
+  pub best_plan : Plan
+  best_plan = record {
+      pick = λ _ n p.
+        cond (ltb 0 p.fate)
+            (top_third (λ pick. led_to (rested f rules (played f rules n)) (spin f p rules pick (thrown 0 0))))
+          (top_third (blind f rules (rested f rules (played f rules n)) p));
+      first = λ _ n q. top_push (played f rules n q) (λ right far. led_to (again n) (nudge f q rules right (cond far 2 1)));
+      second =
+          λ _ n q. top_push (played f rules n q)
+          (λ right far. led_to (played f rules n) (nudge f q rules right (cond far 2 1)));
+    }
+
+  answer_best :
+      (past : List ℕ) (n : ℕ) (q : Play)
+      → played f rules n (answered f rules best_plan past n q) ≡ rested f rules (played f rules n) q
+  unfolding best_plan
+  answer_best past n q =
+      pushed_best (played f rules n) (again n) (λ q. follow (λ r. r) q (pushes f rules (best_plan.second past n q) q)) q
+        (λ r. pushed_best (played f rules n) (played f rules n) (λ r. r) r (λ r. refl))
+
+  look_ahead : (p : Play) (a : ℕ) → Gives (λ seen. (seen.now.turn ≡ p.now.turn) × (ltb 0 seen.fate ≡ true)) (look f p rules a)
+  unfolding look
+  look_ahead p a =
+      gives_if (λ seen. (seen.now.turn ≡ p.now.turn) × (ltb 0 seen.fate ≡ true)) (veiled f p rules)
+        (record p { fate = fall f a + 1; rest = 0 }) (refl, grind)
+
+  mod _ (past : List ℕ) (n : ℕ) where
+    abbrev after_turn : Play → ℕ
+    after_turn = rested f rules (played f rules n)
+
+    pick_ahead :
+        (seen : Play) → ltb 0 seen.fate ≡ true
+        → picks f rules best_plan past n seen
+            ≡ min (top_third (λ pick. led_to after_turn (spin f seen rules pick (thrown 0 0)))) 2
+    unfolding best_plan
+    pick_ahead seen is =
+        ap
+          (λ c.
+            min
+              (cond c (top_third (λ pick. led_to after_turn (spin f seen rules pick (thrown 0 0))))
+                (top_third (blind f rules after_turn seen))) 2) is
+
+    pick_blind : (p : Play) → ltb 0 p.fate ≡ false
+        → picks f rules best_plan past n p ≡ min (top_third (blind f rules after_turn p)) 2
+    unfolding best_plan
+    pick_blind p is =
+        ap
+          (λ c.
+            min
+              (cond c (top_third (λ pick. led_to after_turn (spin f p rules pick (thrown 0 0))))
+                (top_third (blind f rules after_turn p))) 2) is
+
+    mod _
+      (p : Play) (count : List ℕ → Play → ℕ)
+      (same : (known : List ℕ) (q : Play) → Reached p.now.turn q → count known q ≡ after_turn q)
+      where
+      spin_same :
+          (known : List ℕ) (from : Play) (pick : ℕ) (throw : Throw) → from.now.turn ≡ p.now.turn
+          → led_to (count known) (spin f from rules pick throw) ≡ led_to after_turn (spin f from rules pick throw)
+      spin_same known from pick throw is =
+          led_same (Reached p.now.turn) (count known) after_turn (spin f from rules pick throw)
+            (spin_reached f rules p.now.turn from pick throw is) (same known)
+
+      seen_best :
+          (known : List ℕ) (o : Option Play) → Gives (λ seen. (seen.now.turn ≡ p.now.turn) × (ltb 0 seen.fate ≡ true)) o
+          → led_to (λ seen. led_to (count known) (spin f seen rules (picks f rules best_plan past n seen) (thrown 0 0))) o
+            ≡ best_third (λ pick. led_to (λ seen. led_to after_turn (spin f seen rules pick (thrown 0 0))) o)
+      seen_best known None gives = omega
+      seen_best known (Some seen) gives =
+          let h : ℕ → ℕ = λ pick. led_to after_turn (spin f seen rules pick (thrown 0 0)) in
+          spin_same known seen (picks f rules best_plan past n seen) (thrown 0 0) gives.0 ∙ ap h (pick_ahead seen gives.1)
+          ∙ top_third_is h
+
+      blind_same :
+          plan_blind f rules best_plan n past count p (falls_twice_now f rules p)
+          ≡ blind f rules after_turn p (picks f rules best_plan past n p)
+      blind_same = by_fall (f.twice && eqb p.now.turn 0)
+        where
+          pick : ℕ
+          pick = picks f rules best_plan past n p
+          by_fall :
+              (twice : Bool)
+              → plan_blind f rules best_plan n past count p twice
+                ≡ cond twice
+                    (summed f.parts (λ a. summed f.parts (λ b. led_to after_turn (spin f p rules pick (thrown a b)))))
+                  (summed f.parts (λ a. led_to after_turn (spin f p rules pick (thrown a 0))))
+          by_fall true =
+              summed_same f.parts
+                  (λ a. summed f.parts (λ b. led_to (count (a ∷ b ∷ past)) (spin f p rules pick (thrown a b))))
+                (λ a. summed f.parts (λ b. led_to after_turn (spin f p rules pick (thrown a b))))
+                (λ a _.
+                  summed_same f.parts (λ b. led_to (count (a ∷ b ∷ past)) (spin f p rules pick (thrown a b)))
+                    (λ b. led_to after_turn (spin f p rules pick (thrown a b)))
+                    (λ b _. spin_same (a ∷ b ∷ past) p pick (thrown a b) refl))
+          by_fall false =
+              summed_same f.parts (λ a. led_to (count (a ∷ past)) (spin f p rules pick (thrown a 0)))
+                (λ a. led_to after_turn (spin f p rules pick (thrown a 0)))
+                (λ a _. spin_same (a ∷ past) p pick (thrown a 0) refl)
+
+      turn_best : ltb 0 p.fate ≡ false → plan_turn f rules best_plan n past count p ≡ played_turn f rules after_turn p
+      turn_best unknown = by_sight (veiled f p rules)
+        where
+          best : ℕ
+          best =
+              summed f.parts
+                (λ a. best_third λ pick. led_to (λ seen. led_to after_turn (spin f seen rules pick (thrown 0 0)))
+                    (look f p rules a))
+          by_sight :
+              (seen : Bool)
+              → cond seen (plan_seen f rules best_plan n past count p)
+                  (plan_blind f rules best_plan n past count p (falls_twice_now f rules p))
+                ≡ cond seen best (best_third (blind f rules after_turn p))
+          by_sight true =
+              summed_same f.parts
+                (λ a.
+                  led_to
+                    (λ seen. led_to (count (a ∷ past)) (spin f seen rules (picks f rules best_plan past n seen) (thrown 0 0)))
+                    (look f p rules a))
+                (λ a. best_third λ pick. led_to (λ seen. led_to after_turn (spin f seen rules pick (thrown 0 0)))
+                    (look f p rules a))
+                (λ a _. seen_best (a ∷ past) (look f p rules a) (look_ahead p a))
+          by_sight false =
+              blind_same ∙ ap (blind f rules after_turn p) (pick_blind p unknown) ∙ top_third_is (blind f rules after_turn p)
+
+  -- That plan clears a floor on exactly as many rolls as the count of best play says
+  pub best_plan_is :
+      (n : ℕ) (past : List ℕ) (p : Play) → p.now.turn + n ≡ 12 → p.fate ≡ 0
+      → rolls_with f.parts (n + cond (falls_twice_now f rules p) 1 0) (cleared f rules best_plan past n p)
+          ≡ played f rules n p
+  unfolding played
+  best_plan_is zero past p sum fate = by_end (finished f rules p) refl
+    where
+      by_end :
+          (ends : Bool) → finished f rules p ≡ ends
+          → rolls_with f.parts (0 + cond (falls_twice_now f rules p) 1 0) (cleared f rules best_plan past 0 p)
+            ≡ cond (finished f rules p) (ways f p.now.turn) 0
+      by_end true is = all_clear f rules best_plan past 0 p sum is
+      by_end false is = none_clear f rules best_plan past p is ∙ sym (ap (λ c. cond c (ways f p.now.turn) 0) is)
+  best_plan_is (suc n) past p sum fate = by_end (finished f rules p) refl (best_plan_is n)
+    where
+      by_end :
+          (ends : Bool) → finished f rules p ≡ ends
+          → ((known : List ℕ) (q : Play) → q.now.turn + n ≡ 12 → q.fate ≡ 0
+            → rolls_with f.parts (n + cond (falls_twice_now f rules q) 1 0) (cleared f rules best_plan known n q)
+              ≡ played f rules n q)
+          → rolls_with f.parts (suc n + cond (falls_twice_now f rules p) 1 0) (cleared f rules best_plan past (suc n) p)
+            ≡ played f rules (suc n) p
+      by_end true is before = all_clear f rules best_plan past (suc n) p sum is
+      by_end false is before =
+          let after : (known : List ℕ) (q : Play) → Reached p.now.turn q
+            → won_after f rules best_plan n known q ≡ rested f rules (played f rules n) q =
+            λ known q gives.
+              let r = answered f rules best_plan known n q in
+              let there = answered_reached f rules p.now.turn best_plan known n q gives in
+              won_is f rules best_plan p.now.turn known n q gives ∙ before known r (omega (there.0, sum)) there.2
+              ∙ answer_best known n q in
+          let unknown : ltb 0 p.fate ≡ false = grind_qf only (fate) in
+          turn_is f rules best_plan n past p is ∙ turn_best past n p (won_after f rules best_plan n) after unknown
+          ∙ sym (played_on f rules n p is)
+
+  mod _ (wedge : ℕ) where
+    abbrev pub start : Play
+    start = begin f rules wedge
+
+    all_of : 12 + cond (falls_twice_now f rules start) 1 0 ≡ rolls_of f
+    unfolding first
+    all_of = by_fall f.twice
+      where
+        by_fall : (twice : Bool) → 12 + cond (twice && true) 1 0 ≡ cond twice 13 12
+        by_fall true = refl
+        by_fall false = refl
+
+    pub no_plan_beats :
+        (plan : Plan) → rolls_with f.parts (rolls_of f) (cleared f rules plan [] 12 start) ≤ played f rules 12 start
+    unfolding first
+    no_plan_beats plan =
+        subst (λ k. rolls_with f.parts k (cleared f rules plan [] 12 start) ≤ played f rules 12 start) all_of
+          (plan_is_low f rules plan 12 [] start refl)
+
+    pub best_plan_gets :
+        rolls_with f.parts (rolls_of f) (cleared f rules best_plan [] 12 start) ≡ played f rules 12 start
+    unfolding first
+    best_plan_gets =
+        ap (λ k. rolls_with f.parts k (cleared f rules best_plan [] 12 start)) (sym all_of)
+            ∙ best_plan_is 12 [] start refl refl
+
+pub all_rolls : (f : Floor) → f.parts ^ rolls_of f ≡ ways f 0
+all_rolls f = by_fall f.twice
+  where
+    by_fall : (twice : Bool) → f.parts ^ cond twice 13 12 ≡ cond (twice && true) f.parts 1 * f.parts ^ 12
+    by_fall true = pow-succ' f.parts 12
+    by_fall false = omega
+
+parted_low : (a b k : ℕ) → a ≤ b → a / k ≤ b / k
+parted_low a b zero low = omega
+parted_low a b (suc k) low =
+    (le-div_iff_mul-le {k = suc k} {x = a / suc k} {y = b} omega).1 (omega (div-mul-le_self a (suc k), low))
+
+mod _ (f : Floor) (rules : List Rule) (wedge : ℕ) where
+  -- The odds of best play are the best that a player can have, and one plan has them
+  pub share_low : (plan : Plan) → share f rules wedge plan ≤ played f rules 12 (begin f rules wedge) * 1000000 / ways f 0
+  share_low plan =
+      let won = rolls_with f.parts (rolls_of f) (cleared f rules plan [] 12 (begin f rules wedge)) in
+      let most = played f rules 12 (begin f rules wedge) in
+      subst (λ k. won * 1000000 / f.parts ^ rolls_of f ≤ most * 1000000 / k) (all_rolls f)
+        (parted_low (won * 1000000) (most * 1000000) (f.parts ^ rolls_of f) (omega (no_plan_beats f rules wedge plan)))
+
+  pub share_best : share f rules wedge (best_plan f rules) ≡ played f rules 12 (begin f rules wedge) * 1000000 / ways f 0
+  share_best =
+      ap (λ k. rolls_with f.parts (rolls_of f)
+          (cleared f rules (best_plan f rules) [] 12 (begin f rules wedge)) * 1000000 / k) (all_rolls f)
+      ∙ ap (λ k. k * 1000000 / ways f 0) (best_plan_gets f rules wedge)

@@ -1,0 +1,72 @@
+-- Any way to play a floor, and on how many of all equally likely rolls it clears the floor
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌/◌, ◌^◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, min, take, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌
+from native.List use get_or
+from Rattle.loot.specs.Count use finished, thrown
+from Rattle.loot.specs.Odds use summed
+from Rattle.loot.specs.Play use begin, look, nudge, spin, veiled
+from Rattle.loot.types use board-Floor as Floor, play-Play as Play, rule-Rule as Rule
+
+-- A nudge to the right or left, by two wedges or by one, or none
+abbrev pub Push : Type 0
+Push = Option (Bool × Bool)
+
+-- All that a player decides: the pick for a spin and the nudges after a landing and after a nudge.
+-- It may look at every roll so far, the turns to come and how the floor stands
+pub record Plan : Type 0 where
+  pub pick : (past : List ℕ) (n : ℕ) → Play → ℕ
+  pub first : (past : List ℕ) (n : ℕ) → Play → Push
+  pub second : (past : List ℕ) (n : ℕ) → Play → Push
+
+-- What follows a move, if the game allows it
+abbrev pub follow : {A : Type 0} → (Play → A) → A → Option Play → A
+follow then_ else_ None = else_
+follow then_ else_ (Some p) = then_ p
+
+mod _ (f : Floor) (rules : List Rule) where
+  abbrev pub pushes : Push → Play → Option Play
+  pushes None p = None
+  pushes (Some (right, far)) p = nudge f p rules right (cond far 2 1)
+
+  -- What a player makes of a landing. A nudge that the game refuses changes nothing
+  abbrev pub answered : Plan → (past : List ℕ) (n : ℕ) → Play → Play
+  answered plan past n p =
+      follow (λ q. follow (λ r. r) q (pushes (plan.second past n q) q)) p (pushes (plan.first past n p) p)
+
+  abbrev pub falls_twice_now : Play → Bool
+  falls_twice_now p = f.twice && eqb p.now.turn 0
+
+  abbrev pub picks : Plan → (past : List ℕ) (n : ℕ) → Play → ℕ
+  picks plan past n p = min (plan.pick past n p) 2
+
+  -- One spin, where the wheel stops at the first of these parts, or at the first two if it falls twice
+  abbrev pub spun_by : Plan → (past : List ℕ) (n : ℕ) → Play → (rolls : List ℕ) → Option Play
+  spun_by plan past n p rolls =
+      cond (veiled f p rules)
+        (follow (λ seen. spin f seen rules (picks plan past n seen) (thrown 0 0)) None (look f p rules (get_or rolls 0 0)))
+        (spin f p rules (picks plan past n p) (thrown (get_or rolls 0 0) (cond (falls_twice_now p) (get_or rolls 1 0) 0)))
+
+  -- Whether a player clears the floor in time, if the wheel stops at these parts one after the other
+  unfoldable pub cleared : Plan → (past : List ℕ) (turns : ℕ) → Play → (rolls : List ℕ) → Bool
+  cleared plan past zero p rolls = finished f rules p
+  cleared plan past (suc n) p rolls =
+      let used = cond (falls_twice_now p) 2 1 in
+      let known = take used rolls ++ past in
+      finished f rules p
+      || follow (λ q. cleared plan known n (answered plan known n q) (drop used rolls)) false (spun_by plan past n p rolls)
+
+-- Of all lists of rolls of one length, how many have a property
+abbrev pub rolls_with : (parts many : ℕ) → (List ℕ → Bool) → ℕ
+rolls_with parts zero has = cond (has []) 1 0
+rolls_with parts (suc n) has = summed parts (λ roll. rolls_with parts n (λ rest. has (roll ∷ rest)))
+
+-- One roll for each of the 12 turns, and one more if the first spin falls twice
+abbrev pub rolls_of : Floor → ℕ
+rolls_of f = cond f.twice 13 12
+
+-- On how many in a million of all equally likely rolls a player clears a whole floor, rounded down
+abbrev pub share : Floor → List Rule → (wedge : ℕ) → Plan → ℕ
+share f rules wedge plan =
+    rolls_with f.parts (rolls_of f) (cleared f rules plan [] 12 (begin f rules wedge)) * 1000000 / f.parts ^ rolls_of f

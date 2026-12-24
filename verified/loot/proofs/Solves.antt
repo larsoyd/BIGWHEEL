@@ -10,21 +10,24 @@ from native.Nat use div-lt_iff_lt-mul, mul-pos, one-le-pow
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.needs use
-    odds-chance-nonzero_div-result-goal, odds-chance-returns-clause-plain-goal, odds-solve-loop-bank-preserved-goal,
-    odds-solve-loop-n-preserved-goal, odds-solve-loop-v-preserved-goal, odds-solve-returns-clause-filled-goal,
-    odds-solve-returns-clause-kept-goal, odds-solve-returns-clause-unnamed-3-goal, odds-survey-loop-x-preserved-goal,
-    odds-wins-returns-clause-small-goal, odds-wins-returns-goal, odds-wins-returns-then-bank-goal-goal
+    odds-chance-nonzero_div-result-goal, odds-chance-returns-clause-best-goal, odds-chance-returns-clause-plain-goal,
+    odds-solve-loop-bank-preserved-goal, odds-solve-loop-n-preserved-goal, odds-solve-loop-v-preserved-goal,
+    odds-solve-returns-clause-filled-goal, odds-solve-returns-clause-kept-goal,
+    odds-solve-returns-clause-unnamed-3-goal, odds-survey-loop-x-preserved-goal, odds-wins-returns-clause-small-goal,
+    odds-wins-returns-goal, odds-wins-returns-then-bank-goal-goal
 from Rattle.loot.crate.proofs.Fled use moved_either
 from Rattle.loot.crate.proofs.Added use row_ends
 from Rattle.loot.crate.proofs.Board use read_is
 from Rattle.loot.crate.proofs.Counts use counted
 from Rattle.loot.crate.proofs.Judging use judged_worth
 from Rattle.loot.crate.proofs.Keeps use kept_on, kept_same, laid_kept, moved_kept, told_kept
+from Rattle.loot.crate.proofs.Plans use best_plan, share_best, share_low
 from Rattle.loot.crate.proofs.Surveys use laid_on, laid_still, moved_told, spread
 from Rattle.loot.crate.proofs.Table use step, wide
 from Rattle.loot.crate.proofs.Worth use worth_low, worth_met
 from Rattle.loot.specs use
-    Filled, Kept, Laid, Moved, Solved, Told, begin, glimpse, has, judged, played, seen_as, skulls, value, view, ways
+    Filled, Kept, Laid, Moved, Solved, Told, begin, glimpse, has, judged, played, seen_as, share, skulls, value, view,
+    ways
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Board as Board, odds-Spot as Spot,
     odds-Table as Table, odds-Way as Way, rule-Rule as Rule
@@ -62,9 +65,11 @@ odds-survey-loop-x-preserved known =
         Filled f rules t × Kept known.args.t.old.cells t.cells
         × Laid f rules t.cells m view n (record before { stay = set known.loop-x.b-stay x s; moved = moved; fled = fled }) in
     let one = known.borrow-follow.new in
-    let kept_one = kept_on known.args.t.old.cells known.loop-x.t.cells one.cells known.loop-x.invariant.1 known.follow-stay.ensures.kept in
+    let kept_one =
+      kept_on known.args.t.old.cells known.loop-x.t.cells one.cells known.loop-x.invariant.1 known.follow-stay.ensures.kept in
     let told =
-      as_seen f rules m view x (λ l. Told f rules one.cells m l s) known.pick.result known.wedge.result known.skulls-set.result
+      as_seen f rules m view x
+          (λ l. Told f rules one.cells m l s) known.pick.result known.wedge.result known.skulls-set.result
         false false known.pick.is known.wedge.is known.skulls-set.ensures.value
         (known.follow-stay.ensures.unnamed-3 s known.in_ok-stay.is) in
     let early : m.turn < 12 = omega (known.ranges.m-invariant.time.0, known.requires.unnamed-1.1) in
@@ -139,7 +144,8 @@ odds-survey-loop-x-preserved known =
                 (subst (λ fled. Good one known.loop-x.b-moved fled (suc x)) (sym way.b-fled-is)
                   ( known.follow-stay.ensures.filled
                   , kept_one
-                  , laid_still f rules m view size sum early one.cells before x s stays laid told (grind_qf (way.if-nudges-2.is, known.nudges.is)))))
+                  , laid_still f rules m view size sum early one.cells before x s stays laid told
+                      (grind_qf (way.if-nudges-2.is, known.nudges.is)))))
         ])
 
 -- One step through the banks, which writes those that show the view at hand
@@ -294,7 +300,8 @@ mod _
     where
   solve_ends : Filled f rules after × Kept old after.cells × Solved f rules after.cells m (length after.shapes)
   solve_ends =
-      row_ends f rules before m row known.0 known.2 (λ bank low. known.3 bank low (omega (view_low f bank low, all))) after old
+      row_ends f rules before m row known.0 known.2
+          (λ bank low. known.3 bank low (omega (view_low f bank low, all))) after old
         known.1 shapes (sym (ap (λ list. after.cells ++ list) none ∙ append-nil after.cells) ∙ cells)
 
 pub odds-solve-returns-clause-filled {𝓁} : odds-solve-returns-clause-filled-goal {𝓁}
@@ -367,6 +374,16 @@ odds-chance-returns-clause-plain known n wedge is starts =
     let same : known.in_ok-n.field-0 * 1000000 / known.ways.result ≡ n = grind_qf is in
     let count : known.in_ok-n.field-0 ≡ played f rules 12 (begin f rules wedge) =
       known.wins-n.ensures.value known.in_ok-n.field-0 known.in_ok-n.is ∙ ap (value f rules) starts
-      ∙ sym (counted f rules known.ranges.f-odds-length known.ranges.f-invariant.shares.0 known.ranges.f-invariant.steps.2 wedge) in
+      ∙ sym
+          (counted f rules known.ranges.f-odds-length known.ranges.f-invariant.shares.0 known.ranges.f-invariant.steps.2 wedge) in
     sym same ∙ ap (λ k. k * 1000000 / known.ways.result) count
     ∙ ap (λ k. played f rules 12 (begin f rules wedge) * 1000000 / k) known.ways.ensures.value
+
+pub odds-chance-returns-clause-best {𝓁} : odds-chance-returns-clause-best-goal {𝓁}
+odds-chance-returns-clause-best known n wedge is starts =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let counted : n ≡ played f rules 12 (begin f rules wedge) * 1000000 / ways f 0 =
+      odds-chance-returns-clause-plain known n wedge is starts in
+    ( λ plan. subst (λ k. share f rules wedge plan ≤ k) (sym counted) (share_low f rules wedge plan)
+    , (best_plan f rules, share_best f rules wedge ∙ sym counted))
