@@ -39,6 +39,12 @@ window.captureMix=async (sea,music,floorIndex)=>{
   pending.push(p)
   return p
  }
+ const load=window.fetch
+ let asked=0
+ window.fetch=url=>{
+  asked++
+  return load(url)
+ }
  // Read the actual gains between the base score's channel and safety.
  // Following connections catches a new shared attenuator anywhere on that path.
  const routes=new WeakMap(),connect=AudioNode.prototype.connect
@@ -58,8 +64,10 @@ window.captureMix=async (sea,music,floorIndex)=>{
  bus.voyage(sea)
  bus.level(floorIndex<0?3:Math.min(4,floorIndex))
  const fx=bus.start()
+ // each file is fetched first and starts its decoder after that
+ while(pending.length<asked)await new Promise(done=>setTimeout(done))
  await Promise.all(pending)
- await Promise.resolve()
+ await new Promise(done=>setTimeout(done))
  const queue=new Map(),scenes=[]
  function on(t,cb){
   const frame=Math.floor((t+pre)*rate/128)*128
@@ -184,9 +192,9 @@ window.captureMix=async (sea,music,floorIndex)=>{
    for(const f of actions)f()
    await resume()
   }))
- const mix=await ctx.startRendering()
+ // an event that fails ends the capture, or the render would wait for it forever
+ const [mix]=await Promise.all([ctx.startRendering(),...pauses])
  pcm={length:frames,getChannelData:c=>mix.getChannelData(c).subarray(pre*rate)}
- await Promise.all(pauses)
  AudioNode.prototype.connect=connect
  return {scenes,rate,frames,reduction,reductionTrace,musicMin,musicMax,decoded:pending.length}
 }
