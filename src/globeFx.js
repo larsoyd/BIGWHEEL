@@ -1,3 +1,5 @@
+import {sumLine} from './chainFx.js'
+import {red} from './signs.js'
 const TAU=Math.PI*2
 const sat=x=>Math.min(1,Math.max(0,x))
 const hue=['#ff1a68','#04dbff','#ae37ff','#ffba09']
@@ -89,7 +91,8 @@ function deadGlobe(c,{headline,sub},t,layer,soft){
   c.save();c.scale(.0025,.0025)
   c.fillStyle='#1d0208';c.strokeStyle='#b8443a';c.lineWidth=5
   c.beginPath();c.roundRect(-250,211,500,86,14);c.fill();c.stroke()
-  c.font='56px Tall';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ffcdbc';c.fillText(sub,0,254,460)
+  const [,text,amount='']=/^(.*?)( [+−×÷≤]\S+)?$/.exec(sub)
+  sumLine(c,[[text,'#ffcdbc'],[amount,red]],254,460,56)
   c.restore()
  }
  c.restore()

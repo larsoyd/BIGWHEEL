@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {tally,readout,sounds} from './src/tally.js'
 import {payoutCues,landing} from './src/payoutSound.js'
 import {drawSurge,punch,tier} from './src/surge.js'
-import {drawFlight,falling} from './src/flight.js'
+import {drawFlight,falling,shade} from './src/flight.js'
+import {drawGlobe} from './src/globeFx.js'
+import {red} from './src/signs.js'
 
 // the kind of a landing follows the chips and not what the wheel showed
 const plain={i:5,points:100,hit:false,details:[],flash:'',link:''}
@@ -49,6 +51,19 @@ assert.notDeepEqual(painted('loss',.3),painted('match',.3));assert.deepEqual(pai
 let low=0
 for(let t=0;t<2.05;t+=.01){const p=punch(t,'loss');low=Math.max(low,p.y);assert(p.scale<=1&&p.y>=-1e-9,'a loss kicks like a win at '+t)}
 assert(low>.004);const rest=punch(2,'loss');assert(Math.abs(rest.y)<1e-3&&Math.abs(rest.scale-1)<1e-3&&Math.abs(rest.roll)<1e-3)
+
+// the big number is gold for every win and red only for a loss
+assert.deepEqual(['+25','+3800','0','−1','−3000'].map(shade),[0,0,0,1,1])
+
+// the plate under it names the step that took the most, with its amount in red
+{
+ const c=paper();c.measureText=text=>({width:20*text.length})
+ drawGlobe(c,{},{suit:0,value:'−450',headline:'Chips lost',sub:'Midnight Star −300',noDigits:true,loss:true},1,()=>{},false)
+ let ink='';const words=[]
+ for(const [k,a] of c.log){if(k==='=fillStyle')ink=a;if(k==='fillText')words.push([a.trim(),ink])}
+ const said=Object.fromEntries(words)
+ assert.equal(said['−300'],red);assert(said['Midnight Star']&&said['Midnight Star']!==red)
+}
 
 // chips leave the score one by one, fall, and are gone before the panel lets go
 const plan=tally(-450),from={x:200,y:300,size:240}

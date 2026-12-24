@@ -1,11 +1,11 @@
 import {smooth} from './chain.js'
 import {glyph,layout} from './globeFx.js'
-import {green,red} from './signs.js'
+import {red} from './signs.js'
 const clamp=x=>Math.min(1,Math.max(0,x)),tau=2*Math.PI
 const stamps=new WeakMap()
-// Metals for the raised digits: gold for nothing, green for a gain and red for a loss
-export const shade=value=>['+','−'].indexOf(value[0])+1
-const dyes=['none','hue-rotate(74deg)','hue-rotate(-42deg) saturate(1.3)']
+// The raised digits are gold, and red once a landing costs chips
+export const shade=value=>+(value[0]==='−')
+const dyes=['none','hue-rotate(-42deg) saturate(1.3)']
 // Render one immutable face of the actual award. The score is a separate instrument.
 export function stampPrize(c,assets,result,layer,ratio=1){
  const w=c.canvas.width,u=w/2.58
@@ -19,7 +19,7 @@ export function stampPrize(c,assets,result,layer,ratio=1){
   }
   c.filter='none'
  }else{
-  c.fillStyle=['#ffde53',green,red][shade(result.value)];c.font='90px Head';c.textAlign='center'
+  c.fillStyle=['#ffde53',red][shade(result.value)];c.font='90px Head';c.textAlign='center'
   c.scale(.008,.008);c.fillText(result.value,0,31,205)
  }
  c.restore()

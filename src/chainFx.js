@@ -90,8 +90,8 @@ function spray(c,u,i,tone){
 }
 const INK='#fff9de'
 // One centered line whose parts have colours of their own
-function sumLine(c,parts,y,limit){
- c.font='39px Tall';c.textBaseline='middle';c.textAlign='left'
+export function sumLine(c,parts,y,limit,size=39){
+ c.font=size+'px Tall';c.textBaseline='middle';c.textAlign='left'
  const widths=parts.map(([text])=>c.measureText(text).width),all=widths.reduce((a,b)=>a+b,0)
  c.save();c.translate(0,y);c.scale(Math.min(1,limit/all),1)
  let x=-all/2
