@@ -1,5 +1,6 @@
 // What a card and the window beside it say, for the cards that real seeds deal
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
 const {known,face,pocket,chances,foremost,ledger,strongest,dealt,run,read,write,foresight,ask,names}=await bundled(`
@@ -52,6 +53,10 @@ assert.deepEqual(seen({now:undefined,after:undefined}),['… → …','even']);a
 assert.deepEqual(seen({now:500000,after:null}),['50% → ?','even'])
 assert.deepEqual(seen({now:620000,after:710000}),['62% → 71%','gain']);assert.deepEqual(seen({now:620000,after:610000}),['62% → 61%','cost'])
 assert.deepEqual(seen({now:620000,after:620400}),['62% → 62%','even'])
+
+// a long text makes its row taller, three equal rows would let it run over the edge
+const tables=[...readFileSync(new URL('src/cards.css',import.meta.url),'utf8').matchAll(/\.synergy ol\{[^}]*grid-template-rows:([^;}]+)/g)].map(m=>m[1])
+assert.deepEqual(tables,['repeat(3,minmax(auto,1fr))','repeat(3,minmax(17.6em,auto))'])
 
 // the window names the three relics that matter most to a card, and marks every relic of the run
 const mind={seek:words=>ask(words)},eye=foresight(mind)
