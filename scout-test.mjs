@@ -1,0 +1,101 @@
+// Asking ahead while a floor is played, and filling in the figures of an open page once they are known
+import assert from 'node:assert/strict'
+import {bundled} from './bundled.mjs'
+class Node{
+ constructor(){this.children=[];this.dataset={};this.isConnected=true;this.writes=0;this.classList={toggle(){}}}
+ set innerHTML(html){this.html=html;this.writes++;this.children=html.startsWith('<canvas')?[new Node(),new Node(),new Node()]:[]}
+ get innerHTML(){return this.html}
+ get lastElementChild(){return this.last??=new Node()}
+ replaceChildren(...list){this.children=list}
+}
+globalThis.document={getElementById:()=>null,createElement:()=>new Node()}
+const {scout,dealt,run,ask,aboard,relic,rule}=await bundled(`
+ export {scout} from './src/scout.js'
+ export * as dealt from './src/dealt.js'
+ export * as run from './src/run.js'
+ export {ask} from './src/engine.js'
+ export {aboard,relic,rule} from './perf/staged.mjs'`)
+let news,asked=[],known=new Map(),turns=[]
+const hire=({told})=>{
+ news=told
+ return {
+  seek(words){
+   const key=words.join()
+   if(!known.has(key)&&!asked.some(q=>q.key===key))asked.push({key,words})
+   return known.get(key)
+  },
+  wait:async words=>known.get(words.join())??known.set(words.join(),ask(words)).get(words.join()),
+  clear(){asked=[]}
+ }
+}
+// answers what was asked, a few questions at a time, as the workers do
+const answer=n=>{for(const {key,words} of asked.splice(0,n)){known.set(key,ask(words));news()}}
+const turn=()=>{for(const run of turns.splice(0))run()}
+const settle=()=>{let n=0;while(asked.length||turns.length){answer(5);turn();assert(++n<3000)}return n}
+const guide=scout({hire,later:run=>turns.push(run)})
+
+const s=dealt.deal(4711,0,0);run.pick(s,s.choices[0])
+guide.watch(s)
+assert.equal(asked.length,0,'nothing is asked in the middle of a frame')
+assert.equal(turns.length,1);guide.watch(s);assert.equal(turns.length,1,'one look ahead at a time')
+turn();assert(asked.length>0);assert(settle()>2,'what is found out leads to more questions')
+assert.deepEqual(guide.pairs(s),[],'a playstyle alone has no pair')
+
+// a page with one figure and the window
+const page=id=>{
+ const root=new Node(),panel=new Node(),figure=new Node()
+ panel.children=[new Node(),new Node(),new Node()];figure.dataset.chance=id
+ return Object.assign(root,{panel,figure,looks:0,querySelector:()=>panel,querySelectorAll(){root.looks++;return [figure]}})
+}
+// a cleared floor whose pack is on the table
+const bank=run.targetFor(s)/dealt.coin
+const {read,write}=await import('./src/wire.js'),told=read(s.run)
+const rich=run.recover({state:{...s,run:write({...told,play:{...told.play,now:{...told.play.now,bank},before:{...told.play.before,bank}}})}})
+run.cashOut(rich);assert.equal(rich.phase,'clear')
+dealt.offer(rich,await guide.pack(rich));assert.equal(rich.phase,'draft')
+const [id,other]=rich.choices,node=page(id)
+guide.open(node,rich,'','with what you have')
+assert.match(node.figure.html,/%/,'the figures were worked out while the floor was played')
+assert.equal(node.panel.children[0].html,undefined,'no card has turned over yet')
+guide.point(id);assert.equal(guide.at,id)
+assert.equal(node.panel.children[0].html,undefined,'a row that comes after the models are drawn is blank for a frame')
+guide.tick();assert.match(node.panel.children[0].html,new RegExp(run.card(id).name))
+// a pack that is dealt right away waits for all its first card shows, and for the others' odds
+known=new Map();await guide.figures(rich)
+for(const card of rich.choices){const quick=page(card);guide.open(quick,rich,'','with what you have');assert.doesNotMatch(quick.figure.html,/…|[?]/)}
+const quick=page(id);guide.open(quick,rich,id,'with what you have')
+const shares=quick.panel.children[1].children.map(row=>row.children[2].html)
+assert.equal(shares.length+/Nothing in common/.test(quick.panel.children[2].html),1);assert(!shares.some(html=>/…/.test(html)))
+// figures that come later are filled in once a frame, and only when there is news
+known=new Map();guide.point(other)
+const blank=page(other);guide.open(blank,rich,other,'with what you have')
+assert.match(blank.figure.html,/…/)
+const before=blank.figure.writes
+guide.tick();guide.tick();assert.equal(blank.figure.writes,before,'nothing new, nothing written')
+const looks=blank.looks
+guide.tick();assert.equal(blank.looks,looks,'a frame without news costs nothing')
+answer(1);answer(Infinity);assert.equal(blank.figure.writes,before,'not between two frames')
+guide.tick();assert.match(blank.figure.html,/%.*%/);assert.equal(blank.figure.writes,before+1)
+// pointing at another card is news of its own
+guide.point(id);guide.tick();assert.match(blank.panel.children[0].html,new RegExp(run.card(id).name));guide.point(other);guide.tick()
+// the run moves on while the cards that were left behind still lie on the table
+const kept=blank.figure.html
+run.pick(rich,id);assert.equal(rich.phase,'ready')
+news();guide.tick();assert.equal(blank.figure.html,kept,'a card that leaves keeps its figures')
+
+// a run that is over asks nothing more, and older runs never do
+settle();asked=[];known=new Map()
+guide.watch({...rich,phase:'lost'},run.newRun(),null);turn();assert.equal(asked.length,0)
+news();assert.equal(turns.length,0)
+// the odds of the next floor are worked out ahead, unless a card counts what this floor leaves behind
+for(const [counts,early] of [[0,true],[20,false],[22,false]]){
+ const s=aboard(61+counts,2,[relic(4,{...rule(1,1,1),counts})]),{site}=read(s.run).entry
+ known=new Map();asked=[];guide.watch(s);turn()
+ for(let n=0;asked.length||turns.length;n++){answer(5);turn();assert(n<3000)}
+ const sites=[...known.keys()].map(key=>key.split(',').map(Number)).filter(([kind])=>kind===3||kind===8).map(words=>words[1])
+ assert(sites.includes(site));assert.equal(sites.includes(site+1),early,'counts '+counts)
+}
+// the playstyles of the next run are looked at too
+const next=dealt.deal(99,0,0);guide.watch(null,next);turn()
+assert.equal(asked.length,4);answer(9);turn();assert.equal(asked.length,0)
+console.log('[scout] ok')
