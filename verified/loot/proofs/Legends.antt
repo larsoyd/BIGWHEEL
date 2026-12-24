@@ -1,0 +1,275 @@
+-- A relic of the highest rarity only adds to the build that it joins
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, eqb, false, inl, inr, length, ltb, not, refl, true, ⊤, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_or, get_or-append, get_or-append_right, get_or-eq_default, lengths
+from native.Bits use bit_and-one, test_bit
+from std.List use append-nil
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Gains use asked_same, asked_up, first_up, gains_leave, gains_pay, nudge_pays, spin_pays
+from Rattle.loot.specs use
+    Adds, Legal, asked, beside_of, copied, copies, costs, fires, first, freed_gain, harmless, has, holds, kept_rule,
+    land, leave, like, line_of, lines_of, new_gain, no_relic, no_rule, nothing, nudge_outcome, nudge_start, part_of,
+    prepare, prepared, rules_of, spin_outcome, struck, touched
+from Rattle.loot.types use
+    board-Floor as Floor, deal-Relic as Relic, field-Landing as Landing, field-Moment as Moment, play-Play as Play,
+    play-Throw as Throw, rule-Rule as Rule
+
+abbrev Gains : List Rule → Type 0
+Gains [] = ⊤
+Gains (r ∷ rest) = (harmless r.does ≡ true) × Gains rest
+
+adds_none : (facts : ℕ) (ys : List Rule) → Gains ys → Adds facts [] ys
+adds_none facts [] gain = no_rule
+adds_none facts (r ∷ rest) (one, more) = new_gain r one (adds_none facts rest more)
+
+adds_same : (facts : ℕ) (xs : List Rule) → Adds facts xs xs
+adds_same facts [] = no_rule
+adds_same facts (r ∷ rest) = kept_rule r (adds_same facts rest)
+
+adds_join : {facts : ℕ} {a b c d : List Rule} → Adds facts a b → Adds facts c d → Adds facts (a ++ c) (b ++ d)
+adds_join no_rule second = second
+adds_join (kept_rule r adds) second = kept_rule r (adds_join adds second)
+adds_join (new_gain r gain adds) second = new_gain r gain (adds_join adds second)
+adds_join (freed_gain r needs gain wide adds) second = freed_gain r needs gain wide (adds_join adds second)
+
+adds_end : {facts : ℕ} (a b ys : List Rule) → Adds facts a b → Gains ys → Adds facts a (b ++ ys)
+adds_end {facts} a b ys adds gain =
+    subst (λ list. Adds facts list (b ++ ys)) (append-nil a) (adds_join adds (adds_none facts ys gain))
+
+gains_join : (a b : List Rule) → Gains a → Gains b → Gains (a ++ b)
+gains_join [] b first second = second
+gains_join (r ∷ rest) b (one, more) second = (one, gains_join rest b more second)
+
+gains_either : (c : Bool) (a b : List Rule) → Gains a → Gains b → Gains (cond c a b)
+gains_either true a b first second = first
+gains_either false a b first second = second
+
+copy_gains : (c : Bool) (r : Rule) → (c ≡ true → harmless r.does ≡ true) → Gains (cond c [ r ] [])
+copy_gains true r gain = (gain refl, tt)
+copy_gains false r gain = tt
+
+copies_gain : (by : ℕ) (list : List Rule) → Gains (copies by list)
+copies_gain by [] = tt
+copies_gain by (r ∷ rest) =
+    gains_join (cond (copied r) [ record r { by = by } ] []) (copies by rest)
+      (copy_gains (copied r) (record r { by = by }) (λ is. grind_qf only (is))) (copies_gain by rest)
+
+lines_gain :
+    (by : ℕ) (mute blessed loose : Bool) (beside parts : List Rule) → Gains parts
+    → Gains (lines_of by mute blessed loose beside parts)
+lines_gain by mute blessed loose beside [] gain = tt
+lines_gain by mute blessed loose beside (r ∷ rest) (one, more) =
+    let said = ltb 0 r.does && not mute && not (blessed && costs r.does) in
+    let line = record r { by = by; needs = cond (loose && ltb r.does 20 && not (eqb r.needs 536870912)) 1 r.needs } in
+    gains_join (line_of by mute blessed loose beside r) (lines_of by mute blessed loose beside rest)
+      (gains_either (eqb r.does 55) (cond mute [] (copies by beside)) (cond said [ line ] [])
+        (gains_either mute [] (copies by beside) tt (copies_gain by beside)) (gains_either said [ line ] [] (one, tt) tt))
+      (lines_gain by mute blessed loose beside rest more)
+
+adds_either :
+    {facts : ℕ} (c : Bool) (a b x y : List Rule) → Adds facts a x → Adds facts b y → Adds facts (cond c a b) (cond c x y)
+adds_either true a b x y first second = first
+adds_either false a b x y first second = second
+
+-- Whether the next card lets every gain of this one fire always
+abbrev Freer : (facts : ℕ) (loose freed : Bool) → Type 0
+Freer facts loose freed = (freed ≡ loose) ⊎ ((loose ≡ false) × (has facts 0 ≡ true))
+
+fires_always : (r : Rule) (facts : ℕ) → has facts 0 ≡ true → fires (record r { needs = 1 }) facts ≡ true
+unfolding test_bit
+fires_always r facts is = ap (λ n. eqb n 1) (bit_and-one facts ∙ ap (λ c. cond c 1 0) is)
+
+freed_adds :
+    (facts : ℕ) (r : Rule) (free : Bool) → (free ≡ true → harmless r.does ≡ true) → has facts 0 ≡ true
+    → Adds facts [ r ] [ record r { needs = cond free 1 r.needs } ]
+freed_adds facts r true gain is = freed_gain r 1 (gain refl) (λ _. fires_always r facts is) no_rule
+freed_adds facts r false gain is = kept_rule r no_rule
+
+line_adds :
+    (facts by : ℕ) (mute blessed loose freed : Bool) (old new : List Rule) (r : Rule) → Freer facts loose freed
+    → Adds facts (copies by old) (copies by new)
+    → Adds facts (line_of by mute blessed loose old r) (line_of by mute blessed freed new r)
+line_adds facts by mute blessed loose freed old new r free adds =
+    let said = ltb 0 r.does && not mute && not (blessed && costs r.does) in
+    let free_now : Bool → Bool = λ loose. loose && ltb r.does 20 && not (eqb r.needs 536870912) in
+    let line : Bool → Rule = λ loose. record r { by = by; needs = cond (free_now loose) 1 r.needs } in
+    let one : Adds facts [ line loose ] [ line freed ] =
+      elim free
+        [ inl is ↦ subst (λ c. Adds facts [ line loose ] [ line c ]) (sym is) (adds_same facts [ line loose ])
+        | inr (shut, on) ↦
+          subst (λ c. Adds facts [ line c ] [ line freed ]) (sym shut)
+            (freed_adds facts (record r { by = by }) (free_now freed) (λ is. grind_qf only (is)) on)
+        ] in
+    adds_either (eqb r.does 55) (cond mute [] (copies by old)) (cond said [ line loose ] []) (cond mute [] (copies by new))
+      (cond said [ line freed ] []) (adds_either mute [] (copies by old) [] (copies by new) no_rule adds)
+      (adds_either said [ line loose ] [] [ line freed ] [] one no_rule)
+
+lines_adds :
+    (facts by : ℕ) (mute blessed loose freed : Bool) (old new parts : List Rule) → Freer facts loose freed
+    → Adds facts (copies by old) (copies by new)
+    → Adds facts (lines_of by mute blessed loose old parts) (lines_of by mute blessed freed new parts)
+lines_adds facts by mute blessed loose freed old new [] free adds = no_rule
+lines_adds facts by mute blessed loose freed old new (r ∷ rest) free adds =
+    adds_join (line_adds facts by mute blessed loose freed old new r free adds)
+      (lines_adds facts by mute blessed loose freed old new rest free adds)
+
+parts_gain : (parts : List Rule) → ((i : ℕ) → harmless (get_or parts i nothing).does ≡ true) → Gains parts
+parts_gain [] at = tt
+parts_gain (r ∷ rest) at = (at 0, parts_gain rest (λ i. at (suc i)))
+
+-- A build and one more card
+mod _ (facts : ℕ) (build : List Relic) (relic : Relic) where
+  abbrev grown_by : List Relic
+  grown_by = build ++ [ relic ]
+
+  size : length grown_by ≡ length build + 1
+  size = grind (lengths)
+
+  kept_at : (i : ℕ) → i < length build → get_or grown_by i no_relic ≡ get_or build i no_relic
+  kept_at i low = get_or-append build [ relic ] no_relic i low
+
+  last_at : get_or grown_by (length build) no_relic ≡ relic
+  last_at =
+      get_or-append_right build [ relic ] no_relic (length build) omega
+      ∙ ap (λ n. get_or [ relic ] n no_relic) {x = length build - length build} {y = 0} omega
+
+  -- What the next card and the playstyle do to a card, before and after one more joins
+  touched_by :
+      (i does : ℕ) → i < length build
+      → (touched grown_by i does ≡ touched build i does) ⊎ ((holds relic does ≡ true) × (touched build i does ≡ false))
+  touched_by i does low =
+      let cases : (i + 1 < length build) ⊎ (i + 1 ≡ length build) = omega low in
+      let style = ap (λ card. eqb i 1 && holds card does) (kept_at 0 (omega low)) in
+      elim cases
+        [ inl more ↦
+          let next = ap (λ card. holds card does) (kept_at (i + 1) more) in
+          inl (grind_qf only (size, more, next, style))
+        | inr end ↦
+          let next : holds (get_or grown_by (i + 1) no_relic) does ≡ holds relic does =
+            ap (λ n. holds (get_or grown_by n no_relic) does) end ∙ ap (λ card. holds card does) last_at in
+          split (holds relic does) (touched build i does) (touched grown_by i does) (grind_qf only (size, end, next, style))
+            (grind_qf only (size, end, next, style))
+        ]
+    where
+      split :
+          (h a b : Bool) → (h ≡ false → b ≡ a) → (a ≡ true → b ≡ true) → (b ≡ a) ⊎ ((h ≡ true) × (a ≡ false))
+      split false a b first second = inl (first refl)
+      split true true b first second = inl (second refl)
+      split true false b first second = inr (refl, refl)
+
+  beside_adds : (i : ℕ) → i < length build → Adds facts (copies i (like build i)) (copies i (like grown_by i))
+  beside_adds i low =
+      let cases : (beside_of i < length build) ⊎ (length build ≤ beside_of i) = omega in
+      elim cases
+        [ inl more ↦
+          let is : like grown_by i ≡ like build i = grind_qf only (size, more, kept_at (beside_of i) more) in
+          subst (λ list. Adds facts (copies i (like build i)) (copies i list)) (sym is) (adds_same facts (copies i (like build i)))
+        | inr end ↦
+          let is : like build i ≡ [] = grind_qf only (end) in
+          subst (λ list. Adds facts (copies i list) (copies i (like grown_by i))) (sym is)
+            (adds_none facts (copies i (like grown_by i)) (copies_gain i (like grown_by i)))
+        ]
+
+  mod _
+    (mild : holds relic 72 ≡ false) (blessing : holds relic 56 ≡ false)
+    (free : (holds relic 57 ≡ false) ⊎ (has facts 0 ≡ true))
+    where
+    rules_adds : (i : ℕ) → i < length build → Adds facts (rules_of build i) (rules_of grown_by i)
+    rules_adds i low =
+        let plain : (does : ℕ) → holds relic does ≡ false → touched grown_by i does ≡ touched build i does =
+          λ does none.
+            elim (touched_by i does low) [ inl is ↦ is | inr (has_it, _) ↦ absurd (grind_qf only (none, has_it)) ] in
+        let freer : Freer facts (touched build i 57) (touched grown_by i 57) =
+          elim (touched_by i 57 low)
+            [ inl is ↦ inl is
+            | inr (has_it, shut) ↦
+              elim free [ inl none ↦ absurd (grind_qf only (none, has_it)) | inr on ↦ inr (shut, on) ]
+            ] in
+        let lines : Bool → Bool → Relic → List Rule =
+          λ mute blessed card. lines_of i mute blessed (touched grown_by i 57) (like grown_by i) card.parts in
+        subst (Adds facts (rules_of build i))
+          (ap (λ mute. lines mute (touched build i 56) (get_or build i no_relic)) (sym (plain 72 mild))
+            ∙ ap (λ blessed. lines (touched grown_by i 72) blessed (get_or build i no_relic)) (sym (plain 56 blessing))
+            ∙ ap (lines (touched grown_by i 72) (touched grown_by i 56)) (sym (kept_at i low)))
+          (lines_adds facts i (touched build i 72) (touched build i 56) (touched build i 57) (touched grown_by i 57) (like build i)
+            (like grown_by i) (get_or build i no_relic).parts freer (beside_adds i low))
+
+    prepared_adds : (n : ℕ) → n ≤ length build → Adds facts (prepared build n) (prepared grown_by n)
+    prepared_adds zero low = no_rule
+    prepared_adds (suc n) low = adds_join (prepared_adds n (omega low)) (rules_adds n (omega low))
+
+    joined : Gains relic.parts → Adds facts (prepare build) (prepare grown_by)
+    joined gain =
+        let n = length build in
+        let last : Gains (rules_of grown_by n) =
+          lines_gain n (touched grown_by n 72) (touched grown_by n 56) (touched grown_by n 57) (like grown_by n)
+            (get_or grown_by n no_relic).parts (subst (λ card. Gains card.parts) (sym last_at) gain) in
+        let whole : suc n ≡ length grown_by = omega size in
+        subst (λ k. Adds facts (prepare build) (prepared grown_by k)) whole
+          (adds_end (prepared build n) (prepared grown_by n) (rules_of grown_by n) (prepared_adds n omega) last)
+
+harmless_at :
+    (relic : Relic) → length relic.parts ≡ 4 → Legal 3 relic → (i : ℕ) → harmless (part_of relic i).does ≡ true
+harmless_at relic four (one, two, others, rest) zero = grind_qf only (one)
+harmless_at relic four (one, two, others, rest) (suc zero) = two
+harmless_at relic four (one, two, others, rest) (suc (suc zero)) = ap (λ r. harmless r.does) (rest refl).0
+harmless_at relic four (one, two, others, rest) (suc (suc (suc zero))) = ap (λ r. harmless r.does) (rest refl).1
+harmless_at relic four (one, two, others, rest) (suc (suc (suc (suc i)))) =
+    ap (λ r. harmless r.does) (get_or-eq_default relic.parts nothing {n = suc (suc (suc (suc i)))} (omega four))
+
+-- A relic of the highest rarity, as it is dealt, that takes no cost off the card before it
+mod _
+  (build : List Relic) (relic : Relic) (four : length relic.parts ≡ 4) (legal : Legal 3 relic) (blessing : holds relic 56 ≡ false)
+  where
+  abbrev before : List Rule
+  before = prepare build
+
+  abbrev after : List Rule
+  after = prepare (build ++ [ relic ])
+
+  pub legend_joins : (facts : ℕ) → (holds relic 57 ≡ false) ⊎ (has facts 0 ≡ true) → Adds facts before after
+  legend_joins facts free =
+      let at = harmless_at relic four legal in
+      joined facts build relic (grind_qf only (at 0, at 1, at 2)) blessing free (parts_gain relic.parts at)
+
+  adds : (facts : ℕ) → has facts 0 ≡ true → Adds facts before after
+  adds facts on = legend_joins facts (inr on)
+
+  -- It takes nothing off what a landing on the same wheel pays, spun or nudged
+  pub legend_pays : (f : Floor) (m : Moment) (l : Landing) → (struck f m before l).points ≤ (struck f m after l).points
+  legend_pays f m l = gains_pay f m before after adds l
+
+  pub legend_spin :
+      (f : Floor) (p : Play) (pick : ℕ) (throw : Throw)
+      → (spin_outcome f p before pick throw).points ≤ (spin_outcome f p after pick throw).points
+  legend_spin f p pick throw = spin_pays f p.now before after adds p pick throw refl
+
+  pub legend_nudge :
+      (f : Floor) (p : Play) (right : Bool) (by : ℕ)
+      → (nudge_outcome f p before right by).points ≤ (nudge_outcome f p after right by).points
+  legend_nudge f p right by = nudge_pays f (nudge_start f p before right by) before after adds p right by refl
+
+  -- A landing that counts at the same wedge in the same way takes no spin and no nudge
+  pub legend_leaves :
+      (f : Floor) (m : Moment) (l : Landing) → (land f m before l).wedge ≡ (land f m after l).wedge
+      → (land f m before l).hit ≡ (land f m after l).hit
+      → let old = leave f m l (land f m before l) in
+        let new = leave f m l (land f m after l) in
+        (old.bank ≤ new.bank) × (old.nudges ≤ new.nudges) × (new.bank < f.goal → old.left ≤ new.left)
+  legend_leaves f m l = gains_leave f m before after adds l
+
+  -- No lasting cost, such as a reroll, grows and no lasting gain shrinks
+  pub legend_costs : (does : ℕ) → costs does ≡ true → asked before does 0 ≡ asked after does 0
+  legend_costs does cost = asked_same does 0 cost (adds 1 refl)
+
+  pub legend_gives : (does : ℕ) → asked before does 0 ≤ asked after does 0
+  legend_gives does = asked_up does 0 0 (adds 1 refl) (omega, omega)
+
+  -- A floor opens with no fewer spins and nudges
+  pub legend_opens :
+      (f : Floor) → holds relic 57 ≡ false
+      → ((first f before).left ≤ (first f after).left) × ((first f before).nudges ≤ (first f after).nudges)
+        × ((first f before).bank ≤ (first f after).bank)
+  legend_opens f plain = first_up f before after (legend_joins 536870912 (inl plain))

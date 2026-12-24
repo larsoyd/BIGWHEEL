@@ -1,0 +1,573 @@
+-- Gains never make a landing pay less, and take nothing away
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], bit_or, cond, eqb, false, inl, inr, length, ltb, max, min, not, refl, true,
+    ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_or, lengths, replicate, set
+from native.Nat use div-mul-le_self, le-div_iff_mul-le, mul-le-mul, mul-le-mul_left, mul-le-mul_right
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Caps use topped_low
+from Rattle.loot.crate.proofs.Pay use chosen_holds, either
+from Rattle.loot.crate.proofs.Rule use blank_fits, grown_fits, has_or, set_fits
+from Rattle.loot.specs use
+    Adds, Fit, Risen, Rises, aim, amount, asked, bank_after, base_of, best_of, better, blanked, charged, chosen, costs,
+    counted, counts, dead, extras_of, facts, fall, fallen, fires, first, fits, freed_gain, gathered, gathers, glance,
+    grown, harmless, has, heard, land, landing, leads, leave, limit, kept_rule, matches, mood, most, moved, multiple,
+    new_gain, no_rule, nudge_landing, nudge_outcome, nudge_start, nudges_after, on, paid, payout, plus_of, points_at,
+    points_of, raised, saved, sent, settled, skulls, spin_landing, spin_lost, spin_outcome, spins_after, struck, taken,
+    tallied, tally, times_of, topped, totals_as, treasure, whole
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, play-Play as Play,
+    play-Throw as Throw, rule-Rule as Rule
+
+still : (kind n : ℕ) → Rises kind n n
+still kind n = (λ _. refl, λ _ i is. is, λ _. omega)
+
+on_from : (kind a b c : ℕ) → Rises kind a b → Rises kind b c → Rises kind a c
+on_from kind a b c first second =
+    ( λ cost. first.0 cost ∙ second.0 cost
+    , λ set i is. second.1 set i (first.1 set i is)
+    , λ plain. omega (first.2 plain, second.2 plain))
+
+collected : (kind n by : ℕ) → gathers kind ≡ true → grown n kind by ≡ bit_or n (2 ^ (by % 32))
+collected kind n by set = grind_qf
+
+kept_on : (a b x : Bool) → (a ≡ true → b ≡ true) → (a || x) ≡ true → (b || x) ≡ true
+kept_on true b x more is = rw (more refl) refl
+kept_on false b x more is = grind_qf only (is)
+
+grown_up : (kind old new by : ℕ) → Rises kind old new → Rises kind (grown old kind by) (grown new kind by)
+grown_up kind old new by up =
+    ( λ cost. ap (λ n. grown n kind by) (up.0 cost)
+    , λ set i is.
+        let x = 2 ^ (by % 32) in
+        ap (λ n. has n i) (collected kind new by set) ∙ has_or new x i
+        ∙ kept_on (has old i) (has new i) (has x i) (up.1 set i)
+          (sym (has_or old x i) ∙ ap (λ n. has n i) (sym (collected kind old by set)) ∙ is)
+    , λ plain. grind_qf only (plain, up.0, up.2 plain, mul-le-mul_right (1 + by) (up.2 plain)))
+
+gained : (kind old by : ℕ) → harmless kind ≡ true → fits kind old ≡ true → Rises kind old (grown old kind by)
+gained kind old by gain fit =
+    ( λ cost. absurd (grind_qf only (cost, gain))
+    , λ set i is.
+        ap (λ n. has n i) (collected kind old by set) ∙ has_or old (2 ^ (by % 32)) i ∙ grind_qf only (is)
+    , λ plain. grind_qf only (plain, gain, fit, mul-le-mul_left old (one_and by)))
+  where
+    one_and : (n : ℕ) → 1 ≤ 1 + n
+    one_and n = omega
+
+-- Two lists of one length after a write to the same place
+both_at :
+    (t u : List ℕ) (i a b k : ℕ) → length t ≡ length u
+    → ((k ≡ i) × (get_or (set t i a) k 0 ≡ a) × (get_or (set u i b) k 0 ≡ b))
+      ⊎ ((get_or (set t i a) k 0 ≡ get_or t k 0) × (get_or (set u i b) k 0 ≡ get_or u k 0))
+both_at [] [] i a b k size = inr (refl, refl)
+both_at [] (y ∷ ys) i a b k size = absurd (grind size)
+both_at (x ∷ xs) [] i a b k size = absurd (grind size)
+both_at (x ∷ xs) (y ∷ ys) zero a b zero size = inl (refl, refl, refl)
+both_at (x ∷ xs) (y ∷ ys) zero a b (suc k) size = inr (refl, refl)
+both_at (x ∷ xs) (y ∷ ys) (suc i) a b zero size = inr (refl, refl)
+both_at (x ∷ xs) (y ∷ ys) (suc i) a b (suc k) size =
+    elim (both_at xs ys i a b k (omega size))
+      [ inl here ↦ inl (ap suc here.0, here.1, here.2) | inr past ↦ inr past ]
+
+moved_to : (kind a b c d : ℕ) → a ≡ c → b ≡ d → Rises kind c d → Rises kind a b
+moved_to kind a b c d one two up = subst (λ n. Rises kind n b) (sym one) (subst (λ n. Rises kind c n) (sym two) up)
+
+risen_at : (t u : List ℕ) (kind a b : ℕ) → Risen t u → Rises kind a b → Risen (set t kind a) (set u kind b)
+risen_at t u kind a b (size, up) here =
+    ( grind (size, lengths)
+    , λ k.
+        let x = get_or (set t kind a) k 0 in
+        let y = get_or (set u kind b) k 0 in
+        elim (both_at t u kind a b k size)
+          [ inl (same, one, two) ↦ moved_to k x y a b one two (subst (λ n. Rises n a b) (sym same) here)
+          | inr (one, two) ↦ moved_to k x y (get_or t k 0) (get_or u k 0) one two (up k)
+          ])
+
+risen_if : (c : Bool) (a b t u : List ℕ) → Risen a b → Risen t u → Risen (cond c a t) (cond c b u)
+risen_if true a b t u first second = first
+risen_if false a b t u first second = second
+
+fit_if : (c : Bool) (a b : List ℕ) → Fit a → Fit b → Fit (cond c a b)
+fit_if true a b first second = first
+fit_if false a b first second = second
+
+-- The totals once a rule is counted
+abbrev after : Rule → (counts totals : List ℕ) → List ℕ
+after r counts totals = set totals r.does (grown (get_or totals r.does 0) r.does (amount r counts))
+
+step_fits : (r : Rule) (facts : ℕ) (counts t : List ℕ) → Fit t → Fit (cond (heard r facts) (after r counts t) t)
+step_fits r facts counts t fit =
+    let old = get_or t r.does 0 in
+    fit_if (heard r facts) (after r counts t) t
+      (set_fits t r.does (grown old r.does (amount r counts)) fit (grown_fits old r.does (amount r counts) (fit r.does) omega)) fit
+
+risen_here : (t : List ℕ) (kind new : ℕ) → Rises kind (get_or t kind 0) new → Risen t (set t kind new)
+risen_here t kind new here =
+    ( grind (lengths)
+    , λ k.
+        let x = get_or t k 0 in
+        let y = get_or (set t kind new) k 0 in
+        elim (both_at t t kind new new k refl)
+          [ inl (same, one, two) ↦
+            moved_to k x y (get_or t kind 0) new (ap (λ n. get_or t n 0) same) one
+              (subst (λ n. Rises n (get_or t kind 0) new) (sym same) here)
+          | inr (one, two) ↦ moved_to k x y x x refl one (still k x)
+          ])
+
+risen_on : (a b c : List ℕ) → Risen a b → Risen b c → Risen a c
+risen_on a b c first second =
+    (first.0 ∙ second.0, λ k. on_from k (get_or a k 0) (get_or b k 0) (get_or c k 0) (first.1 k) (second.1 k))
+
+after_up : (r : Rule) (counts t u : List ℕ) → Risen t u → Risen (after r counts t) (after r counts u)
+after_up r counts t u up =
+    let old = get_or t r.does 0 in
+    let new = get_or u r.does 0 in
+    risen_at t u r.does (grown old r.does (amount r counts)) (grown new r.does (amount r counts)) up
+      (grown_up r.does old new (amount r counts) (up.1 r.does))
+
+after_gain : (r : Rule) (counts t u : List ℕ) → harmless r.does ≡ true → Fit u → Risen t u → Risen t (after r counts u)
+after_gain r counts t u gain fit up =
+    let old = get_or u r.does 0 in
+    risen_on t u (after r counts u) up
+      (risen_here u r.does (grown old r.does (amount r counts)) (gained r.does old (amount r counts) gain (fit r.does)))
+
+wider_up :
+    (c d : Bool) (a b t u : List ℕ) → (c ≡ true → d ≡ true) → Risen a b → Risen t b → Risen t u
+    → Risen (cond c a t) (cond d b u)
+wider_up true true a b t u wide both late none = both
+wider_up true false a b t u wide both late none = absurd (grind_qf only (wide refl))
+wider_up false true a b t u wide both late none = late
+wider_up false false a b t u wide both late none = none
+
+still_heard :
+    (r : Rule) (needs facts : ℕ) → (fires r facts ≡ true → fires (record r { needs = needs }) facts ≡ true)
+    → heard r facts ≡ true → heard (record r { needs = needs }) facts ≡ true
+still_heard r needs facts wide is = kept (ltb r.does 32 && ltb r.counts 27) (fires r facts) (fires (record r { needs = needs }) facts) wide is
+  where
+    kept : (a b c : Bool) → (b ≡ true → c ≡ true) → (a && b) ≡ true → (a && c) ≡ true
+    kept true b c wide is = wide is
+    kept false b c wide is = is
+
+tallied_up :
+    {facts : ℕ} {xs ys : List Rule} → Adds facts xs ys → (counts t u : List ℕ) → Risen t u → Fit u
+    → Risen (tallied xs facts counts t) (tallied ys facts counts u)
+tallied_up no_rule counts t u up fit = up
+tallied_up {facts} (kept_rule r adds) counts t u up fit =
+    tallied_up adds counts (cond (heard r facts) (after r counts t) t) (cond (heard r facts) (after r counts u) u)
+      (risen_if (heard r facts) (after r counts t) (after r counts u) t u (after_up r counts t u up) up)
+      (step_fits r facts counts u fit)
+tallied_up {facts} (new_gain r gain adds) counts t u up fit =
+    tallied_up adds counts t (cond (heard r facts) (after r counts u) u)
+      (either (Risen t) (heard r facts) (after r counts u) u (after_gain r counts t u gain fit up) up)
+      (step_fits r facts counts u fit)
+tallied_up {facts} (freed_gain r needs gain wide adds) counts t u up fit =
+    let s = record r { needs = needs } in
+    tallied_up adds counts (cond (heard r facts) (after r counts t) t) (cond (heard s facts) (after s counts u) u)
+      (wider_up (heard r facts) (heard s facts) (after r counts t) (after s counts u) t u (still_heard r needs facts wide)
+        (after_up r counts t u up) (after_gain s counts t u gain fit up) up)
+      (step_fits s facts counts u fit)
+
+-- Totals of a build that only gained
+pub tally_up :
+    {facts : ℕ} {xs ys : List Rule} (counts : List ℕ) → Adds facts xs ys → Risen (tally xs facts counts) (tally ys facts counts)
+tally_up counts adds =
+    let start = set (replicate 32 0) 3 1 in
+    tallied_up adds counts start start (refl, λ k. still k (get_or start k 0)) blank_fits
+
+-- Lasting effects count whatever the facts are
+pub asked_up :
+    {facts : ℕ} {xs ys : List Rule} (does old new : ℕ) → Adds facts xs ys → (old ≤ new) × (old ≤ most)
+    → asked xs does old ≤ asked ys does new
+asked_up does old new no_rule up = up.0
+asked_up does old new (kept_rule r adds) up =
+    asked_up does (cond (eqb r.does does) (min (old + r.size) most) old) (cond (eqb r.does does) (min (new + r.size) most) new)
+      adds (grind_qf only (up), grind_qf only (up))
+asked_up does old new (new_gain r gain adds) up =
+    asked_up does old (cond (eqb r.does does) (min (new + r.size) most) new) adds (grind_qf only (up), up.1)
+asked_up does old new (freed_gain r needs gain wide adds) up =
+    asked_up does (cond (eqb r.does does) (min (old + r.size) most) old) (cond (eqb r.does does) (min (new + r.size) most) new)
+      adds (grind_qf only (up), grind_qf only (up))
+
+untouched :
+    (r : Rule) (does sum : ℕ) → costs does ≡ true → harmless r.does ≡ true
+    → sum ≡ cond (eqb r.does does) (min (sum + r.size) most) sum
+untouched r does sum cost gain = grind_qf only (cost, gain)
+
+pub asked_same :
+    {facts : ℕ} {xs ys : List Rule} (does sum : ℕ) → costs does ≡ true → Adds facts xs ys → asked xs does sum ≡ asked ys does sum
+asked_same does sum cost no_rule = refl
+asked_same does sum cost (kept_rule r adds) = asked_same does (cond (eqb r.does does) (min (sum + r.size) most) sum) cost adds
+asked_same does sum cost (new_gain r {ys = rest} gain adds) =
+    asked_same does sum cost adds ∙ ap (asked rest does) (untouched r does sum cost gain)
+asked_same does sum cost (freed_gain r needs gain wide adds) =
+    asked_same does (cond (eqb r.does does) (min (sum + r.size) most) sum) cost adds
+
+div_up : (x y k : ℕ) → x ≤ y → x / k ≤ y / k
+div_up x y zero more = omega
+div_up x y (suc k) more = (le-div_iff_mul-le omega).1 (omega (div-mul-le_self x (suc k), more))
+
+multiple_up : (p q by : ℕ) → p ≤ q → multiple p by ≤ multiple q by
+multiple_up p q by more = mul-le-mul_right by (div_up (p + by - 1) (q + by - 1) by (omega more))
+
+payout_up :
+    (a b p q s t h : ℕ) → a ≤ b → p ≤ q → s ≤ t → payout a p s h ≤ payout b q t h
+payout_up a b p q s t h base plus times =
+    let half = 2 ^ min h 20 in
+    let product : p * s ≤ q * t = mul-le-mul plus times in
+    let whole : min a most * min (p * s) 4194304 ≤ min b most * min (q * t) 4194304 =
+      mul-le-mul (omega base) (omega product) in
+    let shared : (min a most * min (p * s) 4194304 + half) / (2 * half) ≤ (min b most * min (q * t) 4194304 + half) / (2 * half) =
+      div_up (min a most * min (p * s) 4194304 + half) (min b most * min (q * t) 4194304 + half) (2 * half) (omega whole) in
+    omega shared
+
+raised_up :
+    (p q s t k : ℕ) → p ≤ q → ((i : ℕ) → has s i ≡ true → has t i ≡ true) → raised p s k ≤ raised q t k
+unfolding raised
+raised_up p q s t zero more wider = more
+raised_up p q s t (suc k) more wider =
+    grind_qf only (raised_up p q s t k more wider, wider k, multiple_up p q (2 * k) more)
+
+cond_up : (c : Bool) (a b x y : ℕ) → a ≤ b → x ≤ y → cond c a x ≤ cond c b y
+cond_up true a b x y first second = first
+cond_up false a b x y first second = second
+
+-- The same landing, as a match or as a miss, pays no less for totals that rose
+points_up :
+    (f : Floor) (m : Moment) (l : Landing) (hit : Bool) (t u : List ℕ) → Risen t u → points_of f m l hit t ≤ points_of f m l hit u
+points_up f m l hit t u (size, up) =
+    let base : base_of f m l t ≤ base_of f m l u = omega ((up 1).2 refl, (up 20).0 refl) in
+    let plus : plus_of f m l hit t ≤ plus_of f m l hit u = omega ((up 2).2 refl) in
+    let faster : charged f m l hit t ≤ charged f m l hit u =
+      cond_up hit (min (get_or t 3 0 * (1 + m.charge)) most) (min (get_or u 3 0 * (1 + m.charge)) most) (get_or t 3 0)
+        (get_or u 3 0) (omega (mul-le-mul_right (1 + m.charge) ((up 3).2 refl))) ((up 3).2 refl) in
+    let times : times_of f m l hit t ≤ times_of f m l hit u =
+      cond_up (eqb (treasure f m l) 3 && hit) (2 * charged f m l hit t) (2 * charged f m l hit u) (charged f m l hit t)
+        (charged f m l hit u) (omega faster) faster in
+    let halves : get_or t 21 0 ≡ get_or u 21 0 = (up 21).0 refl in
+    let won : payout (base_of f m l t) (plus_of f m l hit t) (times_of f m l hit t) (get_or t 21 0)
+        ≤ payout (base_of f m l u) (plus_of f m l hit u) (times_of f m l hit u) (get_or u 21 0) =
+      subst
+        (λ h.
+          payout (base_of f m l t) (plus_of f m l hit t) (times_of f m l hit t) (get_or t 21 0)
+          ≤ payout (base_of f m l u) (plus_of f m l hit u) (times_of f m l hit u) h)
+        halves
+        (payout_up (base_of f m l t) (base_of f m l u) (plus_of f m l hit t) (plus_of f m l hit u) (times_of f m l hit t)
+          (times_of f m l hit u) (get_or t 21 0) base plus times) in
+    let plain : (hit' : Bool) → (list : List ℕ) → ℕ =
+      λ hit' list.
+        max (min (payout (base_of f m l list) (plus_of f m l hit' list) (times_of f m l hit' list) (get_or list 21 0)
+          + extras_of f m l list) limit) (get_or list 14 0) in
+    let more : plain hit t ≤ plain hit u = omega (won, (up 4).2 refl, (up 14).2 refl) in
+    omega (raised_up (plain hit t) (plain hit u) (get_or t 15 0) (get_or u 15 0) 21 more ((up 15).1 refl))
+
+-- An outcome beside another one that pays no less and holds no smaller totals
+abbrev pub Under : (o p : Outcome) → Type 0
+Under o p = (o.points ≤ p.points) × (p.points ≤ limit) × Risen o.totals p.totals
+
+either_up :
+    (c : Bool) (o p q r : Outcome) → o.points ≤ p.points → q.points ≤ r.points → (cond c o q).points ≤ (cond c p r).points
+either_up true o p q r first second = first
+either_up false o p q r first second = second
+
+-- Match and miss for both builds, where the second one has at least the choice of the first
+choice_up :
+    (c d d' e e' : Bool) (one two : Outcome → Outcome) (hit miss hit' miss' : Outcome) → d ≡ d' → (e' ≡ true → e ≡ true)
+    → (one hit).points ≤ (two hit').points → (one miss).points ≤ (two miss').points
+    → (chosen one (cond c (cond d (hit, None) (miss, None)) (cond e (miss, None) (miss, Some hit)))).points
+      ≤ (chosen two (cond c (cond d' (hit', None) (miss', None)) (cond e' (miss', None) (miss', Some hit')))).points
+choice_up true true true e e' one two hit miss hit' miss' same choice first second = first
+choice_up true false false e e' one two hit miss hit' miss' same choice first second = second
+choice_up true true false e e' one two hit miss hit' miss' same choice first second = absurd (grind_qf only (same))
+choice_up true false true e e' one two hit miss hit' miss' same choice first second = absurd (grind_qf only (same))
+choice_up false d d' true true one two hit miss hit' miss' same choice first second = second
+choice_up false d d' true false one two hit miss hit' miss' same choice first second = grind_qf only (second)
+choice_up false d d' false false one two hit miss hit' miss' same choice first second = grind_qf only (first, second)
+choice_up false d d' false true one two hit miss hit' miss' same choice first second =
+    absurd (grind_qf only (choice refl))
+
+one_of :
+    (P : Outcome → Type 0) (c d e : Bool) (hit miss : Outcome) → P hit → P miss
+    → let pair : Outcome × Option Outcome = cond c (cond d (hit, None) (miss, None)) (cond e (miss, None) (miss, Some hit)) in
+      P pair.0 × ((o : Outcome) → pair.1 ≡ Some o → P o)
+one_of P true true e hit miss one two = (one, λ o is. absurd (cc only (is)))
+one_of P true false e hit miss one two = (two, λ o is. absurd (cc only (is)))
+one_of P false d true hit miss one two = (two, λ o is. absurd (cc only (is)))
+one_of P false d false hit miss one two = (two, λ o is. subst P (some_is is) one)
+  where
+    some_is : {a b : Outcome} → Some a ≡ Some b → a ≡ b
+    some_is is = cc only (is)
+
+-- What a spin pays at a wedge, where a skull without a ward pays nothing
+abbrev paid_at : Floor → Play → List Rule → (pick wedge : ℕ) → ℕ
+paid_at f p rules pick wedge = cond (has (skulls f p.now) wedge && eqb p.now.ward 0) 0 (points_at f p rules pick wedge)
+
+lost_or_paid :
+    (f : Floor) (p : Play) (rules : List Rule) (pick : ℕ) (throw : Throw)
+    → (spin_outcome f p rules pick throw).points ≡ paid_at f p rules pick (fallen f p rules pick throw)
+lost_or_paid f p rules pick throw =
+    either_points (spin_lost f p rules pick throw) (blanked (struck f p.now rules (spin_landing f p rules pick throw)))
+      (struck f p.now rules (spin_landing f p rules pick throw))
+  where
+    either_points : (c : Bool) (o q : Outcome) → (cond c o q).points ≡ cond c o.points q.points
+    either_points true o q = refl
+    either_points false o q = refl
+
+-- When the wheel falls twice, the better of two wedges that both pay no less is no worse
+falls_up :
+    (known once : Bool) (set one two seen : ℕ) (dry : Bool) (g h : ℕ → ℕ) → ((wedge : ℕ) → g wedge ≤ h wedge)
+    → let at = λ (g : ℕ → ℕ) (wedge : ℕ). cond (has set wedge && dry) 0 (g wedge) in
+      let place = λ (g : ℕ → ℕ).
+        cond known seen (cond once one (cond (not (has set two) && (has set one || ltb (g one) (g two))) two one)) in
+      at g (place g) ≤ at h (place h)
+falls_up true once set one two seen dry g h more = grind_qf only (more seen)
+falls_up false true set one two seen dry g h more = grind_qf only (more one)
+falls_up false false set one two seen dry g h more = grind_qf only (more one, more two)
+
+either_way : (a b : ℕ) → has a 0 ≡ true → has (bit_or a b) 0 ≡ true
+either_way a b is = has_or a b 0 ∙ grind_qf only (is)
+
+always : (f : Floor) (m : Moment) (view : ℕ) → has (mood f m view) 0 ≡ true
+always f m view = simp has_or refl
+
+mod _
+  (f : Floor) (m : Moment) (less full : List Rule) (adds : (facts : ℕ) → has facts 0 ≡ true → Adds facts less full)
+  where
+  totals_up : (l : Landing) (hit : Bool) → Risen (totals_as f m less l hit) (totals_as f m full l hit)
+  unfolding totals_as
+  totals_up l hit =
+      let one = mood f m l.view in
+      let two = bit_or one (glance f m l) in
+      tally_up (counts f m l)
+        (adds (bit_or two (aim f m l hit)) (either_way two (aim f m l hit) (either_way one (glance f m l) (always f m l.view))))
+
+  taken_up : (l : Landing) (hit : Bool) → Under (taken f m less l hit) (taken f m full l hit)
+  unfolding paid
+  taken_up l hit =
+      let up = totals_up l hit in
+      (points_up f m l hit (totals_as f m less l hit) (totals_as f m full l hit) up, omega, up)
+
+  chosen_up :
+      (one two : Outcome → Outcome) → ((o p : Outcome) → Under o p → (one o).points ≤ (two p).points) → (l : Landing)
+      → (chosen one (counted f m less l)).points ≤ (chosen two (counted f m full l)).points
+  unfolding counted
+  chosen_up one two keeps l =
+      let hits = (totals_up l true).1 29 in
+      let misses = (totals_up l false).1 11 in
+      choice_up (matches f m less l) (eqb (get_or (totals_as f m less l true) 29 0) 0) (eqb (get_or (totals_as f m full l true) 29 0) 0)
+        (eqb (get_or (totals_as f m less l false) 11 0) 0) (eqb (get_or (totals_as f m full l false) 11 0) 0) one two
+        (taken f m less l true) (taken f m less l false) (taken f m full l true) (taken f m full l false)
+        (ap (λ n. eqb n 0) (hits.0 refl)) (λ none. grind_qf only (none, misses.2 refl))
+        (keeps (taken f m less l true) (taken f m full l true) (taken_up l true))
+        (keeps (taken f m less l false) (taken f m full l false) (taken_up l false))
+
+  settled_up : (l : Landing) → (settled f m less l).points ≤ (settled f m full l).points
+  unfolding settled
+  settled_up l = chosen_up (λ o. o) (λ o. o) (λ o p under. under.0) l
+
+  gathered_low : (rules : List Rule) (l : Landing) (far by : ℕ) → gathered f m rules l far by ≤ limit
+  unfolding gathered
+  gathered_low rules l far zero = omega
+  gathered_low rules l far (suc by) = grind_qf only (gathered_low rules l far by)
+
+  gathered_none : (rules : List Rule) (l : Landing) (by : ℕ) → gathered f m rules l 0 by ≡ 0
+  unfolding gathered
+  gathered_none rules l zero = refl
+  gathered_none rules l (suc by) = grind_qf only (gathered_none rules l by, nothing_in by)
+    where
+      nothing_in : (k : ℕ) → has 0 k ≡ false
+      nothing_in k = grind_qf
+
+  gathered_up :
+      (l : Landing) (far near : ℕ) → ((i : ℕ) → has far i ≡ true → has near i ≡ true) → (by : ℕ)
+      → gathered f m less l far by ≤ gathered f m full l near by
+  unfolding gathered
+  gathered_up l far near wider zero = omega
+  gathered_up l far near wider (suc by) =
+      grind_qf only
+        ( gathered_up l far near wider by
+        , wider by
+        , settled_up (moved l by)
+        , gathered_low less l far by
+        , gathered_low full l near by)
+
+  topped_totals : (rules : List Rule) (l : Landing) (o : Outcome) → (topped f m rules l o).totals ≡ o.totals
+  unfolding topped
+  topped_totals rules l o = grind_qf
+
+  topped_more : (l : Landing) (o p : Outcome) → Under o p → (topped f m less l o).points ≤ (topped f m full l p).points
+  unfolding topped
+  topped_more l o p (fewer, low, up) =
+      let far = get_or o.totals 16 0 in
+      let near = get_or p.totals 16 0 in
+      let alone : near ≡ 0 → gathered f m full l near 16 ≡ 0 =
+        λ none. ap (λ n. gathered f m full l n 16) none ∙ gathered_none full l 16 in
+      grind_qf only (fewer, low, (up.1 28).0 refl, gathered_up l far near ((up.1 16).1 refl) 16, alone)
+
+  topped_up : (l : Landing) (o p : Outcome) → Under o p → Under (topped f m less l o) (topped f m full l p)
+  topped_up l o p under =
+      let totals = subst (λ t. Risen t p.totals) (sym (topped_totals less l o)) under.2 in
+      ( topped_more l o p under
+      , topped_low f m full l p under.1
+      , subst (Risen (topped f m less l o).totals) (sym (topped_totals full l p)) totals)
+
+  whole_up : (l : Landing) → (whole f m less l).points ≤ (whole f m full l).points
+  unfolding whole
+  whole_up l = chosen_up (topped f m less l) (topped f m full l) (λ o p under. (topped_up l o p under).0) l
+
+  best_of_up :
+      (l : Landing) (o p : Outcome) (far near : ℕ) → o.points ≤ p.points → ((i : ℕ) → has far i ≡ true → has near i ≡ true)
+      → (by : ℕ) → (best_of f m less l o far by).points ≤ (best_of f m full l p near by).points
+  unfolding best_of
+  best_of_up l o p far near fewer wider zero = fewer
+  best_of_up l o p far near fewer wider (suc by) =
+      grind_qf only (best_of_up l o p far near fewer wider by, wider by, whole_up (moved l by))
+
+  sent_up : (l : Landing) (o p : Outcome) → Under o p → (sent f m less l o).points ≤ (sent f m full l p).points
+  unfolding sent
+  sent_up l o p (fewer, low, up) =
+      best_of_up l o p (get_or o.totals 12 0) (get_or p.totals 12 0) fewer ((up.1 12).1 refl) 16
+
+  land_up : (l : Landing) → (land f m less l).points ≤ (land f m full l).points
+  unfolding land
+  land_up l =
+      chosen_up (λ o. sent f m less l (topped f m less l o)) (λ o. sent f m full l (topped f m full l o))
+        (λ o p under. sent_up l (topped f m less l o) (topped f m full l p) (topped_up l o p under)) l
+
+  -- A landing on the same wheel pays no less once gains have joined the build
+  pub gains_pay : (l : Landing) → (struck f m less l).points ≤ (struck f m full l).points
+  unfolding struck saved
+  gains_pay l =
+      either_up (dead l) (saved f l.wedge less) (saved f l.wedge full) (land f m less l) (land f m full l)
+        (((tally_up f.fixed (adds 137438953473 refl)).1 4).2 refl) (land_up l)
+
+  -- The same spin, also when the wheel falls twice and the better wedge counts
+  pub spin_pays :
+      (p : Play) (pick : ℕ) (throw : Throw) → m ≡ p.now
+      → (spin_outcome f p less pick throw).points ≤ (spin_outcome f p full pick throw).points
+  unfolding fallen
+  spin_pays p pick throw is =
+      let at : (wedge : ℕ) → (struck f p.now less (landing f p pick wedge)).points ≤ (struck f p.now full (landing f p pick wedge)).points =
+        λ wedge.
+          subst
+            (λ now. (struck f now less (landing f p pick wedge)).points ≤ (struck f now full (landing f p pick wedge)).points) is
+            (gains_pay (landing f p pick wedge)) in
+      subst (λ n. n ≤ (spin_outcome f p full pick throw).points) (sym (lost_or_paid f p less pick throw))
+        (subst (λ n. paid_at f p less pick (fallen f p less pick throw) ≤ n) (sym (lost_or_paid f p full pick throw))
+          (falls_up (ltb 0 p.fate) (not f.twice || ltb 0 p.now.turn) (skulls f p.now) (fall f throw.roll) (fall f throw.again)
+            (p.fate - 1) (eqb p.now.ward 0) (points_at f p less pick) (points_at f p full pick) at))
+
+  -- The same nudge
+  pub nudge_pays :
+      (p : Play) (right : Bool) (by : ℕ) → m ≡ nudge_start f p less right by
+      → (nudge_outcome f p less right by).points ≤ (nudge_outcome f p full right by).points
+  nudge_pays p right by is =
+      let to = nudge_landing f p less right by in
+      let more : (struck f (nudge_start f p less right by) less to).points ≤ (struck f (nudge_start f p less right by) full to).points =
+        subst (λ start. (struck f start less to).points ≤ (struck f start full to).points) is (gains_pay to) in
+      grind_qf only (more)
+
+  -- The totals of an outcome are those of its own wedge, as a match or as a miss
+  abbrev At_wedge : List Rule → Landing → Outcome → Type 0
+  At_wedge rules l o = (o.wedge ≡ l.wedge) × (o.totals ≡ totals_as f m rules l o.hit)
+
+  abbrev Own : List Rule → Landing → Outcome → Type 0
+  Own rules l o = o.totals ≡ totals_as f m rules (record l { wedge = o.wedge }) o.hit
+
+  taken_at : (rules : List Rule) (l : Landing) (hit : Bool) → At_wedge rules l (taken f m rules l hit)
+  unfolding paid
+  taken_at rules l hit = (refl, refl)
+
+  topped_at : (rules : List Rule) (l : Landing) (o : Outcome) → At_wedge rules l o → At_wedge rules l (topped f m rules l o)
+  unfolding topped
+  topped_at rules l o (place, is) = grind_qf only (place, is)
+
+  counted_at :
+      (rules : List Rule) (l : Landing)
+      → At_wedge rules l (counted f m rules l).0 × ((o : Outcome) → (counted f m rules l).1 ≡ Some o → At_wedge rules l o)
+  unfolding counted
+  counted_at rules l =
+      one_of (At_wedge rules l) (matches f m rules l) (eqb (get_or (totals_as f m rules l true) 29 0) 0)
+        (eqb (get_or (totals_as f m rules l false) 11 0) 0) (taken f m rules l true) (taken f m rules l false)
+        (taken_at rules l true) (taken_at rules l false)
+
+  own_at : (rules : List Rule) (l : Landing) (wedge : ℕ) (o : Outcome) → At_wedge rules (record l { wedge = wedge }) o → Own rules l o
+  own_at rules l wedge o (place, is) =
+      is ∙ ap (λ w. totals_as f m rules (record l { wedge = w }) o.hit) (sym place)
+
+  whole_at : (rules : List Rule) (l : Landing) → At_wedge rules l (whole f m rules l)
+  unfolding whole
+  whole_at rules l =
+      let at = counted_at rules l in
+      chosen_holds (At_wedge rules l) (topped f m rules l) (counted f m rules l) (topped_at rules l (counted f m rules l).0 at.0)
+        (λ o is. topped_at rules l o (at.1 o is))
+
+  best_of_own : (rules : List Rule) (l : Landing) (o : Outcome) (far by : ℕ) → Own rules l o → Own rules l (best_of f m rules l o far by)
+  unfolding best_of
+  best_of_own rules l o far zero is = is
+  best_of_own rules l o far (suc by) is =
+      let before = best_of f m rules l o far by in
+      let there = whole f m rules (moved l by) in
+      let kept = best_of_own rules l o far by is in
+      either (Own rules l) (leads l far by) (better before there) before
+        (either (Own rules l) (ltb before.points there.points) there before
+          (own_at rules l ((l.wedge + by) % 16) there (whole_at rules (moved l by))) kept) kept
+
+  own : (rules : List Rule) (l : Landing) → Own rules l (land f m rules l)
+  unfolding land sent
+  own rules l =
+      let at = counted_at rules l in
+      let finish : (o : Outcome) → At_wedge rules l o → Own rules l (sent f m rules l (topped f m rules l o)) =
+        λ o here.
+          best_of_own rules l (topped f m rules l o) (get_or (topped f m rules l o).totals 12 0) 16
+            (own_at rules l l.wedge (topped f m rules l o) (topped_at rules l o here)) in
+      chosen_holds (Own rules l) (λ o. sent f m rules l (topped f m rules l o)) (counted f m rules l)
+        (finish (counted f m rules l).0 at.0) (λ o is. finish o (at.1 o is))
+
+pub leave_up :
+    (f : Floor) (m : Moment) (l : Landing) (o p : Outcome) → o.points ≤ p.points → Risen o.totals p.totals
+    → ((leave f m l o).bank ≤ (leave f m l p).bank) × ((leave f m l o).nudges ≤ (leave f m l p).nudges)
+      × ((leave f m l p).bank < f.goal → (leave f m l o).left ≤ (leave f m l p).left)
+unfolding leave
+leave_up f m l o p fewer (size, up) =
+    let gain = min (get_or o.totals 13 0) 10 in
+    let best = min (get_or p.totals 13 0) 10 in
+    let interest : m.bank * gain / 10 ≤ m.bank * best / 10 =
+      div_up (m.bank * gain) (m.bank * best) 10 (mul-le-mul_left m.bank (omega ((up 13).2 refl))) in
+    let won : bank_after f m l o ≤ bank_after f m l p =
+      grind_qf only (fewer, interest, (up 22).0 refl, (up 23).0 refl) in
+    let spins : spins_after f m l o ≤ spins_after f m l p = omega ((up 6).2 refl, (up 25).0 refl) in
+    let nudges : nudges_after f m l o ≤ nudges_after f m l p = omega ((up 5).2 refl, (up 24).0 refl) in
+    (won, grind_qf only (won, spins, nudges), λ short. grind_qf only (won, spins, nudges, short))
+
+mod _
+  (f : Floor) (m : Moment) (less full : List Rule) (adds : (facts : ℕ) → has facts 0 ≡ true → Adds facts less full)
+  where
+  -- The same wedge, counted the same way, leaves no less. A met target can leave a traded spin out
+  pub gains_leave :
+      (l : Landing) → (land f m less l).wedge ≡ (land f m full l).wedge → (land f m less l).hit ≡ (land f m full l).hit
+      → let old = leave f m l (land f m less l) in
+        let new = leave f m l (land f m full l) in
+        (old.bank ≤ new.bank) × (old.nudges ≤ new.nudges) × (new.bank < f.goal → old.left ≤ new.left)
+  gains_leave l place way =
+      let o = land f m less l in
+      let p = land f m full l in
+      let at : ℕ → Bool → List ℕ = λ wedge hit. totals_as f m full (record l { wedge = wedge }) hit in
+      let there : p.totals ≡ at o.wedge o.hit =
+        own f m less full adds full l ∙ ap (λ w. at w p.hit) (sym place) ∙ ap (at o.wedge) (sym way) in
+      let up : Risen o.totals p.totals =
+        subst (λ t. Risen t p.totals) (sym (own f m less full adds less l))
+          (subst (Risen (totals_as f m less (record l { wedge = o.wedge }) o.hit)) (sym there)
+            (totals_up f m less full adds (record l { wedge = o.wedge }) o.hit)) in
+      leave_up f m l o p (land_up f m less full adds l) up
+
+pub first_up :
+    (f : Floor) (less full : List Rule) → Adds 536870912 less full
+    → ((first f less).left ≤ (first f full).left) × ((first f less).nudges ≤ (first f full).nudges)
+      × ((first f less).bank ≤ (first f full).bank)
+unfolding first
+first_up f less full adds =
+    let up = (tally_up f.fixed adds).1 in
+    (omega ((up 6).2 refl, (up 25).0 refl), omega ((up 5).2 refl, (up 24).0 refl), omega ((up 4).2 refl))
