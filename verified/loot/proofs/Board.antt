@@ -1,0 +1,90 @@
+-- Lists that a loop fills from the front, and the size of what a wheel shows
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use List, Some, [], drop, inl, inr, length, refl, take, true, ⊤, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_take, drop_next, take_written
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set, take_of_length-le
+from std.Path use subst, sym, ◌∙◌
+from Rattle.loot.specs use Small, around, glimpse, has, placed, sights, standing, standing_rows, total
+from Rattle.loot.types use board-Entry as Entry, board-Floor as Floor
+from Rattle.loot.crate.proofs.Rule use has_itself, has_or
+
+pub total_pushed : (xs : List ℕ) (x : ℕ) → total (xs ++ [ x ]) ≡ total xs + x
+total_pushed [] x = grind_qf
+total_pushed (y ∷ ys) x = grind_qf (total_pushed ys x)
+
+pub filled_on :
+    (f : ℕ → ℕ) (list : List ℕ) (i x : ℕ) → i < length list → take i list ≡ around i f → x ≡ f i
+    → take (suc i) (set list i x) ≡ around (suc i) f
+filled_on f list i x below before is = grind_qf (take_written list i x below)
+
+pub filled_all : (f : ℕ → ℕ) (list : List ℕ) (n : ℕ) → length list ≡ n → take n list ≡ around n f → list ≡ around n f
+filled_all f list n is before = grind_qf (take_of_length-le list {i = n} omega)
+
+pub total_on :
+    (list : List ℕ) (i x n : ℕ) → i < length list → n ≡ total (take i list) → n + x ≡ total (take (suc i) (set list i x))
+total_on list i x n below before = grind_qf (take_written list i x below, total_pushed (take i list) x)
+
+pub below_on : (list : List ℕ) (i x most j : ℕ) → get_or list j 0 ≤ most → x ≤ most → get_or (set list i x) j 0 ≤ most
+below_on list i x most j old new = grind (elements, lengths)
+
+abbrev pub Low : List (ℕ × ℕ) → Type 0
+Low [] = ⊤
+Low (row ∷ rows) = (row.1 ≤ 2097152) × Low rows
+
+pub placed_small : (rows : List (ℕ × ℕ)) (list : List ℕ) → Small list → Low rows → Small (placed list rows)
+placed_small [] list small low = small
+placed_small (row ∷ rows) list small low =
+    placed_small rows (set list row.0 row.1) (λ j. below_on list row.0 row.1 2097152 j (small j) low.0) low.1
+
+pub nothing_small : (n : ℕ) → Small (replicate n 0)
+nothing_small n k = grind (elements, lengths)
+
+pub standing_small :
+    (e : Entry) (goal : ℕ) → goal ≤ 14500 → e.held ≤ 255 → e.scars ≤ 255 → e.site ≤ 255 → e.rerolls ≤ 255 → e.nudges ≤ 255
+    → e.spins ≤ 255 → Small (standing e goal)
+standing_small e goal low held scars site rerolls nudges spins =
+    placed_small (standing_rows e goal) (replicate 27 0) (nothing_small 27) grind_qf
+
+pub sights_seen :
+    (reads goal round banks bank : ℕ) → bank < banks
+    → has (sights reads goal round banks) (glimpse reads goal round bank) ≡ true
+sights_seen reads goal round zero bank below = absurd (omega below)
+sights_seen reads goal round (suc banks) bank below =
+    split (omega below) (sights_seen reads goal round banks bank)
+  where
+    split :
+        (bank ≡ banks) ⊎ (bank < banks) → (bank < banks → has (sights reads goal round banks) (glimpse reads goal round bank) ≡ true)
+        → has (sights reads goal round (suc banks)) (glimpse reads goal round bank) ≡ true
+    split (inl last) before =
+        subst (λ n. has (sights reads goal round (suc banks)) (glimpse reads goal round n) ≡ true) (sym last)
+          (grind_qf
+            ( has_or (sights reads goal round banks) (2 ^ glimpse reads goal round banks) (glimpse reads goal round banks)
+            , has_itself (glimpse reads goal round banks)))
+    split (inr earlier) before =
+        grind_qf
+          ( has_or (sights reads goal round banks) (2 ^ glimpse reads goal round banks) (glimpse reads goal round bank)
+          , before earlier)
+
+pub total_ones : total (replicate 16 1) ≡ 16
+unfolding replicate
+total_ones = refl
+
+pub ones_small : (n i : ℕ) → get_or (replicate n 1) i 0 ≤ 2
+ones_small n i = grind (elements, lengths)
+
+-- What is left of a list's first n elements, once one of them is taken off
+pub next_of :
+    (list : List ℕ) (n i x : ℕ) → i < n → get_elem? list i ≡ Some x → drop i (take n list) ≡ x ∷ drop (i + 1) (take n list)
+next_of list n i x below is = drop_next (take n list) i (at_take list n i below ∙ is)
+
+-- What an index reads is the element there
+pub read_is : (list : List ℕ) (i x : ℕ) → get_elem? list i ≡ Some x → get_or list i 0 ≡ x
+read_is list i x is = grind (is, get_elem?-eq-get_or list 0 {n = i}, get_elem?-eq-none)
+
+pub small_odds :
+    (f : Floor) (i x : ℕ)
+    → ((i : ℕ) → get_or f.faces i 0 ≤ 65535 × get_or f.marks i 0 ≤ 3 × get_or f.odds i 0 ≤ 2)
+    → get_elem? f.odds i ≡ Some x → x ≤ 2
+small_odds f i x wheel is = grind_qf (read_is f.odds i x is, (wheel i).2)

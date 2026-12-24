@@ -92,49 +92,80 @@ pub const COUNTS: usize = 27;
 /// No total grows past this, so nothing overflows however the relics combine
 pub const MOST: u64 = 1048576;
 
-pub fn has(set: u64, k: u8) -> bool {
+pub fn has(set: u64, k: u8) -> bool
+    requires { k < 64 }
+    ensures { result ≡ specs.has set k }
+{
     (set >> k) % 2 == 1
 }
 
+/// A set with one more member
+pub fn joined(set: u64, k: u8) -> u64
+    requires { k < 64 }
+    ensures { result ≡ bit_or set (2 ^ k) }
+{
+    set | (1 << k)
+}
+
 /// The set that holds one fact, or none
-pub fn on(holds: bool, k: u8) -> u64 {
+pub fn on(holds: bool, k: u8) -> u64
+    requires { k < 64 }
+    ensures { result ≡ specs.on holds k }
+{
     if holds { 1 << k } else { 0 }
 }
 
-pub fn fires(r: &Rule, facts: u64) -> bool {
+pub fn fires(r: &Rule, facts: u64) -> bool
+    ensures { result ≡ specs.fires r.now facts }
+{
     facts & r.needs == r.needs
 }
 
-pub fn costs(does: u8) -> bool {
+pub fn costs(does: u8) -> bool
+    ensures { result ≡ specs.costs does }
+{
     ((does >= 20) & (does < 32)) | ((does >= 64) & (does < 80))
 }
 
-pub fn twists(does: u8) -> bool {
+pub fn twists(does: u8) -> bool
+    ensures { result ≡ leb 80 does }
+{
     does >= 80
 }
 
-pub fn capped(n: u64, most: u64) -> u64 {
+pub fn capped(n: u64, most: u64) -> u64
+    ensures { result ≡ min n most }
+{
     if n < most { n } else { most }
 }
 
-pub fn larger(a: u64, b: u64) -> u64 {
+pub fn larger(a: u64, b: u64) -> u64
+    ensures { result ≡ max a b }
+{
     if a < b { b } else { a }
 }
 
-pub fn less(a: u64, b: u64) -> u64 {
+pub fn less(a: u64, b: u64) -> u64
+    ensures { result ≡ a - b }
+{
     if a > b { a - b } else { 0 }
 }
 
 /// Wedges to hop by and sizes to round to are kept as sets, since the best of them counts
-fn gathers(does: u8) -> bool {
+fn gathers(does: u8) -> bool
+    ensures { result ≡ specs.gathers does }
+{
     (does == HOP) | (does == ALSO) | (does == ROUND)
 }
 
-fn grown(old: u64, does: u8, amount: u64) -> u64 {
+fn grown(old: u64, does: u8, amount: u64) -> u64
+    requires { specs.fits does old ≡ true × amount ≤ 1048576 }
+    ensures { result ≡ specs.grown old does amount }
+{
     if does == TIMES {
         capped(old * (1 + amount), MOST)
     } else if gathers(does) {
-        old | (1 << (amount % 32))
+        joined(old, (amount % 32) as u8)
     } else if does == LEAST {
         larger(old, amount)
     } else if (does == LID) & (old > 0) {
@@ -145,7 +176,11 @@ fn grown(old: u64, does: u8, amount: u64) -> u64 {
 }
 
 /// Adds up what every rule that fires does. Multipliers multiply, and the strongest limit counts
-pub fn tally(rules: &[Rule], facts: u64, counts: &[u64; COUNTS]) -> [u64; 32] {
+pub fn tally(rules: &[Rule], facts: u64, counts: &[u64; COUNTS]) -> [u64; 32]
+    requires { specs.Small counts.now }
+    ensures { result ≡ specs.tally rules.now facts counts.now }
+    ensures small { specs.Fit result }
+{
     let mut totals = [0; 32];
     totals[3] = 1;
     for r in rules {
@@ -159,7 +194,10 @@ pub fn tally(rules: &[Rule], facts: u64, counts: &[u64; COUNTS]) -> [u64; 32] {
 }
 
 /// How much all rules together ask for one lasting change
-pub fn asked(rules: &[Rule], does: u8) -> u64 {
+pub fn asked(rules: &[Rule], does: u8) -> u64
+    ensures { result ≡ specs.asked rules.now does 0 }
+    ensures small { result ≤ 1048576 }
+{
     let mut sum = 0;
     for r in rules {
         if r.does == does {

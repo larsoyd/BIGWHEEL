@@ -1,0 +1,149 @@
+-- Every floor that the rules lead to is accepted when a save brings it back.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, cond, eqb, false, inl, inr, leb, ltb, not, refl, true, ◌&&◌, ◌||◌, ◌≡◌
+from Rattle.loot.specs.Field use may_pick
+from Rattle.loot.specs.Pay use first, leave
+from Rattle.loot.specs.Play use
+    Honest, begin, can_cash, cash, due, due_now, look, nudge, nudge_landing, nudge_moment, nudge_outcome, nudge_play,
+    nudge_start, on_skull, over_at, reachable, settle, spin, spin_landed, spin_outcome, spin_start, stuck, told,
+    told_from, told_outcome, told_start, veiled
+from Rattle.loot.types use board-Floor as Floor, play-Play as Play, play-Throw as Throw, rule-Rule as Rule
+from std.Path use ap, subst, sym, ◌∙◌
+
+mod _ (f : Floor) (rules : List Rule) where
+  -- What holds of the result of a condition, if there is one
+  if_some :
+      (test : Bool) (a q : Play) → cond test (Some a) None ≡ Some q → (test ≡ true → Honest f a rules) → Honest f q rules
+  if_some true a q is holds = subst (λ q. Honest f q rules) grind_qf (holds refl)
+  if_some false a q is holds = absurd grind_qf
+
+  pub a_new_floor_is_honest : (wedge : ℕ) → Honest f (begin f rules wedge) rules
+  unfolding Honest first
+  a_new_floor_is_honest wedge = (inl refl, λ _. omega, λ spun. absurd (omega spun))
+
+  unspun : (p : Play) → p.rest ≡ 0 → p.phase ≡ 0 → 0 < p.now.left → Honest f p rules
+  unfolding Honest
+  unspun p rest phase left = (inl (grind_qf), λ _. left, λ spun. absurd (omega (spun, rest)))
+
+  pub a_look_is_honest : (p q : Play) (roll : ℕ) → look f p rules roll ≡ Some q → Honest f q rules
+  unfolding look
+  a_look_is_honest p q roll is =
+      if_some (veiled f p rules) _ q is λ seen. unspun _ refl grind_qf grind_qf
+
+  -- The phase that is due goes by the wheel and the bank, not by the phase before
+  due_anyway : (p : Play) (phase : ℕ) → due_now f (record p { phase = phase }) rules ≡ due_now f p rules
+  unfolding due
+  due_anyway p phase = refl
+
+  pub cashing_is_honest : (p q : Play) → Honest f p rules → cash f p ≡ Some q → Honest f q rules
+  unfolding Honest
+  cashing_is_honest p q (phase, going, told) is =
+      if_some (can_cash f p) _ q is λ can.
+        ( inr (due_anyway p (over_at f.site) ∙ ready can, grind_qf, refl)
+        , λ same. going (sym (due_anyway p (over_at f.site)) ∙ same)
+        , told)
+    where
+      ready : can_cash f p ≡ true → due_now f p rules ≡ 0
+      ready can = grind_qf (phase)
+
+  -- A floor is only ready while a spin is left
+  ready_to_spin : (p : Play) → due f p rules ≡ 0 → 0 < p.now.left
+  unfolding due
+  ready_to_spin p is = grind_qf
+
+  -- What the moment before a nudge must have been, for a floor that was spun
+  abbrev pub Spun : Play → Type 0
+  Spun p = 0 < p.rest → p.now.turn ≡ p.before.turn + 1
+
+  moment_turned : (p : Play) (right : Bool) (by : ℕ) → (nudge_moment f p rules right by).turn ≡ p.before.turn + 1
+  unfolding settle leave
+  moment_turned p right by = refl
+
+  same_landing : (p : Play) (right : Bool) (by : ℕ) → 0 < by
+    → told f (nudge_play f p rules right by) ≡ nudge_landing f p rules right by
+  same_landing p right by some = grind_qf
+
+  same_start : (p : Play) (right : Bool) (by : ℕ) → 0 < by → p.now.turn ≡ p.before.turn + 1
+    → told_start (nudge_play f p rules right by) ≡ nudge_start f p rules right by
+  same_start p right by some spun = grind_qf (moment_turned p right by)
+
+  same_outcome : (p : Play) (right : Bool) (by : ℕ) → 0 < by → p.now.turn ≡ p.before.turn + 1
+    → told_outcome f (nudge_play f p rules right by) rules ≡ nudge_outcome f p rules right by
+  same_outcome p right by some spun = grind_qf (same_landing p right by some, same_start p right by some spun)
+
+  same_from : (p : Play) (right : Bool) (by : ℕ) → 0 < by → p.now.turn ≡ p.before.turn + 1
+    → told_from f (nudge_play f p rules right by) rules ≡ nudge_start f p rules right by
+  same_from p right by some spun = grind_qf (same_start p right by some spun)
+
+  pushed_off : (p : Play) (right : Bool) (by : ℕ) → 0 < by → Spun p → Honest f p rules
+    → reachable f p right by ≡ true → stuck f (nudge_moment f p rules right by) ≡ false
+    → Honest f (nudge_play f p rules right by) rules
+  unfolding Honest reachable due
+  pushed_off p right by some spun (phase, going, told) can free =
+      let rest : 0 < p.rest = grind_qf in
+      let turn = spun rest in
+      ( inl grind_qf
+      , λ ready. grind_qf
+      , λ _.
+        ( grind_qf
+        , (told rest).1
+        , ap
+            (λ (from, l, o). settle f p.found p.found_turn from l o)
+            (grind_qf (same_from p right by some turn, same_landing p right by some, same_outcome p right by some turn))
+        , ap (λ o. o.wedge) (same_outcome p right by some turn)))
+
+  pub a_nudge_is_honest :
+      (p q : Play) (right : Bool) (by : ℕ) → 0 < by → Spun p → Honest f p rules → nudge f p rules right by ≡ Some q
+      → Honest f q rules
+  unfolding nudge
+  a_nudge_is_honest p q right by some spun honest is =
+      if_some
+        (reachable f p right by
+          && not (stuck f (nudge_moment f p rules right by)
+            || (eqb f.round 100 && leb (nudge_moment f p rules right by).bank p.now.bank)))
+        (nudge_play f p rules right by) q is λ can. pushed_off p right by some spun honest grind_qf grind_qf
+
+  -- The rest of a spin: 1 on a plain wedge, 2 on a skull that costs it, 3 on a warded one
+  abbrev rest_after : (skull bare : Bool) → ℕ
+  rest_after skull bare = cond (skull && bare) 2 (cond skull 3 1)
+
+  told_rest : (skull bare : Bool)
+    → (ltb 1 (rest_after skull bare) ≡ skull) × (rest_after skull bare ≡ 2 → bare ≡ true)
+    × (eqb (rest_after skull bare) 2 ≡ (skull && bare)) × (eqb (rest_after skull bare) 0 ≡ false)
+  told_rest true true = (refl, λ _. refl, refl, refl)
+  told_rest true false = (refl, λ is. absurd (omega is), refl, refl)
+  told_rest false bare = (refl, λ is. absurd (omega is), refl, refl)
+
+  landed : (p : Play) (pick : ℕ) (throw : Throw)
+    → Honest f (record (spin_landed f p rules pick throw) { phase = due f (spin_landed f p rules pick throw) rules }) rules
+  unfolding Honest
+  landed p pick throw =
+      let q = spin_landed f p rules pick throw in
+      let rest = told_rest (on_skull f p rules pick throw) (eqb p.now.ward 0) in
+      let same = due_anyway q (due f q rules) in
+      let now : due_now f q rules ≡ due f q rules = grind_qf (rest.3) in
+      ( inl (sym now ∙ sym same)
+      , λ ready. ready_to_spin q (sym now ∙ sym same ∙ ready)
+      , λ _.
+        ( grind_qf (rest.0)
+        , λ lost. grind_qf (rest.1 lost)
+        , rw (from_is, outcome_is) refl
+        , ap (λ o. o.wedge) outcome_is))
+    where
+      q : Play
+      q = record (spin_landed f p rules pick throw) { phase = due f (spin_landed f p rules pick throw) rules }
+      from_is : told_from f q rules ≡ spin_start f p rules pick throw
+      from_is = grind_qf (told_rest (on_skull f p rules pick throw) (eqb p.now.ward 0))
+      outcome_is : told_outcome f q rules ≡ spin_outcome f p rules pick throw
+      outcome_is = grind_qf (told_rest (on_skull f p rules pick throw) (eqb p.now.ward 0))
+
+  pub a_spin_is_honest :
+      (p q : Play) (pick : ℕ) (throw : Throw) → spin f p rules pick throw ≡ Some q → Honest f q rules
+  unfolding spin
+  a_spin_is_honest p q pick throw is =
+      if_some
+        (eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f p rules))
+        (record (spin_landed f p rules pick throw) { phase = due f (spin_landed f p rules pick throw) rules }) q is
+        λ can. landed p pick throw

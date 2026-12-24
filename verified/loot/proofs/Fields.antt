@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Fields ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, ◌%◌, ◌+◌, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use [], inl, inr, ◌∷◌, ◌≡◌
+from Rattle.loot.crate.needs use
+    field-counts-returns-clause-small-goal, field-shown-returns-clause-small-goal, field-skulls-loop-k-preserved-goal,
+    field-skulls-returns-goal
+from Rattle.loot.crate.proofs.Board use placed_small, read_is
+from Rattle.loot.crate.proofs.Field use laid_end, laid_on, places_end, places_on
+from Rattle.loot.crate.proofs.Rule use wedge_set
+from Rattle.loot.specs use places, reef, steps
+
+pub field-skulls-loop-k-preserved {𝓁} : field-skulls-loop-k-preserved-goal {𝓁}
+field-skulls-loop-k-preserved known =
+    let k = known.loop-k.k in
+    let f = known.args.f.now in
+    let turn = known.args.m.now.turn in
+    let next : (k + 1) % 256 ≡ suc k = omega in
+    let more : 6 - k ≡ suc (6 - suc k) = omega in
+    let own : f.skulls - suc k ≡ (f.skulls - k) - 1 = omega in
+    grind_qf
+      ( next, more, own, wedge_set known.loop-k.set known.reef-at.result
+      , places_on f turn k (6 - suc k)
+      , laid_on (f.skulls - k) known.loop-k.late known.args.m.now.keep known.loop-k.set (reef f turn k) (places f turn (suc k) (6 - suc k)))
+
+pub field-skulls-returns {𝓁} : field-skulls-returns-goal {𝓁}
+field-skulls-returns known =
+    let none : 6 - known.loop-k.k ≡ 0 = omega in
+    grind_qf
+      ( none
+      , places_end known.args.f.now known.args.m.now.turn known.loop-k.k
+      , laid_end (known.args.f.now.skulls - known.loop-k.k) known.loop-k.late known.args.m.now.keep known.loop-k.set)
+
+pub field-shown-returns-clause-small {𝓁} : field-shown-returns-clause-small-goal {𝓁}
+field-shown-returns-clause-small known =
+    let bones : known.args.f.now.bones ≤ 40 = omega known.ranges.f-invariant.terms in
+    let face = (known.ranges.f-invariant.wheel (known.args.i % 16)).0 in
+    elim known.if-has.branch
+      [ inl way ↦ omega (way.value-is, bones)
+      | inr way ↦ omega (way.value-is, read_is known.args.f.now.faces (known.args.i % 16) way.element-f-faces.value way.element-f-faces.is, face) ]
+
+pub field-counts-returns-clause-small {𝓁} : field-counts-returns-clause-small-goal {𝓁}
+field-counts-returns-clause-small known =
+    placed_small
+      ( (1, known.args.m.now.turn)
+      ∷ (2, known.args.m.now.heat)
+      ∷ (3, known.less-n.result)
+      ∷ (4, known.shown-n.result)
+      ∷ (5, known.shown-low.result + known.shown-high.result)
+      ∷ (6, known.args.m.now.nudges)
+      ∷ (7, known.size-n.result)
+      ∷ (8, known.bits-n.result)
+      ∷ (9, known.steps.result)
+      ∷ (11, known.if-view-eq8.value)
+      ∷ (12, known.element-f-faces.value)
+      ∷ (13, known.capped-n.result)
+      ∷ (14, known.larger-n.result)
+      ∷ [])
+      known.args.f.now.fixed known.ranges.f-invariant.lists
+      (grind_qf
+        ( read_is known.args.f.now.faces known.i.result known.element-f-faces.value known.element-f-faces.is
+        , (known.ranges.f-invariant.wheel known.i.result).0))

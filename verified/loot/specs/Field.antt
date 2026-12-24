@@ -1,0 +1,141 @@
+-- What holds at one spin: where the skulls lie, the facts that rules ask for, and what they count.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from RattleGenerated.Prelude use
+    Bool, List, [], bit_and, bit_or, cond, eqb, false, leb, ltb, max, min, not, ◌&&◌, ◌||◌, ◌∷◌
+from native.List use get_or, set
+from Rattle.loot.specs.Board use facts, placed, steps
+from Rattle.loot.specs.Rule use fires, has, on
+from Rattle.loot.types use board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, rule-Rule as Rule
+from Rattle.wheel.specs use reefs
+
+-- Where a floor's skull number k lies on a spin, or 16 if there is none
+abbrev pub reef : Floor → (turn k : ℕ) → ℕ
+reef f turn k =
+    cond (ltb (get_or (get_or reefs f.site []) k 16) 16)
+      ((get_or (get_or reefs f.site []) k 16 + f.drift * turn) % 16) 16
+
+-- The floor's own skulls lie wherever their place is. Late ones keep off one wedge.
+unfoldable pub laid : (own late keep set : ℕ) → List ℕ → ℕ
+laid own late keep set [] = set
+laid own late keep set (at ∷ rest) =
+    cond (ltb at 16)
+      (cond (ltb 0 own) (laid (own - 1) late keep (bit_or set (2 ^ at)) rest)
+        (cond (ltb 0 late && not (eqb at keep)) (laid (own - 1) (late - 1) keep (bit_or set (2 ^ at)) rest)
+          (laid (own - 1) late keep set rest)))
+      (laid (own - 1) late keep set rest)
+
+unfoldable pub places : Floor → (turn from many : ℕ) → List ℕ
+places f turn from zero = []
+places f turn from (suc many) = reef f turn from ∷ places f turn (suc from) many
+
+abbrev pub skulls : Floor → Moment → ℕ
+skulls f m =
+    cond m.lull 0
+      (laid f.skulls (m.alert + cond (leb f.goal m.bank) f.later 0) m.keep 0 (places f m.turn 0 6))
+
+-- Late skulls only have to keep off a wedge where one could lie
+abbrev pub meets : Floor → (turn wedge from many : ℕ) → Bool
+meets f turn wedge from zero = false
+meets f turn wedge from (suc many) =
+    (leb f.skulls from && eqb (reef f turn from) wedge) || meets f turn wedge (suc from) many
+
+abbrev pub kept : Floor → (turn wedge : ℕ) → ℕ
+kept f turn wedge = cond (meets f turn wedge 0 6) wedge 16
+
+abbrev pub shown : Floor → (skulls i : ℕ) → ℕ
+shown f skulls i = cond (has skulls (i % 16)) f.bones (get_or f.faces (i % 16) 0)
+
+-- The suits that a wedge counts as: gold 1, hearts 2, diamonds 4 and spades 8
+abbrev pub kinds : Floor → ℕ → ℕ
+kinds f i = get_or f.prints (i % 16) 0 / 8 % 16
+
+-- Gold stands in for the first suit that a set still lacks
+abbrev pub filled_by : (lit : ℕ) → (gold : Bool) → ℕ
+filled_by lit gold =
+    cond (not gold) lit (cond (eqb (lit % 2) 0) (lit + 1) (cond (eqb (lit / 2 % 2) 0) (lit + 2) (lit % 4 + 4)))
+
+abbrev pub filled : (lamps kinds : ℕ) → ℕ
+filled lamps kinds = filled_by (bit_or (lamps % 8) (kinds / 2 % 8)) (not (eqb (kinds % 2) 0))
+
+-- The facts that hold wherever the wheel stops
+abbrev pub mood : Floor → Moment → (view : ℕ) → ℕ
+mood f m view = facts 1
+    ( (eqb m.turn 0, 12)
+    ∷ (leb m.left f.pace, 13)
+    ∷ (leb m.left 2, 14)
+    ∷ (eqb (m.beat % 2) 1, 15)
+    ∷ (eqb (m.beat % 3) 2, 16)
+    ∷ (eqb (m.beat % 4) 3, 32)
+    ∷ (eqb view 8, 22)
+    ∷ (not (eqb view 8), 33)
+    ∷ (eqb m.nudges 0, 24)
+    ∷ (not (eqb view 8) && ltb (view % 4) 2, 25)
+    ∷ (not (eqb view 8) && leb 4 view, 34)
+    ∷ (ltb 0 m.turn && not m.hit, 27)
+    ∷ (ltb m.heat 2, 35)
+    ∷ (ltb 1 f.pace && ltb 1 m.left, 38)
+    ∷ (leb m.left 1, 39)
+    ∷ (ltb 0 m.turn, 41)
+    ∷ [])
+
+-- The facts of one wedge at this moment, whatever was picked
+abbrev pub glance : Floor → Moment → Landing → ℕ
+glance f m l = facts (get_or f.prints (l.wedge % 16) 0)
+    ( (ltb 0 (bit_and (kinds f (l.wedge % 16)) m.landed), 19)
+    ∷ (not (eqb (bit_and (kinds f (l.wedge % 16)) m.seen) (kinds f (l.wedge % 16))), 20)
+    ∷ (has l.skulls ((l.wedge % 16 + 15) % 16) || has l.skulls ((l.wedge % 16 + 1) % 16), 23)
+    ∷ (ltb (get_or f.faces (l.wedge % 16) 0) (shown f l.skulls (l.wedge % 16 + 8)), 26)
+    ∷ (has f.reads 5 && eqb (filled m.lamps (kinds f (l.wedge % 16))) 7, 36)
+    ∷ [])
+
+-- The facts that hang on the pick
+abbrev pub aim : Floor → Moment → Landing → (hit : Bool) → ℕ
+aim f m l hit = facts (on hit 1)
+    ( (not hit, 2)
+    ∷ (not (eqb m.last 3) && not (eqb m.last l.pick), 10)
+    ∷ (eqb m.last l.pick, 11)
+    ∷ (l.nudged, 17)
+    ∷ (m.hit && hit, 18)
+    ∷ (has (get_or f.prints (l.wedge % 16) 0) (4 + (l.pick + 1) % 3), 42)
+    ∷ (l.fled, 43)
+    ∷ [])
+
+abbrev pub bits : ℕ → ℕ
+bits set = set % 2 + set / 2 % 2 + set / 4 % 2 + set / 8 % 2
+
+-- How many wedges are in a set
+abbrev pub size : ℕ → ℕ
+size set = bits set + bits (set / 16) + bits (set / 256) + bits (set / 4096)
+
+abbrev pub count_rows : Floor → Moment → Landing → List (ℕ × ℕ)
+count_rows f m l =
+    ( (1, m.turn)
+    ∷ (2, m.heat)
+    ∷ (3, m.left - 1)
+    ∷ (4, shown f l.skulls (l.wedge % 16 + 8))
+    ∷ (5, shown f l.skulls (l.wedge % 16 + 15) + shown f l.skulls (l.wedge % 16 + 1))
+    ∷ (6, m.nudges)
+    ∷ (7, size l.skulls)
+    ∷ (8, bits m.seen)
+    ∷ (9, steps (l.wedge % 16))
+    ∷ (11, cond (eqb l.view 8) 4 (l.view % 4))
+    ∷ (12, get_or f.faces (l.wedge % 16) 0)
+    ∷ (13, min m.heat 3)
+    ∷ (14, max (shown f l.skulls (l.wedge % 16 + 15)) (shown f l.skulls (l.wedge % 16 + 1)))
+    ∷ [])
+
+-- Everything that a rule may count at this landing
+abbrev pub counts : Floor → Moment → Landing → List ℕ
+counts f m l = cond (has f.reads 6) (placed f.fixed (count_rows f m l)) f.fixed
+
+abbrev pub peeks : List Rule → (facts : ℕ) → Bool
+peeks [] facts = false
+peeks (r ∷ rest) facts = (eqb r.does 46 && fires r facts) || peeks rest facts
+
+-- Whether a relic shows where this spin will stop, by facts that are known before it
+abbrev pub foreseen : Floor → Moment → (view : ℕ) → List Rule → Bool
+foreseen f m view rules = not (f.twice && eqb m.turn 0) && peeks rules (mood f m view)
+
+abbrev pub may_pick : Floor → Moment → (pick : ℕ) → Bool
+may_pick f m pick = not f.bar || not (eqb m.last pick)

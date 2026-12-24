@@ -177,7 +177,7 @@ pub fn mechanics(seed: u64) -> u64 {
         while has(set, k) {
             k = 1 + k % 11;
         }
-        set = set | (1 << k);
+        set = joined(set, k);
     }
     set
 }

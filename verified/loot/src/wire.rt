@@ -39,10 +39,16 @@ fn flag(on: bool) -> u64 {
 }
 
 fn read_moment(words: &[u64], c: &mut Cursor) -> Moment {
+    let bank = next(words, c, VAULT);
+    let left = byte(words, c, TURNS);
+    let turn = byte(words, c, TURNS);
+    if left + turn > TURNS {
+        c.sound = false;
+    }
     Moment {
-        bank: next(words, c, VAULT),
-        left: byte(words, c, TURNS),
-        turn: byte(words, c, TURNS),
+        bank,
+        left: capped(left as u64, (TURNS - turn) as u64) as u8,
+        turn,
         beat: byte(words, c, 11),
         nudges: byte(words, c, 5),
         last: byte(words, c, 3),
@@ -82,16 +88,29 @@ fn write_moment(out: &mut Vec<u64>, m: &Moment) {
     out.push(m.ward as u64);
 }
 
+/// A landing takes one turn and a spin that was left, and a nudge has to be in hand
+fn follows(p: &Play, rest: u8) -> bool {
+    (rest == 0) | (p.before.left > 0) & (p.now.turn == p.before.turn + 1) & ((p.pushed == 0) | (held(p) > 0))
+}
+
 fn read_play(words: &[u64], c: &mut Cursor) -> Play {
-    Play {
-        now: read_moment(words, c),
-        before: read_moment(words, c),
-        pick: byte(words, c, 2),
-        fell: byte(words, c, 15),
-        wedge: byte(words, c, 15),
-        origin: byte(words, c, 15),
-        stood: byte(words, c, 15),
-        rest: byte(words, c, 3),
+    let now = read_moment(words, c);
+    let before = read_moment(words, c);
+    let pick = byte(words, c, 2);
+    let fell = byte(words, c, 15);
+    let wedge = byte(words, c, 15);
+    let origin = byte(words, c, 15);
+    let stood = byte(words, c, 15);
+    let rest = byte(words, c, 3);
+    let mut p = Play {
+        now,
+        before,
+        pick,
+        fell,
+        wedge,
+        origin,
+        stood,
+        rest: 0,
         phase: byte(words, c, 6),
         pushed: byte(words, c, 2),
         right: yes(words, c),
@@ -100,7 +119,13 @@ fn read_play(words: &[u64], c: &mut Cursor) -> Play {
         fate: byte(words, c, 16),
         found: byte(words, c, 3),
         found_turn: byte(words, c, TURNS),
+    };
+    if follows(&p, rest) {
+        p.rest = rest;
+    } else {
+        c.sound = false;
     }
+    p
 }
 
 fn write_play(out: &mut Vec<u64>, p: &Play) {
@@ -121,9 +146,6 @@ fn write_play(out: &mut Vec<u64>, p: &Play) {
     out.push(p.found as u64);
     out.push(p.found_turn as u64);
 }
-
-/// How often something can have happened in a run
-const OFTEN: u64 = 1000000000000;
 
 pub fn read_entry(words: &[u64], c: &mut Cursor) -> Entry {
     let site = byte(words, c, 11);

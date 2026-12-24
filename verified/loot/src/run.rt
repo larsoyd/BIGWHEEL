@@ -51,6 +51,8 @@ pub struct Run {
 
 /// The most chips that a save can hold exactly
 pub const FORTUNE: u64 = 9007199254740991;
+/// How often something can have happened in a run, as far as anyone counts
+pub const OFTEN: u64 = 1000000000000;
 
 const PAIRED: [[u8; 2]; 6] = [[14, 3], [17, 18], [2, 9], [5, 6], [16, 23], [11, 22]];
 
@@ -119,7 +121,7 @@ fn scarred(card: &Card) -> bool {
 pub fn scars(build: &[Card]) -> u8 {
     let mut n = 0;
     for card in build {
-        if scarred(card) & (n < 40) {
+        if scarred(card) & (n < 24) {
             n += 1;
         }
     }
@@ -289,10 +291,10 @@ pub fn haul(run: &Run, f: &Floor, rules: &[Rule]) -> Haul {
 /// The last landing counts for good
 fn settle(run: &mut Run, f: &Floor, rules: &[Rule]) {
     let h = haul(run, f, rules);
-    run.golds += h.gold as u64;
-    run.escapes += h.escape as u64;
-    run.nudged += h.nudge as u64;
-    run.matches += h.hit as u64;
+    run.golds = capped(run.golds + h.gold as u64, OFTEN);
+    run.escapes = capped(run.escapes + h.escape as u64, OFTEN);
+    run.nudged = capped(run.nudged + h.nudge as u64, OFTEN);
+    run.matches = capped(run.matches + h.hit as u64, OFTEN);
     run.rerolls = capped(run.rerolls as u64 + h.rerolls, 9) as u8;
     run.play.rest = 0;
 }
@@ -311,7 +313,7 @@ pub fn turn(run: &mut Run, pick: u8, throw: &Throw) -> bool {
                 run.rerolls += 1;
             }
             run.play = next;
-            run.spins += 1;
+            run.spins = capped(run.spins + 1, FORTUNE);
             true
         }
     }
@@ -424,7 +426,7 @@ pub fn ahead(run: &Run, cards: u8, scars: u8) -> Entry {
 pub fn coming(run: &Run) -> Entry {
     let mut e = ahead(run, owned(&run.build), scars(&run.build));
     if run.stage == PACK {
-        e.rerolls = run.rerolls;
+        e.rerolls = capped(run.rerolls as u64, 9) as u8;
         e.surplus = run.entry.surplus;
         e.nudges = run.play.now.nudges;
         e.spins = run.play.now.left;
@@ -483,6 +485,7 @@ fn origin(r: &mut u64, site: u8, coin: u64) -> u8 {
 }
 
 /// What a pack can still draw from: the relics that are left, and the odds of each rarity
+#[derive(Drop)]
 struct Deck {
     site: u8,
     coin: u64,
@@ -688,7 +691,8 @@ fn open_floor(run: &mut Run) {
     }
     run.entry.held = owned(&run.build);
     run.entry.scars = scars(&run.build);
-    run.entry.rerolls = run.rerolls;
+    // older runs may hold more than any rule can count
+    run.entry.rerolls = capped(run.rerolls as u64, 9) as u8;
     run.entry.golds = run.golds;
     run.entry.escapes = run.escapes;
     run.entry.nudged = run.nudged;

@@ -28,6 +28,11 @@ pub struct Moment {
     pub keep: u8,
     /// Skulls that would only cost the spin
     pub ward: u8,
+    ghost time: { left + turn ≤ 12 × beat < 12 },
+    ghost bank: { bank ≤ 10000000000000 × nudges ≤ 5 × ward ≤ 3 },
+    ghost past: { last ≤ 3 × heat ≤ 12 × seen < 16 × landed < 16 × lamps < 8 },
+    ghost gains: { grow ≤ 40000 × rust ≤ 40000 × charge ≤ 8 },
+    ghost skulls: { alert ≤ 2 × keep ≤ 16 },
 }
 
 /// One wedge under the pointer, before any relic has its say
@@ -41,6 +46,7 @@ pub struct Landing {
     pub skulls: u64,
     /// What relics may know of the bank
     pub view: u8,
+    ghost terms: { pick < 3 × wedge < 16 × skulls < 65536 × view ≤ 8 },
 }
 
 /// The most spins that one floor can last
@@ -65,13 +71,20 @@ const REEFS: [[u8; 6]; 12] = [
 ];
 
 /// Where a floor's skull number k lies on this spin, or 16 if there is none
-fn reef(f: &Floor, turn: u8, k: u8) -> u8 {
+fn reef(f: &Floor, turn: u8, k: u8) -> u8
+    requires { k < 6 }
+    ensures { result ≡ specs.reef f.now turn k }
+    ensures small { result ≤ 16 }
+{
     let at = REEFS[f.site as usize % 12][k as usize % 6];
     if at < 16 { ((at as u64 + f.drift as u64 * turn as u64) % 16) as u8 } else { 16 }
 }
 
 /// The wedges that hold a skull now, as a set
-pub fn skulls(f: &Floor, m: &Moment) -> u64 {
+pub fn skulls(f: &Floor, m: &Moment) -> u64
+    ensures { result ≡ specs.skulls f.now m.now }
+    ensures small { result < 65536 }
+{
     if m.lull {
         return 0;
     }
@@ -81,9 +94,9 @@ pub fn skulls(f: &Floor, m: &Moment) -> u64 {
         let at = reef(f, m.turn, k);
         if at < 16 {
             if k < f.skulls {
-                set = set | (1 << at);
+                set = joined(set, at);
             } else if (late > 0) & (at != m.keep) {
-                set = set | (1 << at);
+                set = joined(set, at);
                 late -= 1;
             }
         }
@@ -92,7 +105,11 @@ pub fn skulls(f: &Floor, m: &Moment) -> u64 {
 }
 
 /// Late skulls only have to keep off a wedge where one could lie
-pub fn kept(f: &Floor, turn: u8, wedge: u8) -> u8 {
+pub fn kept(f: &Floor, turn: u8, wedge: u8) -> u8
+    requires { wedge < 16 }
+    ensures { result ≡ specs.kept f.now turn wedge }
+    ensures small { result ≤ 16 }
+{
     let mut out = 16;
     for k in 0..6 {
         if (k >= f.skulls) & (reef(f, turn, k) == wedge) {
@@ -103,17 +120,26 @@ pub fn kept(f: &Floor, turn: u8, wedge: u8) -> u8 {
 }
 
 /// What relics can count of a wedge
-pub fn shown(f: &Floor, skulls: u64, i: u8) -> u64 {
+pub fn shown(f: &Floor, skulls: u64, i: u8) -> u64
+    ensures { result ≡ specs.shown f.now skulls i }
+    ensures small { result ≤ 65535 }
+{
     if has(skulls, i % 16) { f.bones } else { f.faces[i as usize % 16] }
 }
 
 /// The suits that a wedge counts as
-pub fn kinds(f: &Floor, i: u8) -> u8 {
+pub fn kinds(f: &Floor, i: u8) -> u8
+    ensures { result ≡ specs.kinds f.now i }
+    ensures small { result < 16 }
+{
     (f.prints[i as usize % 16] / 8 % 16) as u8
 }
 
 /// Gold stands in for the first suit that a set still lacks
-pub fn filled(lamps: u8, kinds: u8) -> u8 {
+pub fn filled(lamps: u8, kinds: u8) -> u8
+    ensures { result ≡ specs.filled lamps kinds }
+    ensures small { result < 8 }
+{
     let lit = lamps % 8 | kinds / 2 % 8;
     if kinds % 2 == 0 {
         lit
@@ -127,7 +153,9 @@ pub fn filled(lamps: u8, kinds: u8) -> u8 {
 }
 
 /// The facts that hold wherever the wheel stops
-pub fn mood(f: &Floor, m: &Moment, view: u8) -> u64 {
+pub fn mood(f: &Floor, m: &Moment, view: u8) -> u64
+    ensures { result ≡ specs.mood f.now m.now view }
+{
     let below = view != PAID;
     1 | on(m.turn == 0, 12)
         | on(m.left <= f.pace, 13)
@@ -148,7 +176,9 @@ pub fn mood(f: &Floor, m: &Moment, view: u8) -> u64 {
 }
 
 /// The facts of one wedge at this moment, whatever was picked
-pub fn glance(f: &Floor, m: &Moment, l: &Landing) -> u64 {
+pub fn glance(f: &Floor, m: &Moment, l: &Landing) -> u64
+    ensures { result ≡ specs.glance f.now m.now l.now }
+{
     let i = l.wedge % 16;
     let k = kinds(f, i);
     let beside = has(l.skulls, (i + 15) % 16) | has(l.skulls, (i + 1) % 16);
@@ -161,7 +191,9 @@ pub fn glance(f: &Floor, m: &Moment, l: &Landing) -> u64 {
 }
 
 /// The facts that hang on the pick
-pub fn aim(f: &Floor, m: &Moment, l: &Landing, hit: bool) -> u64 {
+pub fn aim(f: &Floor, m: &Moment, l: &Landing, hit: bool) -> u64
+    ensures { result ≡ specs.aim f.now m.now l.now hit }
+{
     on(hit, 1)
         | on(!hit, 2)
         | on((m.last != 3) & (m.last != l.pick), 10)
@@ -172,17 +204,26 @@ pub fn aim(f: &Floor, m: &Moment, l: &Landing, hit: bool) -> u64 {
         | on(l.fled, 43)
 }
 
-fn bits(set: u64) -> u64 {
+fn bits(set: u64) -> u64
+    ensures { result ≡ specs.bits set }
+    ensures small { result ≤ 4 }
+{
     set % 2 + set / 2 % 2 + set / 4 % 2 + set / 8 % 2
 }
 
 /// How many wedges are in a set
-fn size(set: u64) -> u64 {
+fn size(set: u64) -> u64
+    ensures { result ≡ specs.size set }
+    ensures small { result ≤ 16 }
+{
     bits(set) + bits(set / 16) + bits(set / 256) + bits(set / 4096)
 }
 
 /// Everything that a rule may count at this landing
-pub fn counts(f: &Floor, m: &Moment, l: &Landing) -> [u64; COUNTS] {
+pub fn counts(f: &Floor, m: &Moment, l: &Landing) -> [u64; COUNTS]
+    ensures { result ≡ specs.counts f.now m.now l.now }
+    ensures small { specs.Small result }
+{
     let mut n = f.fixed;
     if !has(f.reads, TALLIES) {
         return n;
@@ -207,7 +248,9 @@ pub fn counts(f: &Floor, m: &Moment, l: &Landing) -> [u64; COUNTS] {
 }
 
 /// Whether a relic shows where this spin will stop, by facts that are known before it
-pub fn foreseen(f: &Floor, m: &Moment, view: u8, rules: &[Rule]) -> bool {
+pub fn foreseen(f: &Floor, m: &Moment, view: u8, rules: &[Rule]) -> bool
+    ensures { result ≡ specs.foreseen f.now m.now view rules.now }
+{
     if f.twice & (m.turn == 0) {
         return false;
     }
@@ -221,6 +264,8 @@ pub fn foreseen(f: &Floor, m: &Moment, view: u8, rules: &[Rule]) -> bool {
 }
 
 /// A suit that can be picked now
-pub fn open(f: &Floor, m: &Moment, pick: u8) -> bool {
+pub fn open(f: &Floor, m: &Moment, pick: u8) -> bool
+    ensures { result ≡ specs.may_pick f.now m.now pick }
+{
     !f.bar | (m.last != pick)
 }

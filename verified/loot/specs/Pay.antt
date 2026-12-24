@@ -1,0 +1,219 @@
+-- What a landing pays, and what it leaves for the next spin.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from RattleGenerated.Prelude use Bool, List, bit_or, cond, eqb, false, leb, ltb, max, min, not, true, ◌&&◌, ◌||◌
+from native.List use get_or, set
+from Rattle.loot.specs.Field use aim, counts, filled, glance, kept, kinds, mood, shown
+from Rattle.loot.specs.Rule use asked, has, most, tally
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, rule-Rule as Rule
+
+-- The most that one spin pays, and the most that a floor holds
+abbrev pub limit : ℕ
+limit = 40000000000
+
+abbrev pub vault : ℕ
+vault = 10000000000000
+
+-- Base times multiplier with one rounding, a half going up. The multiplier counts in halves.
+abbrev pub payout : (base plus times halves : ℕ) → ℕ
+payout base plus times halves =
+    min ((min base most * min (plus * times) 4194304 + 2 ^ min halves 20) / (2 * 2 ^ min halves 20)) limit
+
+abbrev pub multiple : (points by : ℕ) → ℕ
+multiple points by = (points + by - 1) / by * by
+
+-- The best of a payout and its next multiple of twice each size below k
+unfoldable pub raised : (points sizes k : ℕ) → ℕ
+raised points sizes zero = points
+raised points sizes (suc k) =
+    cond (ltb 0 k && has sizes k) (max (raised points sizes k) (multiple points (2 * k))) (raised points sizes k)
+
+mod _ (f : Floor) (m : Moment) (l : Landing) where
+  -- 1 is a chest, 2 a cannon and 3 a cutlass
+  abbrev pub treasure : ℕ
+  treasure = get_or f.marks (l.wedge % 16) 0
+
+  abbrev pub base_of : (totals : List ℕ) → ℕ
+  base_of t =
+      (get_or f.faces (l.wedge % 16) 0 + m.grow + get_or t 1 0
+        + cond (eqb treasure 2) (shown f l.skulls (l.wedge + 8)) 0)
+      - (get_or t 20 0 + m.rust)
+
+  abbrev pub plus_of : (hit : Bool) → (totals : List ℕ) → ℕ
+  plus_of hit t = cond hit 4 2 + get_or t 2 0
+
+  abbrev pub charged : (hit : Bool) → (totals : List ℕ) → ℕ
+  charged hit t = cond hit (min (get_or t 3 0 * (1 + m.charge)) most) (get_or t 3 0)
+
+  abbrev pub times_of : (hit : Bool) → (totals : List ℕ) → ℕ
+  times_of hit t = cond (eqb treasure 3 && hit) (2 * charged hit t) (charged hit t)
+
+  abbrev pub extras_of : (totals : List ℕ) → ℕ
+  extras_of t = get_or t 4 0 + cond (eqb treasure 1) f.chest 0
+
+  abbrev pub points_of : (hit : Bool) → (totals : List ℕ) → ℕ
+  points_of hit t =
+      min (raised
+        (max (min (payout (base_of t) (plus_of hit t) (times_of hit t) (get_or t 21 0) + extras_of t) limit) (get_or t 14 0))
+        (get_or t 15 0) 21) limit
+
+  unfoldable pub paid : (hit : Bool) → (totals : List ℕ) → Outcome
+  paid hit t = record {
+      wedge = l.wedge;
+      hit = hit;
+      points = points_of hit t;
+      base = base_of t;
+      plus = plus_of hit t;
+      times = times_of hit t;
+      extras = extras_of t;
+      also = 0;
+      totals = t;
+    }
+
+abbrev pub better : Outcome → Outcome → Outcome
+better a b = cond (ltb a.points b.points) b a
+
+abbrev pub moved : Landing → (by : ℕ) → Landing
+moved l by = record l { wedge = (l.wedge + by) % 16 }
+
+-- Whether a set of steps holds this one, and it leads to a wedge without a skull
+abbrev pub leads : Landing → (far by : ℕ) → Bool
+leads l far by = ltb 0 by && has far by && not (has l.skulls ((l.wedge + by) % 16))
+
+abbrev pub held_to : (lid : ℕ) → Outcome → Outcome
+held_to lid o = cond (ltb 0 lid) (record o { points = min o.points lid }) o
+
+mod _ (f : Floor) (m : Moment) (rules : List Rule) where
+  -- The totals of a landing that counts as a match, or as a miss
+  unfoldable pub totals_as : Landing → (hit : Bool) → List ℕ
+  totals_as l hit =
+      tally rules (bit_or (bit_or (mood f m l.view) (glance f m l)) (aim f m l hit)) (counts f m l)
+
+  abbrev pub taken : Landing → (hit : Bool) → Outcome
+  taken l hit = paid f m l hit (totals_as l hit)
+
+  abbrev pub matches : Landing → Bool
+  matches l = has (get_or f.prints (l.wedge % 16) 0) (4 + l.pick % 3)
+
+  -- One wedge by itself. A rule can make a match a miss, and a miss a match if that pays more.
+  unfoldable pub settled : Landing → Outcome
+  settled l =
+      cond (matches l)
+        (cond (eqb (get_or (totals_as l true) 29 0) 0) (taken l true) (taken l false))
+        (cond (eqb (get_or (totals_as l false) 11 0) 0) (taken l false) (better (taken l false) (taken l true)))
+
+  -- What a landing collects from the wedges less than a number of steps on
+  unfoldable pub gathered : Landing → (far by : ℕ) → ℕ
+  gathered l far zero = 0
+  gathered l far (suc by) =
+      cond (leads l far by) (min (gathered l far by + (settled (moved l by)).points) limit) (gathered l far by)
+
+  -- A wedge with all that it collects from others, under the strictest limit on a payout
+  unfoldable pub whole : Landing → Outcome
+  whole l =
+      held_to (get_or (settled l).totals 28 0)
+        (cond (ltb 0 (get_or (settled l).totals 16 0))
+          (record (settled l) {
+            points = min ((settled l).points + gathered l (get_or (settled l).totals 16 0) 16) limit;
+            also = gathered l (get_or (settled l).totals 16 0) 16;
+          })
+          (settled l))
+
+  -- The best of a wedge and of those that a set of steps leads on to
+  unfoldable pub best_of : Landing → (far by : ℕ) → Outcome
+  best_of l far zero = whole l
+  best_of l far (suc by) = cond (leads l far by) (better (best_of l far by) (whole (moved l by))) (best_of l far by)
+
+  -- A relic can send the wheel on by some wedges when the one there pays more
+  unfoldable pub land : Landing → Outcome
+  land l = best_of l (get_or (whole l).totals 12 0) 16
+
+-- What a skull comes to that a relic wards off
+unfoldable pub saved : Floor → (wedge : ℕ) → List Rule → Outcome
+saved f wedge rules = record {
+    wedge = wedge;
+    hit = false;
+    points = get_or (tally rules 137438953473 f.fixed) 4 0;
+    base = 0;
+    plus = 2;
+    times = 1;
+    extras = get_or (tally rules 137438953473 f.fixed) 4 0;
+    also = 0;
+    totals = tally rules 137438953473 f.fixed;
+  }
+
+-- A bank after a payout, with interest and losses in tenths of what it held
+abbrev pub banked : (bank points gain fine tithe : ℕ) → ℕ
+banked bank points gain fine tithe =
+    min (bank + (points + bank * min gain 10 / 10) - (fine + bank * min tithe 10 / 10)) vault
+
+mod _ (f : Floor) (m : Moment) (l : Landing) (o : Outcome) where
+  abbrev pub total_of : (kind : ℕ) → ℕ
+  total_of kind = get_or o.totals kind 0
+
+  abbrev pub bank_after : ℕ
+  bank_after = banked m.bank o.points (total_of 13) (total_of 22) (total_of 23)
+
+  abbrev pub spins_after : ℕ
+  spins_after = min (m.left - f.pace + total_of 6 - total_of 25) (12 - (m.turn + 1))
+
+  abbrev pub nudges_after : ℕ
+  nudges_after = min (m.nudges + total_of 5 - total_of 24) 5
+
+  -- The last nudge can buy one more spin
+  abbrev pub traded : Bool
+  traded = f.trade && eqb spins_after 0 && ltb 0 nudges_after && ltb (m.turn + 1) 12 && ltb bank_after f.goal
+
+  abbrev pub lit_after : ℕ
+  lit_after = filled m.lamps (kinds f o.wedge)
+
+  -- What the next spin starts from. Whatever no relic reads is forgotten.
+  unfoldable pub leave : Moment
+  leave = record {
+      bank = bank_after;
+      left = cond traded 1 spins_after;
+      turn = m.turn + 1;
+      beat = (m.beat + 1 + min (total_of 18) 11) % 12;
+      nudges = cond traded (nudges_after - 1) nudges_after;
+      last = cond (has f.reads 0) l.pick 3;
+      hit = has f.reads 1 && o.hit;
+      heat = cond (has f.reads 2) (min (cond (ltb 0 (total_of 26)) 0 (m.heat + cond o.hit 1 0) + total_of 9) 12) 0;
+      seen = cond (has f.reads 3 && eqb (total_of 17) 0) (bit_or m.seen (kinds f o.wedge)) 0;
+      landed = cond (has f.reads 4) (kinds f o.wedge) 0;
+      lamps =
+        cond (has l.skulls l.wedge && not l.nudged) m.lamps (cond (not (has f.reads 5) || eqb lit_after 7) 0 lit_after);
+      grow = min (m.grow + total_of 7) 40000;
+      rust = min (m.rust + total_of 30) 40000;
+      charge = min (cond o.hit 0 m.charge + total_of 8) 8;
+      lull = ltb 0 (total_of 10);
+      alert = min (total_of 27) 2;
+      keep = cond (leb f.goal bank_after || ltb 0 (min (total_of 27) 2)) (kept f (m.turn + 1) o.wedge) 16;
+      ward = m.ward;
+    }
+
+-- The start of a floor, with what the relics do as it opens
+unfoldable pub first : Floor → List Rule → Moment
+first f rules = record {
+    bank = min (at 4) 40000;
+    left = max (min (5 + at 6 - at 25) 9) 2;
+    turn = 0;
+    beat = 0;
+    nudges = min (1 + at 5 - at 24) 5;
+    last = 3;
+    hit = false;
+    heat = cond (has f.reads 2) (min (at 9) 12) 0;
+    seen = 0;
+    landed = 0;
+    lamps = 0;
+    grow = min (at 7) 40000;
+    rust = min (at 30) 40000;
+    charge = min (at 8) 8;
+    lull = ltb 0 (at 10);
+    alert = 0;
+    keep = 16;
+    ward = min (asked rules 34 0) 3;
+  }
+  where
+    at : ℕ → ℕ
+    at kind = get_or (tally rules 536870912 f.fixed) kind 0

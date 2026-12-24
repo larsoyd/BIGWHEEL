@@ -10,13 +10,13 @@ export function mark(){
  for(const [,folder] of crates)for(const [name,text] of files(folder))hash.update(folder+'/'+name+'\n'+text)
  return hash.digest('hex').slice(0,16)
 }
-const clause=/^\s*(?:requires|ensures)\b[^{\n]*\{/m
-// Contracts are for the proof checker, plain Rust is what remains without them
+const clause=/^\s*(?:requires|ensures|ghost)\b[^{\n]*\{/m
+// Contracts and ghosts are for the proof checker, plain Rust is what remains without them
 export function plain(text){
  for(let found;(found=clause.exec(text));){
   let depth=0,end=found.index+found[0].length-1
   do depth+=(text[end]==='{')-(text[end]==='}');while(depth&&++end)
-  text=text.slice(0,found.index)+text.slice(end+1)
+  text=text.slice(0,found.index)+text.slice(end+1).replace(/^[,;]/,'')
  }
  return text.replace(/#!\[(?:targets\([^)]*\)|total)\]/g,'').replace(/#\[derive\(Drop\)\]\n/g,'')
 }

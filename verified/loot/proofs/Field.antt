@@ -1,0 +1,29 @@
+-- One step at a time through the skulls of a floor
+
+from Prim.Native.Nat use suc, ℕ, ◌-◌, ◌^◌
+from RattleGenerated.Prelude use List, [], bit_or, cond, eqb, ltb, not, refl, ◌&&◌, ◌∷◌, ◌≡◌
+from Rattle.loot.specs use laid, places, reef
+from Rattle.loot.types use board-Floor as Floor
+
+pub laid_end : (own late keep set : ℕ) → laid own late keep set [] ≡ set
+unfolding laid
+laid_end own late keep set = refl
+
+pub laid_on :
+    (own late keep set at : ℕ) (rest : List ℕ)
+    → laid own late keep set (at ∷ rest)
+    ≡ cond (ltb at 16)
+        (cond (ltb 0 own) (laid (own - 1) late keep (bit_or set (2 ^ at)) rest)
+          (cond (ltb 0 late && not (eqb at keep)) (laid (own - 1) (late - 1) keep (bit_or set (2 ^ at)) rest)
+            (laid (own - 1) late keep set rest)))
+        (laid (own - 1) late keep set rest)
+unfolding laid
+laid_on own late keep set at rest = refl
+
+pub places_end : (f : Floor) (turn from : ℕ) → places f turn from 0 ≡ []
+unfolding places
+places_end f turn from = refl
+
+pub places_on : (f : Floor) (turn from many : ℕ) → places f turn from (suc many) ≡ reef f turn from ∷ places f turn (suc from) many
+unfolding places
+places_on f turn from many = refl

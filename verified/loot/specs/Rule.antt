@@ -1,0 +1,67 @@
+-- One line of a relic, and what all lines together come to for a landing.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, List, [], bit_and, bit_or, cond, eqb, leb, ltb, max, min, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌
+from native.List use get_or, replicate, set
+from Rattle.loot.types use rule-Rule as Rule
+
+-- No total grows past this
+abbrev pub most : ℕ
+most = 1048576
+
+-- A set of small numbers is a word with those bits
+abbrev pub has : ℕ → ℕ → Bool
+has facts k = eqb (facts / 2 ^ k % 2) 1
+
+abbrev pub on : Bool → ℕ → ℕ
+on holds k = cond holds (2 ^ k) 0
+
+abbrev pub fires : Rule → ℕ → Bool
+fires r facts = eqb (bit_and facts r.needs) r.needs
+
+abbrev pub costs : ℕ → Bool
+costs does = (leb 20 does && ltb does 32) || (leb 64 does && ltb does 80)
+
+-- Wedges to hop by and sizes to round to are kept as sets
+abbrev pub gathers : ℕ → Bool
+gathers does = eqb does 12 || eqb does 16 || eqb does 15
+
+-- A total once one more rule of its kind has fired
+abbrev pub grown : (old does amount : ℕ) → ℕ
+grown old does amount =
+    cond (eqb does 3) (min (old * (1 + amount)) most)
+      (cond (gathers does) (bit_or old (2 ^ (amount % 32)))
+        (cond (eqb does 14) (max old amount)
+          (cond (eqb does 28 && ltb 0 old) (min amount old)
+            (min (old + amount) most))))
+
+abbrev pub heard : Rule → ℕ → Bool
+heard r facts = ltb r.does 32 && ltb r.counts 27 && fires r facts
+
+abbrev pub amount : Rule → List ℕ → ℕ
+amount r counts = min (r.size * get_or counts r.counts 0) most
+
+abbrev pub tallied : List Rule → (facts : ℕ) → (counts totals : List ℕ) → List ℕ
+tallied [] facts counts totals = totals
+tallied (r ∷ rest) facts counts totals =
+    tallied rest facts counts
+      (cond (heard r facts) (set totals r.does (grown (get_or totals r.does 0) r.does (amount r counts))) totals)
+
+-- One total for each kind. The multiplier starts at one and all others at nothing.
+abbrev pub tally : List Rule → (facts : ℕ) → (counts : List ℕ) → List ℕ
+tally rules facts counts = tallied rules facts counts (set (replicate 32 0) 3 1)
+
+abbrev pub asked : List Rule → (does : ℕ) → ℕ → ℕ
+asked [] does sum = sum
+asked (r ∷ rest) does sum = asked rest does (cond (eqb r.does does) (min (sum + r.size) most) sum)
+
+-- Sets stay below 2 ^ 32 and all other totals below the limit
+abbrev pub fits : (kind total : ℕ) → Bool
+fits kind total = cond (gathers kind) (ltb total 4294967296) (leb total most)
+
+abbrev pub Fit : List ℕ → Type 0
+Fit totals = (k : ℕ) → fits k (get_or totals k 0) ≡ true
+
+abbrev pub Small : List ℕ → Type 0
+Small counts = (k : ℕ) → get_or counts k 0 ≤ 2097152

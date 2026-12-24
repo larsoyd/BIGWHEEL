@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Floors ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, ◌%◌, ◌+◌, ◌≤◌
+from RattleGenerated.Prelude use inl, inr, take, true, ◌≡◌
+from Rattle.loot.crate.needs use
+    board-fall-loop-i-preserved-goal, board-fall-returns-then-rest-odds-goal, board-floor-invariant_of-result-goal,
+    board-floor-loop-i-preserved-goal, board-floor-returns-goal, board-parts_of-returns-clause-small-goal
+from Rattle.loot.crate.proofs.Board use
+    below_on, filled_all, filled_on, next_of, ones_small, sights_seen, small_odds, standing_small, total_on, total_ones
+from Rattle.loot.specs use Small, around, face_at, glimpse, has, mark_at, print_at, share_at, total
+from native.List use get_or, take_of_length-le
+from std.Path use subst, sym
+
+pub board-floor-loop-i-preserved {𝓁} : board-floor-loop-i-preserved-goal {𝓁}
+board-floor-loop-i-preserved known =
+    let l = known.loop-i in
+    let e = known.args.e.now in
+    let rules = known.args.rules.now in
+    let next : (l.i + 1) % 256 ≡ suc l.i = omega in
+    ( grind_qf (filled_on (face_at e rules) l.faces l.i known.minted-face.result omega l.invariant.0 grind_qf, next, known.k.is)
+    , grind_qf (filled_on (print_at e rules) l.prints l.i known.painted-print.result omega l.invariant.1 grind_qf, next, known.k.is)
+    , grind_qf (filled_on (mark_at e rules) l.marks l.i known.stowed-mark.result omega l.invariant.2 grind_qf, next, known.k.is)
+    , grind_qf (filled_on (share_at e rules) l.odds l.i known.share-share.result omega l.invariant.3 grind_qf, next, known.k.is)
+    , grind_qf (total_on l.odds l.i known.share-share.result l.parts omega l.invariant.4, next, known.k.is)
+    , omega
+    , λ j.
+      ( below_on l.faces known.k.result known.minted-face.result 65535 j (l.invariant.6 j).0 omega
+      , below_on l.marks known.k.result known.stowed-mark.result 3 j (l.invariant.6 j).1 omega
+      , below_on l.odds known.k.result known.share-share.result 2 j (l.invariant.6 j).2 omega))
+
+pub board-floor-invariant_of-result {𝓁} : board-floor-invariant_of-result-goal {𝓁}
+board-floor-invariant_of-result known =
+    let l = known.loop-i in
+    let e = known.args.e.now in
+    let all : l.i ≡ 16 = omega in
+    let whole : take 16 l.odds ≡ l.odds = take_of_length-le l.odds {i = 16} omega in
+    let sum : l.parts ≡ total l.odds = grind_qf (l.invariant.4, all, whole) in
+    record {
+      terms = grind_qf;
+      steps = grind_qf;
+      coins = grind_qf;
+      shares =
+        elim known.if-parts-parts.branch
+          [ inl way ↦ grind_qf (way, total_ones)
+          | inr way ↦ grind_qf (way, sum, all) ];
+      wheel = λ i. (
+        (l.invariant.6 i).0,
+        (l.invariant.6 i).1,
+        elim known.if-parts-parts.branch
+          [ inl way ↦ subst (λ odds. get_or odds i 0 ≤ 2) (sym way.odds-is) (ones_small 16 i)
+          | inr way ↦ subst (λ odds. get_or odds i 0 ≤ 2) (sym way.odds-is) (l.invariant.6 i).2 ]);
+      lists = subst Small (sym known.standing.ensures.value) (standing_small e known.args.e.now.aim omega omega omega omega omega omega omega);
+      seen = λ bank below.
+        subst (λ set. has set (glimpse known.reads-reads.result known.target-goal.result known.round.result bank) ≡ true)
+          (sym known.sights.ensures.value)
+          (sights_seen known.reads-reads.result known.target-goal.result known.round.result known.target-goal.result bank below);
+    }
+
+pub board-floor-returns {𝓁} : board-floor-returns-goal {𝓁}
+board-floor-returns known =
+    let l = known.loop-i in
+    let e = known.args.e.now in
+    let rules = known.args.rules.now in
+    let all : l.i ≡ 16 = omega in
+    let faces : l.faces ≡ around 16 (face_at e rules) = filled_all (face_at e rules) l.faces 16 omega (grind_qf (l.invariant.0, all)) in
+    let prints : l.prints ≡ around 16 (print_at e rules) = filled_all (print_at e rules) l.prints 16 omega (grind_qf (l.invariant.1, all)) in
+    let marks : l.marks ≡ around 16 (mark_at e rules) = filled_all (mark_at e rules) l.marks 16 omega (grind_qf (l.invariant.2, all)) in
+    let odds : l.odds ≡ around 16 (share_at e rules) = filled_all (share_at e rules) l.odds 16 omega (grind_qf (l.invariant.3, all)) in
+    let parts : l.parts ≡ total (around 16 (share_at e rules)) = grind_qf (l.invariant.4, all, take_of_length-le l.odds {i = 16} omega, odds) in
+    grind_qf (faces, prints, marks, odds, parts)
+
+pub board-fall-returns-then-rest-odds {𝓁} : board-fall-returns-then-rest-odds-goal {𝓁}
+board-fall-returns-then-rest-odds known =
+    grind_qf (next_of known.args.f.now.odds 15 known.loop-i.i known.element-f-odds.value omega known.element-f-odds.is)
+
+pub board-fall-loop-i-preserved {𝓁} : board-fall-loop-i-preserved-goal {𝓁}
+board-fall-loop-i-preserved known =
+    let next : (known.loop-i.i + 1) % 256 ≡ known.loop-i.i + 1 = omega in
+    let same : known.loop-i.i + 1 ≡ suc known.loop-i.i = omega in
+    grind_qf (next, same, next_of known.args.f.now.odds 15 known.loop-i.i known.element-f-odds.value omega known.element-f-odds.is)
+
+pub board-parts_of-returns-clause-small {𝓁} : board-parts_of-returns-clause-small-goal {𝓁}
+board-parts_of-returns-clause-small known =
+    omega (small_odds known.args.f.now known.args.wedge known.element-f-odds.value known.ranges.f-invariant.wheel known.element-f-odds.is)

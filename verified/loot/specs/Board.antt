@@ -1,0 +1,207 @@
+-- The wheel and the terms of one floor, for what a run brings to it and the rules of its relics.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from RattleGenerated.Prelude use Bool, List, [], bit_or, cond, eqb, leb, ltb, max, min, take, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌
+from native.List use replicate, set
+from Rattle.loot.specs.Rule use asked, fires, has, on
+from Rattle.loot.types use board-Entry as Entry, board-Floor as Floor, rule-Rule as Rule
+from Rattle.wheel.specs use face, goal as goal_of, mark, suit
+
+-- A set of facts, from a list of when each one holds
+abbrev pub facts : ℕ → List (Bool × ℕ) → ℕ
+facts set [] = set
+facts set (row ∷ rows) = facts (bit_or set (on row.0 row.1)) rows
+
+-- A list with some of its places filled in anew
+abbrev pub placed : List ℕ → List (ℕ × ℕ) → List ℕ
+placed list [] = list
+placed list (row ∷ rows) = placed (set list row.0 row.1) rows
+
+abbrev pub around : ℕ → (ℕ → ℕ) → List ℕ
+around zero f = []
+around (suc n) f = around n f ++ [ f n ]
+
+abbrev pub total : List ℕ → ℕ
+total [] = 0
+total (x ∷ xs) = x + total xs
+
+-- What relics may know of a bank below the target: its quarter, and if it ends in 00
+abbrev pub glimpse : (reads goal round bank : ℕ) → ℕ
+glimpse reads goal round bank =
+    cond (has reads 8) (4 * bank / goal) (cond (has reads 7) (4 * bank / goal / 2 * 2) 0)
+    + cond (has reads 9 && eqb (bank % round) 0) 4 0
+
+abbrev pub view : Floor → ℕ → ℕ
+view f bank = cond (leb f.goal bank) 8 (glimpse f.reads f.goal f.round bank)
+
+-- The wedge that one of the wheel's equal parts belongs to
+abbrev pub fall_from : (rest i : ℕ) → List ℕ → ℕ
+fall_from rest i [] = i
+fall_from rest i (x ∷ xs) = cond (ltb rest x) i (fall_from (rest - x) (suc i) xs)
+
+abbrev pub fall : Floor → (roll : ℕ) → ℕ
+fall f roll = fall_from (roll % f.parts) 0 (take 15 f.odds)
+
+abbrev pub steps : ℕ → ℕ
+steps i = cond (ltb i 8) i (16 - i)
+
+abbrev pub ends : ℕ → ℕ
+ends site = cond (ltb site 6) 175 250
+
+abbrev pub number : (site i turned : ℕ) → Bool → ℕ
+number site i turned flipped =
+    cond (flipped && ltb (face site ((i + 16 - turned % 16) % 16)) (ends site))
+      (ends site - face site ((i + 16 - turned % 16) % 16))
+      (face site ((i + 16 - turned % 16) % 16))
+
+abbrev pub print : (i n mark : ℕ) → ℕ
+print i n mark = facts 1
+    ( (eqb (suit i) 3, 3)
+    ∷ (eqb (suit i) 0, 4)
+    ∷ (eqb (suit i) 1, 5)
+    ∷ (eqb (suit i) 2, 6)
+    ∷ (leb n 50, 7)
+    ∷ (eqb n 75, 8)
+    ∷ (leb 100 n, 9)
+    ∷ (leb (steps i) 1, 21)
+    ∷ (ltb 0 mark, 28)
+    ∷ (eqb n 25, 30)
+    ∷ (leb (steps i) 3, 31)
+    ∷ (eqb n 50, 40)
+    ∷ [])
+
+-- Relics raise a number to the largest that one of them asks for, then lower it to the smallest
+abbrev pub lifted : List Rule → (print n : ℕ) → ℕ
+lifted [] print n = n
+lifted (r ∷ rest) print n = lifted rest print (cond (eqb r.does 42 && ltb n r.size && fires r print) r.size n)
+
+abbrev pub clipped : List Rule → (print n : ℕ) → ℕ
+clipped [] print n = n
+clipped (r ∷ rest) print n = clipped rest print (cond (eqb r.does 68 && ltb r.size n && fires r print) r.size n)
+
+abbrev pub minted : List Rule → (print n : ℕ) → ℕ
+minted rules print n = clipped rules print (lifted rules print n)
+
+-- A relic's treasure only goes where none lies
+abbrev pub stowed : List Rule → (print mark : ℕ) → ℕ
+stowed [] print mark = mark
+stowed (r ∷ rest) print mark =
+    stowed rest print (cond (eqb r.does 43 && eqb mark 0 && ltb r.size 4 && fires r print) r.size mark)
+
+-- Wedges that a relic paints count as both suits, and gold is one of them
+abbrev pub painted : List Rule → (print set : ℕ) → ℕ
+painted [] print set = set
+painted (r ∷ rest) print set =
+    painted rest print (cond (eqb r.does 41 && ltb 2 r.size && ltb r.size 7 && fires r print) (bit_or set (2 ^ r.size)) set)
+
+-- How many parts of the wheel a wedge takes: one, two if it comes up more often, or none
+abbrev pub shared : List Rule → (print n : ℕ) → ℕ
+shared [] print n = n
+shared (r ∷ rest) print n =
+    shared rest print
+      (cond (eqb r.does 44 && eqb n 1 && fires r print) 2 (cond (eqb r.does 45 && fires r print) 0 n))
+
+-- The parts of a moment that one rule asks about: the pick before, a streak, heat, the suits seen,
+-- the suit before, the lamps, any count, half the target, a quarter, a bank that ends in 00, an escape
+abbrev pub asks : Rule → ℕ
+asks r = facts (on (has r.needs 10 || has r.needs 11 || eqb r.does 67) 0)
+    ( (has r.needs 18 || has r.needs 27, 1)
+    ∷ (has r.needs 35 || eqb r.counts 2 || eqb r.counts 13, 2)
+    ∷ (has r.needs 20 || eqb r.counts 8, 3)
+    ∷ (has r.needs 19, 4)
+    ∷ (has r.needs 36, 5)
+    ∷ (ltb 0 r.counts, 6)
+    ∷ (has r.needs 25, 7)
+    ∷ (eqb r.counts 11, 8)
+    ∷ (has r.needs 34, 9)
+    ∷ (has r.needs 43, 10)
+    ∷ [])
+
+abbrev pub reads : List Rule → ℕ → ℕ
+reads [] set = set
+reads (r ∷ rest) set = reads rest (bit_or set (asks r))
+
+-- The target of a floor in its smallest chip. Dealt relics are at their best on the third floor.
+abbrev pub aim_of : (site coin : ℕ) → ℕ
+aim_of site coin = cond (eqb site 2 && eqb coin 25) 58 (goal_of site / coin)
+
+-- What rules may count that no spin changes
+abbrev pub standing_rows : Entry → (goal : ℕ) → List (ℕ × ℕ)
+standing_rows e goal =
+    ( (0, 1)
+    ∷ (10, e.held)
+    ∷ (15, (goal + 10) / 20)
+    ∷ (16, e.scars)
+    ∷ (17, e.site)
+    ∷ (18, e.rerolls)
+    ∷ (19, (22 * goal + 50) / 100)
+    ∷ (20, min (e.surplus * e.coin / 100) 40)
+    ∷ (21, e.nudges)
+    ∷ (22, e.spins)
+    ∷ (23, min e.golds 40)
+    ∷ (24, min e.escapes 40)
+    ∷ (25, min e.nudged 40)
+    ∷ (26, min e.matches 40)
+    ∷ [])
+
+abbrev pub standing : Entry → (goal : ℕ) → List ℕ
+standing e goal = placed (replicate 27 0) (standing_rows e goal)
+
+abbrev pub target : List Rule → ℕ → ℕ
+target rules aim = max (aim * (100 + min (asked rules 64 0) 100) / 100 * (100 - min (asked rules 32 0) 60) / 100) 4
+
+-- Every view that a bank below the target can have
+abbrev pub sights : (reads goal round banks : ℕ) → ℕ
+sights reads goal round zero = 0
+sights reads goal round (suc bank) = bit_or (sights reads goal round bank) (2 ^ glimpse reads goal round bank)
+
+mod _ (e : Entry) (rules : List Rule) where
+  abbrev pub some : ℕ → Bool
+  some does = ltb 0 (asked rules does 0)
+
+  abbrev pub face_at : ℕ → ℕ
+  face_at i =
+      let n = number e.site i (asked rules 80 0) (eqb (asked rules 81 0 % 2) 1) in
+      minted rules (print i n (mark e.site i)) (n / e.coin)
+
+  abbrev pub mark_at : ℕ → ℕ
+  mark_at i = stowed rules (print i (face_at i * e.coin) (mark e.site i)) (mark e.site i)
+
+  abbrev pub print_at : ℕ → ℕ
+  print_at i =
+      let plain = print i (face_at i * e.coin) (mark_at i) in
+      painted rules plain plain
+
+  abbrev pub share_at : ℕ → ℕ
+  share_at i = shared rules (print_at i) 1
+
+  -- A wheel that no wedge or every wedge takes two parts of is an even one
+  abbrev pub even : Bool
+  even = eqb (total (around 16 share_at)) 0 || eqb (total (around 16 share_at)) 32
+
+  abbrev pub floor : Floor
+  floor = record {
+    site = e.site;
+    goal = target rules e.aim;
+    skulls =
+      cond e.mild 0 (min (cond (ltb e.site 4) 1 (cond (ltb e.site 9) 2 3) + asked rules 65 0) 4 - asked rules 33 0);
+    later = cond (e.mild || some 35) 0 (cond (ltb e.site 3) 1 2);
+    drift = asked rules 82 0 % 16;
+    pace = cond (some 66) 2 1;
+    reach = cond (some 37) 2 1;
+    both = some 38;
+    bar = some 67;
+    trade = some 36;
+    twice = some 39;
+    reads = reads rules 0;
+    views = sights (reads rules 0) (target rules e.aim) (100 / e.coin) (target rules e.aim);
+    faces = around 16 face_at;
+    prints = around 16 print_at;
+    marks = around 16 mark_at;
+    odds = cond even (replicate 16 1) (around 16 share_at);
+    parts = cond even 16 (total (around 16 share_at));
+    fixed = standing e e.aim;
+    round = 100 / e.coin;
+    chest = 250 / e.coin;
+    bones = min (asked rules 40 0) 40;
+  }

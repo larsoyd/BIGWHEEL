@@ -1,0 +1,143 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Pays ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, ◌%◌, ◌+◌
+from RattleGenerated.Prelude use refl, ◌≡◌
+from Rattle.loot.crate.needs use
+    pay-first-returns-goal, pay-land-loop-by-init-goal, pay-land-loop-by-preserved-goal, pay-land-returns-goal,
+    pay-leave-invariant_of-result-goal, pay-leave-overflow_add-result-4-goal, pay-leave-returns-goal,
+    pay-paid-overflow_add-base-2-goal, pay-paid-overflow_add-base-3-goal, pay-paid-overflow_add-base-goal,
+    pay-paid-returns-goal, pay-raised-loop-k-init-goal, pay-raised-loop-k-preserved-goal, pay-raised-returns-goal,
+    pay-saved-returns-goal, pay-settled-returns-goal, pay-settled-returns-then-hit-goal,
+    pay-settled-returns-then-t-eq0-2-goal, pay-settled-returns-then-t-eq0-goal, pay-whole-loop-by-init-goal,
+    pay-whole-loop-by-preserved-goal, pay-whole-returns-goal
+from Rattle.loot.crate.proofs.Board use read_is
+from Rattle.loot.crate.proofs.Rule use total_fits
+from Rattle.loot.crate.proofs.Pay use best_on, best_zero, gathered_none, gathered_on, raised_none, raised_on
+from Rattle.loot.specs use best_of, first, land, leave, paid, raised, saved, settled, totals_as, whole
+from native.Bits use bit_or-lt-two-pow
+from native.List use lengths
+from std.Path use sym
+
+pub pay-saved-returns {𝓁} : pay-saved-returns-goal {𝓁}
+unfolding saved
+pay-saved-returns known = grind (read_is, lengths)
+
+pub pay-first-returns {𝓁} : pay-first-returns-goal {𝓁}
+unfolding first
+pay-first-returns known = grind (read_is, lengths)
+
+pub pay-leave-returns {𝓁} : pay-leave-returns-goal {𝓁}
+unfolding leave
+pay-leave-returns known = grind (read_is, lengths)
+
+pub pay-paid-returns {𝓁} : pay-paid-returns-goal {𝓁}
+unfolding paid
+pay-paid-returns known = grind (read_is, lengths)
+
+pub pay-settled-returns-then-t-eq0 {𝓁} : pay-settled-returns-then-t-eq0-goal {𝓁}
+unfolding settled totals_as
+pay-settled-returns-then-t-eq0 known = grind (read_is, lengths)
+
+pub pay-settled-returns-then-hit {𝓁} : pay-settled-returns-then-hit-goal {𝓁}
+unfolding settled totals_as
+pay-settled-returns-then-hit known = grind (read_is, lengths)
+
+pub pay-settled-returns-then-t-eq0-2 {𝓁} : pay-settled-returns-then-t-eq0-2-goal {𝓁}
+unfolding settled totals_as
+pay-settled-returns-then-t-eq0-2 known = grind (read_is, lengths)
+
+pub pay-settled-returns {𝓁} : pay-settled-returns-goal {𝓁}
+unfolding settled totals_as
+pay-settled-returns known = grind (read_is, lengths)
+
+pub pay-whole-loop-by-init {𝓁} : pay-whole-loop-by-init-goal {𝓁}
+pay-whole-loop-by-init known =
+    (sym (gathered_none known.args.f.now known.args.m.now known.args.rules.now known.args.l.now known.element-o-totals.value), omega)
+
+pub pay-whole-loop-by-preserved {𝓁} : pay-whole-loop-by-preserved-goal {𝓁}
+pay-whole-loop-by-preserved known =
+    let by = known.loop-by.by in
+    let next : (by + 1) % 256 ≡ suc by = omega in
+    grind_qf
+      ( next
+      , gathered_on known.args.f.now known.args.m.now known.args.rules.now known.args.l.now known.element-o-totals.value by)
+
+pub pay-whole-returns {𝓁} : pay-whole-returns-goal {𝓁}
+unfolding whole
+pay-whole-returns known = grind (read_is, lengths)
+
+pub pay-land-loop-by-init {𝓁} : pay-land-loop-by-init-goal {𝓁}
+unfolding best_of
+pay-land-loop-by-init known = grind_qf
+
+pub pay-land-loop-by-preserved {𝓁} : pay-land-loop-by-preserved-goal {𝓁}
+pay-land-loop-by-preserved known =
+    let by = known.loop-by.by in
+    let next : (by + 1) % 256 ≡ suc by = omega in
+    grind_qf
+      ( next
+      , best_on known.args.f.now known.args.m.now known.args.rules.now known.args.l.now known.element-best-totals.value by)
+
+pub pay-land-returns {𝓁} : pay-land-returns-goal {𝓁}
+unfolding land
+pay-land-returns known =
+    grind_qf
+      ( read_is known.whole-best.result.totals 12 known.element-best-totals.value known.element-best-totals.is
+      , best_zero known.args.f.now known.args.m.now known.args.rules.now known.args.l.now 16)
+
+pub pay-raised-loop-k-init {𝓁} : pay-raised-loop-k-init-goal {𝓁}
+unfolding raised
+pay-raised-loop-k-init known = grind (read_is, lengths)
+
+pub pay-raised-loop-k-preserved {𝓁} : pay-raised-loop-k-preserved-goal {𝓁}
+pay-raised-loop-k-preserved known =
+    let k = known.loop-k.k in
+    let next : (k + 1) % 256 ≡ suc k = omega in
+    grind_qf (next, raised_on known.args.points known.args.sizes k)
+
+pub pay-raised-returns {𝓁} : pay-raised-returns-goal {𝓁}
+pay-raised-returns known = grind_qf (raised_none known.args.points 21)
+
+pub pay-paid-overflow_add-base {𝓁} : pay-paid-overflow_add-base-goal {𝓁}
+pay-paid-overflow_add-base known =
+    omega
+      ( read_is known.args.f.now.faces known.i.result known.element-f-faces.value known.element-f-faces.is
+      , (known.ranges.f-invariant.wheel known.i.result).0
+      , known.ranges.m-invariant.gains)
+
+pub pay-paid-overflow_add-base-2 {𝓁} : pay-paid-overflow_add-base-2-goal {𝓁}
+pay-paid-overflow_add-base-2 known =
+    omega
+      ( read_is known.args.f.now.faces known.i.result known.element-f-faces.value known.element-f-faces.is
+      , (known.ranges.f-invariant.wheel known.i.result).0
+      , known.ranges.m-invariant.gains
+      , total_fits known.args.t.now 1 known.element-t.value known.requires refl known.element-t.is)
+
+pub pay-paid-overflow_add-base-3 {𝓁} : pay-paid-overflow_add-base-3-goal {𝓁}
+pay-paid-overflow_add-base-3 known =
+    grind_qf
+      ( read_is known.args.f.now.faces known.i.result known.element-f-faces.value known.element-f-faces.is
+      , (known.ranges.f-invariant.wheel known.i.result).0
+      , known.ranges.m-invariant.gains
+      , total_fits known.args.t.now 1 known.element-t.value known.requires refl known.element-t.is)
+
+pub pay-leave-overflow_add-result-4 {𝓁} : pay-leave-overflow_add-result-4-goal {𝓁}
+pay-leave-overflow_add-result-4 known =
+    omega
+      ( known.ranges.m-invariant.gains
+      , total_fits known.args.o.now.totals 30 known.element-t-14.value known.ranges.o-invariant.sums refl known.element-t-14.is)
+
+pub pay-leave-invariant_of-result {𝓁} : pay-leave-invariant_of-result-goal {𝓁}
+pay-leave-invariant_of-result known = record {
+    time = (grind_qf, omega);
+    bank = (grind_qf, grind_qf, grind_qf);
+    past =
+      ( grind_qf
+      , grind_qf
+      , grind_qf (bit_or-lt-two-pow 4 known.args.m.now.seen known.kinds-k.result omega omega)
+      , grind_qf
+      , grind_qf);
+    gains = (grind_qf, grind_qf, grind_qf);
+    skulls = (grind_qf, grind_qf);
+  }

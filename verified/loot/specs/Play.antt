@@ -1,0 +1,296 @@
+-- A floor in play: spins, nudges, and when it is won, stuck or lost.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, cond, eqb, false, leb, ltb, min, not, true, ◌&&◌, ◌||◌, ◌≡◌, ◌⊎◌
+from native.List use replicate
+from Rattle.loot.specs.Board use fall, view
+from Rattle.loot.specs.Field use foreseen, may_pick, skulls
+from Rattle.loot.specs.Pay use first, land, leave, limit, saved
+from Rattle.loot.specs.Rule use asked, has
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, play-Play as Play,
+    play-Throw as Throw, rule-Rule as Rule
+
+abbrev pub beside : (wedge : ℕ) → (right : Bool) → ℕ
+beside wedge right = cond right ((wedge + 1) % 16) ((wedge + 15) % 16)
+
+-- Skulls stay where the spin found them while one is being escaped
+abbrev pub dangers : Floor → Play → ℕ
+dangers f p = skulls f (cond (ltb 1 p.rest && eqb p.pushed 0) p.before p.now)
+
+-- The floor's hidden bonus: 0 is none, 1 a spin, 2 a nudge and 3 a reroll
+abbrev pub surprise : (site left die wide : ℕ) → (spins : Bool) → ℕ
+surprise site left die wide spins =
+    cond (leb (32 * (1 + min wide 3)) die) 0
+      (cond (spins || eqb left 0) 1
+        (cond (ltb (die % 32) 18) 2
+          (cond (ltb (die % 32) 26) 1
+            (cond (ltb (site % 6) 5) 3 2))))
+
+-- The moment after a landing, with the hidden bonus if it was found on this turn
+abbrev pub gifted : (found found_turn : ℕ) → (nudged : Bool) → Moment → Moment
+gifted found found_turn nudged m = record m {
+    left = cond (eqb found 1 && eqb found_turn m.turn && ltb (m.left + m.turn) 12) (m.left + 1) m.left;
+    nudges = cond (eqb found 2 && eqb found_turn m.turn && not nudged && ltb m.nudges 5) (m.nudges + 1) m.nudges;
+  }
+
+unfoldable pub settle : Floor → (found found_turn : ℕ) → (start : Moment) → Landing → Outcome → Moment
+settle f found found_turn start l o = gifted found found_turn l.nudged (leave f start l o)
+
+-- What clearing a floor leads to: the harbor after the sixth, the end after the twelfth
+abbrev pub over_at : (site : ℕ) → ℕ
+over_at site = cond (eqb site 11) 5 (cond (eqb site 5) 4 3)
+
+abbrev pub stage : Floor → Moment → ℕ
+stage f m = cond (leb f.goal m.bank && eqb m.left 0) (over_at f.site) 0
+
+abbrev pub stuck : Floor → Moment → Bool
+stuck f m = eqb m.left 0 && ltb m.bank f.goal
+
+abbrev pub landing : Floor → Play → (pick wedge : ℕ) → Landing
+landing f p pick wedge = record {
+    pick = pick;
+    wedge = wedge;
+    nudged = false;
+    fled = false;
+    skulls = skulls f p.now;
+    view = view f p.now.bank;
+  }
+
+-- Whether a landing is on a skull that nobody moved it off
+abbrev pub dead : Landing → Bool
+dead l = has l.skulls l.wedge && not l.nudged
+
+-- What a landing comes to, where a skull pays nothing or what a warded one does
+unfoldable pub struck : Floor → Moment → List Rule → Landing → Outcome
+struck f m rules l = cond (dead l) (saved f l.wedge rules) (land f m rules l)
+
+abbrev pub blanked : Outcome → Outcome
+blanked o = record o { points = 0; totals = replicate 32 0 }
+
+-- What a nudge adds when a relic pays both landings
+abbrev pub with_first : Floor → Play → Outcome → Outcome
+with_first f p o = cond f.both (record o { points = min (o.points + p.first) limit }) o
+
+-- Nudges that were held before the spin, and one that it uncovered
+abbrev pub held : Play → ℕ
+held p = p.before.nudges + cond (eqb p.found 2 && eqb p.found_turn p.now.turn) 1 0
+
+abbrev pub same_side : Bool → Bool → Bool
+same_side a b = cond a b (not b)
+
+-- A nudge needs a landing, a nudge in hand and an open wedge. A second one goes on from it.
+unfoldable pub reachable : Floor → Play → (right : Bool) → (by : ℕ) → Bool
+reachable f p right by =
+    ltb 0 p.rest && leb p.phase 2 && (eqb p.pushed 0 || (eqb p.pushed 1 && eqb by 2 && same_side p.right right))
+      && leb by f.reach && ltb 0 (held p) && not (has p.shut (beside p.stood right))
+      && (ltb by 2 || not (has p.shut (beside (beside p.stood right) right)))
+
+mod _ (f : Floor) (p : Play) (rules : List Rule) (right : Bool) (by : ℕ) where
+  abbrev pub nudged_to : ℕ
+  nudged_to = cond (eqb by 2) (beside (beside p.stood right) right) (beside p.stood right)
+
+  -- A nudge pays the spin again from where it started, for one nudge less
+  abbrev pub nudge_start : Moment
+  nudge_start = record p.before { nudges = held p - 1 }
+
+  abbrev pub nudge_landing : Landing
+  nudge_landing = record {
+      pick = p.pick;
+      wedge = nudged_to;
+      nudged = true;
+      fled = ltb 1 p.rest;
+      skulls = skulls f p.before;
+      view = view f p.before.bank;
+    }
+
+  abbrev pub nudge_outcome : Outcome
+  nudge_outcome = with_first f p (struck f nudge_start rules nudge_landing)
+
+  abbrev pub nudge_moment : Moment
+  nudge_moment = settle f p.found p.found_turn nudge_start nudge_landing nudge_outcome
+
+  abbrev pub nudge_play : Play
+  nudge_play = record p {
+      now = nudge_moment;
+      fell = nudged_to;
+      wedge = nudge_outcome.wedge;
+      phase = stage f nudge_moment;
+      pushed = by;
+      right = right;
+      fate = 0;
+    }
+
+  -- No nudge is allowed that would leave the floor lost, and in older runs none that pays no more
+  unfoldable pub nudge : Option Play
+  nudge =
+      cond
+        (reachable f p right by
+          && not (stuck f nudge_moment || (eqb f.round 100 && leb nudge_moment.bank p.now.bank)))
+        (Some nudge_play) None
+
+abbrev pub is_some : Option Play → Bool
+is_some None = false
+is_some (Some p) = true
+
+abbrev pub helped : Floor → Play → List Rule → Bool
+helped f p rules =
+    is_some (nudge f p rules false 1) || is_some (nudge f p rules true 1) || is_some (nudge f p rules false 2)
+      || is_some (nudge f p rules true 2)
+
+-- The phase after a landing: 0 ready, 1 a nudge can help, 2 one gets off this skull, 6 lost
+unfoldable pub due : Floor → Play → List Rule → ℕ
+due f p rules =
+    cond (not (eqb p.rest 2 && eqb p.pushed 0) && not (stuck f p.now)) (stage f p.now)
+      (cond (helped f (record p { phase = 0 }) rules) (cond (eqb p.rest 2 && eqb p.pushed 0) 2 1) 6)
+
+-- A spin that must be seen ahead first
+abbrev pub veiled : Floor → Play → List Rule → Bool
+veiled f p rules =
+    eqb p.phase 0 && ltb 0 p.now.left && eqb p.fate 0 && foreseen f p.now (view f p.now.bank) rules
+
+unfoldable pub look : Floor → Play → List Rule → (roll : ℕ) → Option Play
+look f p rules roll = cond (veiled f p rules) (Some (record p { fate = fall f roll + 1; rest = 0 })) None
+
+abbrev pub points_at : Floor → Play → List Rule → (pick wedge : ℕ) → ℕ
+points_at f p rules pick wedge = (struck f p.now rules (landing f p pick wedge)).points
+
+-- The wedge that a spin falls on. When it falls twice, the one that pays more counts.
+unfoldable pub fallen : Floor → Play → List Rule → (pick : ℕ) → Throw → ℕ
+fallen f p rules pick throw =
+    cond (ltb 0 p.fate) (p.fate - 1)
+      (cond (not f.twice || ltb 0 p.now.turn) one
+        (cond
+          (not (has set two) && (has set one || ltb (points_at f p rules pick one) (points_at f p rules pick two)))
+          two one))
+  where
+    one : ℕ
+    one = fall f throw.roll
+    two : ℕ
+    two = fall f throw.again
+    set : ℕ
+    set = skulls f p.now
+
+mod _ (f : Floor) (p : Play) (rules : List Rule) (pick : ℕ) (throw : Throw) where
+  abbrev pub spin_landing : Landing
+  spin_landing = landing f p pick (fallen f p rules pick throw)
+
+  abbrev pub on_skull : Bool
+  on_skull = has spin_landing.skulls spin_landing.wedge
+
+  abbrev pub spin_lost : Bool
+  spin_lost = on_skull && eqb p.now.ward 0
+
+  abbrev pub spin_outcome : Outcome
+  spin_outcome = cond spin_lost (blanked (struck f p.now rules spin_landing)) (struck f p.now rules spin_landing)
+
+  -- A skull that a relic wards off uses up one ward
+  abbrev pub spin_start : Moment
+  spin_start = cond (on_skull && not spin_lost) (record p.now { ward = p.now.ward - 1 }) p.now
+
+  abbrev pub spin_plain : Moment
+  spin_plain = leave f spin_start spin_landing spin_outcome
+
+  abbrev pub uncovers : Bool
+  uncovers = not on_skull && eqb p.found 0
+
+  abbrev pub spin_found : ℕ
+  spin_found =
+      cond uncovers (surprise f.site spin_plain.left throw.die (asked rules 52 0) (ltb 0 (asked rules 53 0))) p.found
+
+  abbrev pub spin_found_turn : ℕ
+  spin_found_turn = cond uncovers (cond (ltb 0 spin_found) spin_plain.turn 0) p.found_turn
+
+  abbrev pub spin_landed : Play
+  spin_landed = record {
+      now = settle f spin_found spin_found_turn spin_start spin_landing spin_outcome;
+      before = p.now;
+      pick = pick;
+      fell = spin_landing.wedge;
+      wedge = spin_outcome.wedge;
+      origin = p.wedge;
+      stood = spin_outcome.wedge;
+      rest = cond spin_lost 2 (cond on_skull 3 1);
+      phase = 0;
+      pushed = 0;
+      right = p.right;
+      shut = cond on_skull spin_landing.skulls (skulls f spin_plain);
+      first = spin_outcome.points;
+      fate = 0;
+      found = spin_found;
+      found_turn = spin_found_turn;
+    }
+
+  unfoldable pub spin : Option Play
+  spin =
+      cond (eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f p rules))
+        (Some (record spin_landed { phase = due f spin_landed rules })) None
+
+-- The player can stop once the target is met
+abbrev pub can_cash : Floor → Play → Bool
+can_cash f p = eqb p.phase 0 && ltb 0 p.now.left && leb f.goal p.now.bank
+
+abbrev pub cash : Floor → Play → Option Play
+cash f p = cond (can_cash f p) (Some (record p { phase = over_at f.site })) None
+
+abbrev pub begin : Floor → List Rule → (wedge : ℕ) → Play
+begin f rules wedge = record {
+    now = first f rules;
+    before = first f rules;
+    pick = 0;
+    fell = wedge;
+    wedge = wedge;
+    origin = wedge;
+    stood = wedge;
+    rest = 0;
+    phase = 0;
+    pushed = 0;
+    right = false;
+    shut = 0;
+    first = 0;
+    fate = 0;
+    found = 0;
+    found_turn = 0;
+  }
+
+-- The last landing, told again from what a floor keeps of it
+abbrev pub told_start : Play → Moment
+told_start p = record p.before { nudges = cond (ltb 0 p.pushed) (held p - 1) p.before.nudges }
+
+abbrev pub told : Floor → Play → Landing
+told f p = record {
+    pick = p.pick;
+    wedge = p.fell;
+    nudged = ltb 0 p.pushed;
+    fled = ltb 0 p.pushed && ltb 1 p.rest;
+    skulls = skulls f p.before;
+    view = view f p.before.bank;
+  }
+
+mod _ (f : Floor) (p : Play) (rules : List Rule) where
+  abbrev pub due_now : ℕ
+  due_now = cond (eqb p.rest 0) 0 (due f p rules)
+
+  -- Whether the wheel still lies on the skull that it fell on
+  abbrev pub lies_dead : Bool
+  lies_dead = ltb 1 p.rest && eqb p.pushed 0
+
+  abbrev pub told_outcome : Outcome
+  told_outcome =
+      cond (ltb 0 p.pushed) (with_first f p (struck f (told_start p) rules (told f p)))
+        (cond (eqb p.rest 2) (blanked (struck f (told_start p) rules (told f p))) (struck f (told_start p) rules (told f p)))
+
+  abbrev pub told_from : Moment
+  told_from = cond (lies_dead && not (eqb p.rest 2)) (record (told_start p) { ward = p.before.ward - 1 }) (told_start p)
+
+  -- What a saved floor must agree with: its phase, and the moment that its last landing leads to
+  unfoldable pub Honest : Type 0
+  Honest =
+      ((p.phase ≡ due_now) ⊎ ((due_now ≡ 0) × (f.goal ≤ p.now.bank) × (p.phase ≡ over_at f.site)))
+      × (due_now ≡ 0 → 0 < p.now.left)
+      × (0 < p.rest
+        → (lies_dead ≡ dead (told f p))
+        × (p.rest ≡ 2 → p.before.ward ≡ 0)
+        × (settle f p.found p.found_turn told_from (told f p) told_outcome ≡ p.now)
+        × (told_outcome.wedge ≡ p.wedge))

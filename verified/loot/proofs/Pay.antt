@@ -1,0 +1,47 @@
+-- One step at a time through roundings, and through the wedges that a landing reaches
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+from RattleGenerated.Prelude use List, cond, ltb, max, min, refl, ◌&&◌, ◌≡◌
+from Rattle.loot.specs use best_of, better, gathered, has, leads, limit, moved, multiple, raised, settled, whole
+from Rattle.loot.types use board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, rule-Rule as Rule
+
+pub raised_on :
+    (points sizes k : ℕ)
+    → raised points sizes (suc k)
+    ≡ cond (ltb 0 k && has sizes k) (max (raised points sizes k) (multiple points (2 * k))) (raised points sizes k)
+unfolding raised
+raised_on points sizes k = refl
+
+pub raised_none : (points k : ℕ) → raised points 0 k ≡ points
+unfolding raised
+raised_none points zero = refl
+raised_none points (suc k) = grind (raised_none points k)
+
+mod _ (f : Floor) (m : Moment) (rules : List Rule) (l : Landing) (far : ℕ) where
+  pub gathered_none : gathered f m rules l far 1 ≡ 0
+  unfolding gathered
+  gathered_none = refl
+
+  pub gathered_on :
+      (by : ℕ)
+      → gathered f m rules l far (suc by)
+      ≡ cond (leads l far by) (min (gathered f m rules l far by + (settled f m rules (moved l by)).points) limit)
+          (gathered f m rules l far by)
+  unfolding gathered
+  gathered_on by = refl
+
+  pub best_none : best_of f m rules l far 1 ≡ whole f m rules l
+  unfolding best_of
+  best_none = refl
+
+  pub best_on :
+      (by : ℕ)
+      → best_of f m rules l far (suc by)
+      ≡ cond (leads l far by) (better (best_of f m rules l far by) (whole f m rules (moved l by))) (best_of f m rules l far by)
+  unfolding best_of
+  best_on by = refl
+
+pub best_zero : (f : Floor) (m : Moment) (rules : List Rule) (l : Landing) (by : ℕ) → best_of f m rules l 0 by ≡ whole f m rules l
+unfolding best_of
+best_zero f m rules l zero = refl
+best_zero f m rules l (suc by) = grind (best_zero f m rules l by)

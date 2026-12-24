@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Rule
+pub mod Board
+pub mod Field
+pub mod Floors
+pub mod Fields
+pub mod Pay
+pub mod Pays
+pub mod Plays
+
+from Rattle.core.specs.Lemmas.Auto use with_elements, with_powers
+from Rattle.loot.crate.proofs.Field use laid_end, places_end
+from Rattle.loot.crate.proofs.Rule use blank_fits, grown_fits, set_fits
+
+pub ruleset default_tactic = (with_elements, with_powers, blank_fits, grown_fits, set_fits, laid_end, places_end)

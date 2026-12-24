@@ -1,3 +1,5 @@
+ghost { from native.List use get_or };
+
 use crate::rule::*;
 use wheel::{face, mark, suit};
 
@@ -41,6 +43,13 @@ pub struct Floor {
     pub chest: u64,
     /// What a wedge with a skull is worth to the wedges around it
     pub bones: u64,
+    ghost terms: { site < 12 × 4 ≤ goal × goal ≤ 29000 × skulls ≤ 4 × later ≤ 2 × drift < 16 × bones ≤ 40 },
+    ghost steps: { 1 ≤ pace × pace ≤ 2 × 1 ≤ reach × reach ≤ 2 },
+    ghost coins: { (round ≡ 4 × chest ≡ 10) ⊎ (round ≡ 100 × chest ≡ 250) },
+    ghost shares: { specs.total odds ≡ parts × 1 ≤ parts × parts ≤ 31 },
+    ghost wheel: { (i : ℕ) → get_or faces i 0 ≤ 65535 × get_or marks i 0 ≤ 3 × get_or odds i 0 ≤ 2 },
+    ghost lists: { specs.Small fixed },
+    ghost seen: { (bank : ℕ) → bank < goal → specs.has views (specs.glimpse reads goal round bank) ≡ true },
 }
 
 pub const LAST: u8 = 0;
@@ -59,18 +68,28 @@ pub const FLED: u8 = 10;
 pub const PAID: u8 = 8;
 
 /// What relics may know of a bank: its quarter of the target and if it ends in 00
-pub fn view(f: &Floor, bank: u64) -> u8 {
+pub fn view(f: &Floor, bank: u64) -> u8
+    ensures { result ≡ specs.view f.now bank }
+    ensures small { result ≤ 8 }
+{
     if bank >= f.goal { PAID } else { glimpse(f.reads, f.goal, f.round, bank) }
 }
 
-fn glimpse(reads: u64, goal: u64, round: u64, bank: u64) -> u8 {
+fn glimpse(reads: u64, goal: u64, round: u64, bank: u64) -> u8
+    requires { bank < goal × goal ≤ 29000 × 0 < round }
+    ensures { result ≡ specs.glimpse reads goal round bank }
+    ensures small { result ≤ 7 }
+{
     let quarter = (4 * bank / goal) as u8;
     let part = if has(reads, QUARTER) { quarter } else if has(reads, HALF) { quarter / 2 * 2 } else { 0 };
     part + if has(reads, HUNDREDS) & (bank % round == 0) { 4 } else { 0 }
 }
 
 /// The wedge that the wheel stops on, for one of its equal parts
-pub fn fall(f: &Floor, roll: u64) -> u8 {
+pub fn fall(f: &Floor, roll: u64) -> u8
+    ensures { result ≡ specs.fall f.now roll }
+    ensures small { result < 16 }
+{
     let mut rest = roll % f.parts;
     for i in 0..15 {
         if rest < f.odds[i as usize] {
@@ -81,19 +100,29 @@ pub fn fall(f: &Floor, roll: u64) -> u8 {
     15
 }
 
-pub fn steps(i: u8) -> u8 {
+pub fn steps(i: u8) -> u8
+    requires { i < 16 }
+    ensures { result ≡ specs.steps i }
+{
     if i < 8 { i } else { 16 - i }
 }
 
 /// A wedge's number before relics raise or lower it. Turned numbers leave their suits behind
-fn number(site: u8, i: u8, turned: u64, flipped: bool) -> u64 {
+fn number(site: u8, i: u8, turned: u64, flipped: bool) -> u64
+    requires { site < 12 × i < 16 }
+    ensures { result ≡ specs.number site i turned flipped }
+    ensures small { result ≤ 1000 }
+{
     let n = face(site as usize, ((i as u64 + 16 - turned % 16) % 16) as usize);
     let ends = if site < 6 { 175 } else { 250 };
     if flipped & (n < ends) { ends - n } else { n }
 }
 
 /// The facts of a wedge that hold for the whole floor
-fn print(i: u8, n: u64, mark: u8) -> u64 {
+fn print(i: u8, n: u64, mark: u8) -> u64
+    requires { i < 16 }
+    ensures { result ≡ specs.print i n mark }
+{
     let p = suit(i);
     1 | on(p == 3, 3)
         | on(p == 0, 4)
@@ -110,7 +139,11 @@ fn print(i: u8, n: u64, mark: u8) -> u64 {
 }
 
 /// Relics raise a number to the largest that one of them asks for, then lower it to the smallest
-fn minted(rules: &[Rule], print: u64, n: u64) -> u64 {
+fn minted(rules: &[Rule], print: u64, n: u64) -> u64
+    requires { n ≤ 65535 }
+    ensures { result ≡ specs.minted rules.now print n }
+    ensures small { result ≤ 65535 }
+{
     let mut out = n;
     for r in rules {
         if (r.does == MINT) & (out < r.size as u64) && fires(r, print) {
@@ -126,7 +159,11 @@ fn minted(rules: &[Rule], print: u64, n: u64) -> u64 {
 }
 
 /// A relic's treasure only goes where none lies
-fn stowed(rules: &[Rule], print: u64, mark: u8) -> u8 {
+fn stowed(rules: &[Rule], print: u64, mark: u8) -> u8
+    requires { mark ≤ 3 }
+    ensures { result ≡ specs.stowed rules.now print mark }
+    ensures small { result ≤ 3 }
+{
     let mut out = mark;
     for r in rules {
         if (r.does == STOW) & (out == 0) & (r.size < 4) && fires(r, print) {
@@ -137,18 +174,23 @@ fn stowed(rules: &[Rule], print: u64, mark: u8) -> u8 {
 }
 
 /// Wedges that a relic paints count as both suits, and gold is one of them
-fn painted(rules: &[Rule], print: u64) -> u64 {
+fn painted(rules: &[Rule], print: u64) -> u64
+    ensures { result ≡ specs.painted rules.now print print }
+{
     let mut out = print;
     for r in rules {
         if (r.does == DYE) & (r.size > 2) & (r.size < 7) && fires(r, print) {
-            out = out | (1 << r.size);
+            out = joined(out, r.size as u8);
         }
     }
     out
 }
 
 /// How many parts of the wheel a wedge takes: one, two if it comes up more often, or none
-fn share(rules: &[Rule], print: u64) -> u64 {
+fn share(rules: &[Rule], print: u64) -> u64
+    ensures { result ≡ specs.shared rules.now print 1 }
+    ensures small { result ≤ 2 }
+{
     let mut out = 1;
     for r in rules {
         if (r.does == LOAD) & (out == 1) && fires(r, print) {
@@ -161,7 +203,9 @@ fn share(rules: &[Rule], print: u64) -> u64 {
 }
 
 /// The parts of a moment that one rule asks about
-fn asks(r: &Rule) -> u64 {
+fn asks(r: &Rule) -> u64
+    ensures { result ≡ specs.asks r.now }
+{
     let n = r.needs;
     on(has(n, 10) | has(n, 11) | (r.does == BAR), LAST)
         | on(has(n, 18) | has(n, 27), STREAK)
@@ -176,7 +220,9 @@ fn asks(r: &Rule) -> u64 {
         | on(has(n, 43), FLED)
 }
 
-fn reads(rules: &[Rule]) -> u64 {
+fn reads(rules: &[Rule]) -> u64
+    ensures { result ≡ specs.reads rules.now 0 }
+{
     let mut set = 0;
     for r in rules {
         set = set | asks(r);
@@ -207,15 +253,25 @@ pub struct Entry {
     pub escapes: u64,
     pub nudged: u64,
     pub matches: u64,
+    ghost terms: { site < 12 × (coin ≡ 1 ⊎ coin ≡ 25) × 4 ≤ aim × aim ≤ 14500 },
+    ghost cards: { held ≤ 24 × scars ≤ 24 × rerolls ≤ 9 × nudges ≤ 5 × spins ≤ 12 },
+    ghost past: { surplus ≤ 10000000000000 × golds ≤ 1000000000000 × escapes ≤ 1000000000000 × nudged ≤ 1000000000000 × matches ≤ 1000000000000 },
 }
 
 /// The target of a floor in its smallest chip. Dealt relics are at their best on the third floor
-pub fn goal(site: u8, coin: u64) -> u64 {
+pub fn goal(site: u8, coin: u64) -> u64
+    requires { site < 12 × (coin ≡ 1 ⊎ coin ≡ 25) }
+    ensures { result ≡ specs.aim_of site coin }
+    ensures size { 4 ≤ result × result ≤ 14500 }
+{
     if (site == 2) & (coin == 25) { 58 } else { wheel::goal(site as usize) / coin }
 }
 
 /// What rules may count that no spin changes
-fn standing(e: &Entry, goal: u64) -> [u64; COUNTS] {
+fn standing(e: &Entry, goal: u64) -> [u64; COUNTS]
+    requires { goal ≤ 14500 }
+    ensures { result ≡ specs.standing e.now goal }
+{
     let mut n = [0; COUNTS];
     n[0] = 1;
     n[10] = e.held as u64;
@@ -234,22 +290,31 @@ fn standing(e: &Entry, goal: u64) -> [u64; COUNTS] {
     n
 }
 
-fn target(rules: &[Rule], aim: u64) -> u64 {
+fn target(rules: &[Rule], aim: u64) -> u64
+    requires { aim ≤ 14500 }
+    ensures { result ≡ specs.target rules.now aim }
+    ensures size { 4 ≤ result × result ≤ 29000 }
+{
     let up = 100 + capped(asked(rules, RAISE), 100);
     let down = 100 - capped(asked(rules, EASE), 60);
     larger(aim * up / 100 * down / 100, 4)
 }
 
-fn sights(reads: u64, goal: u64, round: u64) -> u64 {
+fn sights(reads: u64, goal: u64, round: u64) -> u64
+    requires { goal ≤ 29000 × 0 < round }
+    ensures { result ≡ specs.sights reads goal round goal }
+{
     let mut views = 0;
     for bank in 0..goal {
-        views = views | (1 << glimpse(reads, goal, round, bank));
+        views = joined(views, glimpse(reads, goal, round, bank));
     }
     views
 }
 
 /// The wheel and the terms of a new floor
-pub fn floor(e: &Entry, rules: &[Rule]) -> Floor {
+pub fn floor(e: &Entry, rules: &[Rule]) -> Floor
+    ensures { result ≡ specs.floor e.now rules.now }
+{
     let site = e.site;
     let aim = e.aim;
     let (turned, flipped) = (asked(rules, TURN), asked(rules, FLIP) % 2 == 1);
@@ -262,11 +327,15 @@ pub fn floor(e: &Entry, rules: &[Rule]) -> Floor {
         let k = i as usize;
         let old = mark(site as usize, k);
         let n = number(site, i, turned, flipped);
-        faces[k] = minted(rules, print(i, n, old), n / e.coin);
-        marks[k] = stowed(rules, print(i, faces[k] * e.coin, old), old);
-        prints[k] = painted(rules, print(i, faces[k] * e.coin, marks[k]));
-        odds[k] = share(rules, prints[k]);
-        parts += odds[k];
+        let face = minted(rules, print(i, n, old), n / e.coin);
+        let mark = stowed(rules, print(i, face * e.coin, old), old);
+        let print = painted(rules, print(i, face * e.coin, mark));
+        let share = share(rules, print);
+        faces[k] = face;
+        marks[k] = mark;
+        prints[k] = print;
+        odds[k] = share;
+        parts += share;
     }
     if (parts == 0) | (parts == 32) {
         odds = [1; 16];
@@ -300,4 +369,13 @@ pub fn floor(e: &Entry, rules: &[Rule]) -> Floor {
         chest: 250 / e.coin,
         bones: capped(asked(rules, BONES), 40),
     }
+}
+
+/// How many parts of the wheel a wedge takes
+pub fn parts_of(f: &Floor, wedge: u8) -> u64
+    requires { wedge < 16 }
+    ensures { result ≡ get_or f.now.odds wedge 0 }
+    ensures small { result ≤ 2 }
+{
+    f.odds[wedge as usize]
 }

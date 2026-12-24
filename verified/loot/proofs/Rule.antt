@@ -1,0 +1,41 @@
+-- How far the totals of a landing can go
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use List, Some, bit_or, eqb, false, true, ◌||◌, ◌≡◌
+from native.Bits use bit_or-lt-two-pow, test_bit, test_bit-bit_or, two-pow-lt-two-pow, two-pow-pos
+from native.List use elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, lengths, replicate, set
+from native.Nat use div_self
+from std.Path use ap
+from Rattle.loot.specs use Fit, fits, gathers, grown, has
+
+pub set_grows : (old amount : ℕ) → old < 4294967296 → bit_or old (2 ^ (amount % 32)) < 4294967296
+set_grows old amount small =
+    bit_or-lt-two-pow 32 old (2 ^ (amount % 32)) small (two-pow-lt-two-pow (amount % 32) 32 omega)
+
+pub grown_fits :
+    (old does amount : ℕ) → fits does old ≡ true → amount ≤ 1048576 → fits does (grown old does amount) ≡ true
+grown_fits old does amount fit small = grind (set_grows old amount)
+
+pub nothing_fits : (k : ℕ) → fits k 0 ≡ true
+nothing_fits k = grind_qf
+
+pub blank_fits : Fit (set (replicate 32 0) 3 1)
+blank_fits k = grind (elements, lengths, nothing_fits k)
+
+pub set_fits : (totals : List ℕ) (does total : ℕ) → Fit totals → fits does total ≡ true → Fit (set totals does total)
+set_fits totals does total fit new k = grind (elements, lengths, fit k, nothing_fits k)
+
+pub has_or : (a b k : ℕ) → has (bit_or a b) k ≡ (has a k || has b k)
+unfolding test_bit
+has_or a b k = test_bit-bit_or a b k
+
+pub has_itself : (k : ℕ) → has (2 ^ k) k ≡ true
+has_itself k = ap (λ n. eqb (n % 2) 1) (div_self (two-pow-pos k))
+
+pub wedge_set : (set at : ℕ) → set < 65536 → at < 16 → bit_or set (2 ^ at) < 65536
+wedge_set set at small low = bit_or-lt-two-pow 16 set (2 ^ at) small (two-pow-lt-two-pow at 16 low)
+
+pub total_fits :
+    (totals : List ℕ) (k x : ℕ) → Fit totals → gathers k ≡ false → get_elem? totals k ≡ Some x → x ≤ 1048576
+total_fits totals k x fit plain is =
+    grind (fit k, is, plain, get_elem?-eq-get_or totals 0 {n = k}, get_elem?-eq-none)

@@ -1,0 +1,99 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Plays ⦃this_target : ThisTarget⦄ where
+
+from Rattle.loot.crate.needs use
+    play-due-returns-goal, play-due-returns-then-lost-stuck-goal, play-fallen-returns-goal,
+    play-fallen-returns-then-fate-gt0-goal, play-fallen-returns-then-twice-turn-goal,
+    play-honest-returns-clause-accepts-goal, play-honest-returns-clause-only-goal,
+    play-honest-returns-then-dead-rest-clause-accepts-goal, play-honest-returns-then-phase-next-clause-accepts-goal,
+    play-honest-returns-then-rest-eq0-clause-only-goal, play-look-returns-goal, play-look-returns-then-not-veiled-goal,
+    play-nudge-returns-goal, play-nudge-returns-then-not-reachable-goal, play-reachable-returns-goal,
+    play-settle-returns-goal, play-spin-invariant_of-q-goal, play-spin-returns-goal, play-spin-returns-then-veiled-goal,
+    play-struck-returns-goal
+from Rattle.loot.specs use Honest, due, fallen, look, nudge, reachable, settle, spin, struck
+
+pub play-settle-returns {𝓁} : play-settle-returns-goal {𝓁}
+unfolding settle
+play-settle-returns known = grind_qf
+
+pub play-due-returns-then-lost-stuck {𝓁} : play-due-returns-then-lost-stuck-goal {𝓁}
+unfolding due
+play-due-returns-then-lost-stuck known = grind_qf
+
+pub play-due-returns {𝓁} : play-due-returns-goal {𝓁}
+unfolding due
+play-due-returns known = grind_qf
+
+pub play-look-returns-then-not-veiled {𝓁} : play-look-returns-then-not-veiled-goal {𝓁}
+unfolding look
+play-look-returns-then-not-veiled known = grind_qf
+
+pub play-look-returns {𝓁} : play-look-returns-goal {𝓁}
+unfolding look
+play-look-returns known = grind_qf
+
+pub play-struck-returns {𝓁} : play-struck-returns-goal {𝓁}
+unfolding struck
+play-struck-returns known = grind_qf
+
+pub play-fallen-returns-then-fate-gt0 {𝓁} : play-fallen-returns-then-fate-gt0-goal {𝓁}
+unfolding fallen
+play-fallen-returns-then-fate-gt0 known = grind_qf
+
+pub play-fallen-returns-then-twice-turn {𝓁} : play-fallen-returns-then-twice-turn-goal {𝓁}
+unfolding fallen
+play-fallen-returns-then-twice-turn known = grind_qf
+
+pub play-fallen-returns {𝓁} : play-fallen-returns-goal {𝓁}
+unfolding fallen
+play-fallen-returns known = grind_qf
+
+pub play-reachable-returns {𝓁} : play-reachable-returns-goal {𝓁}
+unfolding reachable
+play-reachable-returns known = grind_qf
+
+pub play-nudge-returns-then-not-reachable {𝓁} : play-nudge-returns-then-not-reachable-goal {𝓁}
+unfolding nudge
+play-nudge-returns-then-not-reachable known = grind_qf
+
+pub play-nudge-returns {𝓁} : play-nudge-returns-goal {𝓁}
+unfolding nudge
+play-nudge-returns known = grind_qf
+
+pub play-spin-returns-then-veiled {𝓁} : play-spin-returns-then-veiled-goal {𝓁}
+unfolding spin
+play-spin-returns-then-veiled known = grind_qf
+
+pub play-spin-returns {𝓁} : play-spin-returns-goal {𝓁}
+unfolding spin
+play-spin-returns known = grind_qf
+
+pub play-spin-invariant_of-q {𝓁} : play-spin-invariant_of-q-goal {𝓁}
+play-spin-invariant_of-q known = record {
+    places = (omega, omega, grind_qf, omega, grind_qf, grind_qf, omega);
+    state = (grind_qf, omega, omega, grind_qf);
+    bonus = (grind_qf, grind_qf);
+    spun = λ _. (grind_qf, omega known.settle.ensures.turned);
+    nudged = λ _ none. absurd (omega none);
+  }
+
+pub play-honest-returns-then-phase-next-clause-accepts {𝓁} : play-honest-returns-then-phase-next-clause-accepts-goal {𝓁}
+unfolding Honest
+play-honest-returns-then-phase-next-clause-accepts known (phase, going, told) = grind_qf (phase, going)
+
+pub play-honest-returns-then-rest-eq0-clause-only {𝓁} : play-honest-returns-then-rest-eq0-clause-only-goal {𝓁}
+unfolding Honest
+play-honest-returns-then-rest-eq0-clause-only known _ = (grind_qf, grind_qf, λ spun. absurd (omega spun))
+
+pub play-honest-returns-then-dead-rest-clause-accepts {𝓁} : play-honest-returns-then-dead-rest-clause-accepts-goal {𝓁}
+unfolding Honest
+play-honest-returns-then-dead-rest-clause-accepts known (phase, going, told) = grind_qf (told omega)
+
+pub play-honest-returns-clause-accepts {𝓁} : play-honest-returns-clause-accepts-goal {𝓁}
+unfolding Honest
+play-honest-returns-clause-accepts known (phase, going, told) = grind_qf (told omega, known.equal.ensures.itself)
+
+pub play-honest-returns-clause-only {𝓁} : play-honest-returns-clause-only-goal {𝓁}
+unfolding Honest
+play-honest-returns-clause-only known agreed =
+    (grind_qf, grind_qf, λ spun. (grind_qf, grind_qf, grind_qf (known.equal.ensures.same), grind_qf))

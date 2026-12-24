@@ -1,0 +1,115 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use cond, drop, take, ◌≡◌
+from native.List use get_or
+from Rattle.loot.crate.given use
+    board-fall-given, board-floor-given, board-minted-given, board-painted-given, board-reads-given, board-share-given,
+    board-sights-given, board-stowed-given, field-foreseen-given, field-kept-given, field-skulls-given, pay-land-given,
+    pay-raised-given, pay-whole-given, play-outlook-given, rule-asked-given, rule-tally-given
+from Rattle.loot.specs use
+    Fit, around, asked, clipped, face_at, fall, fall_from, lifted, mark_at, minted, painted, print_at, reads, share_at,
+    shared, best_of, gathered, kept, laid, meets, peeks, places, raised, sights, skulls, stowed, tallied, tally, total
+
+abbrev pub rule-tally {𝓁} : rule-tally-given {𝓁, _}
+rule-tally = record {
+  loop-r = λ now.
+    (tallied now.r-iterator now.facts now.counts.now now.totals ≡ tally now.rules.now now.facts now.counts.now)
+    × Fit now.totals;
+}
+
+abbrev pub rule-asked {𝓁} : rule-asked-given {𝓁, _}
+rule-asked = record {
+  loop-r = λ now. (asked now.r-iterator now.does now.sum ≡ asked now.rules.now now.does 0) × (now.sum ≤ 1048576);
+}
+
+abbrev pub board-fall {𝓁} : board-fall-given {𝓁, _}
+board-fall = record {
+  loop-i = λ now. fall_from now.rest now.i (drop now.i (take 15 now.f.now.odds)) ≡ fall now.f.now now.args.roll;
+}
+
+abbrev pub board-minted {𝓁} : board-minted-given {𝓁, _}
+board-minted = record {
+  loop-r = λ now.
+    (lifted now.r-iterator now.print now.out ≡ lifted now.rules.now now.print now.args.n) × (now.out ≤ 65535);
+  loop-r-2 = λ now.
+    (clipped now.r-iterator now.print now.out ≡ minted now.rules.now now.print now.args.n) × (now.out ≤ 65535);
+}
+
+abbrev pub board-stowed {𝓁} : board-stowed-given {𝓁, _}
+board-stowed = record {
+  loop-r = λ now. (stowed now.r-iterator now.print now.out ≡ stowed now.rules.now now.print now.mark) × (now.out ≤ 3);
+}
+
+abbrev pub board-painted {𝓁} : board-painted-given {𝓁, _}
+board-painted = record {
+  loop-r = λ now. painted now.r-iterator now.print now.out ≡ painted now.rules.now now.print now.print;
+}
+
+abbrev pub board-share {𝓁} : board-share-given {𝓁, _}
+board-share = record {
+  loop-r = λ now. (shared now.r-iterator now.print now.out ≡ shared now.rules.now now.print 1) × (now.out ≤ 2);
+}
+
+abbrev pub board-reads {𝓁} : board-reads-given {𝓁, _}
+board-reads = record {
+  loop-r = λ now. reads now.r-iterator now.set ≡ reads now.rules.now 0;
+}
+
+abbrev pub board-sights {𝓁} : board-sights-given {𝓁, _}
+board-sights = record {
+  loop-bank = λ now. now.views ≡ sights now.reads now.goal now.round now.bank;
+}
+
+abbrev pub board-floor {𝓁} : board-floor-given {𝓁, _}
+board-floor = record {
+  loop-i = λ now.
+    (take now.i now.faces ≡ around now.i (face_at now.e.now now.rules.now))
+    × (take now.i now.prints ≡ around now.i (print_at now.e.now now.rules.now))
+    × (take now.i now.marks ≡ around now.i (mark_at now.e.now now.rules.now))
+    × (take now.i now.odds ≡ around now.i (share_at now.e.now now.rules.now))
+    × (now.parts ≡ total (take now.i now.odds))
+    × (now.parts ≤ 2 * now.i)
+    × ((j : ℕ) → get_or now.faces j 0 ≤ 65535 × get_or now.marks j 0 ≤ 3 × get_or now.odds j 0 ≤ 2);
+}
+
+abbrev pub field-skulls {𝓁} : field-skulls-given {𝓁, _}
+field-skulls = record {
+  loop-k = λ now.
+    ( laid (now.f.now.skulls - now.k) now.late now.m.now.keep now.set (places now.f.now now.m.now.turn now.k (6 - now.k))
+    ≡ skulls now.f.now now.m.now)
+    × (now.set < 65536);
+}
+
+abbrev pub field-kept {𝓁} : field-kept-given {𝓁, _}
+field-kept = record {
+  loop-k = λ now.
+    ( cond (meets now.f.now now.turn now.wedge now.k (6 - now.k)) now.wedge now.out
+    ≡ kept now.f.now now.turn now.wedge)
+    × (now.out ≤ 16);
+}
+
+abbrev pub field-foreseen {𝓁} : field-foreseen-given {𝓁, _}
+field-foreseen = record {
+  loop-r = λ now. peeks now.r-iterator now.facts ≡ peeks now.rules.now now.facts;
+}
+
+abbrev pub pay-raised {𝓁} : pay-raised-given {𝓁, _}
+pay-raised = record {
+  loop-k = λ now. (now.best ≡ raised now.points now.sizes now.k) × (now.best ≤ 40000000040);
+}
+
+abbrev pub pay-whole {𝓁} : pay-whole-given {𝓁, _}
+pay-whole = record {
+  loop-by = λ now.
+    (now.also ≡ gathered now.f.now now.m.now now.rules.now now.l.now now.far now.by) × (now.also ≤ 40000000000);
+}
+
+abbrev pub pay-land {𝓁} : pay-land-given {𝓁, _}
+pay-land = record {
+  loop-by = λ now. now.best ≡ best_of now.f.now now.m.now now.rules.now now.l.now now.far now.by;
+}
+
+abbrev pub play-outlook {𝓁} : play-outlook-given {𝓁, _}
+play-outlook = record { loop-wedge = λ now. now.sum ≤ now.wedge * 80000000000; }
