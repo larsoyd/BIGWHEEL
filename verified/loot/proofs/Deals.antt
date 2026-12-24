@@ -15,8 +15,7 @@ from Rattle.loot.crate.needs use
     deal-pick-returns-then-has-clause-cost-goal, deal-pick-returns-then-has-clause-count-goal,
     deal-pick-returns-then-has-clause-fact-goal, deal-pick-returns-then-has-clause-gain-goal,
     deal-pick-returns-then-has-goal, deal-relic-earned-requires-goal, deal-relic-returns-then-earned-clause-fair-goal,
-    deal-trial-chance-requires-goal, deal-trial-invariant_of-rules-goal, deal-trial-returns-goal,
-    deal-without-invariant_of-rest-goal
+    deal-trial-invariant_of-rules-goal, deal-trial-returns-goal, deal-without-invariant_of-rest-goal
 from Rattle.loot.crate.contracts use deal-THEMES-value
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.proofs.Table use read_of, step, wide
@@ -127,15 +126,6 @@ no_line = grind_qf
 pub deal-trial-invariant_of-rules {𝓁} : deal-trial-invariant_of-rules-goal {𝓁}
 unfolding replicate
 deal-trial-invariant_of-rules known = record { lines = four_lines nothing nothing nothing nothing no_line no_line no_line no_line; }
-
-pub first_fresh : (f : Floor) (rules : List Rule) → ((first f rules).turn ≡ 0) × (0 < (first f rules).left)
-unfolding first
-first_fresh f rules = (refl, grind_qf)
-
-pub deal-trial-chance-requires {𝓁} : deal-trial-chance-requires-goal {𝓁}
-deal-trial-chance-requires known =
-    subst (λ m. (m.turn ≡ 0) × (0 < m.left)) (sym known.first-m.ensures.value)
-      (first_fresh known.floor-f.result known.deref-2.result.now)
 
 trial_is :
     (site add plus : ℕ) (relic : Relic) (e : Entry) (rules : List Rule) (f : Floor) (m : Moment) (n : ℕ)

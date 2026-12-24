@@ -74,10 +74,6 @@ leave_same f m l o points one two first second =
     let high_two : leb f.goal (bank_after f (holding m two) l o) ≡ false = grind second in
     rw (low, low_two, high, high_two) refl
 
-pub leave_bank : (f : Floor) (m : Moment) (l : Landing) (o : Outcome) → (leave f m l o).bank ≡ bank_after f m l o
-unfolding leave
-leave_bank f m l o = refl
-
 pub leave_turn : (f : Floor) (m : Moment) (l : Landing) (o : Outcome) → (leave f m l o).turn ≡ m.turn + 1
 unfolding leave
 leave_turn f m l o = refl

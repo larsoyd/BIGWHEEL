@@ -5,14 +5,13 @@ mod Builds ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use suc, ℕ
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], cond, eqb, false, inl, inr, length, ltb, not, true, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
-from native.List use get_elem?
+    Bool, List, [], cond, eqb, false, inl, inr, length, ltb, not, true, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
 from std.List use append-nil, append_assoc
 from Rattle.loot.crate.needs use
     deal-prepare-loop-i-preserved-goal, deal-prepare-loop-other-preserved-goal, deal-prepare-loop-part-preserved-goal
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.loot.crate.proofs.Table use read_of, step
-from Rattle.loot.specs use beside_of, copied, copies, costs, like, line_of, lines_of, no_relic, prepared, touched
+from Rattle.loot.crate.proofs.Table use step
+from Rattle.loot.specs use beside_of, copied, copies, costs, like, line_of, lines_of, prepared, touched
 from Rattle.loot.types use deal-Relic as Relic, rule-Rule as Rule
 
 other_step :
@@ -68,13 +67,6 @@ copy_none :
     (build : List Relic) (i at many : ℕ) (blessed loose mute : Bool) (r : Rule) → r.does ≡ 55 → at ≡ beside_of i
     → many ≡ length build → ltb at many && not mute ≡ false → line_of i mute blessed loose (like build i) r ≡ []
 copy_none build i at many blessed loose mute r copy place size gone = grind_qf only (copy, place, size, gone)
-
-copy_all :
-    (build : List Relic) (i at many : ℕ) (blessed loose mute : Bool) (r : Rule) (other : Relic) → r.does ≡ 55 → at ≡ beside_of i
-    → many ≡ length build → ltb at many && not mute ≡ true → get_elem? build at ≡ Some other
-    → line_of i mute blessed loose (like build i) r ≡ copies i other.parts
-copy_all build i at many blessed loose mute r other copy place size stays is =
-    grind_qf only (copy, place, size, stays, read_of no_relic build at other is)
 
 pub deal-prepare-loop-part-preserved {𝓁} : deal-prepare-loop-part-preserved-goal {𝓁}
 deal-prepare-loop-part-preserved known =

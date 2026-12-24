@@ -29,6 +29,10 @@ pub mod Solves
 pub mod Builds
 pub mod Tunes
 pub mod Deals
+pub mod Runs
+pub mod Views
+pub mod Bonds
+pub mod Words
 
 from Rattle.core.specs.Lemmas.Auto use with_elements, with_powers
 from Rattle.loot.crate.proofs.Field use laid_end, places_end

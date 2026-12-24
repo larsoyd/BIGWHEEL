@@ -1,0 +1,90 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Bonds ⦃this_target : ThisTarget⦄ where
+
+-- The landing where two relics do the most for each other
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from RattleGenerated.Prelude use Bool, Some, eqb, false, inl, inr, not, true, ◌||◌, ◌≡◌
+from native.List use get_elem?, set
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set, has_some
+from Rattle.loot.crate.needs use
+    bond-bond-invariant_of-best-goal, bond-bond-loop-k-init-goal, bond-bond-loop-k-preserved-goal,
+    bond-together-loop-k-preserved-goal
+from std.Path use ap, subst, sym, ◌∙◌
+from RattleLanguage.Target use address_space
+from Rattle.loot.crate.proofs.Table use step, wide
+from Rattle.loot.types use field-Moment as Moment
+
+-- A nudge was in hand, or the wheel would not have been let go on
+held_back : (nudges : ℕ) (away a c d nudged : Bool) → ((a || away) || c) || d ≡ false → (nudged ≡ true → away ≡ eqb nudges 0) → nudged ≡ true
+    → 0 < nudges
+held_back nudges away a c d nudged free is on = grind_qf (free, is on)
+
+pub bond-together-loop-k-preserved {𝓁} : bond-together-loop-k-preserved-goal {𝓁}
+bond-together-loop-k-preserved known =
+    let k = known.loop-k.k in
+    let from = known.args.from.now in
+    let to = set known.loop-k.to k known.leave-to.result in
+    let here = known.element-from.value in
+    let held : known.args.nudged ≡ true → 0 < here.nudges =
+      held_back here.nudges known.if-nudged.away known.has.result (eqb here.left 0) (not known.open.result) known.args.nudged
+        known.if-has-open.is
+        (λ on. elim known.if-nudged.branch
+          [ inl way ↦ way.away-is ∙ way.away.is | inr way ↦ absurd (grind_qf only (on, way.if-nudged.is)) ]) in
+    step
+      (λ i. (j : ℕ) (m n : Moment) → j < i → get_elem? from j ≡ Some m → get_elem? to j ≡ Some n
+        → (n.turn ≡ m.turn + 1) × (known.args.nudged ≡ true → 0 < m.nudges))
+      k 4 (address_space known.target) known.loop-k-test.is (omega (wide known.target))
+      (λ j m n below start end. elim (at_set known.loop-k.to k j known.leave-to.result end)
+        [ inl last ↦
+          let same : here ≡ m = grind only (known.element-from.is, subst (λ i. get_elem? from i ≡ Some m) last.0 start) in
+          subst (λ x. (n.turn ≡ x.turn + 1) × (known.args.nudged ≡ true → 0 < x.nudges)) same
+            (ap (λ x. x.turn) last.1 ∙ known.leave-to.ensures.turned, held)
+        | inr other ↦ known.loop-k.invariant j m n (grind only (below, other.0)) start other.1
+        ])
+
+pub bond-bond-loop-k-init {𝓁} : bond-bond-loop-k-init-goal {𝓁}
+bond-bond-loop-k-init known j m is =
+    let start = known.poised-from.result in
+    let next = known.in-Some.field-0 in
+    let below : j < 4 = subst (λ n. j < n) known.ranges-next.next-length (at_bound next j is) in
+    let before = has_some start j (subst (λ n. j < n) (sym known.poised-from.range-length) below) in
+    let taken = known.together-next.ensures.landed next known.in-Some.is j before.0 m before.1 is in
+    subst (λ n. 0 < n) (sym taken.0) omega
+
+pub bond-bond-loop-k-preserved {𝓁} : bond-bond-loop-k-preserved-goal {𝓁}
+bond-bond-loop-k-preserved known j m is =
+    elim (at_set known.loop-k.from known.loop-k.k j _ is)
+      [ inl last ↦
+        subst (λ x. 0 < x.turn) (sym last.1) (known.loop-k.invariant known.loop-k.k known.element-from.value known.element-from.is)
+      | inr other ↦ known.loop-k.invariant j m other.1
+      ]
+
+pub bond-bond-invariant_of-best {𝓁} : bond-bond-invariant_of-best-goal {𝓁}
+bond-bond-invariant_of-best known =
+    let from = known.if-before-gt0.from in
+    let here = known.element-from.value in
+    record {
+      place =
+        ( grind_qf only
+            ( known.if-up.branch
+            , known.whole.is
+            , known.apart.is
+            , known.invariant_of-to.bank
+            , known.invariant_of-to-2.bank
+            , known.invariant_of-to-3.bank
+            , known.invariant_of-to-4.bank)
+        , omega known.invariant_of-from.time
+        , grind_qf only (known.loop-before-test.is, known.if-lingers.branch)
+        , omega known.pick.is
+        , omega known.wedge.is);
+      behind = λ later.
+        elim known.if-before-gt0.branch
+          [ inl way ↦ way.loop-k.invariant 0 here (subst (λ list. get_elem? list 0 ≡ Some here) way.from-is known.element-from.is)
+          | inr way ↦ absurd (omega (later, way.if-before-gt0.is))
+          ];
+      pushed = λ on m is.
+        let to = known.in-Some-together.field-0 in
+        let landed = known.together-to.ensures.landed to known.in-Some-together.is 0 m known.element-to.value is known.element-to.is in
+        landed.1 on;
+    }

@@ -5,12 +5,16 @@ use crate::play::*;
 use crate::rule::*;
 use crate::run::*;
 
-fn flag(on: bool) -> u64 {
+fn flag(on: bool) -> u64
+    ensures small { result ≤ 1 }
+{
     if on { 1 } else { 0 }
 }
 
 /// What a nudge to one side would bring: whether it is allowed, its payout, its wedge and the bank
-fn reach(out: &mut Vec<u64>, f: &Floor, p: &Play, rules: &[Rule], right: bool, by: u8, coin: u64) {
+fn reach(out: &mut Vec<u64>, f: &Floor, p: &Play, rules: &[Rule], right: bool, by: u8, coin: u64)
+    requires { coin ≤ 25 }
+{
     match nudge(f, p, rules, right, by) {
         Some(q) => {
             let (_, o) = retold(f, &q, rules);
@@ -75,7 +79,9 @@ pub fn report(run: &Run) -> Vec<u64> {
 }
 
 /// A landing in full: what it comes to and each rule that had a part in it
-pub fn told(f: &Floor, m: &Moment, l: &Landing, o: &Outcome, rules: &[Rule], coin: u64) -> Vec<u64> {
+pub fn told(f: &Floor, m: &Moment, l: &Landing, o: &Outcome, rules: &[Rule], coin: u64) -> Vec<u64>
+    requires { coin ≤ 25 }
+{
     let mut at = *l;
     at.wedge = o.wedge;
     let i = o.wedge as usize % 16;
@@ -136,7 +142,9 @@ pub fn story(run: &Run) -> Vec<u64> {
 }
 
 /// What the wheel would pay on a wedge from here, if no skull were on it
-pub fn guess(run: &Run, pick: u8, wedge: u8, nudged: bool) -> Vec<u64> {
+pub fn guess(run: &Run, pick: u8, wedge: u8, nudged: bool) -> Vec<u64>
+    requires { pick < 3 × wedge < 16 }
+{
     let (rules, f) = terms(run);
     let m = run.play.now;
     let set = skulls(&f, &m);

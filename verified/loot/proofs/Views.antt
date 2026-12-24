@@ -1,0 +1,36 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Views ⦃this_target : ThisTarget⦄ where
+
+-- What the screens show fits the numbers that they get
+
+from Prim.Native.Nat use ◌≤◌
+from RattleGenerated.Prelude use inl, inr
+from native.Nat use mul-le-mul
+from Rattle.loot.crate.needs use view-report-overflow_mul-coin-7-goal, view-told-overflow_mul-size-goal
+from std.Path use subst, sym
+from Rattle.loot.crate.proofs.Board use read_is
+from Rattle.loot.specs use Small
+
+pub view-report-overflow_mul-coin-7 {𝓁} : view-report-overflow_mul-coin-7-goal {𝓁}
+view-report-overflow_mul-coin-7 known =
+    let f = known.terms-rules.result.1 in
+    let face = known.element-f-faces.value in
+    let small : face ≤ 65535 =
+      subst (λ x. x ≤ 65535) (read_is f.faces known.loop-i.i face known.element-f-faces.is)
+        (known.terms-rules.range-field-1-invariant.wheel known.loop-i.i).0 in
+    grind_qf (known.ranges.run-entry-invariant.terms, small)
+
+pub view-told-overflow_mul-size {𝓁} : view-told-overflow_mul-size-goal {𝓁}
+view-told-overflow_mul-size known =
+    let seen = known.if-dead-2.seen in
+    let counted = known.element-seen.value in
+    let all : Small seen =
+      elim known.if-dead-2.branch
+        [ inl way ↦ subst Small (sym way.seen-is) known.ranges.f-invariant.lists
+        | inr way ↦ subst Small (sym way.seen-is) way.counts-seen.ensures.small
+        ] in
+    let small : counted ≤ 2097152 =
+      subst (λ x. x ≤ 2097152) (read_is seen known.in-Some.field-0.now.counts counted known.element-seen.is)
+        (all known.in-Some.field-0.now.counts) in
+    let size : known.in-Some.field-0.now.size ≤ 65535 = omega known.ranges-r.r-size in
+    omega (mul-le-mul size small)

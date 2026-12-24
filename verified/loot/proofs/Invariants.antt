@@ -2,8 +2,8 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
-from RattleGenerated.Prelude use cond, drop, leb, length, take, ◌++◌, ◌+◌, ◌≡◌, ◌≢◌, ◌⊎◌, true, ⊤
-from native.List use get_or
+from RattleGenerated.Prelude use List, Some, cond, drop, leb, length, take, ◌++◌, ◌+◌, ◌≡◌, ◌≢◌, ◌⊎◌, true, ⊤
+from native.List use get_elem?, get_or
 from Rattle.loot.crate.given use
     board-fall-given, board-floor-given, board-minted-given, board-painted-given, board-reads-given, board-share-given,
     board-sights-given, board-stowed-given, field-foreseen-given, field-kept-given, field-skulls-given, pay-land-given,
@@ -14,12 +14,20 @@ from Rattle.loot.crate.given use
     odds-survey-given, odds-survey-size-type, odds-tried-given, odds-ways-given
 from Rattle.loot.crate.given use
     deal-earned-given, deal-main_part-given, deal-mechanics-given, deal-power-given, deal-prepare-given, deal-tune-given
+from Rattle.loot.crate.given use
+    bond-bond-given, bond-side-given, bond-ties-given, bond-together-given, bond-without-given
+from Rattle.loot.crate.given use
+    run-lot-given, run-owned-given, run-pack-given, run-pool-given, run-ranks-given, run-rarity-given, run-rules-given,
+    run-scars-given, run-styles-given, run-take-given, run-with-given
+from Rattle.loot.crate.given use wire-read_cards-given, wire-write_card-given, wire-write_cards-given
+from Rattle.loot.specs use At, Held_cards, card_words, cards_words, deck_words, rules_words
 from Rattle.loot.specs use
     copies, extra_of, like, lines_of, part_of, power, prepared, priced, size_at, sized, themed, toll_of, touched,
     trial_sum, without, Added, Best, Changed, Fit, around, arrives, asked, better_of, chosen_by, climbed, clipped,
     face_at, fall, fall_from, lifted, mark_at, minted, painted, print_at, reads, share_at, shared, best_of, gathered,
     kept, laid, lands, may_pick, meets, peeks, places, raised, raised_to, sights, skulls, stowed, summed, tallied,
-    tally, total, tried_by, wanted, ways, Filled, Kept, Laid, value, view
+    shares_of, tally, total, tried_by, wanted, ways, Filled, Kept, Laid, value, view
+from Rattle.loot.types use field-Moment as Moment, run-Card as Card
 
 abbrev pub rule-tally {𝓁} : rule-tally-given {𝓁, _}
 rule-tally = record {
@@ -296,4 +304,109 @@ abbrev pub deal-earned {𝓁} : deal-earned-given {𝓁, _}
 deal-earned = record {
   loop-part = λ now. (part : ℕ) → part < now.part → 0 < (part_of now.relic.now part).does
     → power now.sea (without now.relic.now part) + 20000 ≤ power now.sea now.relic.now;
+}
+
+abbrev pub run-rules {𝓁} : run-rules-given {𝓁, _}
+run-rules = record {
+  loop-card = λ now. length now.relics + length now.card-iterator ≤ 32;
+  loop-i = λ now. length now.relics ≤ 32 + now.i;
+}
+
+abbrev pub run-owned {𝓁} : run-owned-given {𝓁, _}
+run-owned = record { loop-i = λ now. now.n ≤ 24; }
+
+abbrev pub run-scars {𝓁} : run-scars-given {𝓁, _}
+run-scars = record { loop-card = λ now. now.n ≤ 24; }
+
+abbrev pub run-ranks {𝓁} : run-ranks-given {𝓁, _}
+run-ranks = record {
+  loop-i = λ now. (j : ℕ) → get_or now.out j 0 ≤ 3;
+  loop-i-2 = λ now. (j : ℕ) → get_or now.out j 0 ≤ 3;
+}
+
+abbrev pub run-rarity {𝓁} : run-rarity-given {𝓁, _}
+run-rarity = record {
+  loop-g = λ now. (now.sum ≤ now.g * 1000) × (now.sum ≡ shares_of now.weights.now now.left.now now.least now.g);
+  loop-g-2 = λ now. now.roll + shares_of now.weights.now now.left.now now.least now.g < now.sum;
+}
+
+abbrev pub run-styles {𝓁} : run-styles-given {𝓁, _}
+run-styles = record { loop-j = λ now. length now.out ≤ 3; }
+
+abbrev pub run-with {𝓁} : run-with-given {𝓁, _}
+run-with = record { loop-c = λ now. now.out ++ now.c-iterator ≡ now.build.now; }
+
+abbrev pub run-pool {𝓁} : run-pool-given {𝓁, _}
+run-pool = record { loop-k = λ now. (j : ℕ) → get_or now.left j 0 ≤ now.k; }
+
+abbrev pub run-lot {𝓁} : run-lot-given {𝓁, _}
+run-lot = record {
+  loop-some = λ now. (now.want ≤ 3) × (now.set ≤ 3);
+  loop-some-measure = λ now. 4 * now.want + now.set;
+  loop-k = λ now. ⊤;
+}
+
+abbrev pub run-pack {𝓁} : run-pack-given {𝓁, _}
+run-pack = record {
+  loop-j = λ now. length now.cards + 1 ≡ now.j;
+  loop-k = λ now. length now.out ≡ now.k;
+}
+
+abbrev pub run-take {𝓁} : run-take-given {𝓁, _}
+run-take = record { loop-i = λ now. length now.rest ≤ now.i; }
+
+abbrev pub bond-side {𝓁} : bond-side-given {𝓁, _}
+bond-side = record { loop-n = λ now. length now.cards ≡ now.n; }
+
+abbrev pub bond-without {𝓁} : bond-without-given {𝓁, _}
+bond-without = record { loop-n = λ now. length now.out ≡ now.n; }
+
+abbrev pub bond-together {𝓁} : bond-together-given {𝓁, _}
+bond-together = record {
+  loop-k = λ now.
+    (j : ℕ) (m n : Moment) → j < now.k → get_elem? now.from.now j ≡ Some m → get_elem? now.to j ≡ Some n
+    → (n.turn ≡ m.turn + 1) × (now.nudged ≡ true → 0 < m.nudges);
+}
+
+abbrev pub bond-bond {𝓁} : bond-bond-given {𝓁, _}
+bond-bond = record {
+  loop-before = λ now. ⊤;
+  loop-turn = λ now. ⊤;
+  loop-k = λ now. (j : ℕ) (m : Moment) → get_elem? now.from j ≡ Some m → 0 < m.turn;
+  loop-code = λ now. ⊤;
+  loop-k-in-Some = λ now. ⊤;
+  loop-k-in-Some-measure = λ now. 4 - now.k;
+  loop-n = λ now. ⊤;
+  loop-n-measure = λ now. length now.n-iterator;
+}
+
+abbrev pub bond-ties {𝓁} : bond-ties-given {𝓁, _}
+bond-ties = record {
+  loop-i = λ now. ⊤;
+  loop-n = λ now. length now.pair ≡ now.n;
+  loop-k = λ now. length now.sides ≡ now.k;
+  loop-up = λ now. ⊤;
+  loop-up-measure = λ now. length now.up-iterator;
+  loop-n-2 = λ now. ⊤;
+  loop-n-2-measure = λ now. length now.n-iterator;
+}
+
+abbrev pub wire-write_card {𝓁} : wire-write_card-given {𝓁, _}
+wire-write_card = record {
+  loop-r = λ now. now.out.old ++ rules_words now.r-iterator ≡ now.args.out.old ++ card_words now.card.now;
+}
+
+abbrev pub wire-write_cards {𝓁} : wire-write_cards-given {𝓁, _}
+wire-write_cards = record {
+  loop-card = λ now. now.out.old ++ cards_words now.card-iterator ≡ now.args.out.old ++ deck_words now.cards.now;
+}
+
+abbrev pub wire-read_cards {𝓁} : wire-read_cards-given {𝓁, _}
+wire-read_cards = record {
+  loop-c = λ now.
+    (length now.cards ≤ now.for-counter)
+    × ((all : List Card) (rest : List ℕ) → length all ≤ now.most → Held_cards all
+      → At now.words.now now.args.c.old (deck_words all ++ rest)
+      → (now.n ≡ length all) × (now.cards ≡ take now.for-counter all)
+        × At now.words.now now.c.old (cards_words (drop now.for-counter all) ++ rest));
 }

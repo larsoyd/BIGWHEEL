@@ -326,6 +326,7 @@ fn reachable(f: &Floor, p: &Play, right: bool, by: u8) -> bool
 /// Moves the wheel by one or two wedges and pays the spin again, unless that would be of no use
 pub fn nudge(f: &Floor, p: &Play, rules: &[Rule], right: bool, by: u8) -> Option<Play>
     ensures { result ≡ specs.nudge f.now p.now rules.now right by }
+    ensures landed { (q : types.play-Play) → result ≡ Some q → 0 < q.rest }
 {
     if !reachable(f, p, right, by) {
         return None;
@@ -391,6 +392,7 @@ pub fn retold(f: &Floor, p: &Play, rules: &[Rule]) -> (Landing, Outcome)
 /// What a pick pays, summed over all parts of the wheel
 pub fn outlook(f: &Floor, p: &Play, rules: &[Rule], pick: u8) -> u64
     requires { pick < 3 }
+    ensures small { result ≤ 1280000000000 }
 {
     let mut sum = 0;
     for wedge in 0..16 {

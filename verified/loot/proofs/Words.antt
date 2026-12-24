@@ -1,0 +1,327 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Words ⦃this_target : ThisTarget⦄ where
+
+-- What a save holds is what comes back
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use List, Some, [], drop, eqb, inl, inr, length, refl, true, ◌++◌, ◌∷◌, ◌≡◌
+from native.List use drop_of_length-le, elements, get_elem?, lengths, replicate, take_of_length-le
+from std.List use append-nil, append_assoc
+from Rattle.loot.crate.needs use
+    wire-answer-invariant_of-none-goal, wire-next-returns-clause-back-goal, wire-read_card-returns-clause-back-goal,
+    wire-read_cards-loop-c-init-goal, wire-read_cards-loop-c-preserved-goal, wire-read_cards-returns-clause-back-goal,
+    wire-read_cards-returns-clause-small-goal, wire-read_entry-returns-clause-back-goal,
+    wire-read_moment-returns-clause-back-goal, wire-read_play-returns-clause-back-goal,
+    wire-read_run-returns-clause-back-goal, wire-write_card-loop-r-init-goal, wire-write_card-loop-r-preserved-goal,
+    wire-write_card-returns-goal, wire-write_cards-loop-card-init-goal, wire-write_cards-loop-card-preserved-goal,
+    wire-write_cards-returns-goal, wire-write_entry-returns-goal, wire-write_moment-returns-goal,
+    wire-write_play-returns-goal, wire-write_run-returns-goal
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, has_some, take_next
+from Rattle.loot.specs use At, Held_rule, card_words, cards_words, deck_words, rules_words
+from Rattle.loot.types use rule-Rule as Rule
+
+-- The number at the front of what is left, and the rest behind it
+pub ahead :
+    (words : List ℕ) (at x : ℕ) (rest : List ℕ) → drop at words ≡ x ∷ rest
+    → (at < length words) × (get_elem? words at ≡ Some x) × (drop (at + 1) words ≡ rest)
+ahead [] zero x rest is = absurd (grind is)
+ahead [] (suc at) x rest is = absurd (grind is)
+ahead (y ∷ ys) zero x rest is = (omega, grind is, grind is)
+ahead (y ∷ ys) (suc at) x rest is =
+    let on = ahead ys at x rest (grind is) in
+    (omega on.0, grind on.1, grind on.2)
+
+pub wire-next-returns-clause-back {𝓁} : wire-next-returns-clause-back-goal {𝓁}
+wire-next-returns-clause-back known x rest small (sound, is) =
+    let words = known.args.words.now in
+    let on = ahead words known.args.c.old.at x rest is in
+    elim known.after-if-at-len.branch
+      [ inl way ↦
+        ( way.value-is ∙ grind only (way.element-words-2.is, on.1)
+        , subst (λ c. At words c rest) (sym known.end-c) (way.c-sound-is ∙ sound, ap (λ n. drop n words) way.c-at-is ∙ on.2))
+      | inr way ↦
+        absurd
+          (elim way.not-then-at-len.branch
+            [ inl gone ↦ omega (gone.if-at-len.is, known.len.ensures.value, on.0)
+            | inr high ↦ grind only (high.element-words.is, high.if-words-most.is, on.1, small)
+            ])
+      ]
+
+pub wire-write_moment-returns {𝓁} : wire-write_moment-returns-goal {𝓁}
+wire-write_moment-returns known =
+    simp
+      ( known.push-18.ensures.value, known.push-17.ensures.value, known.push-16.ensures.value, known.push-15.ensures.value
+      , known.push-14.ensures.value, known.push-13.ensures.value, known.push-12.ensures.value, known.push-11.ensures.value
+      , known.push-10.ensures.value, known.push-9.ensures.value, known.push-8.ensures.value, known.push-7.ensures.value
+      , known.push-6.ensures.value, known.push-5.ensures.value, known.push-4.ensures.value, known.push-3.ensures.value
+      , known.push-2.ensures.value, known.push.ensures.value, known.flag.ensures.value, known.flag-2.ensures.value
+      , append_assoc)
+      refl
+
+pub wire-read_moment-returns-clause-back {𝓁} : wire-read_moment-returns-clause-back-goal {𝓁}
+wire-read_moment-returns-clause-back known m rest held at =
+    let s0 = known.next-bank.ensures.back m.bank _ held.0 at in
+    let s1 = known.byte-left.ensures.back m.left _ (omega held.1) s0.1 in
+    let s2 = known.byte-turn.ensures.back m.turn _ (omega held.1) s1.1 in
+    let whole : known.byte-left.result + known.byte-turn.result ≤ 12 = omega (s1.0, s2.0, held.1) in
+    let sound : known.if-left-gt12.c-sound ≡ true =
+      elim known.if-left-gt12.branch
+        [ inl way ↦ absurd (omega (whole, way.if-left-gt12.is)) | inr way ↦ way.c-sound-is ∙ s2.1.0 ] in
+    let t3 : At known.args.words.now (record known.borrow-byte-2.new { sound = known.if-left-gt12.c-sound }) _ =
+      (sound, s2.1.1) in
+    let s4 = known.byte.ensures.back m.beat _ held.2 t3 in
+    let s5 = known.byte-2.ensures.back m.nudges _ held.3 s4.1 in
+    let s6 = known.byte-3.ensures.back m.last _ held.4 s5.1 in
+    let s7 = known.yes.ensures.back m.hit _ s6.1 in
+    let s8 = known.byte-4.ensures.back m.heat _ held.5 s7.1 in
+    let s9 = known.byte-5.ensures.back m.seen _ held.6 s8.1 in
+    let s10 = known.byte-6.ensures.back m.landed _ held.7 s9.1 in
+    let s11 = known.byte-7.ensures.back m.lamps _ held.8 s10.1 in
+    let s12 = known.next.ensures.back m.grow _ held.9 s11.1 in
+    let s13 = known.next-2.ensures.back m.rust _ held.10 s12.1 in
+    let s14 = known.next-3.ensures.back m.charge _ held.11 s13.1 in
+    let s15 = known.yes-2.ensures.back m.lull _ s14.1 in
+    let s16 = known.byte-8.ensures.back m.alert _ held.12 s15.1 in
+    let s17 = known.byte-9.ensures.back m.keep _ held.13 s16.1 in
+    let s18 = known.byte-10.ensures.back m.ward _ held.14 s17.1 in
+    let left : known.capped.result ≡ m.left = grind_qf only (known.capped.ensures.value, s1.0, s2.0, held.1) in
+    ( rw
+        ( s0.0, left, s2.0, s4.0, s5.0, s6.0, s7.0, s8.0, s9.0, s10.0, s11.0, s12.0, s13.0, s14.0, s15.0, s16.0
+        , s17.0, s18.0) refl
+    , s18.1)
+
+pub wire-write_play-returns {𝓁} : wire-write_play-returns-goal {𝓁}
+wire-write_play-returns known =
+    simp
+      ( known.push-14.ensures.value, known.push-13.ensures.value, known.push-12.ensures.value, known.push-11.ensures.value
+      , known.push-10.ensures.value, known.push-9.ensures.value, known.push-8.ensures.value, known.push-7.ensures.value
+      , known.push-6.ensures.value, known.push-5.ensures.value, known.push-4.ensures.value, known.push-3.ensures.value
+      , known.push-2.ensures.value, known.push.ensures.value, known.write_moment-2.ensures.value
+      , known.write_moment.ensures.value, known.flag.ensures.value, append_assoc)
+      refl
+
+pub wire-read_play-returns-clause-back {𝓁} : wire-read_play-returns-clause-back-goal {𝓁}
+wire-read_play-returns-clause-back known p rest held at =
+    let s0 = known.read_moment-now.ensures.back p.now _ held.0 at in
+    let s1 = known.read_moment-before.ensures.back p.before _ held.1 s0.1 in
+    let s2 = known.byte-pick.ensures.back p.pick _ held.2 s1.1 in
+    let s3 = known.byte-fell.ensures.back p.fell _ held.3 s2.1 in
+    let s4 = known.byte-wedge.ensures.back p.wedge _ held.4 s3.1 in
+    let s5 = known.byte-origin.ensures.back p.origin _ held.5 s4.1 in
+    let s6 = known.byte-stood.ensures.back p.stood _ held.6 s5.1 in
+    let s7 = known.byte-rest.ensures.back p.rest _ held.7 s6.1 in
+    let s8 = known.byte.ensures.back p.phase _ held.8 s7.1 in
+    let s9 = known.byte-2.ensures.back p.pushed _ held.9 s8.1 in
+    let s10 = known.yes.ensures.back p.right _ s9.1 in
+    let s11 = known.next.ensures.back p.shut _ held.10 s10.1 in
+    let s12 = known.next-2.ensures.back p.first _ held.11 s11.1 in
+    let s13 = known.byte-3.ensures.back p.fate _ held.12 s12.1 in
+    let s14 = known.byte-4.ensures.back p.found _ held.13 s13.1 in
+    let s15 = known.byte-5.ensures.back p.found_turn _ held.14 s14.1 in
+    let fine : known.follows.result ≡ true =
+      known.follows.ensures.value ∙ (rw (s0.0, s1.0, s7.0, s9.0, s14.0, s15.0) held.15) in
+    let ended : (known.if-follows.c-sound ≡ true) × (known.if-follows.p-rest ≡ p.rest) =
+      elim known.if-follows.branch
+        [ inl way ↦ (way.c-sound-is ∙ s15.1.0, way.p-rest-is ∙ s7.0)
+        | inr way ↦ absurd (grind_qf only (fine, way.if-follows.is))
+        ] in
+    ( rw (s0.0, s1.0, s2.0, s3.0, s4.0, s5.0, s6.0, ended.1, s8.0, s9.0, s10.0, s11.0, s12.0, s13.0, s14.0, s15.0) refl
+    , subst (λ c. At known.args.words.now c rest) (sym known.end-c) (ended.0, s15.1.1))
+
+pub wire-write_entry-returns {𝓁} : wire-write_entry-returns-goal {𝓁}
+wire-write_entry-returns known =
+    simp
+      ( known.push-14.ensures.value, known.push-13.ensures.value, known.push-12.ensures.value, known.push-11.ensures.value
+      , known.push-10.ensures.value, known.push-9.ensures.value, known.push-8.ensures.value, known.push-7.ensures.value
+      , known.push-6.ensures.value, known.push-5.ensures.value, known.push-4.ensures.value, known.push-3.ensures.value
+      , known.push-2.ensures.value, known.push.ensures.value, known.flag.ensures.value, known.flag-2.ensures.value
+      , append_assoc)
+      refl
+
+pub wire-read_entry-returns-clause-back {𝓁} : wire-read_entry-returns-clause-back-goal {𝓁}
+wire-read_entry-returns-clause-back known e rest held at =
+    let s0 = known.byte-site.ensures.back e.site _ held.0 at in
+    let s1 = known.yes-old.ensures.back (eqb e.coin 1) _ s0.1 in
+    let s2 = known.next-aim.ensures.back e.aim _ held.3 s1.1 in
+    let sound : known.if-aim-lt4.c-sound ≡ true =
+      elim known.if-aim-lt4.branch
+        [ inl way ↦ absurd (omega (s2.0, held.2, way.if-aim-lt4.is)) | inr way ↦ way.c-sound-is ∙ s2.1.0 ] in
+    let t3 : At known.args.words.now (record known.borrow-next.new { sound = known.if-aim-lt4.c-sound }) _ =
+      (sound, s2.1.1) in
+    let s4 = known.yes.ensures.back e.mild _ t3 in
+    let s5 = known.byte.ensures.back e.held _ held.4 s4.1 in
+    let s6 = known.byte-2.ensures.back e.scars _ held.5 s5.1 in
+    let s7 = known.byte-3.ensures.back e.rerolls _ held.6 s6.1 in
+    let s8 = known.next.ensures.back e.surplus _ held.7 s7.1 in
+    let s9 = known.byte-4.ensures.back e.nudges _ held.8 s8.1 in
+    let s10 = known.byte-5.ensures.back e.spins _ held.9 s9.1 in
+    let s11 = known.next-2.ensures.back e.golds _ held.10 s10.1 in
+    let s12 = known.next-3.ensures.back e.escapes _ held.11 s11.1 in
+    let s13 = known.next-4.ensures.back e.nudged _ held.12 s12.1 in
+    let s14 = known.next-5.ensures.back e.matches _ held.13 s13.1 in
+    let coin : known.if-old.value ≡ e.coin = grind_qf only (known.if-old.branch, s1.0, held.1) in
+    let aim : known.larger.result ≡ e.aim = grind_qf only (known.larger.ensures.value, s2.0, held.2) in
+    (rw (s0.0, coin, aim, s4.0, s5.0, s6.0, s7.0, s8.0, s9.0, s10.0, s11.0, s12.0, s13.0, s14.0) refl, s14.1)
+
+pub wire-write_run-returns {𝓁} : wire-write_run-returns-goal {𝓁}
+wire-write_run-returns known =
+    simp
+      ( known.push-13.ensures.value, known.push-12.ensures.value, known.push-11.ensures.value, known.push-10.ensures.value
+      , known.push-9.ensures.value, known.push-8.ensures.value, known.push-7.ensures.value, known.push-6.ensures.value
+      , known.push-5.ensures.value, known.push-4.ensures.value, known.push-3.ensures.value, known.write_cards-2.ensures.value
+      , known.write_cards.ensures.value, known.write_play.ensures.value, known.write_entry.ensures.value
+      , known.push-2.ensures.value, known.push.ensures.value, known.new-out.ensures.value, known.deref.ensures.value
+      , known.deref-2.ensures.value, append_assoc)
+      refl
+
+pub wire-read_run-returns-clause-back {𝓁} : wire-read_run-returns-clause-back-goal {𝓁}
+wire-read_run-returns-clause-back known r rest held at =
+    let last =
+      [ r.picks, r.extra, r.rerolls, r.rolled, r.lives, r.total, r.spins, r.golds, r.escapes, r.nudged, r.matches ] in
+    let more = deck_words r.offers ++ last in
+    let s0 = known.next-seed.ensures.back r.seed _ held.0 at in
+    let s1 = known.byte-stage.ensures.back r.stage _ held.1 s0.1 in
+    let s2 = known.read_entry-entry.ensures.back r.entry _ held.2 s1.1 in
+    let s3 = known.read_play.ensures.back r.play _ held.3 s2.1 in
+    let t4 : At known.args.words.now known.borrow-read_play.new (deck_words r.build ++ (more ++ rest)) =
+      (s3.1.0, s3.1.1 ∙ ap (λ list. length r.build ∷ list) (append_assoc (cards_words r.build) more rest)) in
+    let s5 = known.read_cards.ensures.back r.build _ held.4 held.5 t4 in
+    let t6 : At known.args.words.now known.borrow-read_cards.new (deck_words r.offers ++ (last ++ rest)) =
+      (s5.1.0, s5.1.1 ∙ ap (λ list. length r.offers ∷ list) (append_assoc (cards_words r.offers) last rest)) in
+    let s7 = known.read_cards-2.ensures.back r.offers _ held.6 held.7 t6 in
+    let s8 = known.byte.ensures.back r.picks _ held.8 s7.1 in
+    let s9 = known.byte-2.ensures.back r.extra _ held.9 s8.1 in
+    let s10 = known.byte-3.ensures.back r.rerolls _ held.10 s9.1 in
+    let s11 = known.byte-4.ensures.back r.rolled _ held.11 s10.1 in
+    let s12 = known.byte-5.ensures.back r.lives _ held.12 s11.1 in
+    let most : r.total ≤ known.if-old.value =
+      grind_qf only (known.if-old.branch, known.old.is, s2.0, held.13) in
+    let s13 = known.next.ensures.back r.total _ most s12.1 in
+    let s14 = known.next-2.ensures.back r.spins _ held.14 s13.1 in
+    let s15 = known.next-3.ensures.back r.golds _ held.15 s14.1 in
+    let s16 = known.next-4.ensures.back r.escapes _ held.16 s15.1 in
+    let s17 = known.next-5.ensures.back r.nudged _ held.17 s16.1 in
+    let s18 = known.next-6.ensures.back r.matches _ held.18 s17.1 in
+    ( rw
+        ( s0.0, s1.0, s2.0, s3.0, s5.0, s7.0, s8.0, s9.0, s10.0, s11.0, s12.0, s13.0, s14.0, s15.0, s16.0, s17.0
+        , s18.0) refl
+    , s18.1)
+
+-- Four lines make a relic
+four : (parts : List Rule) → length parts ≡ 4 → (a : Rule) × (b : Rule) × (c : Rule) × (d : Rule) × (parts ≡ [ a, b, c, d ])
+four [] size = absurd (grind size)
+four (a ∷ []) size = absurd (grind size)
+four (a ∷ (b ∷ [])) size = absurd (grind size)
+four (a ∷ (b ∷ (c ∷ []))) size = absurd (grind size)
+four (a ∷ (b ∷ (c ∷ (d ∷ [])))) size = (a, b, c, d, refl)
+four (a ∷ (b ∷ (c ∷ (d ∷ (e ∷ rest))))) size = absurd (grind size)
+
+pub wire-read_card-returns-clause-back {𝓁} : wire-read_card-returns-clause-back-goal {𝓁}
+wire-read_card-returns-clause-back known d rest held at =
+    let words = known.args.words.now in
+    let s0 = known.byte.ensures.back d.k _ held.0 at in
+    let s1 = known.byte-2.ensures.back d.rank _ held.1 s0.1 in
+    let s2 = known.byte-3.ensures.back d.face _ held.2 s1.1 in
+    let parts = four d.relic.parts held.3 in
+    let lines = [ parts.0, parts.1, parts.2, parts.3 ] in
+    let line : (i : ℕ) (r : Rule) → get_elem? lines i ≡ Some r → Held_rule r =
+      subst (λ list. (i : ℕ) (r : Rule) → get_elem? list i ≡ Some r → Held_rule r) parts.4 held.4 in
+    let t2 : At words known.borrow-byte-3.new (rules_words lines ++ rest) =
+      subst (λ list. At words known.borrow-byte-3.new (rules_words list ++ rest)) parts.4 s2.1 in
+    let s3 = known.read_rule.ensures.back parts.0 _ (line 0 parts.0 refl) t2 in
+    let s4 = known.read_rule-2.ensures.back parts.1 _ (line 1 parts.1 refl) s3.1 in
+    let s5 = known.read_rule-3.ensures.back parts.2 _ (line 2 parts.2 refl) s4.1 in
+    let s6 = known.read_rule-4.ensures.back parts.3 _ (line 3 parts.3 refl) s5.1 in
+    (rw (s0.0, s1.0, s2.0, s3.0, s4.0, s5.0, s6.0, ← parts.4) refl, s6.1)
+
+pub wire-write_card-loop-r-init {𝓁} : wire-write_card-loop-r-init-goal {𝓁}
+wire-write_card-loop-r-init known =
+    simp
+      ( known.push-3.ensures.value, known.push-2.ensures.value, known.push.ensures.value, known.into_iter.ensures.value
+      , append_assoc)
+      refl
+
+pub wire-write_card-loop-r-preserved {𝓁} : wire-write_card-loop-r-preserved-goal {𝓁}
+wire-write_card-loop-r-preserved known =
+    let next : known.loop-r.r-iterator ≡ known.in-Some.field-0 ∷ known.borrow-next.new =
+      (rw (known.in-Some.is) at known.next.ensures.value).lower in
+    simp
+      ( known.push-7.ensures.value, known.push-6.ensures.value, known.push-5.ensures.value, known.push-4.ensures.value
+      , append_assoc)
+      (ap (λ list. known.loop-r.out ++ rules_words list) (sym next) ∙ known.loop-r.invariant)
+
+pub wire-write_card-returns {𝓁} : wire-write_card-returns-goal {𝓁}
+wire-write_card-returns known =
+    let none : known.loop-r.r-iterator ≡ [] = (rw (known.in-None.is) at known.next.ensures.value).lower.0 in
+    known.end-out ∙ sym (append-nil known.loop-r.out) ∙ ap (λ list. known.loop-r.out ++ rules_words list) (sym none)
+    ∙ known.loop-r.invariant
+
+pub wire-write_cards-loop-card-init {𝓁} : wire-write_cards-loop-card-init-goal {𝓁}
+wire-write_cards-loop-card-init known =
+    simp (known.push.ensures.value, known.len.ensures.value, known.into_iter.ensures.value, append_assoc) refl
+
+pub wire-write_cards-loop-card-preserved {𝓁} : wire-write_cards-loop-card-preserved-goal {𝓁}
+wire-write_cards-loop-card-preserved known =
+    let next : known.loop-card.card-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new =
+      (rw (known.in-Some.is) at known.next.ensures.value).lower in
+    simp (known.write_card.ensures.value, append_assoc)
+      (ap (λ list. known.loop-card.out ++ cards_words list) (sym next) ∙ known.loop-card.invariant)
+
+pub wire-write_cards-returns {𝓁} : wire-write_cards-returns-goal {𝓁}
+wire-write_cards-returns known =
+    let none : known.loop-card.card-iterator ≡ [] = (rw (known.in-None.is) at known.next.ensures.value).lower.0 in
+    known.end-out ∙ sym (append-nil known.loop-card.out) ∙ ap (λ list. known.loop-card.out ++ cards_words list) (sym none)
+    ∙ known.loop-card.invariant
+
+pub wire-read_cards-loop-c-init {𝓁} : wire-read_cards-loop-c-init-goal {𝓁}
+wire-read_cards-loop-c-init known =
+    ( omega (ap (λ list. length list) known.new-cards.ensures.value)
+    , λ all rest small held at.
+        let s0 = known.next-n.ensures.back (length all) (cards_words all ++ rest) small at in
+        (s0.0, known.new-cards.ensures.value, s0.1))
+
+pub wire-read_cards-loop-c-preserved {𝓁} : wire-read_cards-loop-c-preserved-goal {𝓁}
+wire-read_cards-loop-c-preserved known =
+    let i = known.loop-c.for-counter in
+    let words = known.args.words.now in
+    let next : (i + 1) % 18446744073709551616 ≡ i + 1 =
+      grind_qf only (known.loop-c-test.is, known.next-n.ensures.small, known.ranges.most) in
+    ( elim known.if-sound.branch
+        [ inl way ↦ grind (next, way.cards-is, way.push.ensures.value, known.loop-c.invariant.0, lengths)
+        | inr way ↦ grind_qf only (next, way.cards-is, known.loop-c.invariant.0)
+        ]
+    , λ all rest small held at.
+        let s0 = known.loop-c.invariant.1 all rest small held at in
+        elim known.if-sound.branch
+          [ inl way ↦
+            let item = has_some all i (grind_qf only (s0.0, known.loop-c-test.is)) in
+            let c = item.0 in
+            let on : At words known.loop-c.c (card_words c ++ (cards_words (drop (i + 1) all) ++ rest)) =
+              ( s0.2.0
+              , s0.2.1 ∙ ap (λ list. cards_words list ++ rest) (drop_next all i item.1)
+                ∙ append_assoc (card_words c) (cards_words (drop (i + 1) all)) rest) in
+            let s1 = way.read_card.ensures.back c _ (held i c item.1) on in
+            rw next
+              ( s0.0
+              , way.cards-is ∙ way.push.ensures.value ∙ (rw (s0.1, s1.0) refl) ∙ sym (take_next all i item.1)
+              , subst (λ at. At words at (cards_words (drop (i + 1) all) ++ rest)) (sym way.c-is) s1.1)
+          | inr way ↦ absurd (grind_qf only (s0.2.0, way.if-sound.is))
+          ])
+
+pub wire-read_cards-returns-clause-small {𝓁} : wire-read_cards-returns-clause-small-goal {𝓁}
+wire-read_cards-returns-clause-small known =
+    omega (known.loop-c.invariant.0, known.loop-c.is-between, known.next-n.ensures.small)
+
+pub wire-read_cards-returns-clause-back {𝓁} : wire-read_cards-returns-clause-back-goal {𝓁}
+wire-read_cards-returns-clause-back known all rest small held at =
+    let s0 = known.loop-c.invariant.1 all rest small held at in
+    let i = known.loop-c.for-counter in
+    let whole : length all ≤ i = omega (s0.0, known.loop-c-test.is) in
+    ( s0.1 ∙ take_of_length-le all whole
+    , subst (λ c. At known.args.words.now c rest) (sym known.end-c)
+        (s0.2.0, s0.2.1 ∙ ap (λ list. cards_words list ++ rest) (drop_of_length-le all whole)))
+
+pub wire-answer-invariant_of-none {𝓁} : wire-answer-invariant_of-none-goal {𝓁}
+unfolding replicate
+wire-answer-invariant_of-none known = record { lines = λ i r is. grind (elements, lengths, is); }

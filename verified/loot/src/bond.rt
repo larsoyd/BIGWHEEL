@@ -1,3 +1,5 @@
+ghost { from native.List use get_elem? };
+
 use crate::board::*;
 use crate::field::*;
 use crate::odds::*;
@@ -25,10 +27,15 @@ struct Best {
     nudged: bool,
     from: [Moment; 4],
     to: [Moment; 4],
+    ghost place: { gap ≤ 20000000000000 × turn ≤ 12 × before ≤ 21 × pick < 3 × wedge < 16 },
+    ghost behind: { 0 < before → 0 < turn },
+    ghost pushed: { nudged ≡ true → (m : types.field-Moment) → get_elem? from 0 ≡ Some m → 0 < m.nudges },
 }
 
 /// A build with both of the pair, without the second, without the first, or without either
-fn side(e: &Entry, build: &[Card], i: usize, j: usize, k: usize) -> Side {
+fn side(e: &Entry, build: &[Card], i: usize, j: usize, k: usize) -> Side
+    requires { length build.now ≤ 24 }
+{
     let mut cards = Vec::new();
     for n in 0..build.len() {
         let gone = (n == j) & (k % 2 == 1) | (n == i) & (k >= 2);
@@ -50,12 +57,20 @@ fn lingers(s: &Side) -> bool {
     s.f.reads % 64 > 0
 }
 
-fn spot(s: &Side, m: &Moment, pick: u8, wedge: u8, nudged: bool) -> Landing {
+fn spot(s: &Side, m: &Moment, pick: u8, wedge: u8, nudged: bool) -> Landing
+    requires { pick < 3 × wedge < 16 }
+{
     Landing { pick, wedge, nudged, fled: false, skulls: skulls(&s.f, m), view: view(&s.f, m.bank) }
 }
 
 /// Lets all four builds land the same way, if nothing is in the way in any of them
-fn together(sides: &[Side], from: &[Moment; 4], pick: u8, wedge: u8, nudged: bool) -> Option<[Moment; 4]> {
+fn together(sides: &[Side], from: &[Moment; 4], pick: u8, wedge: u8, nudged: bool) -> Option<[Moment; 4]>
+    requires { length sides.now ≡ 4 × pick < 3 × wedge < 16 }
+    ensures landed {
+        (to : List types.field-Moment) → result ≡ Some to → (k : ℕ) → (m : types.field-Moment) → (n : types.field-Moment)
+        → get_elem? from.now k ≡ Some m → get_elem? to k ≡ Some n → n.turn ≡ m.turn + 1 × (nudged ≡ true → 0 < m.nudges)
+    }
+{
     let mut to = *from;
     for k in 0..4 {
         let s = &sides[k];
@@ -76,7 +91,9 @@ fn together(sides: &[Side], from: &[Moment; 4], pick: u8, wedge: u8, nudged: boo
 }
 
 /// All four builds at a spin of the floor, with the same bank and nothing behind them
-fn poised(sides: &[Side], turn: u8, bank: u64) -> [Moment; 4] {
+fn poised(sides: &[Side], turn: u8, bank: u64) -> [Moment; 4]
+    requires { length sides.now ≡ 4 × turn < 12 × bank ≤ 10000000000000 }
+{
     let mut out = [sides[0].start; 4];
     for k in 0..4 {
         let mut m = sides[k].start;
@@ -91,7 +108,9 @@ fn poised(sides: &[Side], turn: u8, bank: u64) -> [Moment; 4] {
 
 /// The most that a pair of relics adds to a single payout beyond what each brings alone,
 /// or takes from it, with the landing where that happens told in full
-fn bond(e: &Entry, sides: &[Side], up: bool) -> Vec<u64> {
+fn bond(e: &Entry, sides: &[Side], up: bool) -> Vec<u64>
+    requires { length sides.now ≡ 4 }
+{
     let mut best: Option<Best> = None;
     let mut most = 0;
     // one landing before it, by its pick and one of the first seven wedges
@@ -158,7 +177,9 @@ fn bond(e: &Entry, sides: &[Side], up: bool) -> Vec<u64> {
     out
 }
 
-fn without(build: &[Card], i: usize, j: usize) -> Vec<Card> {
+fn without(build: &[Card], i: usize, j: usize) -> Vec<Card>
+    ensures small { length result ≡ length build.now }
+{
     let mut out = Vec::new();
     for n in 0..build.len() {
         out.push(if (n == i) | (n == j) { blank() } else { build[n] });
@@ -168,7 +189,9 @@ fn without(build: &[Card], i: usize, j: usize) -> Vec<Card> {
 
 /// What one card of a build does with each of the others: how much more, or less, the pair adds
 /// to the chance of clearing a floor than both do apart, then where they pay the most and the least
-pub fn ties(t: &mut Table, e: &Entry, build: &[Card], at: usize) -> Vec<u64> {
+pub fn ties(t: &mut Table, e: &Entry, build: &[Card], at: usize) -> Vec<u64>
+    requires { length build.now ≤ 24 × at < length build.now }
+{
     let mut e = *e;
     e.held = owned(build);
     e.scars = scars(build);

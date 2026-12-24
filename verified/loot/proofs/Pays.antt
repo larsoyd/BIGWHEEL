@@ -6,11 +6,11 @@ from RattleGenerated.Prelude use refl, ◌≡◌
 from Rattle.loot.crate.needs use
     pay-first-returns-goal, pay-land-loop-by-init-goal, pay-land-loop-by-preserved-goal, pay-land-returns-goal,
     pay-leave-invariant_of-result-goal, pay-leave-overflow_add-result-4-goal, pay-leave-returns-goal,
-    pay-paid-overflow_add-base-2-goal, pay-paid-overflow_add-base-3-goal, pay-paid-overflow_add-base-goal,
-    pay-paid-returns-goal, pay-raised-loop-k-init-goal, pay-raised-loop-k-preserved-goal, pay-raised-returns-goal,
-    pay-saved-returns-goal, pay-settled-returns-goal, pay-settled-returns-then-hit-goal,
-    pay-settled-returns-then-t-eq0-2-goal, pay-settled-returns-then-t-eq0-goal, pay-whole-loop-by-init-goal,
-    pay-whole-loop-by-preserved-goal, pay-whole-returns-goal
+    pay-paid-invariant_of-result-goal, pay-paid-overflow_add-base-2-goal, pay-paid-overflow_add-base-3-goal,
+    pay-paid-overflow_add-base-goal, pay-paid-returns-goal, pay-raised-loop-k-init-goal,
+    pay-raised-loop-k-preserved-goal, pay-raised-returns-goal, pay-saved-returns-goal, pay-settled-returns-goal,
+    pay-settled-returns-then-hit-goal, pay-settled-returns-then-t-eq0-2-goal, pay-settled-returns-then-t-eq0-goal,
+    pay-whole-loop-by-init-goal, pay-whole-loop-by-preserved-goal, pay-whole-returns-goal
 from Rattle.loot.crate.proofs.Board use read_is
 from Rattle.loot.crate.proofs.Rule use total_fits
 from Rattle.loot.crate.proofs.Pay use best_on, best_zero, gathered_none, gathered_on, raised_none, raised_on
@@ -105,6 +105,22 @@ pay-paid-overflow_add-base known =
       ( read_is known.args.f.now.faces known.i.result known.element-f-faces.value known.element-f-faces.is
       , (known.ranges.f-invariant.wheel known.i.result).0
       , known.ranges.m-invariant.gains)
+
+pub pay-paid-invariant_of-result {𝓁} : pay-paid-invariant_of-result-goal {𝓁}
+pay-paid-invariant_of-result known =
+    let t = known.args.t.now in
+    record {
+      terms = grind_qf (known.capped-points.ensures.value);
+      shares =
+        ( grind_qf
+            ( read_is known.args.f.now.faces known.i.result known.element-f-faces.value known.element-f-faces.is
+            , (known.ranges.f-invariant.wheel known.i.result).0
+            , known.ranges.m-invariant.gains
+            , total_fits t 1 known.element-t.value known.requires refl known.element-t.is)
+        , grind_qf (known.ranges.f-invariant.coins, total_fits t 4 known.element-t-4.value known.requires refl known.element-t-4.is)
+        , omega);
+      sums = known.requires;
+    }
 
 pub pay-paid-overflow_add-base-2 {𝓁} : pay-paid-overflow_add-base-2-goal {𝓁}
 pay-paid-overflow_add-base-2 known =

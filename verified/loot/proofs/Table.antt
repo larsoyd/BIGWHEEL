@@ -1,7 +1,7 @@
 -- Loops that fill a list from the front
 
 from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌+◌, ◌≤◌, ◌<◌
-from RattleGenerated.Prelude use List, Some, inl, inr, length, max, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use List, Some, inl, inr, length, max, ◌≡◌, ◌⊎◌
 from native.List use elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
 from std.Path use subst, sym, ◌∙◌
 from RattleLanguage.Target use Target, address_space, bits32, bits64
@@ -19,9 +19,6 @@ pub step : (At : ℕ → Type 0) (k end most : ℕ) → k < end → end < most �
 step At k end most below fits at =
     let next : suc k ≡ (k + 1) % most = grind (below, fits) in
     subst At next at
-
-pub changed_start : (old : List ℕ) (value : ℕ → ℕ) → Changed old old value 0
-changed_start old value = (refl, λ i low. absurd (omega low), λ i _. refl)
 
 pub changed_on :
     (old new : List ℕ) (value : ℕ → ℕ) (k x : ℕ) → k < length old → Changed old new value k → x ≡ value k
@@ -55,11 +52,6 @@ pub raised_past :
     (old new : List ℕ) (h : ℕ → ℕ) (k : ℕ) → Changed old new (raised_to old h) k → h k ≤ get_or old k 0
     → Changed old new (raised_to old h) (suc k)
 raised_past old new h k before less = changed_past old new (raised_to old h) k before grind_qf
-
-pub changed_all :
-    (old new : List ℕ) (value : ℕ → ℕ) (done : ℕ) → Changed old new value done → length old ≤ done → (i : ℕ)
-    → i < length old → get_or new i 0 ≡ value i
-changed_all old new value done (size, is, rest) all i low = is i (omega (low, all))
 
 -- The number at this place was read, and written anew if the other one is larger
 pub raised_by :

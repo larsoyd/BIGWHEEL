@@ -16,7 +16,12 @@ pub struct Cursor {
     pub sound: bool,
 }
 
-pub fn next(words: &[u64], c: &mut Cursor, most: u64) -> u64 {
+pub fn next(words: &[u64], c: &mut Cursor, most: u64) -> u64
+    ensures small { result ≤ most }
+    ensures back {
+        (x : ℕ) → (rest : List ℕ) → x ≤ most → specs.At words.now c.old (x ∷ rest) → result ≡ x × specs.At words.now c.new rest
+    }
+{
     if c.at < words.len() && words[c.at] <= most {
         c.at += 1;
         words[c.at - 1]
@@ -26,19 +31,36 @@ pub fn next(words: &[u64], c: &mut Cursor, most: u64) -> u64 {
     }
 }
 
-fn byte(words: &[u64], c: &mut Cursor, most: u8) -> u8 {
+fn byte(words: &[u64], c: &mut Cursor, most: u8) -> u8
+    ensures small { result ≤ most }
+    ensures back {
+        (x : ℕ) → (rest : List ℕ) → x ≤ most → specs.At words.now c.old (x ∷ rest) → result ≡ x × specs.At words.now c.new rest
+    }
+{
     next(words, c, most as u64) as u8
 }
 
-fn yes(words: &[u64], c: &mut Cursor) -> bool {
+fn yes(words: &[u64], c: &mut Cursor) -> bool
+    ensures back {
+        (on : Bool) → (rest : List ℕ) → specs.At words.now c.old (specs.flag_of on ∷ rest)
+        → result ≡ on × specs.At words.now c.new rest
+    }
+{
     next(words, c, 1) == 1
 }
 
-fn flag(on: bool) -> u64 {
+fn flag(on: bool) -> u64
+    ensures { result ≡ specs.flag_of on }
+{
     if on { 1 } else { 0 }
 }
 
-fn read_moment(words: &[u64], c: &mut Cursor) -> Moment {
+fn read_moment(words: &[u64], c: &mut Cursor) -> Moment
+    ensures back {
+        (m : types.field-Moment) → (rest : List ℕ) → specs.Held_moment m → specs.At words.now c.old (specs.moment_words m ++ rest)
+        → result ≡ m × specs.At words.now c.new rest
+    }
+{
     let bank = next(words, c, VAULT);
     let left = byte(words, c, TURNS);
     let turn = byte(words, c, TURNS);
@@ -67,7 +89,9 @@ fn read_moment(words: &[u64], c: &mut Cursor) -> Moment {
     }
 }
 
-fn write_moment(out: &mut Vec<u64>, m: &Moment) {
+fn write_moment(out: &mut Vec<u64>, m: &Moment)
+    ensures { out.new ≡ out.old ++ specs.moment_words m.now }
+{
     out.push(m.bank);
     out.push(m.left as u64);
     out.push(m.turn as u64);
@@ -89,11 +113,18 @@ fn write_moment(out: &mut Vec<u64>, m: &Moment) {
 }
 
 /// A landing takes one turn and a spin that was left, and a nudge has to be in hand
-fn follows(p: &Play, rest: u8) -> bool {
+fn follows(p: &Play, rest: u8) -> bool
+    ensures { result ≡ specs.follows p.now rest }
+{
     (rest == 0) | (p.before.left > 0) & (p.now.turn == p.before.turn + 1) & ((p.pushed == 0) | (held(p) > 0))
 }
 
-fn read_play(words: &[u64], c: &mut Cursor) -> Play {
+fn read_play(words: &[u64], c: &mut Cursor) -> Play
+    ensures back {
+        (p : types.play-Play) → (rest : List ℕ) → specs.Held_play p → specs.At words.now c.old (specs.play_words p ++ rest)
+        → result ≡ p × specs.At words.now c.new rest
+    }
+{
     let now = read_moment(words, c);
     let before = read_moment(words, c);
     let pick = byte(words, c, 2);
@@ -128,7 +159,9 @@ fn read_play(words: &[u64], c: &mut Cursor) -> Play {
     p
 }
 
-fn write_play(out: &mut Vec<u64>, p: &Play) {
+fn write_play(out: &mut Vec<u64>, p: &Play)
+    ensures { out.new ≡ out.old ++ specs.play_words p.now }
+{
     write_moment(out, &p.now);
     write_moment(out, &p.before);
     out.push(p.pick as u64);
@@ -147,7 +180,12 @@ fn write_play(out: &mut Vec<u64>, p: &Play) {
     out.push(p.found_turn as u64);
 }
 
-pub fn read_entry(words: &[u64], c: &mut Cursor) -> Entry {
+pub fn read_entry(words: &[u64], c: &mut Cursor) -> Entry
+    ensures back {
+        (e : types.board-Entry) → (rest : List ℕ) → specs.Held_entry e → specs.At words.now c.old (specs.entry_words e ++ rest)
+        → result ≡ e × specs.At words.now c.new rest
+    }
+{
     let site = byte(words, c, 11);
     let old = yes(words, c);
     let aim = next(words, c, 14500);
@@ -172,7 +210,9 @@ pub fn read_entry(words: &[u64], c: &mut Cursor) -> Entry {
     }
 }
 
-pub fn write_entry(out: &mut Vec<u64>, e: &Entry) {
+pub fn write_entry(out: &mut Vec<u64>, e: &Entry)
+    ensures { out.new ≡ out.old ++ specs.entry_words e.now }
+{
     out.push(e.site as u64);
     out.push(flag(e.coin == 1));
     out.push(e.aim);
@@ -189,7 +229,13 @@ pub fn write_entry(out: &mut Vec<u64>, e: &Entry) {
     out.push(e.matches);
 }
 
-fn read_rule(words: &[u64], c: &mut Cursor) -> Rule {
+fn read_rule(words: &[u64], c: &mut Cursor) -> Rule
+    ensures small { specs.Line result }
+    ensures back {
+        (r : types.rule-Rule) → (rest : List ℕ) → specs.Held_rule r → specs.At words.now c.old (specs.rules_words [ r ] ++ rest)
+        → result ≡ r × specs.At words.now c.new rest
+    }
+{
     Rule {
         needs: next(words, c, 17592186044415),
         counts: byte(words, c, 26),
@@ -199,7 +245,12 @@ fn read_rule(words: &[u64], c: &mut Cursor) -> Rule {
     }
 }
 
-pub fn read_card(words: &[u64], c: &mut Cursor) -> Card {
+pub fn read_card(words: &[u64], c: &mut Cursor) -> Card
+    ensures back {
+        (d : types.run-Card) → (rest : List ℕ) → specs.Held_card d → specs.At words.now c.old (specs.card_words d ++ rest)
+        → result ≡ d × specs.At words.now c.new rest
+    }
+{
     Card {
         k: byte(words, c, 111),
         rank: byte(words, c, 3),
@@ -208,7 +259,9 @@ pub fn read_card(words: &[u64], c: &mut Cursor) -> Card {
     }
 }
 
-pub fn write_card(out: &mut Vec<u64>, card: &Card) {
+pub fn write_card(out: &mut Vec<u64>, card: &Card)
+    ensures { out.new ≡ out.old ++ specs.card_words card.now }
+{
     out.push(card.k as u64);
     out.push(card.rank as u64);
     out.push(card.face as u64);
@@ -221,7 +274,13 @@ pub fn write_card(out: &mut Vec<u64>, card: &Card) {
 }
 
 /// A list of cards with their number before them
-pub fn read_cards(words: &[u64], c: &mut Cursor, most: u64) -> Vec<Card> {
+pub fn read_cards(words: &[u64], c: &mut Cursor, most: u64) -> Vec<Card>
+    ensures small { length result ≤ most }
+    ensures back {
+        (cards : List types.run-Card) → (rest : List ℕ) → length cards ≤ most → specs.Held_cards cards
+        → specs.At words.now c.old (specs.deck_words cards ++ rest) → result ≡ cards × specs.At words.now c.new rest
+    }
+{
     let n = next(words, c, most);
     let mut cards = Vec::new();
     for _ in 0..n {
@@ -232,7 +291,9 @@ pub fn read_cards(words: &[u64], c: &mut Cursor, most: u64) -> Vec<Card> {
     cards
 }
 
-pub fn write_cards(out: &mut Vec<u64>, cards: &[Card]) {
+pub fn write_cards(out: &mut Vec<u64>, cards: &[Card])
+    ensures { out.new ≡ out.old ++ specs.deck_words cards.now }
+{
     out.push(cards.len() as u64);
     for card in cards {
         write_card(out, card);
@@ -240,7 +301,12 @@ pub fn write_cards(out: &mut Vec<u64>, cards: &[Card]) {
 }
 
 /// A run from a list of numbers. The caller asks the cursor if it was sound
-pub fn read_run(words: &[u64], c: &mut Cursor) -> Run {
+pub fn read_run(words: &[u64], c: &mut Cursor) -> Run
+    ensures back {
+        (r : types.run-Run) → (rest : List ℕ) → specs.Held_run r → specs.At words.now c.old (specs.run_words r ++ rest)
+        → result ≡ r × specs.At words.now c.new rest
+    }
+{
     let seed = next(words, c, FORTUNE);
     let stage = byte(words, c, 2);
     let entry = read_entry(words, c);
@@ -266,7 +332,10 @@ pub fn read_run(words: &[u64], c: &mut Cursor) -> Run {
     }
 }
 
-pub fn write_run(run: &Run) -> Vec<u64> {
+pub fn write_run(run: &Run) -> Vec<u64>
+    ensures { result ≡ specs.run_words run.now }
+    ensures held { specs.Held_run run.now }
+{
     let mut out = Vec::new();
     out.push(run.seed);
     out.push(run.stage as u64);

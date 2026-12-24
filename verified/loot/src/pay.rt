@@ -17,6 +17,7 @@ pub struct Outcome {
     pub also: u64,
     pub totals: [u64; 32],
     ghost terms: { wedge < 16 × points ≤ 40000000000 },
+    ghost shares: { base ≤ 2097152 × extras ≤ 2097152 × also ≤ 40000000000 },
     ghost sums: { specs.Fit totals },
 }
 
@@ -219,6 +220,7 @@ pub fn leave(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> Moment
 /// The start of a floor, with what the relics do as it opens
 pub fn first(f: &Floor, rules: &[Rule]) -> Moment
     ensures { result ≡ specs.first f.now rules.now }
+    ensures opens { result.turn ≡ 0 × 0 < result.left }
 {
     let t = tally(rules, OPENS, &f.fixed);
     let left = capped(less(5 + t[6], t[25]), 9);

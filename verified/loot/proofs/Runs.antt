@@ -1,0 +1,228 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Runs ⦃this_target : ThisTarget⦄ where
+
+-- The cards of a run, and what its rules leave within range
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌^◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], bit_or, false, inl, inr, leb, ltb, refl, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use elements, get_elem?, get_or, lengths, replicate, set
+from Rattle.loot.crate.needs use
+    run-blank-invariant_of-result-goal, run-card-invariant_of-result-goal, run-card-relic-relic-requires-goal,
+    run-older-invariant_of-relic-goal, run-pool-loop-k-preserved-goal, run-ranks-loop-i-2-preserved-goal,
+    run-ranks-loop-i-preserved-goal, run-rarity-loop-g-preserved-goal, run-terms-invariant_of-f-goal,
+    run-with-loop-c-preserved-goal, run-with-returns-goal
+from Rattle.loot.crate.contracts use classic-CLASSIC-value, run-GRADES-value, run-WEIGHTS-value
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+from RattleLanguage.Target use address_space
+from Rattle.loot.crate.proofs.Board use below_on, read_is
+from Rattle.loot.crate.proofs.Deals use all_at
+from Rattle.loot.crate.proofs.Rule use has_or
+from Rattle.loot.crate.proofs.Table use step, wide
+from Rattle.loot.specs use Line, Lines, glimpse, has, nothing, shares_of
+from Rattle.loot.types use rule-Rule as Rule
+
+-- What older runs remember of the last landings says nothing about the bank
+abbrev pub recalled : ℕ → ℕ
+recalled reads =
+    bit_or (bit_or (bit_or (bit_or (bit_or reads ((1 * 2 ^ 0) % 2 ^ 64)) ((1 * 2 ^ 1) % 2 ^ 64)) ((1 * 2 ^ 2) % 2 ^ 64))
+      ((1 * 2 ^ 3) % 2 ^ 64)) ((1 * 2 ^ 4) % 2 ^ 64)
+
+high_same : (reads k : ℕ) → has 1 k || (has 2 k || (has 4 k || (has 8 k || has 16 k))) ≡ false → has (recalled reads) k ≡ has reads k
+high_same reads k none =
+    grind_qf only
+      ( none
+      , has_or (bit_or (bit_or (bit_or (bit_or reads 1) 2) 4) 8) 16 k
+      , has_or (bit_or (bit_or (bit_or reads 1) 2) 4) 8 k
+      , has_or (bit_or (bit_or reads 1) 2) 4 k
+      , has_or (bit_or reads 1) 2 k
+      , has_or reads 1 k)
+
+pub glimpse_recalled : (reads goal round bank : ℕ) → glimpse (recalled reads) goal round bank ≡ glimpse reads goal round bank
+glimpse_recalled reads goal round bank =
+    grind_qf (high_same reads 7 refl, high_same reads 8 refl, high_same reads 9 refl)
+
+-- A card that does nothing holds lines that a save can hold
+pub run-blank-invariant_of-result {𝓁} : run-blank-invariant_of-result-goal {𝓁}
+unfolding replicate
+run-blank-invariant_of-result known = record { lines = λ i r is. grind (elements, lengths, is) }
+
+pub run-ranks-loop-i-preserved {𝓁} : run-ranks-loop-i-preserved-goal {𝓁}
+run-ranks-loop-i-preserved known j =
+    let low = all_at (λ x. ltb x 4) (run-GRADES-value {𝓁}) known.loop-i.i known.element-value.value refl known.element-value.is in
+    below_on known.loop-i.out known.loop-i.i known.element-value.value 3 j (known.loop-i.invariant j) (grind_qf low)
+
+pub run-ranks-loop-i-2-preserved {𝓁} : run-ranks-loop-i-2-preserved-goal {𝓁}
+run-ranks-loop-i-2-preserved known j =
+    let out = known.loop-i-2.out in
+    let i = known.loop-i-2.i in
+    let kept : known.element-out.value ≤ 3 =
+      subst (λ x. x ≤ 3) (read_is out i known.element-out.value known.element-out.is) (known.loop-i-2.invariant i) in
+    let other : known.element-out-2.value ≤ 3 =
+      subst (λ x. x ≤ 3) (read_is out known.j.result known.element-out-2.value known.element-out-2.is)
+        (known.loop-i-2.invariant known.j.result) in
+    below_on (set out i known.element-out-2.value) known.j.result known.element-out.value 3 j
+      (below_on out i known.element-out-2.value 3 j (known.loop-i-2.invariant j) other) kept
+
+-- One more rarity in the sum of the odds
+summed_on :
+    (weights left : List ℕ) (least g sum new here weight : ℕ) → get_elem? left g ≡ Some here
+    → (((leb least g && ltb 0 here) ≡ true) × (get_elem? weights g ≡ Some weight) × (new ≡ sum + weight))
+      ⊎ (((leb least g && ltb 0 here) ≡ false) × (new ≡ sum))
+    → sum ≡ shares_of weights left least g → new ≡ shares_of weights left least (suc g)
+summed_on weights left least g sum new here weight is (inl (holds, read, made)) before =
+    grind_qf (read_is left g here is, read_is weights g weight read)
+summed_on weights left least g sum new here weight is (inr (fails, made)) before = grind_qf (read_is left g here is)
+
+pub run-rarity-loop-g-preserved {𝓁} : run-rarity-loop-g-preserved-goal {𝓁}
+run-rarity-loop-g-preserved known =
+    let weights = known.args.weights.now in
+    let left = known.args.left.now in
+    let least = known.args.least in
+    let g = known.loop-g.g in
+    step (λ n. (known.if-g-left.sum ≤ n * 1000) × (known.if-g-left.sum ≡ shares_of weights left least n)) g 4
+      (address_space known.target) known.loop-g-test.is (omega (wide known.target))
+      ( elim known.if-g-left.branch
+          [ inl way ↦
+            let small : way.element-weights.value ≤ 1000 =
+              subst (λ x. x ≤ 1000) (read_is weights g way.element-weights.value way.element-weights.is) (known.requires g) in
+            omega (way.sum-is, way.sum.is, small, known.loop-g.invariant.0)
+          | inr way ↦ omega (way.sum-is, known.loop-g.invariant.0)
+          ]
+      , elim known.if-g-left.branch
+          [ inl way ↦
+            summed_on weights left least g known.loop-g.sum known.if-g-left.sum known.element-left.value way.element-weights.value
+              known.element-left.is (inl (way.if-g-left.is, way.element-weights.is, way.sum-is ∙ way.sum.is))
+              known.loop-g.invariant.1
+          | inr way ↦
+            summed_on weights left least g known.loop-g.sum known.if-g-left.sum known.element-left.value 0 known.element-left.is
+              (inr (way.if-g-left.is, way.sum-is)) known.loop-g.invariant.1
+          ])
+
+nothing_low : (i : ℕ) → get_or (replicate 4 0) i 0 ≤ 3
+nothing_low i = grind (elements, lengths)
+
+-- Every card has one of the four rarities, since one always comes up while each has odds
+ranked {𝓁} :
+    (rank k : ℕ) (grades : List ℕ) → ((i : ℕ) → get_or grades i 0 ≤ 3)
+    → (get_elem? grades k ≡ Some rank) ⊎ ((rank ≤ 4) × (rank ≡ 4 → shares_of (run-WEIGHTS-value {𝓁}) [ 1, 1, 1, 1 ] 0 4 ≡ 0))
+    → rank ≤ 3
+ranked rank k grades small (inl is) = subst (λ x. x ≤ 3) (read_is grades k rank is) (small k)
+ranked rank k grades small (inr (most, none)) = split (omega most)
+  where
+    split : (rank ≤ 3) ⊎ (rank ≡ 4) → rank ≤ 3
+    split (inl fits) = fits
+    split (inr last) = absurd (grind_qf (none last))
+
+pub run-with-loop-c-preserved {𝓁} : run-with-loop-c-preserved-goal {𝓁}
+run-with-loop-c-preserved known =
+    let c = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let next : known.loop-c.c-iterator ≡ c ∷ rest = (rw (known.in-Some.is) at known.next.ensures.value).lower in
+    ap (λ list. list ++ rest) known.push.ensures.value ∙ append_assoc known.loop-c.out [ c ] rest
+      ∙ subst (λ list. known.loop-c.out ++ list ≡ known.args.build.now) next known.loop-c.invariant
+
+pub run-with-returns {𝓁} : run-with-returns-goal {𝓁}
+run-with-returns known =
+    let last : known.loop-c.c-iterator ≡ [] = (rw (known.in-None.is) at known.next.ensures.value).lower.0 in
+    let whole : known.loop-c.out ≡ known.args.build.now =
+      sym (append-nil known.loop-c.out) ∙ subst (λ list. known.loop-c.out ++ list ≡ known.args.build.now) last known.loop-c.invariant in
+    known.push-2.ensures.value ∙ ap (λ list. list ++ [ known.args.card.now ]) whole
+
+pub run-pool-loop-k-preserved {𝓁} : run-pool-loop-k-preserved-goal {𝓁}
+run-pool-loop-k-preserved known =
+    let left = known.loop-k.left in
+    let k = known.loop-k.k in
+    step (λ n. (j : ℕ) → get_or known.if-taken-belongs.left j 0 ≤ n) k 72 (address_space known.target) known.loop-k-test.is
+      (omega (wide known.target))
+      (λ j. elim known.if-taken-belongs.branch
+        [ inl way ↦
+          let at = way.element-d-ranks.value % 4 in
+          let here : way.element-left.value ≤ k =
+            subst (λ x. x ≤ k) (read_is left at way.element-left.value way.element-left.is) (known.loop-k.invariant at) in
+          subst (λ list. get_or list j 0 ≤ suc k) (sym way.left-is)
+            (below_on left at (way.element-left.value + 1) (suc k) j (omega (known.loop-k.invariant j)) (omega here))
+        | inr way ↦ subst (λ list. get_or list j 0 ≤ suc k) (sym way.left-is) (omega (known.loop-k.invariant j))
+        ])
+
+-- The relics of older runs hold lines that a save can hold
+abbrev lined : List Rule → Bool
+lined [] = true
+lined (r ∷ rest) = ((leb r.needs 17592186044415 && leb r.counts 26) && (leb r.does 95 && leb r.by 0)) && lined rest
+
+lined_at : (list : List Rule) → lined list ≡ true → Lines list
+lined_at [] every i r is = absurd (grind is)
+lined_at (x ∷ xs) every zero r is =
+    let same : x ≡ r = grind is in
+    subst Line same grind_qf
+lined_at (x ∷ xs) every (suc i) r is = lined_at xs (grind_qf every) i r (grind is)
+
+abbrev all_lined : List (List Rule) → Bool
+all_lined [] = true
+all_lined (row ∷ rows) = lined row && all_lined rows
+
+lines_at : (rows : List (List Rule)) (i : ℕ) (row : List Rule) → all_lined rows ≡ true → get_elem? rows i ≡ Some row → Lines row
+lines_at [] i row every is = absurd (grind is)
+lines_at (y ∷ ys) zero row every is =
+    let same : y ≡ row = grind is in
+    subst Lines same (lined_at y (grind_qf every))
+lines_at (y ∷ ys) (suc i) row every is = lines_at ys i row (grind_qf every) (grind is)
+
+pub run-older-invariant_of-relic {𝓁} : run-older-invariant_of-relic-goal {𝓁}
+run-older-invariant_of-relic known =
+    record { lines = lines_at (classic-CLASSIC-value {𝓁}) (known.args.k % 49) known.element-value.value refl known.element-value.is }
+
+pub run-card-relic-relic-requires {𝓁} : run-card-relic-relic-requires-goal {𝓁}
+run-card-relic-relic-requires known =
+    ( elim known.if-k-lt72.branch
+        [ inl way ↦
+          subst (λ x. x ≤ 3) (sym way.rank-is)
+            (ranked {𝓁} way.element-value.value known.args.k way.ranks-rank.result way.ranks-rank.ensures.small
+              (inl way.element-value.is))
+        | inr way ↦
+          subst (λ x. x ≤ 3) (sym way.rank-is)
+            (ranked {𝓁} way.rarity-rank.result 0 (replicate 4 0) nothing_low
+              (inr (way.rarity-rank.ensures.small, way.rarity-rank.ensures.none)))
+        ]
+    , known.requires.0
+    , subst (λ x. x ≤ 3000000)
+        (read_is known.args.base.now known.if-deep.value known.element-base.value known.element-base.is)
+        (known.requires.1 known.if-deep.value))
+
+pub run-card-invariant_of-result {𝓁} : run-card-invariant_of-result-goal {𝓁}
+run-card-invariant_of-result known =
+    let rank : known.if-k-lt72.rank ≤ 3 =
+      elim known.if-k-lt72.branch
+        [ inl way ↦
+          subst (λ x. x ≤ 3) (sym way.rank-is)
+            (ranked {𝓁} way.element-value.value known.args.k way.ranks-rank.result way.ranks-rank.ensures.small
+              (inl way.element-value.is))
+        | inr way ↦
+          subst (λ x. x ≤ 3) (sym way.rank-is)
+            (ranked {𝓁} way.rarity-rank.result 0 (replicate 4 0) nothing_low
+              (inr (way.rarity-rank.ensures.small, way.rarity-rank.ensures.none)))
+        ] in
+    let relic = known.in_ok-relic.field-0 in
+    record { terms = (known.requires.0, rank, known.relic-relic.ensures.face relic.0 relic.1 known.in_ok-relic.is) }
+
+pub run-terms-invariant_of-f {𝓁} : run-terms-invariant_of-f-goal {𝓁}
+run-terms-invariant_of-f known =
+    let f = known.floor-f.result in
+    let before = known.floor-f.range-invariant in
+    record {
+      terms = before.terms;
+      steps = before.steps;
+      coins = before.coins;
+      shares = before.shares;
+      wheel = before.wheel;
+      lists = before.lists;
+      seen = λ bank low.
+        subst (λ n. has f.views n ≡ true)
+          (elim known.if-coin-eq1.branch
+            [ inl way ↦
+              sym (ap (λ n. glimpse n f.goal f.round bank) way.f-reads-is ∙ glimpse_recalled f.reads f.goal f.round bank)
+            | inr way ↦ sym (ap (λ n. glimpse n f.goal f.round bank) way.f-reads-is)
+            ])
+          (before.seen bank low);
+    }

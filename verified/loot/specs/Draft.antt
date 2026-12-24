@@ -1,0 +1,14 @@
+-- What a pack draws from
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from RattleGenerated.Prelude use List, cond, leb, ltb, ◌&&◌
+from native.List use get_or
+
+-- The odds of a rarity: its weight if it is high enough and some card of it is left
+abbrev pub share_of : (weights left : List ℕ) (least g : ℕ) → ℕ
+share_of weights left least g = cond (leb least g && ltb 0 (get_or left g 0)) (get_or weights g 0) 0
+
+-- The odds of the first rarities together
+abbrev pub shares_of : (weights left : List ℕ) (least g : ℕ) → ℕ
+shares_of weights left least zero = 0
+shares_of weights left least (suc g) = shares_of weights left least g + share_of weights left least g
