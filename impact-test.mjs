@@ -69,8 +69,8 @@ for(const line of takes){
  assert(credits.includes('/sounds/'+path.split('/').pop().split('.')[0]+'/'))
 }
 for(const id of [452572,584168,542568,637736,450270,353233])assert(takes.some(line=>line.endsWith('/'+id+'.mp3')))
-for(const name of ['key','punch','vault','nova','clear','diamond0','diamond1','diamond2','diamond3']){
- assert(clips['sea-'+name])
+for(const name of ['key','punch','match','vault','prize','nova','clear','link0','link1','diamond0','diamond1','diamond2','diamond3']){
+ assert(clips['sea-'+name],'the sea has no '+name)
 }
 assert(clips.stop&&clips.unlock)
 // every size of win has a hit of its own, a relic chain keeps the light ones
