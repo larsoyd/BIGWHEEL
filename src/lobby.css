@@ -42,30 +42,17 @@
 .houseKey{width:6.14em;height:6.14em;display:grid;place-items:center;color:#ffdf8d;background:var(--gilt) center/100% no-repeat}
 .houseKey svg{width:46%;height:46%}
 .audition{height:100%;display:flex;align-items:center;flex-direction:column;justify-content:center}
-.audition h1{font:6.1em/1.17 Head;letter-spacing:.034em;text-transform:uppercase;color:#fff1bc;text-shadow:0 .05em #bc5e16,0 .11em #481508,0 .15em .16em #130610;margin:.18em 0 .97em}
-.deckStyles{display:grid;grid-template-columns:repeat(4,30.1em);gap:2.65em;perspective:150em}
-.styleCard{position:relative;aspect-ratio:3/4.62;background:var(--card) center/100% 100% no-repeat;text-align:center;color:#301507;transition:filter .21s,transform .26s;filter:drop-shadow(0 1.25em .87em #000b);border-radius:1.65em}
-.styleCard> *{position:absolute}
-.styleCard small,.styleCard b,.styleCard span{left:6.8%;width:86.4%;display:grid;place-items:center}
-.styleCard small,.styleCard b{text-transform:uppercase}
-.styleCard small{top:6.5%;color:#fff0bf;font:2.14em/1.13 Tall;letter-spacing:.05em}
-.styleCard b{top:64%;height:9%;font:2.96em/1 Head;text-shadow:0 .06em #fff0bc}
-.styleCard span{top:75.7%;bottom:6%;font:2.06em/1.06 Tall;text-wrap:balance}
-.styleCard .art{width:61%;height:auto;left:19.5%;top:18%;filter:drop-shadow(0 .94em .42em #311030ac);transition:transform .32s}
-.styleCard i{right:-.38em;top:-.49em;display:none;place-items:center;width:1.97em;height:1.97em;color:#fff9b8;font:3.37em/1 Barlow;background:var(--gilt) center/100% no-repeat;filter:drop-shadow(0 .08em .06em #310500)}
-.styleCard[aria-pressed=true] i{display:grid}
-.styleCard:hover:enabled{transform:translateY(-1em);filter:brightness(1.1)}
-.styleCard[aria-pressed=true]{filter:drop-shadow(0 0 1.74em var(--shine)) brightness(1.08);transform:translateY(-1.65em) scale(1.045);z-index:1}
-.styleCard[aria-pressed=true] .art{transform:scale(1.12)}
-.audition p{font:2.46em/1.15 Tall;margin:1.12em 0 .15em;color:#fff3cb;text-shadow:0 .08em .12em #000}
-.audition .launch{width:38em;height:12.45em;margin:.4em 0 0}
-.audition .launch .inscription{font-size:3.75em}
+.audition h1{font:6.1em/1.17 Head;letter-spacing:.034em;text-transform:uppercase;color:#fff1bc;text-shadow:0 .05em #bc5e16,0 .11em #481508,0 .15em .16em #130610;margin:.1em 0 .42em}
+.audition .hand{width:88em}
+.audition p{font:2.46em/1.15 Tall;margin:.9em 0 .1em;color:#fff3cb;text-shadow:0 .08em .12em #000}
+.audition .launch{width:34em;height:11.1em;margin:.2em 0 0}
+.audition .launch .inscription{font-size:3.4em}
+.audition .launch:disabled{filter:saturate(.3) brightness(.7)}
 .audition .ticket{position:absolute;left:5em;bottom:3.7em;font-size:2.31em}
+.audition .ticket[data-door=skip]{left:auto;right:5em}
 #lobby button:focus-visible{outline:.26rem solid #fff4bf;outline-offset:.26rem;border-radius:1.2em}
 #lobby .launch:focus-visible{border-radius:50%}
-@keyframes fanIn{from{opacity:0;transform:translateY(4em) rotateY(-49deg) scale(.81)}}
 @keyframes openDoors{from{opacity:0;translate:0 2.4em}}
-#game:not(.soft) .styleCard{animation:fanIn .35s ease-out calc(.065s * var(--slot)) backwards}
 #game:not(.soft) .billboard,#game:not(.soft) .audition h1{animation:openDoors .32s ease-out}
 @media(max-aspect-ratio:11/10){
  #game[data-lobby]{--house:0px;--table:0px}
@@ -82,11 +69,6 @@
  .marqueeFoot span{font-size:3.2em}
  .houseKeys{right:6em;top:6em;flex-direction:column}
  .houseKey{width:9em;height:9em}
- .deckStyles{grid-template-columns:repeat(2,38em);gap:4em 4.5em}
- .styleCard[aria-pressed=true]{transform:translateY(-.46em) scale(1.027)}
- .styleCard small{font-size:2.82em}
- .styleCard b{font-size:3.56em}
- .styleCard span{font-size:2.59em}
  .audition h1{font-size:5.92em;margin:.2em 0 .88em}
  .audition p{font-size:3.02em;width:89%;margin:.72em 0 0}
  .audition .ticket{font-size:3.33em;position:static;order:1}

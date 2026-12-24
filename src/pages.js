@@ -1,0 +1,174 @@
+// What each page of the dialog says. The game decides which one is open and gives it what it needs
+import {chartOf,charts,crossing,marksAtSea,seaPack} from './blacktide.js'
+import {blanks,face,pocket} from './cards.js'
+import {previewHand} from './deal.js'
+import {nameOf,offered} from './dealt.js'
+import {inscription} from './lettering.js'
+import {prize} from './prizes.js'
+import {card,collection,combos,fusions,guarantee,isDealt,rarity,readyStyle,sheet,styles,suits,symbol,targetFor,tiers} from './run.js'
+import {badgeFor} from './seaDial.js'
+import {medals,windowFrame} from './synergy.js'
+import {change} from './words.js'
+const fmt=new Intl.NumberFormat('en-US').format
+const btn=(text,act,css='action')=>'<button class="'+css+'" data-action="'+act+'">'+(css==='action'?inscription(text):text)+'</button>'
+const line=(html,css='')=>'<div class="line'+css+'">'+html+'</div>'
+const para=text=>'<p>'+text+'</p>'
+const place=s=>chartOf(s)?.name??'Floor '+(s.floor+1)
+const signed=n=>(n<0?'−':'+')+fmt(Math.abs(n))
+const relic=id=>prize(card(id).model)
+// The pairs of an older run that a relic is part of, as further lines on its card
+const paired=(s,id)=>isDealt(s)?[]:combos(s,id).map(([a,b,name,text])=>({sign:1,text:name+' with '+card(a===id?b:a).name+': '+text}))
+
+const bonuses=[
+ ['Nudge','Move one wedge after a spin or dodge a skull. The extra nudge lasts for this floor.'],
+ ['Spin','Take one more spin on this floor.'],
+ ['Reroll','Refresh the choices in a relic pack. Keep an unused reroll for a later floor.']
+]
+// The three hidden bonuses, then a medal for each pair of relics
+function artifacts({s,pairs}){
+ const found=bonuses.map(([name,text])=>{
+  const active=s.windfall?.kind===name.toLowerCase()
+  return {name,active,label:active?'Found':'Secret',sub:'Hidden bonus · +1 '+name,need:'One hidden bonus can appear per floor.',text}
+ })
+ if(!isDealt(s))return [...found,...fusions.map(([a,b,name,text])=>{
+  const active=[a,b].every(id=>s.rel.includes(id))
+  return {name,active,label:active?'Active':'Fusion',sub:active?'Active relic pair':'Relic pair',need:card(a).name+' + '+card(b).name,text}
+ })]
+ return [...found,...medals.map((name,i)=>{
+  const pair=pairs[i],place=['Strongest','Second','Third','Fourth','Fifth','Sixth'][i]
+  return {name,active:!!pair,label:pair?change(pair.gain):place,sub:place+' pair of this run',need:pair?card(pair.a).name+' + '+card(pair.b).name:'Not found yet',
+   text:pair?'Together they bring '+change(pair.gain)+' to your chance of clearing this floor, on top of what each brings alone.':'Two cards of your run earn this medal once they help each other clear a floor.'}
+ })]
+}
+
+// All that a page of small tiles lists
+function listing(what,s,filter){
+ if(what==='relics')return isDealt(s)?s.cards:s.rel
+ const all=isDealt(s)?offered(s):collection.map(([id])=>id)
+ return all.filter(id=>filter<0||rarity(id)===filter)
+}
+// The one that is looked at: the last that was picked, or else the first
+export function looks(what,s,looked,filter){
+ const ids=listing(what,s,filter)
+ return ids.includes(looked)?looked:ids[0]??''
+}
+const standing=(s,id)=>s.style===id?'Playstyle':s.rel.includes(id)?'In this run':isDealt(s)?'Passed on':'Collection'
+// These pages only open during a floor, so the odds are for that one
+export const mount=(s,id)=>face(id,{badge:standing(s,id),more:paired(s,id),goal:isDealt(s)?'Clear this floor':''})
+function album(what,{s,looked,filter}){
+ const ids=listing(what,s,filter),at=looks(what,s,looked,filter)
+ if(!at)return ''
+ return '<div class="album"><div class="tiles">'+ids.map(id=>'<button class="tile grade g'+rarity(id)+(what==='gallery'&&s.rel.includes(id)?' kept':'')+'" data-action="look-'+id+'" aria-pressed="'+(id===at)+'">'+relic(id)+'<b>'+card(id).name+'</b></button>').join('')+'</div>'+
+  '<div class="mount">'+mount(s,at)+'</div>'+(isDealt(s)?windowFrame:'')+'</div>'
+}
+
+// How the last payout came about, one line for each step with what it led to
+function ladder(r){
+ const row=(name,sign,total,css='')=>'<li'+css+'><b>'+name+'</b> <i>'+sign+'</i> <span>'+total+'</span></li>'
+ return '<ol class="ladder">'+row(r.n?'The wheel':'Nothing on the wheel','',fmt(r.n))+
+  r.steps.map(e=>row(nameOf(e.id),e.sign+(e.round?' rounded':''),e.total<0?'−'+fmt(-e.total):fmt(e.total),' class="'+(/^[−÷≤]/.test(e.sign)?'cost':'gain')+'"')).join('')+'</ol>'
+}
+function stats({s}){
+ const r=s.prev
+ let body='<p>Spin the wheel to see your last payout here.</p>'
+ if(r?.skull)body='<p>Skull · No payout. Spend a nudge to escape.</p>'
+ else if(r)body='<div class="value">'+signed(s.bank-r.before.bank)+'</div><p>'+(r.spared?'Spared by a relic · No payout from the wheel':'Last spin · '+r.n+' '+(suits[symbol(r.i)]??'Gold star'))+(r.nudged?' · Nudged':'')+'</p>'+
+  (isDealt(s)?ladder(r):r.base?para(fmt(r.base)+' × '+r.mult+(r.bonus?' + '+fmt(r.bonus):'')+(Math.abs(r.base*r.mult+r.bonus-r.points)>.001?' ≈ ':' = ')+'<strong>'+fmt(r.points)+'</strong>')+para(r.details.join(' · ')):'')
+ return {head:'Score breakdown',sub:place(s)+' · '+fmt(s.bank)+' chips',body:body+para('Run total · '+fmt(s.total+s.bank))+btn('Back','close')}
+}
+
+const many=['','one','two','three']
+function pack({s,pending,again}){
+ const boarding=crossing(s),ship=seaPack(s),dealt=isDealt(s),sure=guarantee(s)
+ const next=ship?charts[boarding?0:s.floor+1]:null,goal=dealt?sheet(s).next:next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1)
+ const width=pending?sheet(s).width??3:s.choices.length
+ const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),more:paired(s,id),goal:dealt?'Clear next floor':'',foot:boarding?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
+ const arrival=!boarding?'':'<aside class="arrival"><div id="landfall"></div><div class="port">Stage II · '+next.name+'</div>'+
+  '<p><strong>'+fmt(s.total+s.bank)+' chips</strong> · '+s.rel.length+' relics kept</p>'+
+  '<div class="bonusTitle">Wheel bonuses</div><div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+effect+'</span></div>').join('')+'</div></aside>'
+ return {back:false,css:'wide deck',
+  head:again?'Pick '+many[s.picks]+' more':boarding?'Choose your treasure':ship?'Choose your loot':'Pick '+(s.picks>1?many[s.picks]+' relics':'a relic'),
+  hint:boarding?'Take one treasure to set sail':'Pick '+many[s.picks||1]+' to keep · '+s.choices.map((_,i)=>i+1).join(' / '),
+  sub:(boarding?'Neon Royale':place(s))+' cleared · '+fmt(s.bank)+' chips'+(sure?' · '+tiers[sure]+(sure<3?'+':'')+' guaranteed':''),
+  body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame:'')+'</div>'+
+   '<div class="dealer"><p class="dealhint">'+(pending?'Shuffling':'Opening pack')+'</p>'+(pending?'':btn('Skip reveal · Space','skip','sub'))+
+   (s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+
+   '<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(goal)+' chips</p></div>'}
+}
+
+function help({older,s}){
+ const old=older&&s.rules!==2
+ return {head:'How to play',body:[
+  '<strong>Beat two stages of six floors.</strong> Reach the target, then press F to bank or spin again for a stronger pack. Each floor starts with a fresh balance. The wheel speeds up each floor and returns to its starting speed when you board Blacktide.',
+  ...old?[]:['<strong>Watch the skulls.</strong> A skull is worth zero to relics and ends the run unless you spend a nudge to escape. Press A or D to choose a side, or Space for the higher payout. On the final spin you must still hit the target. More skulls appear after you hit the goal.'],
+  '<strong>Pick a suit.</strong> Matching numbers pay double. Other suits pay the number. Gold pays 500 in Neon Royale, 750 at sea and 1,000 in Kraken’s Maw. All 16 wedges are equally likely'+(older?'.':' unless a card says otherwise. Faded wedges never come up, and those with a double arrow come up twice as often. The ≈ on a suit is what a spin with that pick pays on average.'),
+  '<strong>Set sail.</strong> After the sixth floor, keep your relics and choose pirate loot. A chest adds 250 after multipliers. A cannon adds the opposite wedge before multipliers. A cutlass doubles a suit match again. Skulls cover the whole slice. Press F after the final target to claim the win.',
+  '<strong>Use your nudge.</strong> Start each floor with one nudge. Spend it to move one wedge after a spin. The buttons show the change in chips. Spin again to keep your result.',
+  ...older?['<strong>Choose a style.</strong> Press S before the first spin of each floor. Overdrive builds heat, Prism collects suits, Burnout spends two spins and Mirror rewards switching.']:
+  ['<strong>No two runs are alike.</strong> Every new run deals its own relics and three playstyles. You keep your playstyle for the whole run. Rarer cards do more and cost less, and Legendary ones cost nothing.',
+   '<strong>Read a card.</strong> A blue + line helps you, a red − line costs you and a ± line can do both. The figures below them are your chance to clear the next floor without the card and with it, worked out exactly for the best play.',
+   '<strong>Look for synergies.</strong> The window beside the cards lists what a card does with everything you have, best match first. Its percentage comes on top of what the two bring alone. Your strongest pairs earn medals under Artifacts.'],
+  'Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
+  '<strong>Hidden bonuses.</strong> A normal spin can uncover a spare nudge, an extra spin or a pack reroll. One surprise per floor. Only rerolls carry forward.',
+  '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You start with one reroll per run. At '+(old?150:165)+'% of the target, one choice is Rare or better. At '+(old?200:225)+'%, one is Epic or better.'
+ ].map(text=>line(para(text))).join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin</p>'+btn('Got it','close')}
+}
+
+function lost({s,practice}){
+ const skull=s.prev?.skull,why=s.nudges?'Neither neighbor could reach the target.':s.bank>=targetFor(s)?'You risked a clear with no nudges left. Press F to bank next time.':'No nudges left. Keep one in reserve to dodge a skull.'
+ return {back:false,head:skull?'Skull took the '+(s.lives?'floor':'run'):'Out of spins',sub:place(s)+' · '+fmt(s.bank)+' / '+fmt(targetFor(s))+' chips',
+  body:(skull?para(why):'')+score(s,practice)+(s.lives?para('A relic gives this floor another try. You keep your cards.')+btn('Try again','revive'):practice?btn('Retry floor','retry'):btn('Play again','restart'))+
+   '<div>'+(s.lives?btn('New run','restart','sub'):'')+btn('Main menu','home','sub')+'</div>'}
+}
+const score=(s,practice)=>'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p>'+
+ (practice?para('Debug · Score unranked'):para('Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong>'))
+
+export const pages={
+ stats,help,lost,draft:pack,
+ won:({s,practice})=>({back:false,head:'Seas conquered!',sub:'Both stages · All 12 floors cleared',
+  body:'<div class="captain">'+prize('Dead Man’s Chest')+'</div>'+score(s,practice)+(practice?btn('Retry floor','retry'):btn('Play again','restart'))+'<div>'+btn('Main menu','home','sub')+'</div>'}),
+ sample:()=>({css:'wide deck',head:'Legendary pack',sub:'Preview · No chips or relics spent',hint:'Preview only · No relics awarded',
+  body:'<div class="table" style="--cards:'+previewHand.length+'"><div class="hand">'+previewHand.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1)})).join('')+'</div></div><div class="dealer"><p class="dealhint">Opening pack</p>'+
+   btn('Skip reveal · Space','skip','sub')+btn('Replay','sample','sub')+btn('Back','debug','sub')+'</div>'}),
+ relics:ctx=>({css:'wide shelf',head:'Your relics',sub:'Run score · '+fmt(ctx.s.total+ctx.s.bank),
+  body:(ctx.s.rel.length?'':para(isDealt(ctx.s)?'Clear a floor to pick your first relic.':'Clear a floor to draft your first relic. Carry up to eleven powers across both stages.'))+album('relics',ctx)+
+   btn('Relic gallery','gallery','sub')+btn('Artifacts','artifacts','sub')+(isDealt(ctx.s)?'':btn('Pairs','pairs','sub'))+btn('Back','close')}),
+ gallery(ctx){
+  const {s,filter}=ctx,all=listing('gallery',s,-1).length
+  return {css:'wide shelf',head:'Relic gallery',sub:isDealt(s)?all+' offered · '+s.rel.length+' in this run':'Collection · '+s.rel.length+' in this run',
+   body:'<div class="filters" aria-label="Rarity">'+['All',...tiers].map((name,i)=>'<button class="filter grade g'+(i-1)+'" data-filter="'+(i-1)+'" aria-pressed="'+(filter===i-1)+'">'+name+'</button>').join('')+'</div>'+
+    (album('gallery',ctx)||para(all?'No '+tiers[filter]+' relic has come up in this run yet.':'Every relic that a pack offers you is kept here. Clear a floor to open the first one.'))+btn('Back','relics','sub')}
+ },
+ artifacts:ctx=>({css:'wide',head:'Artifacts',sub:'Hidden bonuses · '+(isDealt(ctx.s)?'Strongest pairs':'Relic pairs'),
+  body:'<div class="artcase">'+artifacts(ctx).map((e,i)=>'<button data-action="artifact-'+i+'"'+(e.active?' class="found"':'')+'><small>'+e.label+'</small>'+prize(e.name)+'<b>'+e.name+'</b></button>').join('')+'</div>'+btn('Back','relics','sub')}),
+ pairs:()=>({head:'Relic pairs',sub:'Collect both to activate',
+  body:fusions.map(([a,b,name,text])=>line(relic(a)+relic(b)+prize(name)+para('<strong>'+name+'</strong> · '+card(a).name+' + '+card(b).name+'<br>'+text))).join('')+btn('Back','relics')}),
+ style:({s})=>({css:'wide',head:'Playstyle',sub:readyStyle(s)?'Choose before your first spin':'Locked until next floor',
+  body:'<div class="styles">'+styles.map((m,i)=>'<button data-action="mode-'+i+'" aria-pressed="'+(s.style===i)+'" style="--hue:'+m.tone+'" '+(readyStyle(s)?'':'disabled')+'>'+prize(m.art)+'<span><b>'+m.name+'</b><span>'+m.desc+'</span></span></button>').join('')+'</div>'+btn('Resume','close')}),
+ nudge:({s})=>({head:'Nudge',sub:s.nudges+' left on this floor',
+  body:(s.rules===1?'':para('A skull ends your run if you have no nudge left. After you reach the target, press F to bank safely. Spinning again adds extra skulls.'))+
+   para('After a spin, move the pointer one wedge to the left or right. Use a nudge before your next spin or save it for later this floor.')+
+   para('Only moves that improve your payout are enabled. The last spin offers a rescue if a neighbor can clear the floor.')+btn('Got it','close')}),
+ debug:({config})=>({head:'Debug',sub:'Settings',
+  body:'<section class="checks"><h3>Sound</h3>'+
+   (config.enabled?'<div>'+btn('Test diamonds','testDiamonds','sub')+btn('Test bell','testBell','sub')+btn('Test drawer','testDrawer','sub')+btn('Test stop','testStop','sub')+
+    btn('75 chips','testWedge','sub')+btn('Suit match','testMatch','sub')+'</div>':'<p>Press M to enable sound tests.</p>')+
+   '<h3>Previews</h3><div>'+btn('Preview jackpot','demo','sub')+btn('3,200 test','maxdemo','sub')+
+   btn('Legendary pack','sample','sub')+btn('Relic chain','chain','sub')+'</div>'+
+   '<h3>Practice</h3>'+btn('Blacktide floors','ports','sub')+'</section>'+btn('Back','settings')}),
+ ports:()=>({head:'Blacktide',sub:'Debug · Stage II',
+  body:para('Choose a floor to practise with a ready-made build. Your run, wins and records stay separate.')+
+   '<div class="ports">'+charts.map((chart,i)=>btn((i+1)+' · '+chart.name+'<span>'+fmt(chart.goal)+'</span>','debug-'+i,'toggle')).join('')+'</div>'+btn('Back','debug','sub')}),
+ settings:({s,config,choir,fast,soft,menu,practice})=>({head:'Settings',sub:'Best run · '+fmt(s.best),
+  body:[['Sound','mute',config.enabled],['Music','music',config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]]
+   .map(([name,id,on])=>btn(name+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+
+   para(practice?'Practice progress will be discarded':'Play chips only · Progress saves on this device')+
+   '<div>'+btn('Debug','debug','sub')+btn('Credits','credits','sub')+'</div>'+
+   (menu?btn('Back','close'):'<div>'+btn('Main menu','home','sub')+btn('New run','restart','sub')+'</div>'+btn('Resume','close'))}),
+ credits:()=>({head:'Credits',sub:'Big Wheel',
+  body:'<p>CC0 models from Quaternius and Kenney. Captain sculpt adapted from Quaternius’s <em>Skull</em> and <em>Captain Barbarossa</em>. Pirate effects mix CC0 Freesound recordings and Kenney’s <em>RPG Audio</em>.</p><p>Blacktide features a new instrumental arrangement of the traditional shanty <em>Drunken Sailor</em>.</p><p>Cheering excerpts from <a href="https://opengameart.org/content/free-crowd-cheering-sounds" target="_blank" rel="noopener">Free Crowd Cheering Sounds</a> by Gregor Quendel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Trimmed, filtered and mixed for the game.</p><p>Well Done applause by qubodup, CC0. Hallelujah performed by the Oratorio Chorus, circa 1916.</p>'+btn('Back','settings')})
+}
+for(let i=0;i<9;i++)pages['artifact-'+i]=ctx=>{
+ const {name,sub,need,text}=artifacts(ctx)[i]
+ return {head:name,sub,body:'<div class="artifactModel">'+prize(name)+'</div><p><strong>'+need+'</strong><br>'+text+'</p>'+btn('All artifacts','artifacts','sub')+btn('Resume','close')}
+}

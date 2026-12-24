@@ -1,4 +1,5 @@
-import {seaDial,inlay} from './seaDial.js'
+import {inlay,repainted,seaDial} from './seaDial.js'
+import {halo,tokens} from './tokens.js'
 import {helm,kraken,ornament,ornamentTime} from './prizes.js'
 import {strip} from './sheets.js'
 import {treasureBase} from './chain.js'
@@ -9,7 +10,7 @@ import bytes from '../art/geometry.bin'
 import paint from '../art/blank.webp'
 import {attachNumbers} from './numbers.js'
 import {isolated} from './visualRandom.js'
-import {pace} from './motion.js'
+import {pace,step} from './motion.js'
 import frame from '../art/cabinet.webp'
 import center from '../art/hub.webp'
 import tab from '../art/flipper.webp'
@@ -86,6 +87,7 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }`
 const slots=['Bullion','Copper','Berry','Lamp','Enamel','Ruby','Dial','Edge','HotPink','Crown']
+const afloat=chart=>!!chart&&chart.sea!==false
 function baked(host){
  host.innerHTML=''
  const plates=[frame,rotor,center,tab].map((src,i)=>{
@@ -93,20 +95,25 @@ function baked(host){
  })
  const danger=bakedDanger(plates[1])
  host.dataset.renderer='blender'
+ const lit=document.createElement('canvas');lit.width=lit.height=1560;lit.hidden=true;plates[1].after(lit)
+ const c=lit.getContext('2d');c.translate(780,780);c.scale(208,208);halo(c)
  let current,face,boss,steering,coin
- return (t,a,k,s,flash,win,beat,mouse,spots,style,heat,chart=null)=>{
+ return (t,a,k,s,flash,win,beat,mouse,spots,style,heat,chart=null,fate=-1)=>{
    if(current!==chart){
     current=chart
-    plates[1].hidden=plates[2].hidden=!!chart
+    const sea=afloat(chart)
+    plates[1].hidden=!!chart;plates[2].hidden=sea
     face?.remove();boss?.remove();boss=face=null
-    if(chart){
-     face=seaDial(chart,true);plates[1].after(face)
+    if(chart){face=sea?seaDial(chart,true):repainted(chart);plates[1].after(face)}
+    if(sea){
      boss=document.createElement('canvas');boss.width=boss.height=1560;plates[2].after(boss)
      steering=strip(treasureBase+(chart.kraken?5:4));coin=strip(treasureBase)
     }
    }
-   if(face){
-    face.style.transform='rotate('+(-a)+'rad)'
+   if(face)face.style.transform='rotate('+(-a)+'rad)'
+   lit.hidden=fate<0
+   if(fate>=0)lit.style.transform='rotate('+(fate*step-a)+'rad)'
+   if(boss){
     const pose=chart.kraken?Math.floor(t*12)%24:0
     if(steering.naturalWidth&&coin.naturalWidth&&boss.lastPose!==pose){
      const c=boss.getContext('2d')
@@ -173,23 +180,26 @@ export function display(host,enabled=true){
  const emblems=new T.Group()
  parts.rotor.add(emblems)
  let reveal
+ const extras=tokens(parts.rotor)
  const danger=engrave(parts.rotor,spots=>{numbers(spots);reveal?.(spots)})
  function changeDial(next,spots){
   chart=next
-  uniforms.sea.value=!!chart
+  const sea=afloat(chart)
+  uniforms.sea.value=sea
   for(const obj of emblems.children)obj.geometry.dispose()
   emblems.clear()
   reveal=chart?inlay(emblems,chart):null
   reveal?.(spots)
-  parts.hub.visible=!chart
+  extras.lay(chart)
+  parts.hub.visible=!sea
   if(boss)boss.visible=false
-  if(chart){
+  if(sea){
    boss=chart.kraken?(monster??=kraken()):(shipWheel??=helm())
    if(!boss.parent)root.add(boss)
    boss.visible=true
   }
   ink?.dispose();ink=null
-  if(chart){
+  if(sea){
    ink=new T.CanvasTexture(seaDial(chart))
    ink.anisotropy=tex.anisotropy
   }
@@ -233,10 +243,11 @@ export function display(host,enabled=true){
    if(size)isolated(()=>extra.resize(size))
   }catch(e){fail(e)}
  }
- function draw(t,a,k,s,flash,win,beat,mouse,spots,style=-1,heat=0,next=null){
-  if(backup)return backup(t,a,k,s,flash,win,beat,mouse,spots,style,heat,next)
+ function draw(t,a,k,s,flash,win,beat,mouse,spots,style=-1,heat=0,next=null,fate=-1){
+  if(backup)return backup(t,a,k,s,flash,win,beat,mouse,spots,style,heat,next,fate)
   if(chart!==next)isolated(()=>changeDial(next,spots))
   if(danger(spots))dirty=true
+  if(extras.foresee(fate,t))dirty=true
   if(resized){
    size=Math.max(1,Math.min(1900,Math.round(host.clientWidth*Math.max(1.24,devicePixelRatio))))
    renderer.setSize(size,size,false);resized=false;dirty=true
@@ -250,7 +261,7 @@ export function display(host,enabled=true){
   parts.flipper.rotation.z=-k
   parts.rotor.rotation.z=a
   ornamentTime(t)
-  if(chart)boss.userData.tick(t,s)
+  if(boss?.visible)boss.userData.tick(t,s)
   parts.hub.rotation.z=.035*Math.sin(t*1.5)-s*.36
   root.rotation.x=-.087-.046*s+mouse.y*.022
   root.rotation.y=mouse.x*.059+.019*Math.sin(.63*t)+s*.027*Math.sin(t*4)
@@ -277,6 +288,7 @@ export function display(host,enabled=true){
    if(!part.parent){part.visible=false;root.add(part)}
   }
   for(const part of [gems,root])yield ()=>renderer.compileAsync(part,camera,scene)
+  yield ()=>renderer.initTexture(extras.ink)
  }
  draw.reset=()=>{if(extra){extra.reset();dirty=true}}
  draw.enable=on=>{draw.reset();enabled=on;if(on)prepare()}

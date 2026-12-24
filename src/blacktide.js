@@ -48,19 +48,3 @@ export const marksAtSea=[
  ['cannon','Cannon','Add opposite',2],
  ['saber','Cutlass','2× on match',6]
 ]
-export function plunder(s,i,{hit,changed,nudged,last,face,p,add,mul,extra}){
- const has=id=>s.rel.includes(id)
- const mark=markAt(chartOf(s),i)
- if(mark==='cache')extra('Chest',250,'cache')
- if(mark==='cannon')add('Cannon',face(i+8),'cannon')
- if(mark==='saber'&&hit)mul('Cutlass',2,'saber')
- if(has('coin')&&(mark||!i))add('Doubloon',100,'coin')
- if(has('chest')&&(!s.turn||last))extra('Chest',500,'chest')
- if(has('gun')&&hit)add('Broadside',face(i+8),'gun')
- if(has('north')&&(i<=1||i===15))mul('North',2,'north')
- if(has('helm')&&nudged)add('Helm',200,'helm')
- if(has('pearl')&&s.turn&&p!==3&&!(s.seen&(1<<p)))mul('Pearl',2,'pearl')
- if(has('blade')&&changed)add('Cutlass',125,'blade')
- if(has('anchor')&&s.last===s.boost)extra('Anchor',300,'anchor')
- if(has('rum')&&!hit)mul('Rum',1.5,'rum')
-}

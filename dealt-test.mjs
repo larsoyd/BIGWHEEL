@@ -118,7 +118,7 @@ assert(tally.nudges&&tally.sea&&tally.spoiled&&tally.refused)
 // Cards that no deal would hold together reach every way in which a payout is counted
 const kinds=[[1,9],[2,5],[3,3],[4,9],[7,4],[8,3],[11,1],[13,4],[14,20],[15,12],[16,15],[20,9],[21,2],[22,9],[23,4],[28,12],[29,1],[30,4],[43,3]],facts=[0,1,2,4,5,6,17,17,41]
 const blank=read(deal(1).run)
-let steps=new Set(),odd=0
+let steps=new Set(),odd=0,large=0
 for(let n=0;n<220;n++){
  const rng=dice(part*1000+n),random=m=>Math.floor(rng()*m)
  const relic=k=>({k,rank:0,face:k%72,parts:Array.from({length:3},()=>{
@@ -135,10 +135,10 @@ for(let n=0;n<220;n++){
   if(!pushed&&s.phase!=='ready')break
   s=pushed?g.shove(s,by[0]):g.launch(s,random)
   adds(s,from)
-  for(const e of s.prev.steps){steps.add(e.op+e.sign[0]);odd+=!!e.round}
+  for(const e of s.prev.steps){steps.add(e.op+e.sign[0]);odd+=!!e.round;large+=e.sign.length>5;assert.match(e.sign,/^[+−×÷≥≤↑](\d{1,3}(,\d{3})*)?(½?×)?$/)}
  }
 }
-assert(odd>20,'too few payouts that need rounding: '+odd)
+assert(odd>20,'too few payouts that need rounding: '+odd);assert(large>5,'too few steps of a thousand chips: '+large)
 for(const id of ['add+','add−','mul×','mul+','mul÷','extra+','extra≥','extra↑','extra≤','bank+','bank−'])assert(steps.has(id),'never saw '+id)
 // A relic that sees ahead shows the wedge, and the wheel stops there whatever is rolled next
 for(let k=0;k<16;k++){

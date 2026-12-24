@@ -1,15 +1,17 @@
-import {newRun,setStyle} from './run.js'
+import {newRun,pick} from './run.js'
+import {begin} from './dealt.js'
 
 // Older saves have no "started" flag. A blank save can also be created by
 // toggling sound on the title screen, before the player commits to a run.
 export function isActive(state,started){
- return !['won','lost'].includes(state.phase)&&
+ return !['won',...state.lives?[]:['lost']].includes(state.phase)&&
   !!(started||state.spins||state.floor||state.prev||state.phase!=='ready')
 }
 
-export function startRun(previous,choice){
- const next=newRun(previous.best,previous.wins)
- setStyle(next,choice)
+// Starts what was dealt with the playstyle that was picked from it
+export function startRun(previous,words,style){
+ const next=begin(words,previous.best,previous.wins)
+ pick(next,style)
  return next
 }
 

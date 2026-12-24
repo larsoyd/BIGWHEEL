@@ -153,43 +153,45 @@ console.log('Covered effects stay idle and return with the original particle pos
  const {openPack}=await import('../src/pack.js')
  const {dealPlan}=await import('../src/deal.js')
  const noop=()=>{}
- function testDeal(hand,soft=false,preview=false,boarding=false){
+ function testDeal(hand,{soft=false,preview=false,early=false}={}){
   const plan=dealPlan(hand,false,soft)
-  let next,time=0,reads=0,clears=0
+  let next,time=0,reads=0,clears=0,done=0
+  const art={getBoundingClientRect(){reads++;return {left:20,top:10,width:68,height:68}}},turned=[]
   const buttons=hand.map(()=>({disabled:true,focus:noop,removeAttribute:noop}))
   const slots=buttons.map(button=>({
    classList:{add:noop},style:{setProperty:noop,removeProperty:noop},firstElementChild:{style:{}},
-   querySelector:()=>button,getBoundingClientRect(){reads++;return {left:20,top:10,width:68,height:120}}
+   querySelector:s=>s==='.art'?art:button
   }))
   const board={children:slots,classList:{add:noop}}
-  const sheet={querySelector:s=>s==='.hand'?board:{}}
+  const root={querySelector:s=>s==='.hand'?board:s==='.dealhint'?{}:null}
   const veil=createCanvas(1,1),ctx=veil.getContext('2d')
   ctx.clearRect=()=>{clears++}
-  Object.assign(globalThis,{innerWidth:300,innerHeight:160,devicePixelRatio:1,requestAnimationFrame:fn=>next=fn,
-   document:{getElementById:id=>id==='sheet'?sheet:veil}})
-  const pack=openPack(hand,{start:()=>({deal:()=>()=>time})},false,soft,preview,boarding)
+  Object.assign(globalThis,{innerWidth:300,innerHeight:160,devicePixelRatio:1,requestAnimationFrame:fn=>next=fn,cancelAnimationFrame:noop,document:{getElementById:()=>veil}})
+  const pack=openPack(root,hand,{start:()=>({deal:()=>()=>time})},{soft,preview,early,turned:id=>turned.push(id),done:()=>done++})
   for(let frame=1;next;frame++){
    const callback=next;next=null
    time=frame/30;callback()
-   assert.equal(pack.ready,time>=plan.unlock)
+   assert.equal(pack.ready,time>=plan.unlock);assert.equal(done,+pack.ready)
    for(const card of plan.cards){
-    const early=boarding&&time>=card.stop
-    assert.equal(buttons[card.i].disabled,preview||(!pack.ready&&!early))
+    const open=early&&time>=card.stop
+    assert.equal(buttons[card.i].disabled,preview||(!pack.ready&&!open))
    }
-   assert(frame<300)
+   assert(frame<360)
   }
-  assert(veil.hidden&&pack.ready)
+  assert(veil.hidden&&pack.ready);assert.deepEqual(turned,hand)
   if(soft||plan.cards.every(c=>!c.gold)){
    assert.equal(reads,0);assert.equal(clears,0);assert.equal(veil.width,1)
   }else assert(clears>0&&clears<=reads)
  }
  try{
   testDeal(['cherry','elixir','extra'])
-  testDeal(['cherry','elixir','scarab'],false,true)
-  testDeal(['moon','oracle','scarab'],true)
-  testDeal(['coin','gun','anchor'],false,false,true)
+  testDeal(['cherry','elixir','scarab'],{preview:true})
+  testDeal(['moon','oracle','scarab'],{soft:true})
+  testDeal(['coin','gun','anchor'],{early:true})
+  testDeal(['cherry','scarab'])
+  testDeal(['cherry','elixir','extra','scarab'],{early:true})
  }finally{
-  for(const k of ['document','innerWidth','innerHeight','devicePixelRatio','requestAnimationFrame'])delete globalThis[k]
+  for(const k of ['document','innerWidth','innerHeight','devicePixelRatio','requestAnimationFrame','cancelAnimationFrame'])delete globalThis[k]
  }
 }
 console.log('Card unlock timing and gold-only full-screen draws passed')

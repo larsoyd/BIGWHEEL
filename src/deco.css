@@ -16,7 +16,7 @@
 #wheel:after{color:var(--energy);opacity:calc(var(--beat)*.3 + var(--heat)*.4 + var(--impact,0))}
 #brand{top:calc(50% - 47.15em);width:32.7em}
 #left{top:calc(50% - 23.88em);width:31.2em}
-#stats,.glass,#style,#relics,#nudgeInfo,.nudge,#cash,.tools button,#sheet.glass,#sheet .close,#sheet .action,#sheet .sub,#sheet .demo,#sheet .styles button,.claimed,#sheet .line,.ex.grade,.showroom.grade,.slot.have.grade{
+#stats,.glass,#style,#relics,#nudgeInfo,.nudge,#cash,.tools button,#sheet.glass,#sheet .close,#sheet .action,#sheet .sub,#sheet .styles button,.claimed,#sheet .line,.slot.have.grade{
  border:0;border-radius:0;box-shadow:none;background:var(--panelArt) center / 100% 100% no-repeat;
  color:var(--ivory);filter:drop-shadow(0 .45em .35em #0009158a)
 }
@@ -95,7 +95,9 @@
 #spin.long span{font-size:3.74em}
 #spin:hover:enabled{filter:brightness(1.16) drop-shadow(0 .18em 1.19em #ff922b88)}
 #spin:active:enabled{transform:translateY(.49em) scale(.978)}
-#sheet.glass{background-image:var(--case);color:#fff3db;filter:drop-shadow(0 1.6em 2.4em #000a);scrollbar-width:thin;scrollbar-color:#ce9643 #0c3032}
+/* Corners keep their shape on a sheet of any height, and long pages scroll away under the rim */
+#sheet{--corner:7em;--rim:round(calc(var(--corner)*.13),1px)}
+#sheet.glass{border:var(--rim) solid transparent;background:linear-gradient(#06292d 0 0) center/calc(100% - 2.6em) calc(100% - 2.6em) no-repeat padding-box;border-image:var(--case) 142 fill/round(var(--corner),1px);color:#fff3db;filter:drop-shadow(0 1.6em 2.4em #000a);scrollbar-width:thin;scrollbar-color:#ce9643 #0c3032}
 #modal{background:#070713a3;backdrop-filter:blur(.36em)}
 #modal:not([hidden],.crossing):has(.checks,.deck){background:#07071378;transition:opacity .42s ease-in-out,display .42s allow-discrete}
 ::view-transition-group(root){animation-duration:.44s}
@@ -103,15 +105,14 @@
 #sheet .heading,#suitTitle .heading{color:#ffe099;text-shadow:0 .068em #914915,0 .126em #230c05}
 #sheet strong,#sheet a,.styles button span span{color:#ffe3a2}
 #sheet .sub{padding:.55em 1.28em .62em;font-size:2.52em;max-width:96%}
-#spin .cap,#sheet .action,#sheet .demo{grid-template-columns:100%}
+#spin .cap,#sheet .action{grid-template-columns:100%}
 .inscription{display:grid;grid-template-columns:100%;align-items:center;justify-items:center;white-space:nowrap}
 .inscription em{font:inherit;width:max-content;transform-origin:center}
 #spin .inscription{width:55%}
-#sheet .action,#sheet .demo{display:inline-grid;place-items:center;vertical-align:middle;line-height:1;letter-spacing:.034em;
+#sheet .action{display:inline-grid;place-items:center;vertical-align:middle;line-height:1;letter-spacing:.034em;
  background-image:var(--push);padding:0 0 .36em;width:10.65em;max-width:96%;height:3.43em;font-size:2.7em;
  color:#fff3bf;text-shadow:0 .065em #7f1707,0 .12em .12em #530300}
-#sheet .demo{font-size:2.14em;width:12.48em;height:3.6em}
-#sheet .action .inscription,#sheet .demo .inscription{width:54%}
+#sheet .action .inscription{width:54%}
 #sheet button[data-action=restart]{font:2.84em/1 Head;letter-spacing:.05em}
 #sheet .heading{white-space:normal;text-wrap:balance;line-height:1.14}
 #sheet h3{padding-inline:1.3em;text-wrap:balance}
@@ -119,52 +120,14 @@
 #sheet .toggle span{color:#ffdd81}
 #sheet .styles button{padding:2.27em}
 #sheet .styles button[aria-pressed=true]{filter:drop-shadow(0 0 1.11em #ffb631)}
-#sheet .line,#sheet .owned.grade{background:#041d22aa;border:0;border-left:.23em solid var(--foil,#cea55a);filter:none;padding:1.25em}
+#sheet .line{background:#041d22aa;border:0;border-left:.23em solid var(--foil,#cea55a);filter:none;padding:1.25em}
 .claimed{background:var(--panelArt) center /100% 100% no-repeat}
 .filters .filter{border-radius:0;border-width:.053em}
-.grade .badge{background:none;box-shadow:none;letter-spacing:.115em}
-.ex.grade,.showroom.grade{background-image:var(--card);padding-top:1.77em;aspect-ratio:3/4.62}
-.ex.grade:before,.showroom.grade:before{display:none}
-.ex.grade .art,.showroom.grade .art{position:absolute;top:19%;width:58%;height:auto;margin:0}
-.ex.grade b{position:absolute;top:63.6%;left:7%;right:7%;height:10%;display:grid;place-items:center;color:#351709;text-shadow:none;font-size:1.67em;line-height:1}
-.ex.grade .badge,.showroom.grade .badge{position:absolute;top:7%;color:#ffeba5}
-.exhibit .ex.grade{width:100%;height:auto;min-width:0}
-.showroom.grade{width:27em;max-width:60%;max-height:none}
-.showroom.grade .badge{font-size:2.07em}
-.ex.grade.kept:after{top:78%;right:43%;color:#785627}
-#sheet .ex.grade:hover{box-shadow:none;filter:brightness(1.12) drop-shadow(0 0 1em var(--foil))}
 #sheet button:hover:enabled{filter:brightness(1.19)}
 .g0{--card:var(--common);--foil:#baf0d5}
 .g1{--card:var(--rare)}
 .g2{--card:var(--epic)}
 .g3{--card:var(--gold)}
-/* The pack has a physical back and front. Keep the pick targets inert through the flip. */
-#sheet.deck{width:min(104em,96vw);animation:none;padding:3.85em 4.65em 3.34em;overflow-x:hidden}
-.hand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2em;margin:3.65em 0 3em;perspective:149em}
-.pocket{position:relative;aspect-ratio:3/4.62;perspective:117em;isolation:isolate}
-.pocket:before{content:"";position:absolute;inset:-1.55em;background:#ffae26;filter:blur(2.44em);opacity:calc(var(--fire,0)*.91);pointer-events:none}
-.turn{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(180deg)}
-.reverse,.face{position:absolute;inset:0;display:block;width:100%;height:100%;backface-visibility:hidden;border:0;filter:drop-shadow(.18em .66em .29em #0009)}
-.reverse{background:var(--reverse) center /100% 100% no-repeat;transform:rotateY(180deg) translateZ(.14em)}
-.face{background:var(--card) center /100% 100% no-repeat;transform:translateZ(.14em);color:#2c160e}
-.pocket:not(.up) .face{visibility:hidden}
-.face .badge,.face b,.face span,.face .art{position:absolute;left:8.2%;right:8.2%;padding:0;text-align:center}
-.face .badge{top:6.42%;font:2.17em/1.1 Tall;color:#fff2ad;letter-spacing:.143em}
-.face .art{width:59.5%;height:auto;top:19.5%;left:20.25%;filter:drop-shadow(0 .061em .027em #250510af) drop-shadow(0 0 .083em #ffedb9aa)}
-.face b{top:64%;height:9.1%;display:grid;place-items:center;font:2.63em/1.08 Head;letter-spacing:.009em;color:#381707;text-transform:uppercase;text-shadow:0 .05em #fff1b0}
-.face span{top:75.5%;bottom:6%;display:grid;align-content:center;font:1.99em/1.04 Tall;left:8.4%;right:8.4%;text-wrap:balance}
-/* Pair details extend the face below its paper text area. */
-.hand:has(.combo){padding-bottom:8.2em}
-#sheet .face .combo{display:flex;flex-direction:column;justify-content:center;align-items:center;position:absolute;top:98%;left:0;width:100%;height:4.7em;
- padding:.35em 1.15em .42em;margin:0;background:var(--panelArt) center/100% 100% no-repeat;border-radius:0;color:#ffefc3;font:1.83em/1.05 Tall;text-wrap:balance}
-#sheet .face .combo em{display:block;font:1.22em/1.25 Head;letter-spacing:.045em;text-transform:uppercase;color:#73ffda;text-shadow:0 .06em #001e18}
-.pocket.up .face{filter:drop-shadow(0 .56em .39em #0008) brightness(calc(1 + .26*var(--shine,0)))}
-.pocket.up .face.g3{filter:drop-shadow(0 0 calc(1.1em + 2.3em*var(--fire)) #ffac1d) brightness(calc(1 + .39*var(--shine)))}
-.pocket.up .face.g3 .art{transform:scale(calc(1 + .39*var(--fire))) rotate(calc(var(--fire)*-6deg));filter:drop-shadow(0 .034em .026em #3d1107) drop-shadow(0 0 .14em #fff597)}
-#sheet.deck .face:enabled:hover{transform:translate3d(0,-.8em,1.6em);filter:drop-shadow(0 .18em 1.2em var(--foil)) brightness(1.08)}
-#sheet.deck .face:focus-visible{outline:2px solid #ffe595;outline-offset:.26em}
-#sheet.deck .dealhint{margin:0 0 .28em;font:2.43em Tall;color:#fff0c1}
-#sheet.deck .nextfloor{font:2.01em Tall;margin:.51em 0 0}
 #sheet button[hidden]{display:none}
 #sheet [data-action=reroll]:disabled{opacity:.52}
 #flare{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
@@ -196,23 +159,7 @@
  #spin span{font-size:7em}
  #spin.long span{font-size:5em}
  #nudgeInfo,.nudge{height:8.8em}
- #sheet.deck{width:98vw;font-size:min(1vw,.77dvh);padding:4em}
- /* On phones extend the paper description into its own readable panel. */
- .hand{gap:1.37em;padding-bottom:12.8em}
- .hand:has(.combo){padding-bottom:26.8em}
- .face .badge{font-size:2.55em}
- .face b{font-size:2.94em}
- .face span{top:73.8%;bottom:auto;left:0;right:0;height:7.8em;
-  font:2.87em/1.055 Tall;padding:.38em .74em .5em;background:var(--panelArt) center/100% 100% no-repeat;color:#fff4d7}
- #sheet .face .combo{top:calc(73.8% + 7.98em);height:5.22em;font-size:2.7em;padding:.3em .68em .47em}
- #sheet .face .combo em{font-size:1.11em}
- #sheet.deck .heading{font-size:6.4em}
- #sheet.deck .dealhint,#sheet.deck h3{font-size:3.55em}
- #sheet.deck button.sub{font-size:3.82em}
- #sheet .demo{font-size:2.19em;width:10.6em}
  #sheet .styles{grid-template-columns:1fr}
- .ex.grade .badge{font-size:1.62em}
- .ex.grade b{font-size:2.14em}
 }
 /* Hold the outer bezel in place. The red plunger and its lettering move together. */
 #spin,#spin:hover:enabled,#spin:active:enabled{transform:none;touch-action:manipulation}
@@ -239,7 +186,7 @@
  #cash{padding:.72em 2em}
  #suits .bet{gap:1.05em;padding-inline:1.6em;min-width:0}
  #suits .bet b{font-size:3.05em}
- #suits .bet .odds{color:#4b2405;font-size:3.26em;letter-spacing:0}
+ #suits .bet .odds{color:#4b2405;font-size:3.26em}
  #suits .bet[aria-pressed=true] .odds{color:#841921}
 }
 #danger:not([hidden]){display:flex;align-items:center;justify-content:center;gap:.38em;font:2.06em/1 Tall;color:#f8db94;letter-spacing:.04em;text-transform:uppercase;margin-top:.65em;text-shadow:0 .085em .13em #000}
@@ -324,8 +271,8 @@ body{background:#060d1b}
 }
 
 /* The icon, label and multiplier share the unengraved ivory face. */
-#suits .bet{display:grid;grid-template-columns:4.87em minmax(0,1fr) max-content;text-align:left;align-items:center;gap:1.55em}
-#suits .bet b,#suits .bet .odds{white-space:nowrap;line-height:1.12}
+#suits .bet{display:grid;grid-template-columns:4.87em minmax(0,1fr) max-content;text-align:left;align-items:center;gap:1.2em}
+#suits .bet b,#suits .bet .odds{white-space:nowrap;line-height:1.12;letter-spacing:0}
 #suits .bet .odds{font-variant-numeric:tabular-nums;margin:0}
 #suits .bet[aria-pressed=true]:before{
  content:"";display:block;position:absolute;inset:8% 2.4%;border:0;box-shadow:none;
@@ -342,7 +289,7 @@ body{background:#060d1b}
 @media(max-aspect-ratio:11/10){
  #suits .bet{gap:.82em;padding-inline:1.59em;grid-template-columns:4.45em minmax(0,1fr) max-content}
  #suits .bet .suit{width:4.45em;height:4.45em}
- #suits .bet b{font-size:2.99em;letter-spacing:0;text-align:center}
+ #suits .bet b{font-size:2.99em;text-align:center}
  #suits .bet .odds{font-size:3.05em}
 }
 

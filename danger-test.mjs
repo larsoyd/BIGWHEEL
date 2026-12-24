@@ -57,3 +57,16 @@ assert.equal(evaluate(gravity,5).base,150)
 const opposite={...newRun(),turn:1,rel:['twin']}
 assert.equal(evaluate(opposite,5).base,25)
 console.log('Numbers under skulls do not pay secondary effects.')
+// up to six skulls lie on a wheel, each with a badge of its own
+import {bundled} from './bundled.mjs'
+import {aboard,relic,rule} from './perf/staged.mjs'
+import {read,write} from './src/wire.js'
+const pen=new Proxy({},{get:()=>()=>({addColorStop(){}}),set:()=>true})
+Object.assign(globalThis,{document:{getElementById:()=>null,createElement:()=>({getContext:()=>pen})},location:{protocol:'file:'},ResizeObserver:class{}})
+const {engrave}=await bundled("export {engrave} from './src/skull.js'"),badges=[],show=engrave({add:g=>badges.push(g)},()=>{})
+const deep=aboard(77,11,[relic(4,rule(65,2))]),run=read(deep.run),worst=recover({state:{...deep,run:write({...run,play:{...run.play,now:{...run.play.now,alert:1,bank:run.entry.aim}}})}})
+assert.equal(skulls(worst).length,6)
+for(const spots of [[],[3],skulls(worst).slice(1),skulls(worst)]){
+ show(spots);assert.deepEqual(badges.filter(g=>g.visible).map(g=>Math.round(-g.rotation.z*8/Math.PI)),spots)
+}
+console.log('Every skull on the wheel shows.')

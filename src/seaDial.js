@@ -2,12 +2,15 @@ import {sectorBatch} from './sectors.js'
 import {markAt} from './blacktide.js'
 import {symbol} from './run.js'
 import {step} from './motion.js'
-
+import {seats} from './dial.js'
+import {stamped} from './tokens.js'
 import {ornament,prize} from './prizes.js'
 import {Group,BufferGeometry,BufferAttribute,Mesh,Vector3,Matrix3} from 'three'
 import atlas from '../art/inlay.webp'
+import print from '../art/blank.webp'
 const models={cache:'Dead Man’s Chest',cannon:'Broadside',saber:'Cutlass'}
 export const badgeFor=id=>prize(models[id])
+const kinds=Object.keys(models)
 
 // Numbers, pips and treasure figures share the same rotor and occlusion.
 export function inlay(rotor,chart){
@@ -46,19 +49,22 @@ export function inlay(rotor,chart){
  }
  for(let i=0;i<16;i++){
   const mount=new Group(),mark=markAt(chart,i)
-  const gem=ornament(1+symbol(i))
-  gem.scale.setScalar(mark?.221:.297)
-  gem.position.set(0,mark?1.697:1.526,.139)
-  mount.add(gem);jewel.push([i,gem])
-  if(mark){
-   const loot=ornament(mark)
-   loot.scale.setScalar(mark==='saber'?.236:.22)
-   loot.position.set(0,1.24,.183)
-   mount.add(loot);treasure.push([i,loot])
+  const put=(list,piece,size,x,y,z)=>{
+   piece.scale.setScalar(size);piece.position.set(x,y,z)
+   mount.add(piece);list.push([i,piece])
+  }
+  // the suits of a casino floor are printed, those of the sea are not
+  if(chart.sea!==false){
+   put(jewel,ornament(1+symbol(i)),mark?.221:.297,0,mark?1.697:1.526,.139)
+   if(mark)put(treasure,ornament(mark),mark==='saber'?.236:.22,0,1.24,.183)
+  }
+  for(const {token,x,y,r} of seats(chart,i)){
+   if(token<4)put(jewel,ornament(1+token),.64*r,x,y,.07+.15*r)
+   else put(treasure,ornament(kinds[token-4]),.98*r,x,y,.07+.5*r)
   }
   mount.rotation.z=-i*step
  }
- batch(jewel);batch(treasure)
+ for(const pieces of [jewel,treasure])if(pieces.length)batch(pieces)
  return spots=>figures.forEach(show=>show(spots))
 }
 
@@ -132,5 +138,24 @@ export function seaDial(chart,baked=false){
   }
   c.restore()
  }
+ if(baked)stamped(c,chart)
+ return cv
+}
+// A printed dial whose numbers or suits a relic has changed, for pages without WebGL
+export function repainted(dial){
+ const cv=document.createElement('canvas'),paper=new Image();cv.width=cv.height=1560
+ paper.onload=()=>{
+  const c=cv.getContext('2d')
+  c.translate(780,780);c.scale(208,208)
+  c.beginPath();c.arc(0,0,2.847,0,7);c.save();c.clip();c.drawImage(paper,-2.847,-2.847,5.694,5.694);c.restore()
+  c.font='bold 96px Arial';c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
+  stamped(c,dial)
+  dial.values.forEach((n,i)=>{
+   c.save();c.rotate(i*step);c.translate(0,-2.24);c.scale(.0054,.007)
+   c.strokeStyle='#2a0b3f';c.lineWidth=15;c.strokeText(n,0,0,143);c.fillStyle='#fffbe9';c.fillText(n,0,0,143)
+   c.restore()
+  })
+ }
+ paper.src=print
  return cv
 }

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {floorTempo,motion,ease} from './src/motion.js'
 import {newRun,recover,targetFor,cashOut,draft,pick} from './src/run.js'
 import {startRun,practiceRun} from './src/session.js'
+import {deal} from './src/dealt.js'
+const next=deal(7)
 import {chainPlan,example} from './src/chain.js'
 import {tally,readout,drawerTime} from './src/tally.js'
 import {payoutCues} from './src/payoutSound.js'
@@ -50,7 +52,7 @@ for(const fast of [false,true]){
    assert.equal(revealRate,1.075)
    assert(chain.length<chainPlan(award,fast).length)
    assert(plan.arrive<baseline.arrive)
-   assert.deepEqual(floorTempo(startRun(state,0),fast),first)
+   assert.deepEqual(floorTempo(startRun(state,next.run,next.choices[0]),fast),first)
   }
   lastSpin=duration;lastUnlock=unlock
   state.bank=targetFor(state)

@@ -27,7 +27,7 @@ export function engrave(rotor,numbers){
  ink.anisotropy=4;ink.colorSpace=T.SRGBColorSpace
  const surface=new T.MeshBasicMaterial({map:ink,alphaTest:.45,toneMapped:false})
  const plate=new T.PlaneGeometry(1.12,1.92,1,1)
- const badges=Array.from({length:5},()=>{
+ const badges=Array.from({length:6},()=>{
   const g=new T.Group(),badge=new T.Mesh(plate,surface)
   badge.position.set(0,1.89,.082)
   const captain=ornament(0)

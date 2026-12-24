@@ -71,16 +71,19 @@ assert.deepEqual(milestones(first.bank,500,tally(400)).map(x=>x.kind),['clear'])
 console.log(observed,'meter sequences and a 400-chip nudge to the bell passed')
 
 import {suitPositions} from './src/cabinet.js'
-import {symbol,wrap} from './src/run.js'
+import {sheet,symbol,wrap} from './src/run.js'
+const {kinds}=sheet(newRun())
 for(let idx=0;idx<16;idx++)for(let suit=0;suit<3;suit++){
  for(const skulls of [[],[1,2,3,7,10,14]]){
-  const marks=suitPositions(suit,idx,skulls)
+  const marks=suitPositions(kinds,suit,idx,skulls)
   for(let offset=0;offset<16;offset++){
    const i=wrap(idx+offset)
    assert.equal(marks.includes(offset),symbol(i)===suit&&!skulls.includes(i))
   }
  }
 }
+// wedges that a relic has painted count too, gold among them
+assert.deepEqual(suitPositions([2|1,...Array(14).fill(8),2|4],0,1,[]),[15,14]);assert.deepEqual(suitPositions([2|1,...Array(14).fill(8),2|4],1,15,[]),[0])
 const sounds=['clear','floor2','floor3','floor4','floor5','floor6','over','pip','latch','risk','lock','brake','rescue','insert']
 const samples=sounds.map(id=>clips[id]).sort(([a],[b])=>a-b)
 let end=0

@@ -187,7 +187,7 @@ export function animatePrizes(){
  const roots=['seaKey','slots','sheet','style','result','lobby','secret'].map(id=>document.getElementById(id))
  let marks
  const changes=new MutationObserver(()=>{marks=null})
- for(const root of roots)changes.observe(root,{childList:true})
+ for(const root of roots)changes.observe(root,{childList:true,subtree:true})
  function frame(t,soft){
   develop(.7)
   const clock=Math.floor(t*24)
@@ -199,8 +199,9 @@ export function animatePrizes(){
   if(!ready)setup()
   const shelf=[]
   for(const node of marks){
-   if(node.closest('[inert],[hidden]'))continue
-   const id=Number(node.dataset.model),useMesh=live&&!node.closest('.exhibit,.artcase')
+   // one that is covered holds still, but never stays empty
+   if(node.closest('[hidden]')||node.lastPaint!==undefined&&node.closest('[inert]'))continue
+   const id=Number(node.dataset.model),useMesh=live&&!node.closest('.tiles,.artcase')
    if(!useMesh)shelf.push(id)
    const {sheet,front}=useMesh?{}:onShelf(id)
    if(sheet&&!useMesh)node.firstPose??=clock

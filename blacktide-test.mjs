@@ -5,6 +5,7 @@ import {newRun,earn,resolveSpin,preview,canNudge,cashOut,secured,evaluate,draft,
 import {treasures,charts,markAt} from './src/blacktide.js'
 import {piece,chainPlan,chainCues} from './src/chain.js'
 import {isActive,startRun} from './src/session.js'
+import {deal} from './src/dealt.js'
 
 const load=s=>recover(JSON.parse(JSON.stringify({state:s})))
 const resume=s=>assert.deepEqual(load(s),s)
@@ -69,7 +70,8 @@ for(const early of [true,false]){
   assert.equal(s.prev,null);assert.equal(s.turn,0)
  }
  assert(!isActive(s,true));assert.throws(()=>draft(s))
- assert.deepEqual(startRun(s,0),newRun(s.best,4))
+ const next=deal(7),again=startRun(s,next.run,next.choices[0])
+ assert.deepEqual([again.stage,again.floor,again.total,again.bank,again.best,again.wins,again.rel.length],[1,0,0,0,s.best,4,0]);assert(isActive(again,true))
 }
 const sea=floor=>({...last(),stage:2,floor,rel:[...casino,...treasures.slice(0,floor+1).map(x=>x[0])]})
 const clips=JSON.parse(read('art/chain.json'))

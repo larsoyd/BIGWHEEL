@@ -1,11 +1,11 @@
 import {rarity} from './run.js'
 export const previewHand=['cherry','elixir','scarab']
 export function dealPlan(hand,fast=false,soft=false){
- const scale=soft?.54:fast?.74:1
+ const scale=soft?.54:fast?.74:1,middle=(hand.length-1)/2
  let cursor=.484*scale
  const cues=[{sample:'peel',at:0,gain:.49,rate:1/scale,pan:0}]
  const cards=hand.map((id,i)=>{
-  const rank=rarity(id),gold=rank===3,pan=(i-1)*.38
+  const rank=rarity(id),gold=rank===3,pan=(i-middle)*.38
   const charge=cursor
   if(gold){
    cues.push({sample:'lift',at:cursor,gain:.53,rate:1/scale,pan})

@@ -1,13 +1,7 @@
-import {symbol,wrap} from './run.js'
+import {wrap} from './run.js'
 
 // A wedge is indexed in the rotating dial. The pointer always reads idx at rest.
-export function suitPositions(suit,idx,skulls){
- const positions=[]
- for(let i=1;i<16;i++){
-  if(symbol(i)===suit&&!skulls.includes(i))positions.push(wrap(i-idx))
- }
- return positions
-}
+export const suitPositions=(kinds,suit,idx,skulls)=>kinds.flatMap((set,i)=>set>>suit+1&1&&!skulls.includes(i)?[wrap(i-idx)]:[])
 export function cabinet(soft){
  const node=id=>document.getElementById(id)
  const jobs=new WeakMap()
@@ -25,7 +19,7 @@ export function cabinet(soft){
   highlights?.remove()
   highlights=null
  }
- function suit(id,idx,skulls){
+ function suit(id,kinds,idx,skulls){
   stop()
   if(soft())return
   const key=node('suits').children[id]
@@ -44,7 +38,7 @@ export function cabinet(soft){
   svg.setAttribute('aria-hidden','true')
   svg.classList.add('suitPulse')
   svg.style.color=color
-  svg.innerHTML=suitPositions(id,idx,skulls).map(slot=>
+  svg.innerHTML=suitPositions(kinds,id,idx,skulls).map(slot=>
    '<g transform="rotate('+slot*22.5+')"><path d="M-14.2 -74.6Q0 -77.4 14.2 -74.6L5 -28H-5Z" fill="currentColor" fill-opacity=".29" stroke="#fff9cd" stroke-width=".92"/><path d="M-4 -80L0 -76L4 -80M-4 -27L0 -30L4 -27" fill="none" stroke="#fff" stroke-width="1.7"/></g>').join('')
   highlights=svg;dial.appendChild(svg)
   const fade=svg.animate([{opacity:0},{opacity:1,offset:.12},{opacity:.83,offset:.45},{opacity:0}],{duration:560})

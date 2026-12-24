@@ -55,15 +55,15 @@ export function goldBurst(c,cx,cy,r,time,w,h){
  }
  c.restore()
 }
-export function openPack(hand,audio,fast,soft,preview,boarding=false){
- const plan=dealPlan(hand,fast,soft),{cards,scale}=plan
- const sheet=document.getElementById('sheet'),board=sheet.querySelector('.hand'),skip=sheet.querySelector('[data-action="skip"]')
- const veil=document.getElementById('flare')
+// Turns the cards of a hand over one by one. Early ones can be taken while the rest is dealt,
+// and a hand that was seen before lies face up at once
+export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,early=false,laid=false,hint='',turned=()=>{},done=()=>{}}={}){
+ const plan=dealPlan(hand,fast,soft),{cards,scale}=plan,middle=(hand.length-1)/2
+ const board=root.querySelector('.hand'),veil=document.getElementById('flare')
  const flares=soft?[]:cards.filter(card=>card.gold)
  const slots=Array.from(board.children)
  const buttons=slots.map(node=>node.querySelector('.face'))
- const reroll=sheet.querySelector('[data-action="reroll"]')
- const clock=audio.start()?.deal(plan),origin=performance.now()/1000
+ const clock=laid?null:audio.start()?.deal(plan),origin=performance.now()/1000,up=new Set()
  let finished=false,last=0,stopped=false,frame=0
  function cancel(){
   stopped=true;cancelAnimationFrame(frame);veil.hidden=true
@@ -73,19 +73,17 @@ export function openPack(hand,audio,fast,soft,preview,boarding=false){
   if(finished)return
   finished=true
   for(const button of buttons)button.disabled=preview
-  skip.hidden=true
-  if(reroll)reroll.disabled=false
-  if(!preview)buttons[0].focus({preventScroll:true})
-  const help=sheet.querySelector('.dealhint')
-  help.textContent=preview?'Preview only · No relics awarded':boarding?'Take one treasure to set sail':'Pick one to keep · 1 / 2 / 3'
+  const help=root.querySelector('.dealhint')
+  if(help)help.textContent=hint
   board.classList.add('dealt')
+  done()
  }
  function draw(forced=false){
   if(stopped)return
   const time=forced?plan.unlock+2:Math.max(last,clock?.()??performance.now()/1000-origin)
   last=time
-  for(const {i,charge,gold,hit} of cards){
-   const age=(time-hit)/scale,k=slots[i],turn=k.firstElementChild
+  for(const {id,i,charge,gold,hit} of cards){
+   const age=(time-hit)/scale,k=slots[i],turn=k.firstElementChild,off=i-middle
    const arrive=ease((time/scale-.098*i)/.39)
    const t=ease((age+.213)/.43)
    const focus=gold?ease((time-charge)/(.592*scale))*(1-ease((age-.65)/.559)):0
@@ -93,15 +91,13 @@ export function openPack(hand,audio,fast,soft,preview,boarding=false){
    k.style.opacity=arrive
    k.style.zIndex=String(focus>.01?5:i+1)
    if(!soft){
-    k.style.transform='translate3d('+((1-i)*(1-arrive)*105)+'%,'+((1-arrive)*-11-3.46*focus-1.6*bump)+'%,0) rotate('+((i-1)*11*(1-arrive))+'deg) scale('+(1+.059*bump+.088*focus)+')'
+    k.style.transform='translate3d('+(-off*(1-arrive)*105)+'%,'+((1-arrive)*-11-3.46*focus-1.6*bump)+'%,0) rotate('+(off*11*(1-arrive))+'deg) scale('+(1+.059*bump+.088*focus)+')'
     turn.style.transform='rotateY('+((1-t)*-180)+'deg)'
    }else turn.style.transform=t>=.5?'rotateY(0deg)':'rotateY(180deg)'
-   if(t>=.5){
-    k.classList.add('up');buttons[i].removeAttribute('aria-hidden')
+   if(t>=.5&&!up.has(i)){
+    up.add(i);k.classList.add('up');buttons[i].removeAttribute('aria-hidden');turned(id)
    }
-   // Boarding cards have a visible Take control. A face that has
-   // finished flipping can be claimed while later cards are dealt.
-   if(boarding&&t===1)buttons[i].disabled=false
+   if(early&&t===1)buttons[i].disabled=false
    k.style.setProperty('--fire',focus.toFixed(3))
    k.style.setProperty('--shine',bump.toFixed(3))
   }
@@ -111,7 +107,7 @@ export function openPack(hand,audio,fast,soft,preview,boarding=false){
   for(const {i,hit} of flares){
    const age=(time-hit)/scale
    if(age<-.849||age>=1.75)continue
-   const box=slots[i].getBoundingClientRect()
+   const box=slots[i].querySelector('.art').getBoundingClientRect()
    const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,1.58)
    const c=veil.getContext('2d')
    if(!active){
@@ -120,14 +116,17 @@ export function openPack(hand,audio,fast,soft,preview,boarding=false){
     c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h)
     active=true
    }
-   goldBurst(c,box.left+box.width*.5,box.top+box.height*.414,Math.min(box.width*.54,box.height*.42),age,w,h)
+   goldBurst(c,box.left+box.width*.5,box.top+box.height*.5,box.width*.9,age,w,h)
   }
   veil.hidden=!active
   if(time>=plan.unlock)unlock()
   if(time<plan.unlock+.65)frame=requestAnimationFrame(()=>draw())
-  else {veil.hidden=true;for(const k of slots){k.style.removeProperty('transform');k.style.removeProperty('z-index')}}
+  else {
+   veil.hidden=true;board.classList.add('still')
+   for(const k of slots)k.style.removeProperty('transform'),k.style.removeProperty('z-index')
+  }
  }
- draw()
+ draw(laid)
  return {cancel,get ready(){return finished},skip(){
   if(finished)return
   cancelAnimationFrame(frame);draw(true);audio.start()?.endDeal();audio.ui('deal',.26)

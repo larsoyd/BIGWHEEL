@@ -2,6 +2,7 @@ import {readFileSync as read,statSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {energy,thresholds,layers,gains} from './src/energy.js'
 import {dealPlan,previewHand} from './src/deal.js'
+import {openPack} from './src/pack.js'
 import {rarity,gifts,pick,draft,newRun} from './src/run.js'
 const ranks=['common','rare','epic','gold']
 const pool=ranks.map((_,r)=>gifts.filter(([id])=>rarity(id)===r).map(([id])=>id))
@@ -23,6 +24,7 @@ for(let n=0;n<64;n++)for(const fast of [true,false])for(const soft of [true,fals
   assert(c.charge>(i?cards[i-1].stop:0))
   assert(c.start<c.hit&&c.hit<c.stop&&c.stop<unlock)
   assert(cues.some(q=>q.sample===ranks[rarity(c.id)]&&q.at===c.hit))
+  assert.equal(c.gold,rarity(c.id)===3)
   if(c.gold){
    assert(c.charge<c.start)
    assert(cues.some(q=>q.sample==='lift'&&q.at===c.charge))
@@ -30,6 +32,57 @@ for(let n=0;n<64;n++)for(const fast of [true,false])for(const soft of [true,fals
  }
  checked++
 }
+// packs of two and four are dealt around the same middle
+for(const n of [2,3,4]){
+ const {cards,cues,unlock}=dealPlan(Array.from({length:n},(_,i)=>pool[i%4][0]))
+ assert.equal(cards.length,n);assert.equal(cues.filter(x=>x.sample==='flip').length,n)
+ const pans=cues.filter(x=>x.sample==='flip').map(x=>x.pan)
+ assert(pans.every((p,i)=>Math.abs(p)<=.76&&(!i||p>pans[i-1])&&Math.abs(p+pans[n-1-i])<1e-9),pans.join())
+ assert(cards.every((c,i)=>c.stop<unlock&&(!i||c.start>cards[i-1].stop)))
+}
+// A hand on a table without a page, and a clock that only this test moves
+let frame=null,time=0
+const tick=at=>{const run=frame;frame=null;time=at;run()}
+const pen=new Proxy({},{get:()=>()=>({addColorStop(){}}),set:()=>true}),veil={hidden:true,getContext:()=>pen}
+Object.assign(globalThis,{requestAnimationFrame:run=>{frame=run;return 1},cancelAnimationFrame:()=>{frame=null},innerWidth:900,innerHeight:500,devicePixelRatio:1,document:{getElementById:()=>veil}})
+const marks=()=>{const set=new Set;return {add:name=>set.add(name),has:name=>set.has(name)}}
+function table(hand){
+ const box=()=>({left:0,top:0,width:9,height:9}),face=()=>({disabled:true,down:true,removeAttribute(){this.down=false}})
+ const slots=hand.map(()=>{const own=face();return {own,firstElementChild:{style:{}},classList:marks(),style:{setProperty(){},removeProperty(name){delete this[name]}},querySelector:s=>s==='.face'?own:{getBoundingClientRect:box}}})
+ const hint={},board={children:slots,classList:marks()},sounds=[]
+ const audio={start:()=>({deal(){sounds.push('deal');return ()=>time},endDeal(){}}),ui:name=>sounds.push(name)}
+ return {root:{querySelector:s=>({'.hand':board,'.dealhint':hint})[s]},audio,slots,hint,board,sounds,turned:[],ended:0}
+}
+const lay=(hand,options={})=>{
+ const t=table(hand);time=0;frame=null
+ t.pack=openPack(t.root,hand,t.audio,{hint:'Pick one',turned:id=>t.turned.push(id),done(){t.ended++},...options})
+ return t
+}
+const shut=t=>t.slots.filter(s=>s.own.disabled).length,square=t=>t.slots.every(s=>s.style.transform===undefined)
+for(const [hand,early,soft] of [[['cherry','elixir','double'],false,false],[['cherry','scarab'],true,false],[['scarab','cherry','elixir','key'],false,true]]){
+ const t=lay(hand,{early,soft}),{unlock,cards}=dealPlan(hand,false,soft)
+ for(let n=0;frame&&n<2000;n++){
+  tick(n/60)
+  const up=hand.filter((_,i)=>!t.slots[i].own.down)
+  assert.deepEqual(t.turned,up,'each card says so once as it turns over, in order')
+  // the picture shows with the sound, at most a frame later
+  assert(up.length<=cards.filter(c=>time>=c.hit).length&&up.length>=cards.filter(c=>time>=c.hit+1/60).length)
+  t.slots.forEach(({own,firstElementChild},i)=>{
+   if(time<unlock&&!own.disabled)assert(early&&firstElementChild.style.transform==='rotateY(0deg)'&&!own.down,'a card can be taken before it lies there')
+   if(early&&time>cards[i].stop+.02)assert(!own.disabled,'an early card stays shut')
+  })
+  if(time<unlock)assert(!t.pack.ready&&!t.board.classList.has('dealt')&&t.hint.textContent===undefined)
+  assert.equal(t.board.classList.has('still'),!frame);if(!frame)assert(square(t),'a card at rest keeps its transform')
+ }
+ assert(!frame&&t.pack.ready&&veil.hidden);assert.equal(shut(t),0);assert.equal(t.ended,1);assert.equal(t.hint.textContent,'Pick one')
+}
+// cards that lay there before are not dealt again, and a preview can't be picked from
+const seen=lay(['key','double'],{laid:true})
+assert.deepEqual(seen.turned,['key','double']);assert(seen.pack.ready&&!frame&&square(seen));assert.equal(shut(seen),0);assert.deepEqual(seen.sounds,[]);assert.equal(seen.hint.textContent,'Pick one')
+const shown=lay(previewHand,{preview:true});shown.pack.skip();assert.equal(shut(shown),3)
+// a reveal that is cut short leaves everything in its place
+const cut=lay(['key','scarab','double']);tick(.2);cut.pack.skip()
+assert.deepEqual(cut.turned,['key','scarab','double']);assert(cut.pack.ready&&!frame&&square(cut)&&cut.board.classList.has('still'));assert.equal(cut.ended,1);cut.pack.skip();assert.equal(cut.ended,1)
 assert.equal(layers.length,gains.length)
 assert.deepEqual(thresholds,[400,1500,3600,7200])
 for(const [i,n] of thresholds.entries()){

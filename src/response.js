@@ -1,7 +1,7 @@
 import {accents} from './energy.js'
 import {rarity} from './run.js'
 export const grades=['deal','rare','epic','legend']
-const shades=['#ecdaff','#49dfff','#f399ff','#ffbf27']
+export const shades=['#ecdaff','#49dfff','#f399ff','#ffbf27']
 // Impulses use the wheel's individual translate property. This keeps them independent
 // of the main win camera, the controls and the payout's measured flight destination.
 export function reactions(audio,soft){
@@ -66,7 +66,7 @@ export function reactions(audio,soft){
   const el=event.target.closest(selector)
   if(!el||el.contains(event.relatedTarget)||el.disabled||event.pointerType==='touch')return
   const id=el.dataset.action?.split('-').at(-1)
-  ui(el===wheel?'wheel':'hover',el.matches('.face,.ex')?.144:.089,event.clientX/innerWidth-.5,.97+(rarity(id)||0)*.124)
+  ui(el===wheel?'wheel':'hover',el.matches('.face,.tile')?.144:.089,event.clientX/innerWidth-.5,.97+(rarity(id)||0)*.124)
  })
  document.addEventListener('pointerdown',event=>{
   const el=event.target.closest(selector)
