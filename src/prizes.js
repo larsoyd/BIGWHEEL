@@ -15,6 +15,7 @@ import crowd from '../art/newcomers.json'
 import crowdBytes from '../art/newcomers.bin'
 import {poses} from './poses.js'
 import {develop,drawWith,hold,onShelf} from './sheets.js'
+import {room,shader} from './shaded.js'
 const packs=[[rig,bytes],[artifacts,models],[loot,lootBytes],[crowd,crowdBytes]]
 export const names=packs.flatMap(([pack])=>pack.names)
 export const newest=names.length-crowd.names.length
@@ -122,7 +123,7 @@ export function kraken(){
  return ring
 }
 export function animatePrizes(){
- let live,compile,draw,canvas,last=-1,ready=false,transfer=false,fallback
+ let live,compile,draw,shaded,canvas,last=-1,ready=false,transfer=false,fallback
  // A single offscreen WebGL context draws all visible icons. Cards retain their real meshes and animation pivots.
  function setup(){
   ready=true
@@ -142,6 +143,8 @@ export function animatePrizes(){
   if(!gl)return
   const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
   renderer.setSize(192,192,false);renderer.setClearColor(0,0)
+  // The shaders write finished colours, so a picture in between needs no program of its own
+  renderer.outputColorSpace=T.LinearSRGBColorSpace
   const camera=new T.OrthographicCamera(-1.031,1.031,1.031,-1.031,.15,8)
   camera.position.z=3
   const groups=rig.names.map(()=>new T.Scene())
@@ -158,7 +161,8 @@ export function animatePrizes(){
    const captain=groups[id].getObjectByName('Captain relief')
    if(captain)captain.material=relief??=new T.ShaderMaterial({vertexShader,fragmentShader:ivory,side:T.DoubleSide,uniforms:material.uniforms})
   }
-  canvas.addEventListener('webglcontextlost',()=>live=draw=compile=null)
+  shaded=shader(renderer,camera,192)
+  canvas.addEventListener('webglcontextlost',()=>live=draw=compile=shaded=null)
   function model(id){
    if(!groups[id])isolated(()=>loadArtifact(id))
    const scene=groups[id]
@@ -169,15 +173,16 @@ export function animatePrizes(){
    return scene
   }
   compile=id=>renderer.compileAsync(model(id),camera)
-  draw=(id,f,hover)=>{
+  draw=(id,f,hover,slot)=>{
    const scene=model(id)
    scene.rotation.y=hover?.25*Math.sin(f/48*Math.PI*2):0
    material.uniforms.time.value=f/48*3.695991
    for(const obj of scene.children){obj.matrix.fromArray(obj.userData.poses[f]);obj.matrixWorldNeedsUpdate=true}
-   renderer.render(scene,camera)
+   if(slot)shaded.paint(scene)
+   else renderer.render(scene,camera)
   }
-  live=(id,f,hover,ctx)=>{
-   draw(id,f,hover)
+  live=(id,f,hover,ctx,slot)=>{
+   draw(id,f,hover,slot)
    if(transfer&&ctx.transferFromImageBitmap)ctx.transferFromImageBitmap(canvas.transferToImageBitmap())
    else ctx.drawImage(canvas,0,0)
   }
@@ -213,16 +218,16 @@ export function animatePrizes(){
    if(!ctx){
     if(transfer&&useMesh)ctx=node.getContext('bitmaprenderer')
     ctx??=node.getContext('2d')
-    node.paintContext=ctx
+    node.paintContext=ctx;node.inSlot=!!node.closest('.slot')
    }
    if(ctx.clearRect)ctx.clearRect(0,0,192,192)
    function paint(index,frame){
-    if(useMesh){live(index,frame,!soft&&!!node.closest('button:hover'),ctx);return true}
-    const k=front?0:frame>>1
+    if(useMesh){live(index,frame,!soft&&!!node.closest('button:hover'),ctx,node.inSlot);return true}
+    const k=front?0:frame>>1,edge=node.inSlot?96-96/room:0
     if(!(front??sheet).width)return false
     // A context loss can occur after an icon acquired a bitmaprenderer.
     const dest=ctx.transferFromImageBitmap?(fallback??=new OffscreenCanvas(192,192).getContext('2d')):ctx
-    dest.drawImage(front??sheet,k%6*160,Math.floor(k/6)*160,160,160,0,0,192,192)
+    dest.drawImage(front??sheet,k%6*160,Math.floor(k/6)*160,160,160,edge,edge,192-2*edge,192-2*edge)
     if(dest!==ctx)ctx.transferFromImageBitmap(dest.canvas.transferToImageBitmap())
     return true
    }
@@ -243,6 +248,8 @@ export function animatePrizes(){
  frame.prepare=function*(soon){
   yield ()=>{if(!ready)setup()}
   for(const name of [rig.names[0],'Skeleton Crew'])yield ()=>compile?.(names.indexOf(name))
+  yield ()=>shaded?.compile()
+  yield ()=>draw?.(0,2,false,true)
   for(const id of new Set([...soon,...names.keys()]))yield ()=>draw?.(id,2)
  }
  return frame
