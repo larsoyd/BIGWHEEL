@@ -78,7 +78,7 @@ function search(entry,build,i,j){
 }
 const rule=(does,size,...facts)=>({needs:facts.reduce((a,b)=>a+2**b,0),counts:0,does,size})
 const made=(k,...parts)=>({k,rank:0,face:k%72,parts})
-const [ADD,TIMES,YIELD,SNAG,SHUN,PACE,BAR,OPENS]=[1,3,13,24,45,66,67,29]
+const [ADD,TIMES,YIELD,SNAG,BLUR,SHUN,PACE,BAR,OPENS]=[1,3,13,24,29,45,66,67,29]
 // A wedge that a skull covers on the first spin and that no open wedge is like
 function covered(entry){
  const {faces,kinds,skulls}=opened(entry,[made(100,rule(ADD,1,0))]).seen
@@ -97,7 +97,7 @@ const crafted=[
  ['with a suit that is shut',[ADD,8,11],[TIMES,2,11],rule(BAR,1,OPENS)],['through a bank that is the same for all',[ADD,8,1],[YIELD,3,18]],
  ['on hearts after another suit',[ADD,8,1,4,8,10],[TIMES,2,1,4,8,10]],
  ['on a last spin that is the third',[ADD,8,13,16],[TIMES,2,13,16],rule(PACE,1,OPENS)],
- ['on a fourth spin that never comes',[ADD,8,32],[TIMES,2,32],rule(PACE,1,OPENS)],['on a skull',null,null]
+ ['on a fourth spin that never comes',[ADD,8,32],[TIMES,2,32],rule(PACE,1,OPENS)],['after a first spin that counts as a miss',[ADD,4,27],[TIMES,2,27],rule(BLUR,1,12)],['on a skull',null,null]
 ]
 const high=[17,30,41,49,58,66],low=[2,7,11,19,26,33]
 const started=performance.now()

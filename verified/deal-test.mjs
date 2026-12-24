@@ -62,12 +62,12 @@ assert.deepEqual(Object.keys(styles).map(Number),all,'effects without a playstyl
 
 // Packs follow the floor, the guarantee and what is already owned
 const sets=[k=>k<36,k=>k<36||k>=45&&k<54,k=>k>=36&&k<45||k>=54&&k<63,k=>k>=36&&k<45||k>=54]
-let packs=0,high=0,seen=[0,0,0,0]
-if(runs(2))for(let seed=1;seed<=6;seed++)for(let site=seed%2;site<11;site+=2){
+let packs=0,high=0,near=0,seen=[0,0,0,0]
+if(runs(2))for(const seed of [1,2,3,4,5,6,26])for(let site=seed%2;site<11;site+=2){
  const run=read(ask(orders.deal,seed,base)),least=(seed+site)%4
  assert.equal(run.offers.length,3)
  assert.equal(new Set(run.offers.map(c=>c.k)).size,3)
- run.build=[run.offers[0]];run.offers=[];run.entry.site=site
+ run.build=[run.offers[0]];run.offers=[];run.entry.site=run.entry.held=site
  for(const k of [seed,seed+9,seed+20])if(site>k%6){const card=deal(seed,k);if(card)run.build.push(card)}
  const pack=readCards(ask(orders.pack,base,least,0,write(run))),name='pack of seed '+seed+' after floor '+(site+1)
  const wide=n=>run.build.flatMap(c=>c.parts).filter(p=>p.does===n).length
@@ -76,11 +76,16 @@ if(runs(2))for(let seed=1;seed<=6;seed++)for(let site=seed%2;site<11;site+=2){
  assert.equal(new Set([...pack,...run.build].map(c=>c.k)).size,pack.length+run.build.length,name+' repeats a relic')
  const set=site<3?0:site<5?1:site<8?2:3
  for(const card of pack){assert(sets[set](card.k),name+' holds relic '+card.k);assert.equal(card.face,card.k);seen[set]++}
- // no card lifts the next floor past the limit
+ // no card lifts the next floor past the limit, which leaves more room the more relics there are
  const next={...run.entry,site:site+1,aim:goals[site+1]/25,held:0,scars:0,rerolls:run.rerolls,surplus:0,nudges:0,spins:0}
  const odds=list=>ask(orders.odds,entryWords(next),listWords(list))[0],now=odds(run.build)
- for(const card of pack)if(odds([...run.build,card])>now+[2e5,25e4,32e4,42e4][card.rank]+4e4*(site+1)+15e3*run.entry.held)high++
+ for(const card of pack){
+  const past=odds([...run.build,card])-now-[2e5,25e4,32e4,42e4][card.rank]-4e4*(site+1),room=15e3*run.entry.held
+  if(past>room)high++
+  else if(past>0)near++
+ }
  packs++
 }
 assert(high<=1,high+' offered cards lift the odds too far')
-console.log('[deal] part='+part+' effects='+all.length+' cards='+cards+' lines='+lines+' packs='+packs+' offered='+seen.join('/')+' high='+high)
+assert(!runs(2)||near,'no offered card needs the room that relics give')
+console.log('[deal] part='+part+' effects='+all.length+' cards='+cards+' lines='+lines+' packs='+packs+' offered='+seen.join('/')+' high='+high+' near='+near)

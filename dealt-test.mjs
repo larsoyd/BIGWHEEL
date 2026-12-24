@@ -26,6 +26,10 @@ function check(s){
  assert.deepEqual(copy(g.recover({state:copy(s)})),copy(s),'a save reads back the same')
  assert.equal(s.bank,play.now.bank*coin);assert.equal(s.left,play.now.left);assert.equal(s.idx,play.wedge)
  assert.equal(s.stage*6-6+s.floor,entry.site);assert.equal(entry.aim*coin,goals[entry.site])
+ if(s.phase!=='style'&&!build.some(c=>c.parts.some(p=>[48,55].includes(p.does)))){
+  const {goal,rare,epic}=sheet(s)
+  assert.deepEqual([rare,epic],[Math.ceil(goal*165/100),Math.ceil(goal*225/100)],'the chips that a better pack takes')
+ }
  assert.equal(s.rel.length,Math.max(0,build.length-1))
  for(const id of [...s.cards,...s.choices]){
   const card=g.card(id)
@@ -73,8 +77,12 @@ for(let seed=part*seeds;seed<(part+1)*seeds;seed++){
    continue
   }
   if(s.phase==='draft'){
+   const {left,nudges}=read(s.run).play.now
    g.pick(s,s.choices[random(s.choices.length)])
-   if(s.phase==='ready')assert.equal(s.total,won,'the chips of all floors before')
+   if(s.phase==='ready'){
+    const {entry}=read(s.run)
+    assert.equal(s.total,won,'the chips of all floors before');assert.deepEqual([entry.spins,entry.nudges],[left,nudges],'what the last floor left over')
+   }
    continue
   }
   const nudges=[-2,-1,1,2].filter(d=>g.preview(s,d).valid)
@@ -84,7 +92,7 @@ for(let seed=part*seeds;seed<(part+1)*seeds;seed++){
    const d=nudges[random(nudges.length)],said=g.preview(s,d),from=s.prev.before.bank,before=copy(s)
    const next=g.shove(s,d)
    assert.deepEqual(copy(s),before,'a nudge changed the run that it came from')
-   assert.equal(next.bank,said.bank);assert.equal(next.bank-s.bank,said.delta)
+   assert.equal(next.bank,said.bank);assert.equal(next.prev.points,said.points);assert.equal(next.bank-s.bank,said.delta)
    s=next;adds(s,from);tally.nudges++
    refuses(s,()=>g.shove(s,1),'Invalid nudge')
    continue
