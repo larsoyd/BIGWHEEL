@@ -11,11 +11,11 @@ export function chances({now,after}={}){
  return figure(now)+' <i>→</i> <b class="'+(Math.abs(shift)<500?'even':shift>0?'gain':'cost')+'">'+figure(after)+'</b>'
 }
 // Name, rarity and a line for each effect, in the order in which a player reads them
-export function face(id,{tag='div',attrs='',badge='',more=[],goal='',odds,foot=''}={}){
+export function face(id,{tag='div',attrs='',badge='',purpose='',more=[],goal='',odds,foot=''}={}){
  const {name,model,rank,lines}=card(id)
  return '<'+tag+' class="face grade g'+rank+'"'+attrs+'>'+
   '<span class="crest"><small class="badge">'+badge+'</small>'+prize(model)+'<b class="name" style="--n:'+name.length+'">'+name+'</b></span>'+
-  '<span class="print"><span class="kind">'+kind(id)+'</span>'+[...lines,...more].map(effect).join('')+
+  '<span class="print">'+(purpose?'<span class="purpose">'+purpose+'</span>':'')+'<span class="kind">'+kind(id)+'</span>'+[...lines,...more].map(effect).join('')+
   (goal?'<span class="chance"><span>'+goal+'</span> <span class="figures" data-chance="'+id+'">'+chances(odds)+'</span></span>':'')+'</span>'+foot+'</'+tag+'>'
 }
 // A card with a back, which can't be picked before it has turned over

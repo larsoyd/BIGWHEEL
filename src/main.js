@@ -960,6 +960,7 @@ addEventListener('keydown',e=>{
   return
  }
  if(k==='f'){leaveFloor();return}
+ if(k==='i'){$('relics').click();return}
  if(k==='s'){$('style').click();return}
  if(k===' '){e.preventDefault();if(!busy())switchFX.tap();roll()}
  if(['1','2','3'].includes(k))choose(+k-1)

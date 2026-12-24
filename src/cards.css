@@ -272,3 +272,23 @@
  .deck .synergy .compare{font-size:max(17px,3.6em)}
  .compare button{min-width:44px;min-height:44px}
 }
+.runPlan{display:grid;grid-template-columns:1fr 2.4fr 1.55fr;align-items:center;gap:1em;text-align:left;font:clamp(15px,1.94em,25px)/1.22 Tall,Arial,sans-serif;background:#051f26;border-block:1px solid #ae803e;margin:.55em 0;padding:.55em 1em;color:#fff0cb}
+.runPlan b,.offerPlan b{color:#ffdc85;display:block}
+.runPlan>div:first-child{font-size:1.2em;color:#99f3bc}
+.runPlan>div:first-child b{font-size:.74em;text-transform:uppercase;letter-spacing:.1em}
+.runPlan span+span{display:block;margin-top:.3em}
+.runPlan span b{display:inline;margin-right:.3em}
+.purpose{font:2.14em/1.1 Tall;color:#fff0bc;display:block;text-align:center;margin-bottom:.25em}
+.deck .synergy li.advice{display:block;background:#071f26;border-left:.3em solid #ffd26f;box-shadow:none;padding:1.15em}
+.offerPlan{font:max(15px,1.84em)/1.25 Tall,Arial,sans-serif;color:#fff0cb}
+.offerPlan b{font-size:1.16em}
+.offerPlan div{margin-top:.35em;color:#a7f5cc}
+.offerPlan .risk{color:#ffafa4}
+.synergy li:has(details) p{grid-column:2/-1}
+.synergy li em[hidden]{display:none}
+@media(max-aspect-ratio:11/10){
+ .runPlan{grid-template-columns:1fr;gap:.3em;padding:.55em .75em}
+ .runPlan>div:first-child b{display:inline;margin-right:.5em}
+ .purpose{text-align:left;font-size:max(14px,2.14em)}
+ .deck .synergy li.advice{padding:2.4em}
+}

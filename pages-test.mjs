@@ -55,6 +55,7 @@ for(let seed=1;seed<14;seed++){
    }
   }
   const mine=open('relics',s)
+  assert.match(mine.text,/Your build/)
   // the playstyle first, then each relic, and a full card with its window for the one looked at
   assert.deepEqual([...mine.body.matchAll(/data-action="look-([^"]+)"/g)].map(m=>m[1]),s.cards)
   const rows=mine.body.split('class="entry">').slice(1)
@@ -74,6 +75,8 @@ for(let seed=1;seed<14;seed++){
   assert.match(open('draft',s,{pending:true}).body,/pocket blank/)
   dealt.offer(s,dealt.pack(s))
   const deal=open('draft',s)
+  assert.match(deal.text,/Your build/)
+  assert.equal(count(deal.body,'class="purpose"'),s.choices.length)
   assert.deepEqual([...deal.body.matchAll(/data-preview="([^"]+)"/g)].map(m=>m[1]),s.choices)
   assert.deepEqual([...deal.body.matchAll(/data-action="take-([^"]+)"/g)].map(m=>m[1]),s.choices)
   assert.equal(count(deal.body,'Clear next floor'),s.choices.length);assert.equal(count(deal.body,'class="synergy"'),1);assert.equal(deal.back,false)

@@ -1,3 +1,4 @@
+import {previewPlan} from './plan.js'
 import {explain} from './explain.js'
 import {prize} from './prizes.js'
 import {card} from './run.js'
@@ -51,11 +52,12 @@ export function advisor(insight){
    details.innerHTML='<summary>Why '+e.big+' chips?</summary><div></div>'
    details.ontoggle=()=>{
     if(details.open&&!details.lastElementChild.childElementCount)
-     details.lastElementChild.innerHTML=explain(run,selected,e)
+     details.lastElementChild.innerHTML='<div>'+e.example+'<br>Without '+e.without+' · With '+e.withCard+'</div>'+explain(run,selected,e)
    }
    node.append(details)
-   write(text,named(e.id)+'<span>'+e.example+'</span><strong>Without '+e.without+' · With '+e.withCard+'</strong>')
+   write(text,named(e.id)+'<span>'+e.example+'</span>')
   }else write(text,named(e.id)+e.effect+'<strong>'+[e.when,e.sum].filter(Boolean).join('<br>')+'</strong>')
+  number.hidden=!!node.querySelector('details')
   write(number,e.big+(e.small?'<small>'+e.small+'</small>':''))
   return node
  }
@@ -82,9 +84,12 @@ export function advisor(insight){
   for(const key of panel.querySelectorAll('[data-preview]'))key.setAttribute('aria-pressed',String(key.dataset.preview===id))
   if(root.matches('.deck'))ties.scrollTop=0
   const examples=list?.some(e=>e.withCard!==undefined)
-  write(title,named(id)+'<span>'+(comparing?(examples?'Example payouts without and with this card':'How this card interacts') :heading)+'</span>')
+  write(title,named(id)+'<span>'+(comparing?(examples?'How it works with your cards':'How this card interacts') :heading)+'</span>')
   if(comparing)foot.firstElementChild.textContent=root.matches('.deck')?'Current build':'Other cards'
-  ties.replaceChildren(...list?.length?list.map(row):[note(list?marks.length?'No strong interaction found with your other cards.':'Pick up a relic to see how it works with your playstyle.':'Working it out…')])
+  const plan=root.matches('.deck')?previewPlan(state,id):''
+  const advice=plan?once(rows,'advice','li',()=> ''):null
+  if(advice){advice.className='advice';write(advice,plan)}
+  ties.replaceChildren(...(advice?[advice]:[]),...list?.length?list.map(row):[note(list?marks.length?'No strong interaction found with your other cards.':'Pick up a relic to see how it works with your playstyle.':'Working it out…')])
   foot.lastElementChild.replaceChildren(...marks.map(icon))
   foot.hidden=!marks.length
  }

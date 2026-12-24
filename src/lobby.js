@@ -1,3 +1,4 @@
+import {role} from './plan.js'
 import {crossing} from './blacktide.js'
 import {blanks,pocket} from './cards.js'
 import {card,isDealt,styles} from './run.js'
@@ -23,7 +24,7 @@ export function front(state,active,icon){
 export function picker(choices,active){
  return frame+'<section class="audition" aria-label="New run">'+
   '<div class="edition">'+ornament+'New run'+ornament+'</div><h1>Choose your playstyle</h1>'+
-  '<div class="hand" role="group" aria-label="Playstyles">'+(choices.length?choices.map((id,i)=>pocket(id,{key:i+1,action:'pick',badge:String(i+1),goal:'Clear floor 3'})).join(''):blanks(3))+'</div>'+
+  '<div class="hand" role="group" aria-label="Playstyles">'+(choices.length?choices.map((id,i)=>pocket(id,{key:i+1,action:'pick',badge:String(i+1),purpose:role(id),goal:'Clear floor 3'})).join(''):blanks(3))+'</div>'+
   '<p>You keep it for the whole run. The odds are for floor 3 without any relics.'+(active?' Starting replaces your current run.':'')+'</p>'+
   primary('Start run','start').replace('<button','<button disabled')+link('Back','back')+link('Skip reveal','skip')+'</section>'
 }

@@ -1,3 +1,4 @@
+import {plan,role} from './plan.js'
 // What each page of the dialog says. The game decides which one is open and gives it what it needs
 import {chartOf,charts,crossing,marksAtSea,seaPack} from './blacktide.js'
 import {blanks,effect,face,kind,pocket} from './cards.js'
@@ -94,7 +95,7 @@ function pack({s,pending,again}){
  const boarding=crossing(s),ship=seaPack(s),dealt=isDealt(s),sure=guarantee(s)
  const next=ship?charts[boarding?0:s.floor+1]:null,goal=dealt?sheet(s).next:next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1)
  const width=pending?sheet(s).width??3:s.choices.length
- const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),more:paired(s,id),goal:dealt?'Clear next floor':'',foot:boarding?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
+ const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),purpose:dealt?role(id):'',more:paired(s,id),goal:dealt?'Clear next floor':'',foot:boarding?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
  const compare=dealt&&!pending?'<div class="compare" role="group" aria-label="Preview a relic without taking it">Preview'+
   s.choices.map((id,i)=>'<button disabled data-preview="'+id+'" aria-label="Preview '+card(id).name+'" aria-pressed="false">'+(i+1)+'</button>').join('')+'</div>':''
  const arrival=!boarding?'':'<aside class="arrival"><div id="landfall"></div><div class="port">Stage II · '+next.name+'</div>'+
@@ -104,7 +105,7 @@ function pack({s,pending,again}){
   head:again?'Pick '+many[s.picks]+' more':boarding?'Choose your treasure':ship?'Choose your loot':'Pick '+(s.picks>1?many[s.picks]+' relics':'a relic'),
   hint:boarding?'Take one treasure to set sail':'Pick '+many[s.picks||1]+' to keep · '+s.choices.map((_,i)=>i+1).join(' / '),
   sub:(boarding?'Neon Royale':place(s))+' cleared · '+fmt(s.bank)+' chips'+(sure?' · '+tiers[sure]+(sure<3?'+':'')+' guaranteed':''),
-  body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame.replace('</aside>',compare+'</aside>'):'')+'</div>'+
+  body:(dealt?plan(s):'')+'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame.replace('</aside>',compare+'</aside>'):'')+'</div>'+
    '<div class="dealer"><p class="dealhint">'+(pending?'Shuffling':'Opening pack')+'</p>'+(pending?'':btn('Skip reveal · Space','skip','sub'))+
    (s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+
    '<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(goal)+' chips</p></div>'}
@@ -145,7 +146,7 @@ export const pages={
   body:'<div class="table" style="--cards:'+previewHand.length+'"><div class="hand">'+previewHand.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1)})).join('')+'</div></div><div class="dealer"><p class="dealhint">Opening pack</p>'+
    btn('Skip reveal · Space','skip','sub')+btn('Replay','sample','sub')+btn('Back','debug','sub')+'</div>'}),
  relics:ctx=>({css:'wide shelf holdings',head:'Inventory',sub:ctx.s.rel.length+(ctx.s.rel.length===1?' relic':' relics')+' · '+fmt(ctx.s.total+ctx.s.bank)+' chips',
-  body:(ctx.s.rel.length?'':para(isDealt(ctx.s)?'Clear a floor to pick your first relic.':'Clear a floor to draft your first relic. Carry up to eleven powers across both stages.'))+album('relics',ctx)+
+  body:(isDealt(ctx.s)?plan(ctx.s):'')+(ctx.s.rel.length?'':para(isDealt(ctx.s)?'Clear a floor to pick your first relic.':'Clear a floor to draft your first relic. Carry up to eleven powers across both stages.'))+album('relics',ctx)+
    btn('Relic gallery','gallery','sub')+btn('Artifacts','artifacts','sub')+(isDealt(ctx.s)?'':btn('Pairs','pairs','sub'))+btn('Back','close')}),
  gallery(ctx){
   const {s,filter}=ctx,all=listing('gallery',s,-1).length
