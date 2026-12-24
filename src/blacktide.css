@@ -50,9 +50,12 @@
 #game:has(#modal.crossing) :is(#brand,#wheel,#left,#right,#console,.tools,#cash,#danger,#lights,.rays,#skyFX,#effects){visibility:hidden}
 #modal.crossing #sheet{
  font-size:min(.55vw,1dvh);width:178em;max-height:98dvh;
- border:0;background:none;border-image:none;filter:none;padding:1.6em 1em 1.4em;
- color:#fff3c6;animation:none;border-radius:0;text-shadow:0 .15em .4em #001125
+ border:0;background:none;border-image:none;filter:none;
+ color:#fff3c6;border-radius:0;text-shadow:0 .15em .4em #001125
 }
+#modal.crossing #sheet .leaf{padding:1.6em 1em 1.4em}
+/* The tide is the transition here */
+#modal.crossing:not([hidden]),#modal.crossing:not([hidden]) #sheet{transition:none}
 #modal.crossing #sheet h3{color:#89fff1;letter-spacing:.12em}
 #modal.crossing .arrival{flex:none;width:39em;align-self:center}
 #landfall{width:100%;aspect-ratio:1000/756;margin:0 auto 1.2em}
@@ -88,7 +91,8 @@
  .blacktide #slots .slot{width:4.33em;height:4.33em}
  .blacktide #slots{max-width:30em;margin:auto}
  .blacktide #stats #floor,.blacktide #stats #bank,.blacktide #stats #goal{font-size:3em}
- #modal.crossing #sheet{font-size:min(1vw,.635dvh);width:98em;padding:2em}
+ #modal.crossing #sheet{font-size:min(1vw,.635dvh);width:98em}
+ #modal.crossing #sheet .leaf{padding:2em}
  #modal.crossing .arrival{position:relative;width:100%;min-height:25em;padding:1em 0 0 35em}
  #landfall{position:absolute;top:0;left:0;width:33em}
  #modal.crossing .port{font-size:3.55em}

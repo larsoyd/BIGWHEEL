@@ -56,15 +56,15 @@ export function goldBurst(c,cx,cy,r,time,w,h){
  c.restore()
 }
 // Turns the cards of a hand over one by one. Early ones can be taken while the rest is dealt,
-// and a hand that was seen before lies face up at once
-export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,early=false,laid=false,hint='',turned=()=>{},done=()=>{}}={}){
- const plan=dealPlan(hand,fast,soft),{cards,scale}=plan,middle=(hand.length-1)/2
+// laid ones lie face up at once, and a pack that waits is dealt when it is told to begin
+export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,early=false,laid=false,calm=false,wait=false,placed=wait,hint='',turned=()=>{},done=()=>{}}={}){
+ const plan=dealPlan(hand,fast,soft,calm),{cards,scale}=plan,middle=(hand.length-1)/2
  const board=root.querySelector('.hand'),veil=document.getElementById('flare')
  const flares=soft?[]:cards.filter(card=>card.gold)
  const slots=Array.from(board.children)
  const buttons=slots.map(node=>node.querySelector('.face'))
- const clock=laid?null:audio.start()?.deal(plan),origin=performance.now()/1000,up=new Set()
- let finished=false,last=0,stopped=false,frame=0
+ const up=new Set()
+ let finished=false,last=0,stopped=false,frame=0,begun=false,clock=null,origin=0
  function cancel(){
   stopped=true;cancelAnimationFrame(frame);veil.hidden=true
   audio.start()?.endDeal()
@@ -80,11 +80,11 @@ export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,ea
  }
  function draw(forced=false){
   if(stopped)return
-  const time=forced?plan.unlock+2:Math.max(last,clock?.()??performance.now()/1000-origin)
+  const time=forced?plan.unlock+2:begun?Math.max(last,clock?.()??performance.now()/1000-origin):0
   last=time
   for(const {id,i,charge,gold,hit} of cards){
    const age=(time-hit)/scale,k=slots[i],turn=k.firstElementChild,off=i-middle
-   const arrive=ease((time/scale-.098*i)/.39)
+   const arrive=placed?1:ease((time/scale-.098*i)/.39)
    const t=ease((age+.213)/.43)
    const focus=gold?ease((time-charge)/(.592*scale))*(1-ease((age-.65)/.559)):0
    const bump=ease((age+.11)/.211)*(1-ease((age-.095)/.287))
@@ -120,14 +120,22 @@ export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,ea
   }
   veil.hidden=!active
   if(time>=plan.unlock)unlock()
+  if(!begun&&!forced)return
   if(time<plan.unlock+.65)frame=requestAnimationFrame(()=>draw())
   else {
    veil.hidden=true;board.classList.add('still')
    for(const k of slots)k.style.removeProperty('transform'),k.style.removeProperty('z-index')
   }
  }
- draw(laid)
- return {cancel,get ready(){return finished},skip(){
+ function begin(){
+  if(begun||stopped||finished)return
+  begun=true
+  clock=laid?null:audio.start()?.deal(plan);origin=performance.now()/1000
+  draw(laid)
+ }
+ if(wait)draw()
+ else begin()
+ return {cancel,begin,get ready(){return finished},skip(){
   if(finished)return
   cancelAnimationFrame(frame);draw(true);audio.start()?.endDeal();audio.ui('deal',.26)
  }}

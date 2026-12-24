@@ -9,9 +9,10 @@ const crest=`<svg viewBox="0 0 1440 180" preserveAspectRatio="none">
  <path fill="none" stroke="#f4ca77" stroke-width="2" d="M0 104Q150 69 338 129T746 124Q941 61 1117 117T1440 108"/>
 </svg>`
 
-export async function crossTide(soft,arrive){
+// Arrive gets everything ready behind the tide, which only goes out once that is done
+export async function crossTide(soft,arrive,leaving=()=>{}){
  if(soft||matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate){
-  arrive()
+  await arrive(false);leaving()
   return
  }
  const tide=document.createElement('div')
@@ -24,11 +25,13 @@ export async function crossTide(soft,arrive){
   {duration,easing,fill:'forwards'}
  ).finished.catch(()=>{})
  try{
-  await sweep(128,0,600,'cubic-bezier(.46,.04,.18,1)')
-  arrive()
+  await sweep(128,0,860,'cubic-bezier(.5,.05,.25,1)')
+  await arrive(true)
   // Let the harbor and the logo paint before revealing the new scene.
   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
-  await sweep(0,-128,720,'cubic-bezier(.54,0,.19,1)')
+  const out=sweep(0,-128,1150,'cubic-bezier(.5,0,.25,1)')
+  leaving()
+  await out
  }finally{
   tide.remove()
  }

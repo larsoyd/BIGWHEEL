@@ -80,6 +80,22 @@ for(const [hand,early,soft] of [[['cherry','elixir','double'],false,false],[['ch
 const seen=lay(['key','double'],{laid:true})
 assert.deepEqual(seen.turned,['key','double']);assert(seen.pack.ready&&!frame&&square(seen));assert.equal(shut(seen),0);assert.deepEqual(seen.sounds,[]);assert.equal(seen.hint.textContent,'Pick one')
 const shown=lay(previewHand,{preview:true});shown.pack.skip();assert.equal(shut(shown),3)
+// on the crossing the cards lie face down until the water is gone
+const calm=dealPlan(['cherry','elixir','scarab'],false,false,true),brisk=dealPlan(['cherry','elixir','scarab'])
+for(const [i,c] of calm.cards.entries())if(i)assert(c.start-calm.cards[i-1].stop>=.4&&c.start-calm.cards[i-1].stop>brisk.cards[i].start-brisk.cards[i-1].stop+.2)
+const held=lay(['cherry','elixir','double'],{early:true,wait:true,calm:true})
+assert(!frame&&!held.pack.ready);assert.deepEqual(held.sounds,[]);assert.deepEqual(held.turned,[]);assert.equal(shut(held),3)
+for(const s of held.slots)assert(s.style.opacity===1&&s.style.transform.startsWith('translate3d(0%,0%,0) rotate(0deg)')&&s.own.down,s.style.transform)
+time=0;held.pack.begin();held.pack.begin();assert.deepEqual(held.sounds,['deal'])
+for(let n=0;frame&&n<2000;n++){
+ tick(n/60)
+ for(const s of held.slots)assert.equal(s.style.opacity,1)
+}
+assert.deepEqual(held.turned,['cherry','elixir','double']);assert(held.pack.ready&&square(held))
+held.pack.begin();assert.deepEqual(held.sounds,['deal'])
+const hasty=lay(['key','double','cherry'],{early:true,wait:true});hasty.pack.skip();assert.equal(shut(hasty),0);const heard=hasty.sounds.length;hasty.pack.begin();assert(hasty.sounds.length===heard&&!frame)
+// cards that already lay there as blanks turn over where they are
+const placed=lay(['key','double','cherry'],{placed:true});assert(frame);for(const s of placed.slots)assert.equal(s.style.opacity,1);placed.pack.skip()
 // a reveal that is cut short leaves everything in its place
 const cut=lay(['key','scarab','double']);tick(.2);cut.pack.skip()
 assert.deepEqual(cut.turned,['key','scarab','double']);assert(cut.pack.ready&&!frame&&square(cut)&&cut.board.classList.has('still'));assert.equal(cut.ended,1);cut.pack.skip();assert.equal(cut.ended,1)

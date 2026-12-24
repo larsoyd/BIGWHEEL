@@ -15,6 +15,7 @@
 .reverse:after{inset:calc(50% + 8.3em) 0 0;border-image:var(--reverse) 585 0 90 0 fill/0 0 4.66em 0}
 .face{border-image:var(--card) 650 0 92 0 fill/round(33.68em,1px) 0 round(4.77em,1px) 0;background:linear-gradient(#efdcb8 0 0) center/calc(100% - 3.6em) calc(100% - 3.6em) no-repeat;transform:translateZ(.14em);color:#2c160e}
 .mount>.face{transform:none}
+.mount>.under{position:absolute;inset:0 0 auto}
 .pocket:not(.up) .face{visibility:hidden}
 /* Cards that lie still are flat, so their text and frames are drawn on whole pixels */
 .still,.still .pocket{perspective:none}
@@ -55,16 +56,17 @@
 @keyframes shuffle{to{transform:rotateY(180deg) translateY(-1em)}}
 
 /* A pack of two to four cards with the window at its side */
-#sheet.deck{width:min(150em,96vw);max-height:98dvh;padding:calc(2.9em - var(--rim)) calc(3.4em - var(--rim)) calc(2.3em - var(--rim));animation:none;overflow-x:hidden}
+#sheet.deck{width:min(150em,96vw);max-height:98dvh;overflow-x:hidden}
+#sheet .leaf:is(.deck,.shelf){padding:calc(2.9em - var(--rim)) calc(3.4em - var(--rim)) calc(2.3em - var(--rim))}
 #sheet.deck:has(.pocket:nth-child(2):last-child){width:min(120em,96vw)}
 #sheet.deck:has(.pocket:nth-child(4)){width:min(180em,96vw)}
 #sheet.deck:not(:has(.synergy)){width:min(100em,96vw)}
-#sheet:is(.deck,.shelf) .heading{font-size:4.7em;margin:.08em 0 0}
+#sheet .leaf:is(.deck,.shelf) .heading{font-size:4.7em;margin:.08em 0 0}
 .deck .turn>*{min-height:53em}
 /* What the card pointed at does with everything in the run */
 .table{display:flex;gap:3em;align-items:stretch;justify-content:center;margin:2.1em 0 1.7em}
 .table .hand{flex:var(--cards) 1 0;max-width:calc(var(--cards)*30.5em)}
-.synergy{flex:1.62 1 0;min-width:0;display:flex;flex-direction:column;padding:2.1em 2.2em 2.4em;border-image:var(--panelArt) 62 fill/round(3em,1px);text-align:left;color:#ecdcb4;filter:drop-shadow(0 .45em .35em #0009158a)}
+.synergy{flex:1.62 1 0;min-width:0;contain:size;display:flex;flex-direction:column;padding:2.1em 2.2em 2.4em;border-image:var(--panelArt) 62 fill/round(3em,1px);text-align:left;color:#ecdcb4;filter:drop-shadow(0 .45em .35em #0009158a)}
 .synergy h4{margin:0 0 .9em;font:3em/1.06 Head;letter-spacing:.02em;text-transform:uppercase;text-align:center}
 .synergy h4 b{display:block;color:var(--foil);text-shadow:0 .06em #0a0f1c}
 .synergy h4 span{font:.68em/1.2 Tall;letter-spacing:.08em;color:#ffdc95}
@@ -97,8 +99,8 @@
 #sheet .dealer .nextfloor{font-size:2.01em;color:#ffe3a2}
 
 /* The relics of a run as small tiles beside the one that is looked at */
-#sheet:is(.deck,.shelf){--corner:11em}
-#sheet.shelf{width:min(126em,96vw);max-height:98dvh;overflow-x:hidden;padding:calc(2.9em - var(--rim)) calc(3.4em - var(--rim)) calc(2.3em - var(--rim))}
+:is(#sheet,#sheet .leaf):is(.deck,.shelf){--corner:11em}
+#sheet.shelf{width:min(126em,96vw);max-height:98dvh;overflow-x:hidden}
 #sheet.shelf:not(:has(.synergy)){width:min(74em,96vw)}
 .album{display:grid;grid-template-columns:34em 28.5em minmax(0,1fr);gap:3em;margin:1.2em 0 .9em;align-items:start}
 .album:not(:has(.synergy)){grid-template-columns:minmax(0,1fr) 28.5em}
@@ -162,15 +164,16 @@
  .kind{text-align:left;margin-bottom:.3em}
  .chance{margin-top:.5em}
  .face[aria-pressed=true]:after{top:-.3em;right:-.1em}
- #sheet.glass{--corner:6em}
- #sheet:is(.deck,.shelf){--corner:10em}
- #sheet.deck,#sheet.deck:has(.pocket){width:98vw;max-height:97dvh;font-size:min(1vw,.77dvh);padding:calc(3em - var(--rim)) calc(2.4em - var(--rim)) calc(2.4em - var(--rim))}
- #sheet.deck .heading{font-size:6.2em}
- #sheet:is(.deck,.shelf) h3{font-size:3.2em;letter-spacing:.09em}
+ #sheet.glass,#sheet .leaf{--corner:6em}
+ :is(#sheet,#sheet .leaf):is(.deck,.shelf){--corner:10em}
+ #sheet .leaf:is(.deck,.shelf){padding:calc(3em - var(--rim)) calc(2.4em - var(--rim)) calc(2.4em - var(--rim))}
+ #sheet.deck,#sheet.deck:has(.pocket){width:98vw;max-height:97dvh;font-size:min(1vw,.77dvh)}
+ #sheet .leaf.deck .heading{font-size:6.2em}
+ #sheet .leaf:is(.deck,.shelf) h3{font-size:3.2em;letter-spacing:.09em}
  .deck .turn>*{min-height:20em}
  /* The window comes last, so that a long list never pushes the buttons away */
- #sheet.deck{display:flex;flex-direction:column}
- #sheet.deck>*{flex:none}
+ .leaf.deck{display:flex;flex-direction:column}
+ .leaf.deck>*{flex:none}
  .table{display:contents}
  .deck .hand{order:1;margin:1.6em 0;max-width:none}
  .deck .arrival{order:0;align-self:stretch}
@@ -178,13 +181,13 @@
  .deck .synergy{order:3;margin-top:1.8em}
  #sheet .dealer p,#sheet .dealer .nextfloor{font-size:3.1em}
  #sheet .dealer .sub{font-size:3.5em}
- #sheet.shelf,#sheet.shelf:has(.album){width:98vw;max-height:97dvh;font-size:min(1vw,.77dvh);padding:calc(3em - var(--rim)) calc(2.4em - var(--rim)) calc(2.4em - var(--rim))}
- #sheet.shelf .sub{font-size:3.3em}
+ #sheet.shelf,#sheet.shelf:has(.album){width:98vw;max-height:97dvh;font-size:min(1vw,.77dvh)}
+ #sheet .leaf.shelf .sub{font-size:3.3em}
  .album,.album:has(.tiles){grid-template-columns:minmax(0,1fr);gap:1.8em;margin:1.6em 0}
  .tiles,.album:not(:has(.tile:nth-child(5))) .tiles{grid-template-columns:repeat(4,1fr);max-height:57em}
  .tile .art,.album:not(:has(.tile:nth-child(5))) .tile .art{font-size:8.6em}
  .tile b{font-size:2.8em;min-height:2.08em}
- .synergy{padding:2.6em 2.6em 3em}
+ .synergy{padding:2.6em 2.6em 3em;contain:none}
  .synergy h4{font-size:3.9em}
  .synergy li{grid-template-columns:7em 1fr auto}
  .synergy .art{font-size:7em}

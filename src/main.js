@@ -1,4 +1,5 @@
 import {crossTide} from './crossing.js'
+import {glider} from './glide.js'
 import {atSea,chartOf,crossing,finalFloor,marksAtSea,markAt} from './blacktide.js'
 import {badgeFor} from './seaDial.js'
 import {front,picker} from './lobby.js'
@@ -153,9 +154,11 @@ function risk(s){
  const escape=s.phase==='escape'
  $('game').classList.toggle('rescue',!spin&&threatened(s))
  $('wheel').setAttribute('aria-label','16 wedges. Gold scores '+sheet(s).faces[0]+'. '+count+(count===1?' skull.':' skulls.')+(count?(exposed?' A skull ends the run.':s.nudges?' Use a nudge to escape a skull.':s.lives?' You can start a lost floor over.':' A relic takes the skull.'):''))
- alert.hidden=!count
- alert.className=exposed?'exposed':''
- markup(alert,skullIcon+'<span><b>'+count+'/16</b> '+text+'</span>')
+ // what a further spin risks is news for after the count
+ if(!anim||anim.previewOnly||anim.unlocked){
+  alert.className=(exposed?'exposed':'')+(count?'':' gone')
+  if(count)markup(alert,skullIcon+'<span><b>'+count+'/16</b> '+text+'</span>')
+ }
  warning.hidden=!!spin||(!escape&&!bustAt)
  if(!warning.hidden)markup(warning,skullIcon+'<b>'+(escape?'Skull!':'Run over')+'</b><small>'+(escape?'Nudge to escape':s.nudges?'Target out of reach':'No nudges left')+'</small>')
  $('game').classList.toggle('trapped',!warning.hidden)
@@ -222,7 +225,11 @@ function update(){
   el.disabled=busy()||s.phase!=='ready'||!odds[i].open
  })
  const steer=canNudge(s)&&!busy()?moves(s):[]
- markup($('nudges'),steer.length?steering(steer,s.nudges):'<button id="nudgeInfo" data-action="nudge">'+icon('nudge')+'<b>Nudge</b><i>×'+s.nudges+'</i></button>')
+ markup($('nudgeInfo'),icon('nudge')+'<b>Nudge</b><i>×'+s.nudges+'</i>')
+ if(steer.length)markup($('steer'),steering(steer,s.nudges))
+ // the buttons that go keep their words until they have faded
+ $('nudges').classList.toggle('open',!!steer.length)
+ $('steer').inert=!steer.length;$('nudgeInfo').inert=!!steer.length
  let text=spin?(spin.nudge?'NUDGE':'SPINNING'):anim&&!anim.unlocked&&!bustAt?(anim.previewOnly?'PREVIEW':'COUNTING'):s.phase==='escape'?'ESCAPE':s.phase==='chance'?'NUDGE':s.phase==='ready'?(awake.length&&secured(s)?'RISK IT':'SPIN'):'CONTINUE'
  S.disabled=busy()
  S.classList.toggle('long',text.length>6);labelText($('spintext'),text)
@@ -413,7 +420,7 @@ function finish(){
  if(rescue){
   audioBus.start()?.accent('rescue',.57)
   react.hit(.53,'#ffac29')
-  for(const arrow of $('nudges').querySelectorAll('button:enabled'))react.touch(arrow)
+  for(const arrow of $('steer').querySelectorAll('button:enabled'))react.touch(arrow)
  }
  if(screenName)show('debug')
  else if(pending&&!spin)show(state.phase)
@@ -549,23 +556,27 @@ const context=()=>({s:state,config:audioBus.config,choir,fast,soft,filter,looked
 // Puts the next pack on the table. Mostly it was drawn and worked out while the floor was played,
 // otherwise the cards stay face down until the first one knows its figures
 const PATIENCE=1500
-function dealPack(){
+function dealPack(covered=false){
  const s=state,from=s.run,gone=()=>state!==s||s.run!==from
  if(!isDealt(s)){draft(s);show('draft');return}
- const late=shuffling?0:setTimeout(()=>{shuffling=true;show('draft')},80)
- guide.pack(s).then(async cards=>{
+ // behind the tide nobody waits at an empty table
+ const late=covered?0:setTimeout(()=>{shuffling=true;show('draft')},80)
+ return guide.pack(s).then(async cards=>{
   if(!cards.length)cards=draw(s,sheet(s).rank)
   if(!gone()){
    const next={...s,met:[]}
    offer(next,cards)
    await Promise.race([guide.figures(next),new Promise(done=>setTimeout(done,PATIENCE))])
   }
-  clearTimeout(late);shuffling=false
+  clearTimeout(late)
+  const placed=shuffling
+  shuffling=false
   if(gone())return
-  offer(s,cards);show('draft')
+  offer(s,cards);show('draft',{placed:placed||covered,wait:covered})
  })
 }
-function show(what,laid=false){
+const page=glider($('sheet'))
+function show(what,table={}){
  if(spin||bustAt||!pages[what]&&!['clear','passage'].includes(what))return
  if(dialog==='debug')audioBus.stopTest()
  if(anim){
@@ -581,13 +592,12 @@ function show(what,laid=false){
   // Keep the last Neon payout on its own stage. A reload during the
   // crossing resumes here until the exact three offers have been saved.
   dialog='passage';medal.clear();focusLayer();save()
-  crossTide(soft,()=>{
+  crossTide(soft,covered=>{
    if(state!==s)return
    audioBus.start()?.cannon(.44)
    audioBus.start()?.aboard('landfall',.47,1,0,.18)
-   if(isDealt(s)){shuffling=true;show('draft')}
-   dealPack()
-  })
+   return dealPack(covered)
+  },()=>{const own=pack;setTimeout(()=>own?.begin(),soft?0:700)})
   return
  }
  const boarding=what==='draft'&&crossing(s),dealing=what==='draft'||what==='sample',dealt=isDealt(s)
@@ -597,23 +607,23 @@ function show(what,laid=false){
  if(what==='won')sound('win',.75)
  else if(!dealing&&what!=='lost'&&what!==dialog)sound(['relics','credits'].includes(what)?'open':what,.42)
  const {head,sub='',body,back=true,css='',hint}=pages[what](context()),sheetNode=$('sheet')
+ const open=!$('modal').hidden&&!boarding,same=dialog===what
  dialog=what
- sheetNode.className='glass '+css
- sheetNode.innerHTML=(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+
-  (sub?'<h3>'+sub+'</h3>':'')+'<h2 class="heading" id="modalHeading">'+head+'</h2>'+body
+ const move=page.turn(css,(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+
+  (sub?'<h3>'+sub+'</h3>':'')+'<h2 class="heading" id="modalHeading">'+head+'</h2>'+body,{open,same,soft})
  $('modal').hidden=false;fitLabels()
  focusLayer()
- sheetNode.scrollTop=0
  if(dealt)guide.open(sheetNode,s,dealing?'':looks(what==='gallery'?what:'relics',s,looked,filter),'with what you have')
  armed=''
- if(dealing&&!shuffling)openHand(what==='sample',boarding,laid,hint)
+ if(dealing&&!shuffling)openHand(what==='sample',boarding,{calm:boarding,...table},hint)
  else if(!dealing)sheetNode.querySelector('button')?.focus({preventScroll:true})
+ move()
  save()
 }
 // Cards that lay on the table before the last pick are not dealt a second time
-function openHand(preview,boarding,laid,hint){
+function openHand(preview,boarding,table,hint){
  const node=$('sheet'),hand=preview?previewHand:state.choices,skip=node.querySelector('[data-action=skip]')
- pack=openPack(node,hand,audioBus,{fast,soft,preview,early:boarding,laid,hint,
+ pack=openPack(node,hand,audioBus,{fast,soft,preview,early:boarding,...table,hint,
   turned:id=>{if(!guide.at)guide.point(id)},
   done(){
    if(skip)skip.hidden=true
@@ -629,7 +639,7 @@ function take(id){
  if(!pack.ready)return
  medal.clear();pick(state,id);again=state.phase==='draft';if(!again)hazards=null
  react.relic(id);sound('advance',.37)
- if(again){show('draft',true);return}
+ if(again){show('draft',{laid:true});return}
  guide.leave();close(false)
  keys.floor()
  audioBus.start()?.accent('insert',.49,1+.083*rarity(id))
@@ -651,7 +661,14 @@ function look(id){
  const node=$('sheet')
  if(node.querySelector('.tile[aria-pressed=true]')?.dataset.action==='look-'+id)return
  looked=id
- node.querySelector('.album .mount').innerHTML=mount(state,id)
+ const frame=node.querySelector('.album .mount'),before=[...frame.children].at(-1)
+ page.part(()=>{
+  frame.innerHTML=mount(state,id)
+  if(soft||!before)return
+  // the next card comes up over the last one
+  before.classList.add('under');before.inert=true;frame.prepend(before)
+  frame.lastElementChild.animate([{opacity:0},{opacity:1}],{duration:170,easing:'ease-out'}).finished.then(()=>before.remove(),()=>before.remove())
+ },soft)
  for(const tile of node.querySelectorAll('.tile'))tile.setAttribute('aria-pressed',String(tile.dataset.action==='look-'+id))
  if(isDealt(state))guide.point(id)
  sound('inspect',.34);react.relic(id,.24)
