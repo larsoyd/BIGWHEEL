@@ -1,5 +1,5 @@
 import {smooth} from './chain.js'
-import {layout} from './globeFx.js'
+import {glyph,layout} from './globeFx.js'
 const clamp=x=>Math.min(1,Math.max(0,x)),tau=2*Math.PI
 const stamps=new WeakMap()
 // Render one immutable face of the actual award. The score is a separate instrument.
@@ -10,8 +10,7 @@ export function stampPrize(c,assets,result,layer,ratio=1){
  if(layer)layer(c,digits,1.3,result.suit,true)
  else if(assets.numerals.width){
   for(const {id,x,size} of digits){
-   const h=size*1.17
-   c.drawImage(assets.numerals,id*192,0,192,192,x-h/2,-h/2,h,h)
+   glyph(c,assets.numerals,id,0,x,0,size*1.17)
   }
  }else{
   c.fillStyle='#ffde53';c.font='90px Head';c.textAlign='center'

@@ -3,16 +3,21 @@ const sat=x=>Math.min(1,Math.max(0,x))
 const hue=['#ff1a68','#04dbff','#ae37ff','#ffba09']
 const width=[.542,.366,.548,.539,.574,.543,.543,.527,.533,.543,.885]
 export function layout(text,t){
- const ids=[...text].map(c=>c==='+'?10:+c)
- const span=ids.map(c=>(c===10?.51:width[c])+.065),total=span.reduce((s,n)=>s+n,0),h=Math.min(.658,1.71/total)
+ const ids=[...text].map(c=>c==='+'?10:c==='−'?11:+c)
+ const span=ids.map(c=>(c>9?.51:width[c])+.065),total=span.reduce((s,n)=>s+n,0),h=Math.min(.658,1.71/total)
  let x=-total*h/2
  return ids.map((id,j)=>{
   let u=sat((t-.124-j*.044)/.314),q=1-u,y=-.061-.36*q*q+.104*Math.sin(u*Math.PI*2.15)*q
   let z=1.11+.2*q,angle=-1.52*q*q+.18*Math.sin(Math.PI*2*u)*q+.055*Math.sin(t*5+j*.35)*u
-  let size=h*(1-q**2*Math.cos(u*6.28))*(id===10?.53:1)
+  let size=h*(1-q**2*Math.cos(u*6.28))*(id>9?.53:1)
   let info={id,x:x+span[j]*.5*h,y,z,angle,size}
   x+=span[j]*h;return info
  })
+}
+// The sheet has no minus, so the bar of its plus stands in for one
+export function glyph(c,sheet,id,row,x,y,d){
+ const bar=id===11,h=bar?62:192
+ c.drawImage(sheet,(id-bar)*192,row*192+(192-h)/2,192,h,x-d/2,y-d*h/384,d,d*h/192)
 }
 const circ=(c,x,y,r)=>{c.beginPath();c.arc(x,y,r,0,TAU)}
 // Gradient coordinates are evaluated under the current transform at paint time.
@@ -95,7 +100,7 @@ export function drawGlobe(c,assets,data,t,layer,soft=false){
   if(h<.01)continue
   let d=h*1.17
   c.save();c.translate(x,-y);c.shadowColor='#22012d';c.shadowBlur=k*.032;c.shadowOffsetY=k*.042
-  c.drawImage(assets.numerals,id*192,Math.min(9,Math.round(Math.abs(angle)/.168))*192,192,192,-d*.5,-d*.5,d,d);c.restore()
+  glyph(c,assets.numerals,id,Math.min(9,Math.round(Math.abs(angle)/.168)),0,0,d);c.restore()
  }
  const headU=sat((t-.12)/.245)
  if(headU>0){

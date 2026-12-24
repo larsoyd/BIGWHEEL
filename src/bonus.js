@@ -48,8 +48,8 @@ export function bonus(){
   if(layer){
    const ctx=first.getContext('2d')
    layer(ctx,[],0,0)
-   // Prime all 11 glyph buffers and both materials, including '+'.
-   layer(ctx,Array.from({length:11},(_,id)=>({x:(id-5)*.11,y:0,z:1,size:.05,id,angle:0})),0,0,true)
+   // Prime all 12 glyph buffers and both materials, signs included.
+   layer(ctx,Array.from({length:12},(_,id)=>({x:(id-5)*.11,y:0,z:1,size:.05,id,angle:0})),0,0,true)
   }
  })
  function clear(){result=null;stream.hidden=canvas.hidden=true;game.classList.remove('celebrate')}
@@ -67,7 +67,7 @@ export function bonus(){
    if(step.artifact!==undefined)images[step.artifact]=picture(step.artifact)
    for(const id of step.icon)images[id]=picture(id)
    for(const id of step.source){
-    const node=document.querySelector('.slot[data-relic="'+id+'"]')
+    const node=document.querySelector('.slot[data-relic="'+id+'"],#style[data-relic="'+id+'"] .art')
     if(node)return node
    }
   })

@@ -7,6 +7,7 @@ import fragmentShader from './bonus.frag'
 import {nums} from './run.js'
 import {step} from './motion.js'
 const digits=[]
+export {digits as glyphs}
 let offset=0
 for(const [char,w,n,l] of meta){
  const a=new Int16Array(mesh.buffer,mesh.byteOffset+offset,n*6)
@@ -22,6 +23,13 @@ for(const [char,w,n,l] of meta){
  g.setIndex(new T.BufferAttribute(new Uint16Array(mesh.buffer,mesh.byteOffset+offset,l),1));offset+=2*l
  digits.push(g)
 }
+// A minus is the plus with its upright pushed in until both ends close the bar
+const minus=digits.at(-1).clone(),upright=minus.attributes.position
+for(let i=0;i<upright.count;i++){
+ const y=upright.getY(i)
+ if(Math.abs(y)>.3)upright.setY(i,y-Math.sign(y)*.252)
+}
+digits.push(minus)
 function shader(mode){
  return new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{time:{value:0},tint:{value:new T.Vector3()},mode:{value:mode}},side:T.DoubleSide})
 }
@@ -89,7 +97,7 @@ export function globePass(){
  const face=new T.Scene(),group=new T.Scene(),sphereMat=shader(0),digitMat=shader(1),shadow=shader(3)
  const sphere=new T.Mesh(new T.SphereGeometry(1,96,64),sphereMat)
  face.add(sphere)
- const rows=Array.from({length:digits.length},()=>[digitMat,shadow].map(material=>{let m=new T.Mesh(digits[0],material);group.add(m);return m}))
+ const rows=Array.from({length:16},()=>[digitMat,shadow].map(material=>{let m=new T.Mesh(digits[0],material);group.add(m);return m}))
  return (c,sequence,t,i,type=false)=>{
   if(type){
    digitMat.uniforms.time.value=t
