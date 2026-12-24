@@ -2,7 +2,7 @@ import {prize} from './prizes.js'
 import {card,tiers} from './run.js'
 import {percent} from './words.js'
 const signs={1:'+',0:'±',[-1]:'−'},ways={1:'gain',0:'twist',[-1]:'cost'}
-const effect=({sign,text})=>'<span class="effect '+ways[sign]+'"><i>'+signs[sign]+'</i> <span>'+text+'</span></span>'
+export const effect=({sign,text})=>'<span class="effect '+ways[sign]+'"><i>'+signs[sign]+'</i> <span>'+text+'</span></span>'
 export const kind=id=>tiers[card(id).rank]+(card(id).k>=100?' playstyle':' relic')
 // Dots stand for a figure that is being worked out, a question mark for one that nobody can tell
 const figure=n=>n===undefined?'…':n===null?'?':percent(n)

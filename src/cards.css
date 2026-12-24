@@ -110,10 +110,10 @@
 .tile[aria-pressed=true]{border-color:#ffe08a;box-shadow:0 0 1.1em .1em var(--foil)}
 .album .synergy{align-self:stretch}
 /* One column is enough for the first few */
-#sheet.shelf:has(.synergy):not(:has(.tile:nth-child(5))){width:min(110em,96vw)}
-.album:has(.synergy):not(:has(.tile:nth-child(5))){grid-template-columns:17em 28.5em minmax(0,1fr)}
-.album:not(:has(.tile:nth-child(5))) .tiles{grid-template-columns:1fr}
-.album:not(:has(.tile:nth-child(5))) .tile .art{font-size:9em}
+#sheet.shelf:not(.holdings):has(.synergy):not(:has(.tile:nth-child(5))){width:min(110em,96vw)}
+.album:not(.inventory):has(.synergy):not(:has(.tile:nth-child(5))){grid-template-columns:17em 28.5em minmax(0,1fr)}
+.album:not(.inventory):not(:has(.tile:nth-child(5))) .tiles{grid-template-columns:1fr}
+.album:not(.inventory):not(:has(.tile:nth-child(5))) .tile .art{font-size:9em}
 /* How the last payout came about */
 .ladder{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;list-style:none;margin:1em auto 1.4em;padding:0;max-height:44em;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ce9643 #0c3032}
 .ladder li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;column-gap:1.3em;align-items:baseline;padding:.3em .7em .34em;border-bottom:.05em solid #b78a4b52;font:2.25em/1.12 Tall;text-align:left;color:#fff3cf}
@@ -131,14 +131,14 @@
 #pips{min-width:0}
 #pips i{flex:0 1 auto;min-width:0;height:auto;aspect-ratio:1}
 #pips:has(i:nth-child(8)){gap:.22em}
-#relics:has(.slot:nth-child(6)){padding:1.25em 2em}
-#relics:has(.slot:nth-child(6)) .minor{display:none}
-#slots:has(.slot:nth-child(6)){flex-wrap:wrap;justify-content:center;align-content:center;height:100%;gap:.42em}
-#slots:has(.slot:nth-child(6)) .slot{width:4.09em;height:4.09em}
-#slots:has(.slot:nth-child(6)) .art{font-size:3.58em}
-#slots.many{gap:.26em .3em}
-#slots.many .slot{width:3.04em;height:3.04em}
-#slots.many .art{font-size:2.6em}
+/* Keep the count visible when the second row fills up. */
+#game #relics{display:flex;flex-direction:column;justify-content:center;gap:.45em;padding:1em 2.2em}
+#game #relics .minor{display:flex;width:100%;margin:0;font:2em/1 Tall;letter-spacing:.065em}
+#game #slots{display:grid;grid-template-columns:repeat(var(--columns,5),minmax(0,1fr));gap:.32em;width:100%;max-width:none;justify-items:center}
+#game #slots .slot{width:min(100%,4.7em);height:auto;aspect-ratio:1;container-type:inline-size}
+#game #slots:has(:nth-child(6)) .slot{max-width:3.68em}
+#game #slots .art{font-size:82cqw}
+#style small{color:#ffe19b}
 .nudgeRow.wide{display:grid;grid-template-columns:1fr 1fr;gap:.5em .6em}
 .wide .nudge{height:5.2em;flex-direction:row;gap:.7em}
 .wide .nudge:is(:first-child,:last-child){grid-row:2}
@@ -183,8 +183,8 @@
  #sheet.shelf,#sheet.shelf:has(.album){width:98vw;max-height:97dvh;font-size:min(1vw,.77dvh)}
  #sheet .leaf.shelf .sub{font-size:3.3em}
  .album,.album:has(.tiles){grid-template-columns:minmax(0,1fr);gap:1.8em;margin:1.6em 0}
- .tiles,.album:not(:has(.tile:nth-child(5))) .tiles{grid-template-columns:repeat(4,1fr);max-height:57em}
- .tile .art,.album:not(:has(.tile:nth-child(5))) .tile .art{font-size:8.6em}
+ .tiles,.album:not(.inventory):not(:has(.tile:nth-child(5))) .tiles{grid-template-columns:repeat(4,1fr);max-height:57em}
+ .tile .art,.album:not(.inventory):not(:has(.tile:nth-child(5))) .tile .art{font-size:8.6em}
  .tile b{font-size:2.8em;min-height:2.08em}
  .synergy{padding:2.6em 2.6em 3em;contain:none}
  .synergy h4{font-size:3.9em}
@@ -199,4 +199,41 @@
  .strip i{flex-basis:6em}
  .ladder{max-height:none}
  .ladder li{font-size:3em}
+}
+
+/* Owned cards show the same signed effects as the pack, even when unselected. */
+#sheet.holdings .leaf .close{right:0;top:0}
+#sheet.holdings:has(.inventory){width:min(138em,97vw)}
+#sheet.holdings .inventory{grid-template-columns:minmax(0,1fr) 28.5em minmax(0,1fr);gap:2em}
+#sheet.holdings .inventory:not(:has(.synergy)){grid-template-columns:minmax(0,1fr) 28.5em}
+#sheet.holdings:not(:has(.synergy)){width:min(84em,97vw)}
+#sheet.holdings .inventory:not(:has(.mount)){grid-template-columns:1fr}
+.inventory .tiles{margin:0;padding:.65em;grid-template-columns:minmax(0,1fr);align-content:start;max-height:62dvh;overscroll-behavior:contain;touch-action:pan-y}
+.inventory .tile,.legacyStyle{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.7em;text-align:left;padding:.65em;font:clamp(15px,1.85em,23px)/1.26 Tall,Arial,sans-serif;touch-action:pan-y;background:#081f26;border-radius:.55em}
+.inventory .tile[aria-pressed=true]{background:#103638;box-shadow:inset .22em 0 #ffe08a}
+.inventory .tile .art{font-size:3em;align-self:start}
+.inventory .tiles small{display:block;color:var(--foil,#ffe08a);font-size:.86em;letter-spacing:.06em;text-transform:uppercase}
+.inventory .tiles b{display:block;min-height:0;font:1.26em/1.15 Tall,Arial,sans-serif;margin:.1em 0 .22em;color:#fff3ce;overflow-wrap:anywhere}
+.inventory .entry .effect{font:inherit;margin:0;grid-template-columns:1em minmax(0,1fr);overflow-wrap:anywhere}
+.inventory .entry .effect+.effect{margin-top:.26em}
+.inventory .gain{color:#99f3bc}
+.inventory .cost{color:#ffaba0}
+.legacyStyle{display:block}
+@media(max-aspect-ratio:11/10){
+ #game #relics{height:10.5em;flex-direction:row;align-items:center;gap:1em}
+ #game #relics .minor{width:auto;font-size:2.62em;letter-spacing:0;white-space:normal}
+ #game #relics .minor:before,#game #relics .minor:after{display:none}
+ #game #slots{min-width:0}
+ #game #slots:has(:nth-child(6)) .slot{max-width:3.9em}
+ #sheet.holdings .inventory,#sheet.holdings .inventory:not(:has(.synergy)){grid-template-columns:minmax(0,1fr)}
+ .inventory .tiles{max-height:43dvh;gap:2em}
+ #sheet.holdings .leaf .heading{font-size:6em}
+ #sheet.holdings .leaf .close{width:10em;height:10em}
+}
+.inventory .mount .effect{font-size:max(14px,1.95em);line-height:1.2}
+.inventory .chance{flex-wrap:wrap;gap:.25em;font-size:max(13px,1.8em)}
+@media(max-aspect-ratio:11/10){
+ .inventory .mount .name{font-size:max(15px,2.55em);white-space:normal;text-align:left;overflow-wrap:anywhere}
+ #sheet.holdings .leaf .sub,#sheet.holdings .leaf .action{font-size:max(15px,3.3em)}
+ #sheet.holdings .synergy p,.inventory .synergy .note{font-size:max(14px,2.8em)}
 }

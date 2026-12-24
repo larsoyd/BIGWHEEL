@@ -206,14 +206,25 @@ function update(){
  const loadout=s.rel.join()
  if(loadout!==slotKey){
   slotKey=loadout
-  $('slots').innerHTML=Array.from({length:Math.max(atSea(s)?11:5,s.rel.length)},(_,i)=>s.rel[i]).map(id=>id?'<span class="slot have grade g'+rarity(id)+'" data-relic="'+id+'" title="'+card(id).name+' · '+tiers[rarity(id)]+'">'+relic(id)+'</span>':'<span class="slot"></span>').join('')
-  $('slots').classList.toggle('many',s.rel.length>11)
+  const count=s.rel.length
+  labelText($('relics').firstElementChild,'Relics · '+count)
+  $('relics').setAttribute('aria-label','View inventory · '+count+' relics and playstyle')
+  $('relics').setAttribute('aria-keyshortcuts','I')
+  $('slots').innerHTML=Array.from({length:Math.max(5,count)},(_,i)=>{
+   const id=s.rel[i]
+   if(!id)return '<span class="slot"></span>'
+   const {name,lines}=card(id)
+   const tip=[name+' · '+tiers[rarity(id)],...lines.map(line=>line.text)].join('&#10;').replaceAll('"','&quot;')
+   return '<span class="slot have grade g'+rarity(id)+'" data-relic="'+id+'" title="'+tip+'">'+relic(id)+'</span>'
+  }).join('')
+  $('slots').style.setProperty('--columns',count>5?Math.ceil(count/2):5)
  }
  const mode=isDealt(s)?card(s.style):styles[s.style]
  $('game').style.setProperty('--tone',tone(s))
  $('style').setAttribute('aria-label','Playstyle · '+mode.name)
  if(styleKey!==s.style){
   styleKey=s.style
+  $('style').title=[mode.name,...(mode.lines?.map(line=>line.text)??[mode.desc])].join('\n')
   $('style').dataset.relic=s.style
   $('style').innerHTML=prize(mode.model??mode.art)+'<span><small></small><b style="--n:'+mode.name.length+'">'+mode.name+'</b><i></i></span>'
  }
@@ -614,6 +625,10 @@ function show(what,table={}){
  const move=page.turn(css,(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+
   (sub?'<h3>'+sub+'</h3>':'')+'<h2 class="heading" id="modalHeading">'+head+'</h2>'+body,{open,same,soft})
  $('modal').hidden=false;fitLabels()
+ if(what==='relics'){
+  const selected=sheetNode.querySelector('.inventory .tile[aria-pressed=true]')
+  if(selected)selected.scrollIntoView({block:'nearest'})
+ }
  focusLayer()
  if(dealt)guide.open(sheetNode,s,dealing?'':looks(what==='gallery'?what:'relics',s,looked,filter),'with your relics')
  armed=''
@@ -810,7 +825,7 @@ document.addEventListener('click',e=>{
  const action=b.dataset.action||b.id
  if(action.startsWith('pick-')){selectCard(action.slice(5));return}
  if(action.startsWith('look-')){look(action.slice(5));return}
- if(action==='relics'&&!dialog)looked=''
+ if(action==='relics'&&!dialog)looked=e.target.closest('.slot.have')?.dataset.relic??''
  if(action==='gallery'&&dialog==='relics')filter=-1
  // a dealt playstyle stays for the whole run, so its key shows what it does
  if(action==='style'&&isDealt(state)){looked=state.style;show('relics');return}

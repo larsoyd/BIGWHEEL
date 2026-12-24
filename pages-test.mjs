@@ -57,6 +57,14 @@ for(let seed=1;seed<14;seed++){
   const mine=open('relics',s)
   // the playstyle first, then each relic, and a full card with its window for the one looked at
   assert.deepEqual([...mine.body.matchAll(/data-action="look-([^"]+)"/g)].map(m=>m[1]),s.cards)
+  const rows=mine.body.split('class="entry">').slice(1)
+  assert.equal(rows.length,s.cards.length)
+  rows.forEach((row,i)=>{
+   const {name,lines}=run.card(s.cards[i]),entry=row.split('</button>')[0]
+   assert(entry.includes('<b>'+name+'</b>'))
+   assert(entry.includes(i?' relic</small>':' playstyle</small>'))
+   for(const line of lines)assert(entry.includes('<span>'+line.text+'</span>'))
+  })
   assert.equal(count(mine.body,'Clear this floor'),1);assert.equal(count(mine.body,'class="face '),1);assert.equal(count(mine.body,'class="synergy"'),1);assert.equal(looks('relics',s,'',-1),s.style)
   if(s.rel[0]){
    assert.equal(looks('relics',s,s.rel[0],-1),s.rel[0])
@@ -122,6 +130,7 @@ s={...run.newRun(),floor:3,rel:['double','slide','vip'],phase:'draft',choices:['
 const draft=open('draft',s)
 assert.match(draft.text,/Supernova with High Roller: Every match adds 150 chips/);assert.match(draft.text,/Skeleton Crew with Loaded Dice/);assert(!draft.body.includes('synergy'));assert(!draft.text.includes('Clear next floor'))
 const old=open('relics',{...s,rel:['double','hot','vip'],choices:[],phase:'ready'})
+assert(old.text.includes(run.styles[s.style].name))
 assert.match(old.text,/Supernova/);assert(!old.body.includes('synergy'));assert.equal(count(old.body,'data-action="look-'),3)
 assert.equal(count(open('gallery',s).body,'data-action="look-'),45);assert.equal(count(open('style',s).body,'data-action="mode-'),4)
 open('pairs',s);open('artifacts',s);open('stats',run.resolveSpin(run.newRun(),5));open('stats',run.newRun())

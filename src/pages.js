@@ -1,6 +1,6 @@
 // What each page of the dialog says. The game decides which one is open and gives it what it needs
 import {chartOf,charts,crossing,marksAtSea,seaPack} from './blacktide.js'
-import {blanks,face,pocket} from './cards.js'
+import {blanks,effect,face,kind,pocket} from './cards.js'
 import {previewHand} from './deal.js'
 import {nameOf,offered} from './dealt.js'
 import {inscription} from './lettering.js'
@@ -55,8 +55,19 @@ export function looks(what,s,looked,filter){
 const standing=(s,id)=>s.style===id?'Playstyle':s.rel.includes(id)?'In this run':isDealt(s)?'Passed on':'Collection'
 // These pages only open during a floor, so the odds are for that one
 export const mount=(s,id)=>face(id,{badge:standing(s,id),more:paired(s,id),goal:isDealt(s)?'Clear this floor':''})
+function inventory(s,ids,at){
+ const style=isDealt(s)?'':'<div class="legacyStyle"><small>Playstyle</small><b>'+styles[s.style].name+'</b>'+styles[s.style].desc+'</div>'
+ const rows=ids.map(id=>{
+  const {name,rank,lines}=card(id)
+  return '<button class="tile grade g'+rank+'" data-action="look-'+id+'" aria-pressed="'+(id===at)+'">'+
+   relic(id)+'<span class="entry"><small>'+kind(id)+'</small><b>'+name+'</b>'+lines.map(effect).join('')+'</span></button>'
+ }).join('')
+ return '<div class="album inventory"><div class="tiles">'+style+rows+'</div>'+
+  (at?'<div class="mount">'+mount(s,at)+'</div>':'')+(isDealt(s)?windowFrame:'')+'</div>'
+}
 function album(what,{s,looked,filter}){
  const ids=listing(what,s,filter),at=looks(what,s,looked,filter)
+ if(what==='relics')return inventory(s,ids,at)
  if(!at)return ''
  return '<div class="album"><div class="tiles">'+ids.map(id=>'<button class="tile grade g'+rarity(id)+(what==='gallery'&&s.rel.includes(id)?' kept':'')+'" data-action="look-'+id+'" aria-pressed="'+(id===at)+'">'+relic(id)+'<b>'+card(id).name+'</b></button>').join('')+'</div>'+
   '<div class="mount">'+mount(s,at)+'</div>'+(isDealt(s)?windowFrame:'')+'</div>'
@@ -131,7 +142,7 @@ export const pages={
  sample:()=>({css:'wide deck',head:'Legendary pack',sub:'Preview · No chips or relics spent',hint:'Preview only · No relics awarded',
   body:'<div class="table" style="--cards:'+previewHand.length+'"><div class="hand">'+previewHand.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1)})).join('')+'</div></div><div class="dealer"><p class="dealhint">Opening pack</p>'+
    btn('Skip reveal · Space','skip','sub')+btn('Replay','sample','sub')+btn('Back','debug','sub')+'</div>'}),
- relics:ctx=>({css:'wide shelf',head:'Your relics',sub:'Run score · '+fmt(ctx.s.total+ctx.s.bank),
+ relics:ctx=>({css:'wide shelf holdings',head:'Inventory',sub:ctx.s.rel.length+(ctx.s.rel.length===1?' relic':' relics')+' · '+fmt(ctx.s.total+ctx.s.bank)+' chips',
   body:(ctx.s.rel.length?'':para(isDealt(ctx.s)?'Clear a floor to pick your first relic.':'Clear a floor to draft your first relic. Carry up to eleven powers across both stages.'))+album('relics',ctx)+
    btn('Relic gallery','gallery','sub')+btn('Artifacts','artifacts','sub')+(isDealt(ctx.s)?'':btn('Pairs','pairs','sub'))+btn('Back','close')}),
  gallery(ctx){
