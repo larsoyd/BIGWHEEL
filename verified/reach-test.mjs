@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {ask} from '../src/engine.js'
-import {fields,listWords,move,orders,read,readCards,report,story,write} from '../src/wire.js'
+import {fields,move,orders,read,readCards,report,story,write} from '../src/wire.js'
 
 // Every number that a run holds or shows, and the effects that are there to change it
 const facts={always:0,match:1,miss:2,gold:3,heart:4,low:7,first:12,opens:29}

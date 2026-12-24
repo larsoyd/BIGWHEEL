@@ -50,6 +50,10 @@ fn lingers(s: &Side) -> bool {
     s.f.reads % 64 > 0
 }
 
+fn spot(s: &Side, m: &Moment, pick: u8, wedge: u8, nudged: bool) -> Landing {
+    Landing { pick, wedge, nudged, fled: false, skulls: skulls(&s.f, m), view: view(&s.f, m.bank) }
+}
+
 /// Lets all four builds land the same way, if nothing is in the way in any of them
 fn together(sides: &[Side], from: &[Moment; 4], pick: u8, wedge: u8, nudged: bool) -> Option<[Moment; 4]> {
     let mut to = *from;
@@ -64,7 +68,7 @@ fn together(sides: &[Side], from: &[Moment; 4], pick: u8, wedge: u8, nudged: boo
         if nudged {
             m.nudges -= 1;
         }
-        let l = Landing { pick, wedge, nudged, fled: false, skulls: set, view: view(&s.f, m.bank) };
+        let l = spot(s, &m, pick, wedge, nudged);
         let o = land(&s.f, &m, &l, &s.rules);
         to[k] = leave(&s.f, &m, &l, &o);
     }
@@ -126,9 +130,16 @@ fn bond(e: &Entry, sides: &[Side], up: bool) -> Vec<u64> {
     if let Some(b) = best {
         let s = &sides[0];
         let mut m = b.from[0];
+        // whether the landing before it was a match or a miss, if there was one
+        let mut ahead = 0;
+        if b.before > 0 {
+            let start = poised(sides, b.turn - 1, m.bank)[0];
+            let l = spot(s, &start, (b.before - 1) / 7, (b.before - 1) % 7, false);
+            ahead = if land(&s.f, &start, &l, &s.rules).hit { 1 } else { 2 };
+        }
         out.push(e.coin * b.gap);
         out.push(b.turn as u64);
-        out.push(if b.before > 0 { 1 } else { 0 });
+        out.push(ahead);
         out.push(b.pick as u64);
         out.push(if b.nudged { 1 } else { 0 });
         out.push(e.coin * m.bank);
@@ -138,7 +149,7 @@ fn bond(e: &Entry, sides: &[Side], up: bool) -> Vec<u64> {
         if b.nudged {
             m.nudges -= 1;
         }
-        let l = Landing { pick: b.pick, wedge: b.wedge, nudged: b.nudged, fled: false, skulls: skulls(&s.f, &m), view: view(&s.f, m.bank) };
+        let l = spot(s, &m, b.pick, b.wedge, b.nudged);
         let o = land(&s.f, &m, &l, &s.rules);
         for n in told(&s.f, &m, &l, &o, &s.rules, e.coin) {
             out.push(n);

@@ -50,7 +50,8 @@ export function tale(said){
  return out
 }
 export const story=words=>tale(move('story',words))
-// The landing where two cards pay the most, or the least, beyond what each brings alone
+// The landing where two cards pay the most, or the least, beyond what each brings alone.
+// Before is 1 when it takes a match on the spin before, and 2 when it takes a miss
 function landing(said){
  if(!said.length)return null
  const [gap,turn,before,pick,nudged,bank,...rest]=said

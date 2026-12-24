@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {ask} from '../src/engine.js'
-import {entryWords,guess,listWords,move,orders,read,readCards,readTies,report,tiesWords,write} from '../src/wire.js'
+import {entryWords,guess,listWords,move,orders,read,readCards,readTies,report,story,tiesWords,write} from '../src/wire.js'
 import {goals as casino} from '../src/run.js'
 import {charts} from '../src/blacktide.js'
 
@@ -50,13 +50,15 @@ function spin(at,pick,wedge,nudged,sample){
 }
 function search(entry,build,i,j){
  const sides=[0,1,2,3].map(k=>opened(entry,build.map((c,n)=>n===j&&k%2||n===i&&k>1?blank:c)))
- const best=[0,0]
+ const best=[0,0],ways=[new Set,new Set]
  for(let before=0;before<22;before++)for(let turn=0;turn<5;turn++){
   const bank=Math.floor(entry.aim*turn/24)*4
-  let from=sides.map(({run,seen})=>({...run.play.now,turn,beat:turn,left:Math.max(0,run.play.now.left-turn*seen.pace),bank}))
+  let from=sides.map(({run,seen})=>({...run.play.now,turn,beat:turn,left:Math.max(0,run.play.now.left-turn*seen.pace),bank})),ahead=0
   if(before){
-   from=from.map((m,k)=>spin(poised(sides[k],m),Math.floor((before-1)/7),(before-1)%7,false))
+   const first=from.map((m,k)=>poised(sides[k],m)),pick=Math.floor((before-1)/7),wedge=(before-1)%7
+   from=first.map(at=>spin(at,pick,wedge,false))
    if(from.some(m=>!m))continue
+   ahead=story(land(first[0],pick,wedge)).hit?1:2
    from=from.map(m=>({...m,bank}))
   }
   const at=from.map((m,k)=>poised(sides[k],m))
@@ -65,12 +67,14 @@ function search(entry,build,i,j){
    for(let k=0;k<4;k++){const m=spin(at[k],Math.floor(code/16)%3,code%16,code>=48,(code+turn+before)%7===0);if(!m)break;to.push(m.bank)}
    if(to.length<4)continue
    wins.landings++
-   const gap=to[0]+to[3]-to[1]-to[2]
-   if(gap>best[0])best[0]=gap
-   if(-gap>best[1])best[1]=-gap
+   const gap=to[0]+to[3]-to[1]-to[2],way=[from[0].turn,Math.floor(code/16)%3,+(code>=48),ahead].join()
+   for(const [d,more] of [gap,-gap].entries()){
+    if(more>best[d]){best[d]=more;ways[d].clear()}
+    if(more&&more===best[d])ways[d].add(way)
+   }
   }
  }
- return best
+ return {best,ways}
 }
 const rule=(does,size,...facts)=>({needs:facts.reduce((a,b)=>a+2**b,0),counts:0,does,size})
 const made=(k,...parts)=>({k,rank:0,face:k%72,parts})
@@ -87,7 +91,7 @@ function covered(entry){
 }
 // Pairs that only pay together after a nudge, after another landing, on wedges that are gone and so on
 const crafted=[
- ['nudged hearts',[ADD,8,1,4,8,17],[TIMES,2,1,4,8,17]],['in a row',[ADD,4,18],[TIMES,2,18]],
+ ['nudged hearts',[ADD,8,1,4,8,17],[TIMES,2,1,4,8,17]],['in a row',[ADD,4,18],[TIMES,2,18]],['after a miss',[ADD,4,27],[TIMES,2,27]],['with another suit after a miss',[ADD,4,10,27],[TIMES,2,10,27]],
  ['on wedges that only a nudge reaches',[ADD,8,4,8],[TIMES,2,4,8],rule(SHUN,1,4,8)],
  ['on wedges that nothing reaches',[ADD,8,4,8],[TIMES,2,4,8],rule(SHUN,1,4,8),rule(SNAG,1,OPENS)],['with the last nudge',[ADD,8,17,24],[TIMES,2,17,24]],
  ['with a suit that is shut',[ADD,8,11],[TIMES,2,11],rule(BAR,1,OPENS)],['through a bank that is the same for all',[ADD,8,1],[YIELD,3,18]],
@@ -98,7 +102,7 @@ const crafted=[
 const high=[17,30,41,49,58,66],low=[2,7,11,19,26,33]
 const started=performance.now()
 function compare(entry,list,name){
- const best=search(entry,list,0,1),said=readTies(ask(tiesWords(entry,list,1)))
+ const {best,ways}=search(entry,list,0,1),said=readTies(ask(tiesWords(entry,list,1)))
  // both cards, without the first, without the second, and without either
  const [both,one,other,none]=[[],[0],[1],[0,1]].map(gone=>ask(orders.odds,entryWords(entry),listWords(list.map((c,i)=>gone.includes(i)?blank:c)))[0])
  assert.equal(said.length,1);assert.equal(said[0].i,0)
@@ -108,6 +112,7 @@ function compare(entry,list,name){
   const tie=said[0][up?'up':'down'],what=name+(up?' helps':' harms')
   if(!tie){wins.none++;assert.equal(best[d],0,what+' and was missed');continue}
   assert.equal(tie.gap,best[d]*25,what)
+  assert(ways[d].has([tie.turn,tie.pick,tie.nudged,tie.before].join()),what+' somewhere else')
   const [both,one,other,none]=tie.after
   assert.equal(up?both+none-one-other:one+other-both-none,tie.gap,what)
   // the sum that is told is the payout that the pair really gets there
