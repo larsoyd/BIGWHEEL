@@ -1,68 +1,62 @@
 -- No landing pays more than the limit
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
-from RattleGenerated.Prelude use Bool, List, cond, eqb, false, ltb, min, true
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, cond, eqb, false, true, ◌≡◌
 from native.List use get_or
+from std.Path use subst
+from Rattle.loot.crate.proofs.Pay use chosen_holds, either
 from Rattle.loot.specs use
-    best_of, better, gathered, held_to, land, leads, limit, matches, moved, paid, settled, taken, totals_as, whole
+    best_of, chosen, counted, land, limit, matches, moved, paid, sent, taken, topped, totals_as, whole
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, rule-Rule as Rule
 
-pick_low : (c : Bool) (a b : Outcome) → a.points ≤ limit → b.points ≤ limit → (cond c a b).points ≤ limit
-pick_low true a b first second = first
-pick_low false a b first second = second
+abbrev pub Low : Outcome → Type 0
+Low o = o.points ≤ limit
 
 mod _ (f : Floor) (m : Moment) (rules : List Rule) where
-  taken_low : (l : Landing) (hit : Bool) → (taken f m rules l hit).points ≤ limit
+  taken_low : (l : Landing) (hit : Bool) → Low (taken f m rules l hit)
   unfolding paid
   taken_low l hit = grind_qf
 
-  settled_low : (l : Landing) → (settled f m rules l).points ≤ limit
-  unfolding settled
-  settled_low l =
-      let yes_low = taken_low l true in
-      let no_low = taken_low l false in
-      pick_low (matches f m rules l)
-        (cond (eqb (get_or (totals_as f m rules l true) 29 0) 0) (taken f m rules l true) (taken f m rules l false))
-        (cond (eqb (get_or (totals_as f m rules l false) 11 0) 0) (taken f m rules l false)
-          (better (taken f m rules l false) (taken f m rules l true)))
-        (pick_low (eqb (get_or (totals_as f m rules l true) 29 0) 0) (taken f m rules l true) (taken f m rules l false) yes_low
-          no_low)
-        (pick_low (eqb (get_or (totals_as f m rules l false) 11 0) 0) (taken f m rules l false)
-          (better (taken f m rules l false) (taken f m rules l true)) no_low
-          (pick_low (ltb (taken f m rules l false).points (taken f m rules l true).points) (taken f m rules l true)
-            (taken f m rules l false) yes_low no_low))
+  counted_low : (l : Landing) → Low (counted f m rules l).0 × ((o : Outcome) → (counted f m rules l).1 ≡ Some o → Low o)
+  unfolding counted
+  counted_low l =
+      let P : Outcome × Option Outcome → Type 0 = λ p. Low p.0 × ((o : Outcome) → p.1 ≡ Some o → Low o) in
+      let hit = taken f m rules l true in
+      let miss = taken f m rules l false in
+      let alone : (o : Outcome) → Low o → P (o, None) = λ o low. (low, λ p is. absurd (grind_qf only (is))) in
+      let both : P (miss, Some hit) =
+        (taken_low l false, λ p is. let same : hit ≡ p = cc only (is) in subst Low same (taken_low l true)) in
+      either P (matches f m rules l)
+        (cond (eqb (get_or (totals_as f m rules l true) 29 0) 0) (hit, None) (miss, None))
+        (cond (eqb (get_or (totals_as f m rules l false) 11 0) 0) (miss, None) (miss, Some hit))
+        (either P (eqb (get_or (totals_as f m rules l true) 29 0) 0) (hit, None) (miss, None) (alone hit (taken_low l true))
+          (alone miss (taken_low l false)))
+        (either P (eqb (get_or (totals_as f m rules l false) 11 0) 0) (miss, None) (miss, Some hit) (alone miss (taken_low l false)) both)
 
-  held_low : (lid : ℕ) (o : Outcome) → o.points ≤ limit → (held_to lid o).points ≤ limit
-  held_low lid o low = pick_low (ltb 0 lid) (record o { points = min o.points lid }) o grind_qf low
+  pub topped_low : (l : Landing) (o : Outcome) → Low o → Low (topped f m rules l o)
+  unfolding topped
+  topped_low l o low = grind_qf
 
-  whole_low : (l : Landing) → (whole f m rules l).points ≤ limit
+  chosen_low : (finish : Outcome → Outcome) → ((o : Outcome) → Low o → Low (finish o)) → (l : Landing) → Low (chosen finish (counted f m rules l))
+  chosen_low finish keeps l =
+      let low = counted_low l in
+      chosen_holds Low finish (counted f m rules l) (keeps (counted f m rules l).0 low.0) (λ o is. keeps o (low.1 o is))
+
+  whole_low : (l : Landing) → Low (whole f m rules l)
   unfolding whole
-  whole_low l =
-      let o = settled f m rules l in
-      held_low (get_or o.totals 28 0)
-        (cond (ltb 0 (get_or o.totals 16 0))
-          (record o {
-            points = min (o.points + gathered f m rules l (get_or o.totals 16 0) 16) limit;
-            also = gathered f m rules l (get_or o.totals 16 0) 16;
-          })
-          o)
-        (pick_low (ltb 0 (get_or o.totals 16 0))
-          (record o {
-            points = min (o.points + gathered f m rules l (get_or o.totals 16 0) 16) limit;
-            also = gathered f m rules l (get_or o.totals 16 0) 16;
-          }) o omega (settled_low l))
+  whole_low l = chosen_low (topped f m rules l) (topped_low l) l
 
-  best_of_low : (l : Landing) (far by : ℕ) → (best_of f m rules l far by).points ≤ limit
+  best_of_low : (l : Landing) (o : Outcome) (far by : ℕ) → Low o → Low (best_of f m rules l o far by)
   unfolding best_of
-  best_of_low l far zero = whole_low l
-  best_of_low l far (suc by) =
-      pick_low (leads l far by) (better (best_of f m rules l far by) (whole f m rules (moved l by)))
-        (best_of f m rules l far by)
-        (pick_low (ltb (best_of f m rules l far by).points (whole f m rules (moved l by)).points) (whole f m rules (moved l by))
-          (best_of f m rules l far by) (whole_low (moved l by)) (best_of_low l far by))
-        (best_of_low l far by)
+  best_of_low l o far zero low = low
+  best_of_low l o far (suc by) low = grind_qf (best_of_low l o far by low, whole_low (moved l by))
+
+  sent_low : (l : Landing) (o : Outcome) → Low o → Low (sent f m rules l o)
+  unfolding sent
+  sent_low l o low = best_of_low l o (get_or o.totals 12 0) 16 low
 
   pub land_low : (l : Landing) → (land f m rules l).points ≤ limit
   unfolding land
-  land_low l = best_of_low l (get_or (whole f m rules l).totals 12 0) 16
+  land_low l =
+      chosen_low (λ o. sent f m rules l (topped f m rules l o)) (λ o low. sent_low l (topped f m rules l o) (topped_low l o low)) l

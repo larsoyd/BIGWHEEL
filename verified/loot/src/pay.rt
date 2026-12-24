@@ -72,28 +72,37 @@ fn paid(f: &Floor, m: &Moment, l: &Landing, hit: bool, t: &[u64; 32]) -> Outcome
     Outcome { wedge: l.wedge, hit, points, base, plus, times, extras, also: 0, totals: *t }
 }
 
-/// One wedge by itself. A miss that counts as a match does so only if that pays more
-fn settled(f: &Floor, m: &Moment, l: &Landing, seen: &[u64; COUNTS], rules: &[Rule]) -> Outcome
-    requires { seen.now ≡ specs.counts f.now m.now l.now × specs.Small seen.now }
-    ensures { result ≡ specs.settled f.now m.now rules.now l.now }
+/// The outcome of a wedge, and beside it the match that a relic can make of a miss
+fn counted(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> (Outcome, Option<Outcome>)
+    ensures { result ≡ specs.counted f.now m.now rules.now l.now }
 {
+    let seen = counts(f, m, l);
     let around = mood(f, m, l.view) | glance(f, m, l);
     let hit = has(f.prints[l.wedge as usize % 16], 4 + l.pick % 3);
-    let t = tally(rules, around | aim(f, m, l, hit), seen);
-    if hit {
-        if t[29] == 0 {
-            return paid(f, m, l, true, &t);
-        }
-        let t = tally(rules, around | aim(f, m, l, false), seen);
-        return paid(f, m, l, false, &t);
+    let t = tally(rules, around | aim(f, m, l, hit), &seen);
+    let plain = paid(f, m, l, hit, &t);
+    if t[if hit { 29 } else { 11 }] == 0 {
+        return (plain, None);
     }
-    let plain = paid(f, m, l, false, &t);
-    if t[11] == 0 {
-        return plain;
+    let t = tally(rules, around | aim(f, m, l, !hit), &seen);
+    let other = paid(f, m, l, !hit, &t);
+    if hit { (other, None) } else { (plain, Some(other)) }
+}
+
+fn better(a: Outcome, b: Outcome) -> Outcome
+    ensures { result ≡ specs.better a b }
+{
+    if b.points > a.points { b } else { a }
+}
+
+/// One wedge by itself. A miss is a match only if that pays more
+fn settled(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome
+    ensures { result ≡ specs.settled f.now m.now rules.now l.now }
+{
+    match counted(f, m, l, rules) {
+        (o, None) => o,
+        (o, Some(p)) => better(o, p),
     }
-    let t = tally(rules, around | aim(f, m, l, true), seen);
-    let matched = paid(f, m, l, true, &t);
-    if matched.points > plain.points { matched } else { plain }
 }
 
 fn moved(l: &Landing, by: u8) -> Landing
@@ -105,18 +114,17 @@ fn moved(l: &Landing, by: u8) -> Landing
     on
 }
 
-/// A wedge with all that it collects from others, under the strictest limit on a payout
-fn whole(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome
-    ensures { result ≡ specs.whole f.now m.now rules.now l.now }
+/// An outcome with all that it collects from others, under the strictest limit on a payout
+fn topped(f: &Floor, m: &Moment, l: &Landing, mut o: Outcome, rules: &[Rule]) -> Outcome
+    ensures { result ≡ specs.topped f.now m.now rules.now l.now o }
 {
-    let mut o = settled(f, m, l, &counts(f, m, l), rules);
     let far = o.totals[16];
     if far > 0 {
         let mut also = 0;
         for by in 1..16 {
             let on = moved(l, by);
             if has(far, by) && !has(l.skulls, on.wedge) {
-                also = capped(also + settled(f, m, &on, &counts(f, m, &on), rules).points, LIMIT);
+                also = capped(also + settled(f, m, &on, rules).points, LIMIT);
             }
         }
         o.points = capped(o.points + also, LIMIT);
@@ -128,24 +136,44 @@ fn whole(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome
     o
 }
 
-/// A relic can send the wheel on by some wedges when the one there pays more
-pub fn land(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome
-    ensures { result ≡ specs.land f.now m.now rules.now l.now }
+/// A wedge with all that belongs to it
+fn whole(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome
+    ensures { result ≡ specs.whole f.now m.now rules.now l.now }
 {
-    let mut best = whole(f, m, l, rules);
-    let far = best.totals[12];
+    match counted(f, m, l, rules) {
+        (o, None) => topped(f, m, l, o, rules),
+        (o, Some(p)) => better(topped(f, m, l, o, rules), topped(f, m, l, p, rules)),
+    }
+}
+
+/// An outcome after a relic that can send the wheel on by some wedges when the one there pays more
+fn sent(f: &Floor, m: &Moment, l: &Landing, o: Outcome, rules: &[Rule]) -> Outcome
+    ensures { result ≡ specs.sent f.now m.now rules.now l.now o }
+{
+    let far = o.totals[12];
+    let mut best = o;
     if far > 0 {
         for by in 1..16 {
             let on = moved(l, by);
             if has(far, by) && !has(l.skulls, on.wedge) {
-                let there = whole(f, m, &on, rules);
-                if there.points > best.points {
-                    best = there;
-                }
+                best = better(best, whole(f, m, &on, rules));
             }
         }
     }
     best
+}
+
+/// What a landing comes to. Match and miss are compared by what they pay in the end
+pub fn land(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome
+    ensures { result ≡ specs.land f.now m.now rules.now l.now }
+{
+    match counted(f, m, l, rules) {
+        (o, None) => sent(f, m, l, topped(f, m, l, o, rules), rules),
+        (o, Some(p)) => better(
+            sent(f, m, l, topped(f, m, l, o, rules), rules),
+            sent(f, m, l, topped(f, m, l, p, rules), rules),
+        ),
+    }
 }
 
 /// What a skull comes to that a relic wards off

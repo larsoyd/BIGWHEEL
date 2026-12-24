@@ -76,7 +76,7 @@ export function line({needs,counts,does,size}){
   8:()=>v('makes','make')+' your next match pay ×'+(size+1),
   9:()=>v('counts','count')+' as an extra match',
   10:()=>v('puts','put')+' all skulls to sleep for one spin',
-  11:()=>v('counts','count')+' as a match',
+  11:()=>v('counts','count')+' as a match if that pays more',
   12:()=>v('moves','move')+' '+plural(size,'wedge')+' on if that pays more',
   13:()=>v('adds','add')+' '+size*10+'% to this floor’s chips',
   14:()=>v('pays','pay')+' at least '+chips,

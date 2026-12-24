@@ -2,13 +2,16 @@
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌^◌
 from RattleGenerated.Prelude use
-    Bool, List, [], bit_and, bit_or, cond, eqb, false, ltb, min, not, refl, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌
+    Bool, List, None, Option, Some, [], bit_and, bit_or, cond, eqb, false, ltb, min, not, refl, true, ◌&&◌, ◌||◌, ◌∷◌,
+    ◌≡◌
 from native.Bits use digit_laws, eq_of_test_bit-eq, test_bit
 from native.List use get_or, replicate, set
 from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Pay use chosen_same
 from Rattle.loot.specs use
-    Leads, Moved, amount, best_of, better, counts, facts, fires, gathered, glance, grown, has, held_to, land, leads,
-    leave, limit, matches, mood, moved, on, paid, seen_as, settled, tallied, totals_as, wanted, whole
+    Leads, Moved, amount, best_of, better, chosen, counted, sent, topped, counts, facts, fires, gathered, glance, grown,
+    has, held_to, land, leads, leave, limit, matches, mood, moved, on, paid, seen_as, settled, tallied, totals_as,
+    wanted, whole
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Way as Way, pay-Outcome as Outcome,
     rule-Rule as Rule
@@ -65,15 +68,20 @@ mod _ (f : Floor) (m : Moment) (rules : List Rule) (deaf : wanted rules 43 ≡ f
       tallied_same rules (bit_or rest (bit_or (pick_facts l hit) (2 ^ 43))) (bit_or rest (bit_or (pick_facts l hit) 0))
         (counts f m l) (set (replicate 32 0) 3 1) (λ r. fires_same r rest (pick_facts l hit)) deaf
 
-  settled_same : (l : Landing) → settled f m rules (flee l true) ≡ settled f m rules (flee l false)
-  unfolding settled paid
-  settled_same l =
-      let by_totals : (yes no : List ℕ) → Outcome =
+  counted_same : (l : Landing) → counted f m rules (flee l true) ≡ counted f m rules (flee l false)
+  unfolding counted paid
+  counted_same l =
+      let by_totals : (yes no : List ℕ) → Outcome × Option Outcome =
         λ yes no.
-          cond (matches f m rules l) (cond (eqb (get_or yes 29 0) 0) (paid f m l true yes) (paid f m l false no))
-            (cond (eqb (get_or no 11 0) 0) (paid f m l false no) (better (paid f m l false no) (paid f m l true yes))) in
+          cond (matches f m rules l)
+            (cond (eqb (get_or yes 29 0) 0) (paid f m l true yes, None) (paid f m l false no, None))
+            (cond (eqb (get_or no 11 0) 0) (paid f m l false no, None) (paid f m l false no, Some (paid f m l true yes))) in
       ap (λ yes. by_totals yes (totals_as f m rules (flee l true) false)) (totals_same l true)
       ∙ ap (by_totals (totals_as f m rules (flee l false) true)) (totals_same l false)
+
+  settled_same : (l : Landing) → settled f m rules (flee l true) ≡ settled f m rules (flee l false)
+  unfolding settled
+  settled_same l = ap (chosen (λ o. o)) (counted_same l)
 
   gathered_same :
       (l : Landing) (far by : ℕ) → gathered f m rules (flee l true) far by ≡ gathered f m rules (flee l false) far by
@@ -88,34 +96,48 @@ mod _ (f : Floor) (m : Moment) (rules : List Rule) (deaf : wanted rules 43 ≡ f
             (gathered f m rules (flee l false) far by))
         (settled_same (moved l by))
 
+  topped_same : (l : Landing) (o : Outcome) → topped f m rules (flee l true) o ≡ topped f m rules (flee l false) o
+  unfolding topped
+  topped_same l o =
+      ap
+        (λ more.
+          held_to (get_or o.totals 28 0)
+            (cond (ltb 0 (get_or o.totals 16 0)) (record o { points = min (o.points + more) limit; also = more }) o))
+        (gathered_same l (get_or o.totals 16 0) 16)
+
   whole_same : (l : Landing) → whole f m rules (flee l true) ≡ whole f m rules (flee l false)
   unfolding whole
   whole_same l =
-      let with : Outcome → ℕ → Outcome =
-        λ o more.
-          held_to (get_or o.totals 28 0)
-            (cond (ltb 0 (get_or o.totals 16 0)) (record o { points = min (o.points + more) limit; also = more }) o) in
-      let o = settled f m rules (flee l true) in
-      let p = settled f m rules (flee l false) in
-      ap (with o) (gathered_same l (get_or o.totals 16 0) 16)
-      ∙ ap (λ o'. with o' (gathered f m rules (flee l false) (get_or o'.totals 16 0) 16)) (settled_same l)
+      ap (chosen (topped f m rules (flee l true))) (counted_same l)
+      ∙ chosen_same (topped f m rules (flee l true)) (topped f m rules (flee l false)) (topped_same l)
+        (counted f m rules (flee l false))
 
-  best_of_same : (l : Landing) (far by : ℕ) → best_of f m rules (flee l true) far by ≡ best_of f m rules (flee l false) far by
+  best_of_same :
+      (l : Landing) (o : Outcome) (far by : ℕ)
+      → best_of f m rules (flee l true) o far by ≡ best_of f m rules (flee l false) o far by
   unfolding best_of
-  best_of_same l far zero = whole_same l
-  best_of_same l far (suc by) =
-      ap (λ o. cond (leads l far by) (better o (whole f m rules (flee (moved l by) true))) o) (best_of_same l far by)
+  best_of_same l o far zero = refl
+  best_of_same l o far (suc by) =
+      ap (λ p. cond (leads l far by) (better p (whole f m rules (flee (moved l by) true))) p) (best_of_same l o far by)
       ∙ ap
-        (λ o.
-          cond (leads l far by) (better (best_of f m rules (flee l false) far by) o)
-            (best_of f m rules (flee l false) far by))
+        (λ p.
+          cond (leads l far by) (better (best_of f m rules (flee l false) o far by) p)
+            (best_of f m rules (flee l false) o far by))
         (whole_same (moved l by))
+
+  sent_same : (l : Landing) (o : Outcome) → sent f m rules (flee l true) o ≡ sent f m rules (flee l false) o
+  unfolding sent
+  sent_same l o = best_of_same l o (get_or o.totals 12 0) 16
 
   pub land_same : (l : Landing) → land f m rules (flee l true) ≡ land f m rules (flee l false)
   unfolding land
   land_same l =
-      best_of_same l (get_or (whole f m rules (flee l true)).totals 12 0) 16
-      ∙ ap (λ o. best_of f m rules (flee l false) (get_or o.totals 12 0) 16) (whole_same l)
+      let one : Outcome → Outcome = λ o. sent f m rules (flee l true) (topped f m rules (flee l true) o) in
+      let two : Outcome → Outcome = λ o. sent f m rules (flee l false) (topped f m rules (flee l false) o) in
+      ap (chosen one) (counted_same l)
+      ∙ chosen_same one two
+        (λ o. ap (sent f m rules (flee l true)) (topped_same l o) ∙ sent_same l (topped f m rules (flee l false) o))
+        (counted f m rules (flee l false))
 
   pub leave_same : (l : Landing) (o : Outcome) → leave f m (flee l true) o ≡ leave f m (flee l false) o
   unfolding leave

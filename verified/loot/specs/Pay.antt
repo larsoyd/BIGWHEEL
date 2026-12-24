@@ -1,7 +1,8 @@
 -- What a landing pays, and what it leaves for the next spin.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
-from RattleGenerated.Prelude use Bool, List, bit_or, cond, eqb, false, leb, ltb, max, min, not, true, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, bit_or, cond, eqb, false, leb, ltb, max, min, not, true, ◌&&◌, ◌||◌
 from native.List use get_or, set
 from Rattle.loot.specs.Field use aim, counts, filled, glance, kept, kinds, mood, shown
 from Rattle.loot.specs.Rule use asked, has, most, tally
@@ -74,6 +75,11 @@ mod _ (f : Floor) (m : Moment) (l : Landing) where
 abbrev pub better : Outcome → Outcome → Outcome
 better a b = cond (ltb a.points b.points) b a
 
+-- An outcome after all that adds to it, or the better one of two
+abbrev pub chosen : (Outcome → Outcome) → Outcome × Option Outcome → Outcome
+chosen finish (o, None) = finish o
+chosen finish (o, Some p) = better (finish o) (finish p)
+
 abbrev pub moved : Landing → (by : ℕ) → Landing
 moved l by = record l { wedge = (l.wedge + by) % 16 }
 
@@ -96,12 +102,16 @@ mod _ (f : Floor) (m : Moment) (rules : List Rule) where
   abbrev pub matches : Landing → Bool
   matches l = has (get_or f.prints (l.wedge % 16) 0) (4 + l.pick % 3)
 
-  -- One wedge by itself. A rule can make a match a miss, and a miss a match if that pays more.
-  unfoldable pub settled : Landing → Outcome
-  settled l =
+  -- The outcome of a wedge, and beside it the match that a relic can make of a miss
+  unfoldable pub counted : Landing → Outcome × Option Outcome
+  counted l =
       cond (matches l)
-        (cond (eqb (get_or (totals_as l true) 29 0) 0) (taken l true) (taken l false))
-        (cond (eqb (get_or (totals_as l false) 11 0) 0) (taken l false) (better (taken l false) (taken l true)))
+        (cond (eqb (get_or (totals_as l true) 29 0) 0) (taken l true, None) (taken l false, None))
+        (cond (eqb (get_or (totals_as l false) 11 0) 0) (taken l false, None) (taken l false, Some (taken l true)))
+
+  -- One wedge by itself. A miss is a match only if that pays more.
+  unfoldable pub settled : Landing → Outcome
+  settled l = chosen (λ o. o) (counted l)
 
   -- What a landing collects from the wedges less than a number of steps on
   unfoldable pub gathered : Landing → (far by : ℕ) → ℕ
@@ -109,25 +119,32 @@ mod _ (f : Floor) (m : Moment) (rules : List Rule) where
   gathered l far (suc by) =
       cond (leads l far by) (min (gathered l far by + (settled (moved l by)).points) limit) (gathered l far by)
 
-  -- A wedge with all that it collects from others, under the strictest limit on a payout
-  unfoldable pub whole : Landing → Outcome
-  whole l =
-      held_to (get_or (settled l).totals 28 0)
-        (cond (ltb 0 (get_or (settled l).totals 16 0))
-          (record (settled l) {
-            points = min ((settled l).points + gathered l (get_or (settled l).totals 16 0) 16) limit;
-            also = gathered l (get_or (settled l).totals 16 0) 16;
+  -- An outcome with all that it collects from others, under the strictest limit on a payout
+  unfoldable pub topped : Landing → Outcome → Outcome
+  topped l o =
+      held_to (get_or o.totals 28 0)
+        (cond (ltb 0 (get_or o.totals 16 0))
+          (record o {
+            points = min (o.points + gathered l (get_or o.totals 16 0) 16) limit;
+            also = gathered l (get_or o.totals 16 0) 16;
           })
-          (settled l))
+          o)
 
-  -- The best of a wedge and of those that a set of steps leads on to
-  unfoldable pub best_of : Landing → (far by : ℕ) → Outcome
-  best_of l far zero = whole l
-  best_of l far (suc by) = cond (leads l far by) (better (best_of l far by) (whole (moved l by))) (best_of l far by)
+  -- A wedge with all that belongs to it
+  unfoldable pub whole : Landing → Outcome
+  whole l = chosen (topped l) (counted l)
 
-  -- A relic can send the wheel on by some wedges when the one there pays more
+  -- The best of an outcome and of the wedges that a set of steps leads on to
+  unfoldable pub best_of : Landing → Outcome → (far by : ℕ) → Outcome
+  best_of l o far zero = o
+  best_of l o far (suc by) = cond (leads l far by) (better (best_of l o far by) (whole (moved l by))) (best_of l o far by)
+
+  -- An outcome after a relic that can send the wheel on by some wedges when the one there pays more
+  unfoldable pub sent : Landing → Outcome → Outcome
+  sent l o = best_of l o (get_or o.totals 12 0) 16
+
   unfoldable pub land : Landing → Outcome
-  land l = best_of l (get_or (whole l).totals 12 0) 16
+  land l = chosen (λ o. sent l (topped l o)) (counted l)
 
 -- What a skull comes to that a relic wards off
 unfoldable pub saved : Floor → (wedge : ℕ) → List Rule → Outcome

@@ -4,17 +4,18 @@ mod Pays ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use suc, ◌%◌, ◌+◌
 from RattleGenerated.Prelude use refl, ◌≡◌
 from Rattle.loot.crate.needs use
-    pay-first-returns-goal, pay-land-loop-by-init-goal, pay-land-loop-by-preserved-goal, pay-land-returns-goal,
+    pay-counted-returns-goal, pay-counted-returns-then-t-eq0-goal, pay-first-returns-goal, pay-land-returns-goal,
     pay-leave-invariant_of-result-goal, pay-leave-overflow_add-result-4-goal, pay-leave-returns-goal,
     pay-paid-invariant_of-result-goal, pay-paid-overflow_add-base-2-goal, pay-paid-overflow_add-base-3-goal,
     pay-paid-overflow_add-base-goal, pay-paid-returns-goal, pay-raised-loop-k-init-goal,
-    pay-raised-loop-k-preserved-goal, pay-raised-returns-goal, pay-saved-returns-goal, pay-settled-returns-goal,
-    pay-settled-returns-then-hit-goal, pay-settled-returns-then-t-eq0-2-goal, pay-settled-returns-then-t-eq0-goal,
-    pay-whole-loop-by-init-goal, pay-whole-loop-by-preserved-goal, pay-whole-returns-goal
+    pay-raised-loop-k-preserved-goal, pay-raised-returns-goal, pay-saved-returns-goal, pay-sent-loop-by-init-goal,
+    pay-sent-loop-by-preserved-goal, pay-sent-returns-goal, pay-settled-returns-goal, pay-topped-loop-by-init-goal,
+    pay-topped-loop-by-preserved-goal, pay-topped-returns-goal, pay-whole-returns-goal
 from Rattle.loot.crate.proofs.Board use read_is
 from Rattle.loot.crate.proofs.Rule use total_fits
 from Rattle.loot.crate.proofs.Pay use best_on, best_zero, gathered_none, gathered_on, raised_none, raised_on
-from Rattle.loot.specs use best_of, first, land, leave, paid, raised, saved, settled, totals_as, whole
+from Rattle.loot.specs use
+    best_of, counted, first, land, leave, paid, raised, saved, sent, settled, topped, totals_as, whole
 from native.Bits use bit_or-lt-two-pow
 from native.List use lengths
 from std.Path use sym
@@ -35,56 +36,61 @@ pub pay-paid-returns {𝓁} : pay-paid-returns-goal {𝓁}
 unfolding paid
 pay-paid-returns known = grind (read_is, lengths)
 
-pub pay-settled-returns-then-t-eq0 {𝓁} : pay-settled-returns-then-t-eq0-goal {𝓁}
-unfolding settled totals_as
-pay-settled-returns-then-t-eq0 known = grind (read_is, lengths)
+pub pay-counted-returns-then-t-eq0 {𝓁} : pay-counted-returns-then-t-eq0-goal {𝓁}
+unfolding counted totals_as
+pay-counted-returns-then-t-eq0 known = grind (read_is, lengths)
 
-pub pay-settled-returns-then-hit {𝓁} : pay-settled-returns-then-hit-goal {𝓁}
-unfolding settled totals_as
-pay-settled-returns-then-hit known = grind (read_is, lengths)
-
-pub pay-settled-returns-then-t-eq0-2 {𝓁} : pay-settled-returns-then-t-eq0-2-goal {𝓁}
-unfolding settled totals_as
-pay-settled-returns-then-t-eq0-2 known = grind (read_is, lengths)
+pub pay-counted-returns {𝓁} : pay-counted-returns-goal {𝓁}
+unfolding counted totals_as
+pay-counted-returns known = grind (read_is, lengths)
 
 pub pay-settled-returns {𝓁} : pay-settled-returns-goal {𝓁}
-unfolding settled totals_as
-pay-settled-returns known = grind (read_is, lengths)
+unfolding settled
+pay-settled-returns known = grind_qf
 
-pub pay-whole-loop-by-init {𝓁} : pay-whole-loop-by-init-goal {𝓁}
-pay-whole-loop-by-init known =
+pub pay-whole-returns {𝓁} : pay-whole-returns-goal {𝓁}
+unfolding whole
+pay-whole-returns known = grind_qf
+
+pub pay-land-returns {𝓁} : pay-land-returns-goal {𝓁}
+unfolding land
+pay-land-returns known = grind_qf
+
+pub pay-topped-loop-by-init {𝓁} : pay-topped-loop-by-init-goal {𝓁}
+pay-topped-loop-by-init known =
     (sym (gathered_none known.args.f.now known.args.m.now known.args.rules.now known.args.l.now known.element-o-totals.value), omega)
 
-pub pay-whole-loop-by-preserved {𝓁} : pay-whole-loop-by-preserved-goal {𝓁}
-pay-whole-loop-by-preserved known =
+pub pay-topped-loop-by-preserved {𝓁} : pay-topped-loop-by-preserved-goal {𝓁}
+pay-topped-loop-by-preserved known =
     let by = known.loop-by.by in
     let next : (by + 1) % 256 ≡ suc by = omega in
     grind_qf
       ( next
       , gathered_on known.args.f.now known.args.m.now known.args.rules.now known.args.l.now known.element-o-totals.value by)
 
-pub pay-whole-returns {𝓁} : pay-whole-returns-goal {𝓁}
-unfolding whole
-pay-whole-returns known = grind (read_is, lengths)
+pub pay-topped-returns {𝓁} : pay-topped-returns-goal {𝓁}
+unfolding topped
+pay-topped-returns known = grind (read_is, lengths)
 
-pub pay-land-loop-by-init {𝓁} : pay-land-loop-by-init-goal {𝓁}
+pub pay-sent-loop-by-init {𝓁} : pay-sent-loop-by-init-goal {𝓁}
 unfolding best_of
-pay-land-loop-by-init known = grind_qf
+pay-sent-loop-by-init known = grind_qf
 
-pub pay-land-loop-by-preserved {𝓁} : pay-land-loop-by-preserved-goal {𝓁}
-pay-land-loop-by-preserved known =
+pub pay-sent-loop-by-preserved {𝓁} : pay-sent-loop-by-preserved-goal {𝓁}
+pay-sent-loop-by-preserved known =
     let by = known.loop-by.by in
     let next : (by + 1) % 256 ≡ suc by = omega in
     grind_qf
       ( next
-      , best_on known.args.f.now known.args.m.now known.args.rules.now known.args.l.now known.element-best-totals.value by)
+      , best_on known.args.f.now known.args.m.now known.args.rules.now known.args.l.now known.args.o
+        known.element-o-totals.value by)
 
-pub pay-land-returns {𝓁} : pay-land-returns-goal {𝓁}
-unfolding land
-pay-land-returns known =
+pub pay-sent-returns {𝓁} : pay-sent-returns-goal {𝓁}
+unfolding sent
+pay-sent-returns known =
     grind_qf
-      ( read_is known.whole-best.result.totals 12 known.element-best-totals.value known.element-best-totals.is
-      , best_zero known.args.f.now known.args.m.now known.args.rules.now known.args.l.now 16)
+      ( read_is known.args.o.totals 12 known.element-o-totals.value known.element-o-totals.is
+      , best_zero known.args.f.now known.args.m.now known.args.rules.now known.args.l.now known.args.o 16)
 
 pub pay-raised-loop-k-init {𝓁} : pay-raised-loop-k-init-goal {𝓁}
 unfolding raised

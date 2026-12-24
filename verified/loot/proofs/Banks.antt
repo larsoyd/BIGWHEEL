@@ -4,8 +4,10 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌/◌, ◌≤◌, �
 from RattleGenerated.Prelude use List, false, leb, ltb, min, refl, true, ◌≡◌
 from native.List use get_or
 from std.Path use ap, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Pay use chosen_same
 from Rattle.loot.specs use
-    bank_after, banked, best_of, gathered, land, leave, moved, paid, settled, skulls, struck, totals_as, whole
+    bank_after, banked, best_of, chosen, counted, gathered, land, leave, moved, paid, sent, settled, skulls, struck,
+    topped, totals_as, whole
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, rule-Rule as Rule
 
@@ -19,30 +21,47 @@ skulls_same f m one two first second =
     grind_qf (below)
 
 mod _ (f : Floor) (m : Moment) (rules : List Rule) (bank : ℕ) where
-  pub settled_same : (l : Landing) → settled f (holding m bank) rules l ≡ settled f m rules l
-  unfolding settled totals_as paid
-  settled_same l = refl
+  counted_same : (l : Landing) → counted f (holding m bank) rules l ≡ counted f m rules l
+  unfolding counted totals_as paid
+  counted_same l = refl
 
-  pub gathered_same : (l : Landing) (far by : ℕ) → gathered f (holding m bank) rules l far by ≡ gathered f m rules l far by
+  settled_same : (l : Landing) → settled f (holding m bank) rules l ≡ settled f m rules l
+  unfolding settled
+  settled_same l = ap (chosen (λ o. o)) (counted_same l)
+
+  gathered_same : (l : Landing) (far by : ℕ) → gathered f (holding m bank) rules l far by ≡ gathered f m rules l far by
   unfolding gathered
   gathered_same l far zero = refl
   gathered_same l far (suc by) = rw (gathered_same l far by, settled_same (moved l by)) refl
 
-  pub whole_same : (l : Landing) → whole f (holding m bank) rules l ≡ whole f m rules l
+  topped_same : (l : Landing) (o : Outcome) → topped f (holding m bank) rules l o ≡ topped f m rules l o
+  unfolding topped
+  topped_same l o = rw (gathered_same l (get_or o.totals 16 0) 16) refl
+
+  whole_same : (l : Landing) → whole f (holding m bank) rules l ≡ whole f m rules l
   unfolding whole
   whole_same l =
-      rw (settled_same l, gathered_same l (get_or (settled f m rules l).totals 16 0) 16) refl
+      ap (chosen (topped f (holding m bank) rules l)) (counted_same l)
+      ∙ chosen_same (topped f (holding m bank) rules l) (topped f m rules l) (topped_same l) (counted f m rules l)
 
-  pub best_of_same : (l : Landing) (far by : ℕ) → best_of f (holding m bank) rules l far by ≡ best_of f m rules l far by
+  best_of_same :
+      (l : Landing) (o : Outcome) (far by : ℕ) → best_of f (holding m bank) rules l o far by ≡ best_of f m rules l o far by
   unfolding best_of
-  best_of_same l far zero = whole_same l
-  best_of_same l far (suc by) = rw (best_of_same l far by, whole_same (moved l by)) refl
+  best_of_same l o far zero = refl
+  best_of_same l o far (suc by) = rw (best_of_same l o far by, whole_same (moved l by)) refl
+
+  sent_same : (l : Landing) (o : Outcome) → sent f (holding m bank) rules l o ≡ sent f m rules l o
+  unfolding sent
+  sent_same l o = best_of_same l o (get_or o.totals 12 0) 16
 
   pub land_same : (l : Landing) → land f (holding m bank) rules l ≡ land f m rules l
   unfolding land
   land_same l =
-      ap (λ o. best_of f (holding m bank) rules l (get_or o.totals 12 0) 16) (whole_same l)
-      ∙ best_of_same l (get_or (whole f m rules l).totals 12 0) 16
+      let one : Outcome → Outcome = λ o. sent f (holding m bank) rules l (topped f (holding m bank) rules l o) in
+      let two : Outcome → Outcome = λ o. sent f m rules l (topped f m rules l o) in
+      ap (chosen one) (counted_same l)
+      ∙ chosen_same one two (λ o. ap (sent f (holding m bank) rules l) (topped_same l o) ∙ sent_same l (topped f m rules l o))
+        (counted f m rules l)
 
   pub struck_same : (l : Landing) → struck f (holding m bank) rules l ≡ struck f m rules l
   unfolding struck

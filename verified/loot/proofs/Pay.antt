@@ -1,9 +1,10 @@
 -- One step at a time through roundings, and through the wedges that a landing reaches
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
-from RattleGenerated.Prelude use List, cond, ltb, max, min, refl, ◌&&◌, ◌≡◌
-from Rattle.loot.specs use best_of, better, gathered, has, leads, limit, moved, multiple, raised, settled, whole
-from Rattle.loot.types use board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, rule-Rule as Rule
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, cond, false, ltb, max, min, refl, true, ◌&&◌, ◌≡◌
+from Rattle.loot.specs use best_of, better, chosen, gathered, has, leads, limit, moved, multiple, raised, settled, whole
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, rule-Rule as Rule
 
 pub raised_on :
     (points sizes k : ℕ)
@@ -30,18 +31,32 @@ mod _ (f : Floor) (m : Moment) (rules : List Rule) (l : Landing) (far : ℕ) whe
   unfolding gathered
   gathered_on by = refl
 
-  pub best_none : best_of f m rules l far 1 ≡ whole f m rules l
-  unfolding best_of
-  best_none = refl
-
-  pub best_on :
-      (by : ℕ)
-      → best_of f m rules l far (suc by)
-      ≡ cond (leads l far by) (better (best_of f m rules l far by) (whole f m rules (moved l by))) (best_of f m rules l far by)
-  unfolding best_of
-  best_on by = refl
-
-pub best_zero : (f : Floor) (m : Moment) (rules : List Rule) (l : Landing) (by : ℕ) → best_of f m rules l 0 by ≡ whole f m rules l
+pub best_on :
+    (f : Floor) (m : Moment) (rules : List Rule) (l : Landing) (o : Outcome) (far by : ℕ)
+    → best_of f m rules l o far (suc by)
+    ≡ cond (leads l far by) (better (best_of f m rules l o far by) (whole f m rules (moved l by))) (best_of f m rules l o far by)
 unfolding best_of
-best_zero f m rules l zero = refl
-best_zero f m rules l (suc by) = grind (best_zero f m rules l by)
+best_on f m rules l o far by = refl
+
+pub best_zero :
+    (f : Floor) (m : Moment) (rules : List Rule) (l : Landing) (o : Outcome) (by : ℕ) → best_of f m rules l o 0 by ≡ o
+unfolding best_of
+best_zero f m rules l o zero = refl
+best_zero f m rules l o (suc by) = grind (best_zero f m rules l o by)
+
+pub either : {A : Type 0} (P : A → Type 0) (c : Bool) (a b : A) → P a → P b → P (cond c a b)
+either P true a b first second = first
+either P false a b first second = second
+
+pub chosen_same :
+    (one two : Outcome → Outcome) → ((o : Outcome) → one o ≡ two o) → (p : Outcome × Option Outcome) → chosen one p ≡ chosen two p
+chosen_same one two same (o, None) = same o
+chosen_same one two same (o, Some p) = rw (same o, same p) refl
+
+-- What holds for both outcomes of a wedge holds for the one that counts
+pub chosen_holds :
+    (P : Outcome → Type 0) (finish : Outcome → Outcome) (p : Outcome × Option Outcome) → P (finish p.0)
+    → ((o : Outcome) → p.1 ≡ Some o → P (finish o)) → P (chosen finish p)
+chosen_holds P finish (o, None) first second = first
+chosen_holds P finish (o, Some p) first second =
+    either P (ltb (finish o).points (finish p).points) (finish p) (finish o) (second p refl) first

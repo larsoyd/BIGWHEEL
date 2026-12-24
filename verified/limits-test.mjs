@@ -58,5 +58,20 @@ assert(skull&&accepted(skull))
 const warded=structuredClone(skull);warded.play.before.ward=warded.play.now.ward=1
 check('a skull that cost the spin in spite of a ward',!accepted(warded))
 
+// A gain never makes the same spin pay less, also when a match brings a cost or a miss brings more
+const steady=card(100,{...always,does:1,size:1}),counts=card(2,{...always,does:11,size:1})
+const others={
+ 'a limit on matches':{needs:2,counts:0,does:28,size:6},
+ 'a wedge more on misses':{needs:4,counts:0,does:16,size:1},
+ 'another wedge on misses':{needs:4,counts:0,does:12,size:1},
+ 'a sum on misses':{needs:4,counts:0,does:4,size:3}
+}
+for(const [name,part] of Object.entries(others)){
+ const without=spins(floor([steady,card(1,part)])),along=spins(floor([steady,card(1,part),counts]))
+ const less=without.filter((run,i)=>along[i].play.first<run.play.first)
+ check('misses that count as matches beside '+name+', '+less.length+' of '+without.length+' spins pay less',!less.length)
+ check('nothing changed beside '+name,along.some((run,i)=>run.play.first>without[i].play.first))
+}
+
 assert.deepEqual(failed,[])
 console.log('[limits] payouts='+paid.length+' questions='+questions.length)

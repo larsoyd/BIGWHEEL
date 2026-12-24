@@ -6,8 +6,8 @@ from RattleGenerated.Prelude use List, Some, cond, drop, leb, length, take, ◌+
 from native.List use get_elem?, get_or
 from Rattle.loot.crate.given use
     board-fall-given, board-floor-given, board-minted-given, board-painted-given, board-reads-given, board-share-given,
-    board-sights-given, board-stowed-given, field-foreseen-given, field-kept-given, field-skulls-given, pay-land-given,
-    pay-raised-given, pay-whole-given, play-outlook-given, rule-asked-given, rule-tally-given, rule-wanted-given
+    board-sights-given, board-stowed-given, field-foreseen-given, field-kept-given, field-skulls-given, pay-sent-given,
+    pay-raised-given, pay-topped-given, play-outlook-given, rule-asked-given, rule-tally-given, rule-wanted-given
 from Rattle.loot.crate.given use
     odds-chosen-given, odds-clear-given, odds-follow-size-type, odds-gather-given, odds-judge-given, odds-keep-given,
     odds-lift-given, odds-rise-given, odds-rise_past-given, odds-shares-given, odds-solve-given, odds-solve-size-type,
@@ -120,15 +120,15 @@ pay-raised = record {
   loop-k = λ now. (now.best ≡ raised now.points now.sizes now.k) × (now.best ≤ 40000000040);
 }
 
-abbrev pub pay-whole {𝓁} : pay-whole-given {𝓁, _}
-pay-whole = record {
+abbrev pub pay-topped {𝓁} : pay-topped-given {𝓁, _}
+pay-topped = record {
   loop-by = λ now.
     (now.also ≡ gathered now.f.now now.m.now now.rules.now now.l.now now.far now.by) × (now.also ≤ 40000000000);
 }
 
-abbrev pub pay-land {𝓁} : pay-land-given {𝓁, _}
-pay-land = record {
-  loop-by = λ now. now.best ≡ best_of now.f.now now.m.now now.rules.now now.l.now now.far now.by;
+abbrev pub pay-sent {𝓁} : pay-sent-given {𝓁, _}
+pay-sent = record {
+  loop-by = λ now. now.best ≡ best_of now.f.now now.m.now now.rules.now now.l.now now.o now.far now.by;
 }
 
 abbrev pub play-outlook {𝓁} : play-outlook-given {𝓁, _}
