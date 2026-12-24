@@ -24,7 +24,7 @@ try {
   const get = (url,method='GET')=>respond({url,method})
   const page = await get(origin)
   assert.equal(await page.text(),'ready')
-  assert.match(page.headers.get('Content-Security-Policy'),/script-src 'self';/)
+  assert.match(page.headers.get('Content-Security-Policy'),/script-src 'self' 'wasm-unsafe-eval';/)
   assert.equal(page.headers.get('X-Content-Type-Options'),'nosniff')
   const audio = await get(origin+'wheel%20mix.mp3?q=2')
   assert.equal(audio.headers.get('Content-Type'),'audio/mpeg')

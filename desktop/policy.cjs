@@ -3,7 +3,7 @@ const { readFile } = require('node:fs/promises')
 
 const origin = 'game://local/'
 const contentPolicy = [
-  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+  "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:", "img-src 'self' data: blob:", "media-src 'self' blob:",
   "connect-src 'self'", "worker-src 'self' blob:", "base-uri 'none'",
   "form-action 'none'", "frame-ancestors 'none'"
