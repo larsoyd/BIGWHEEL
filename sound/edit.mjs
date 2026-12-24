@@ -3,6 +3,7 @@
 import {read,frames,stereo,rate,decode,encode,cut,dub,print,reflect,pack,verify} from './mix.mjs'
 
 import {attack,length,search} from './balance.mjs'
+import {beds,strike,struck} from './hits.mjs'
 import {writeFileSync} from 'node:fs'
 const fit=process.argv[2]==='--fit'
 const profile=fit?null:read('sound/attack.json')
@@ -216,7 +217,7 @@ function foil(){
    dub(x,clips.hall,.417,.093)
   }
   reflect(x)
-  clips[(sea?'sea-':'')+name]=print(x)
+  clips[(sea?'sea-':'')+name]=struck('foil',name,print(x))
  }
  pack('foil',clips)
 }
@@ -238,15 +239,20 @@ function feedback(x,name){
   if(name==='legend'||name==='win')cut(x,172266,4.824,.05,.512,.143,.3)
  }
 }
+// The teeth of a long count stay behind the hits, two decibels down above 5 kHz
+function soften(x){
+ const k=1-Math.exp(-2*Math.PI*5000/rate)
+ for(let c=0;c<2;c++)for(let i=c,low=0;i<x.length;i+=2){low+=k*(x[i]-low);x[i]=low+.79*(x[i]-low)}
+}
 const editors={impact,landing,press,counter:meter,'cabinet-fx':deck,milestones,feedback}
 for(const [bank,edit] of Object.entries(editors)){
  const primary=['press','impact','counter'].includes(bank)
  if(fit&&!primary)continue
  const before=fit?decode('sound/stems/'+bank+'.flac'):null
- const map=read('art/'+(bank==='cabinet-fx'?'cues':bank)+'.json')
+ const file='art/'+(bank==='cabinet-fx'?'cues':bank)+'.json',index=beds(bank,file)
  const tape=decode('sound/stems/'+bank+(bank==='feedback'?'.mp3':'.flac'),2,
   bank==='feedback'?'anull':'equalizer=f=310:t=q:w=0.9:g=-1,equalizer=f=2200:t=q:w=0.9:g=1.65,highshelf=f=5100:g=2.75')
- for(const [id,[at,span]] of Object.entries(map)){
+ for(const [id,[at,span]] of index){
   const dst=tape.subarray(2*frames(at),2*(frames(at)+frames(span)))
   const x=stereo(span),sea=id.startsWith('sea-'),name=id.replace(/^sea-/,'')
   edit(x,bank==='counter'?Number(id):name,sea)
@@ -263,17 +269,21 @@ for(const [bank,edit] of Object.entries(editors)){
   }
   if(early)attack(dst,dst,x,profile)
   for(let i=early?length:0;i<dst.length;i++)dst[i]+=x[i]*(short?.86:1)
+  if(bank==='counter'&&+id<11)soften(dst)
   print(dst)
   // Keep the direct Supernova bolt on novaTime even after MP3 decoding.
   if(bank==='impact'&&name==='nova')for(let i=0;i<dst.length;i++)
    dst[i]*=1-.065*Math.min(1,Math.max(0,(i/(2*rate)-.006)/.009))
  }
  if(fit)continue
- encode(bank,tape)
+ encode(bank,strike(bank,tape,index,file))
  console.log(bank)
 }
 if(fit){
  const result=search(rows)
  console.log(result.candidates,result.history[0],result.history.at(-1))
  writeFileSync(process.argv[3],JSON.stringify(result,null,2)+'\n')
-}else foil()
+}else{
+ foil()
+ encode('broadside',struck('broadside','all',decode('sound/stems/broadside.mp3')))
+}

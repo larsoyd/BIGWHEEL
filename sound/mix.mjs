@@ -22,7 +22,7 @@ export function decode(path,channels=2,filter='anull'){
 }
 export function encode(name,data){
  // Leave inter-sample headroom in the encoded banks as well as the game.
- const trim={impact:.985,landing:.947,press:.952,feedback:.95,counter:.956,foil:.957}[name]??1
+ const trim={impact:.985,landing:.947,press:.89,feedback:.92,counter:.956,foil:.93}[name]??1
  for(let i=0;i<data.length;i++)data[i]*=trim
  for(const v of data)if(!Number.isFinite(v)||Math.abs(v)>=1)throw Error(name+' invalid sample '+v)
  ffmpeg(['-f','f32le','-ac','2','-ar','44100','-i','pipe:0','-codec:a','libmp3lame','-b:a','256k','art/'+name+'.mp3'],data)

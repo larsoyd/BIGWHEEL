@@ -278,7 +278,7 @@ export function audio(){
     const level=card<0?.58:card===3?.8:1.05+.095*card
     shot('foil',voice,origin+at,gain*level,rate,pan,group)
     if(card!==-1)shot('landing',card===3?'vault':'step'+card,origin+at,card===3?.29:.23+.084*card,1,pan,group)
-    if(sample==='gold')shot('impact','vault',origin+at,.92,1,0,group)
+    if(sample==='gold')shot('impact','prize',origin+at,.92,1,0,group)
     if(sample==='epic'||sample==='rare')shot('impact','punch',origin+at,sample==='epic'?.61:.4,1,0,group)
    }
    return ()=>ctx.state==='running'?ctx.currentTime-origin:null
@@ -296,7 +296,8 @@ export function audio(){
   nudge(dir){
    const t=ctx.currentTime
    aboard('helm',.44,1+.07*dir,dir*.32)
-   deck('pin0',t,.6,1,-.28*dir);deck('launch',t,.35,1.75)
+   shot('switch','nudge',t,.8,1+.03*dir,.2*dir)
+   deck('pin0',t,.42,1,-.28*dir);deck('launch',t,.35,1.75)
    deck('pin7',t+.17,.78,.91+dir*.1,.36*dir)
   }
  }

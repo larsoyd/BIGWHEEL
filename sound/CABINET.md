@@ -48,6 +48,19 @@ A is 1.5.2. B is 1.5.3. The stereo FLAC files alternate A, 480 ms of silence and
 
 The 424-spin, 12-floor sequence measured −14.3 LUFS integrated, 3.7 LU range, −1.8 dBTP and zero clips. The same test measured −14.7 LUFS on 1.5.2. Stereo and mono fold-down were measured. Listening used mono downmixes. The physical playback device, stereo perception and device latency were outside this test.
 
+## Hits
+
+Low, short hits sit on top of the edited banks. `hits.mjs` lays each one at the attack of its bed, keeps a part of the bed above 320 Hz and matches the loudness of the hottest 120 ms, so a new hit changes the weight of a sound and not its level or timing. `edit.mjs` and `loss.mjs` call it before they encode.
+
+| Folder or file | Content |
+|---|---|
+| hits/*.flac | The 30 finished hits, 48 kHz mono, −3 dBTP |
+| hits/sources.json | Prompt, seed, seconds and batches of each material |
+| hits/mix.json | Layers of each hit: take, start in ms, length in ms, speed, level in dB, delay in ms |
+| hits/effects.json | REAPER effects of each material |
+
+The generated takes are not kept. Another graphics card or library version can give other takes from the same seed, so a changed mix starts with a listen. A suit match, gold in a pack, the links of a relic chain and a nudge have samples of their own, which share the bed of a similar sound.
+
 ---
 
 ## Archive · v1.5.2

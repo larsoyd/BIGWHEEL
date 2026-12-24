@@ -1,5 +1,6 @@
 // a landing that costs chips: a thud, a mechanism that runs down, chips that drop away
 import {decode,frames,pack,print,rate,reflect,stereo,verify} from './mix.mjs'
+import {struck} from './hits.mjs'
 verify('foley')
 const tapes=new Map()
 const tape=(path,filter)=>{
@@ -49,7 +50,7 @@ for(const [name,x] of Object.entries(clips)){
  for(const v of x)peak=Math.max(peak,Math.abs(v))
  const k={land:.92,settle:.72,step:.8}[name]??.62
  for(let i=0;i<x.length;i++)x[i]*=k/peak
- print(x)
+ clips[name]=struck('loss',name,print(x))
 }
 pack('loss',clips)
 console.log('loss')

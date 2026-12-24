@@ -253,3 +253,13 @@ https://cdn.freesound.org/previews/184/184343_3018613-hq.mp3
 261178.mp3   portwain   Street Fighter Arcade Buttons.wav
 https://freesound.org/people/portwain/sounds/261178/
 https://cdn.freesound.org/previews/261/261178_1092443-hq.mp3
+
+Hits
+
+sound/hits holds 30 short mono hits. They are laid over the recordings above for
+the switch, the wheel lock, payouts, cards, losses, skulls, the drawer and the cannon.
+Every layer was generated for the game with Stable Audio 3 Medium by Stability AI,
+from the text prompts and seeds in sound/hits/sources.json. No recording was used as input.
+https://huggingface.co/stabilityai/stable-audio-3-medium
+Stability AI Community License. The model itself is not part of this project.
+The layers were mixed in REAPER by sound/hits/mix.json and sound/hits/effects.json.

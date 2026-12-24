@@ -43,6 +43,20 @@ console.log('Impact bank, chain strikes, choir independence and Supernova sync p
 
 import {createHash} from 'node:crypto'
 import {drawerTime,drawerSample,sounds} from './src/tally.js'
+// every sample asked for by name is in its bank, hits for both stages
+{
+ const file={impact:'impact',landing:'landing',foil:'foil',switch:'press',loss:'loss',chimes:'milestones',deck:'cues'},code=readFileSync('src/audio.js','utf8')
+ let asked=0
+ for(const [,bank,id] of code.matchAll(/shot\('(\w+)',(.*?),(?:at|t|origin|ctx|end|start)\b/g))for(const [,name] of id.matchAll(/(?<!=)'(\w+)'/g)){
+  if(!file[bank]||id.includes("'"+name+"'+"))continue
+  const map=JSON.parse(readFileSync('art/'+file[bank]+'.json'));asked++
+  assert(map[name],bank+' has no '+name)
+  if(bank==='impact'&&!['stop','unlock'].includes(name))assert(map['sea-'+name],'the sea has no '+name)
+ }
+ assert(asked>=15,'asked='+asked)
+ assert(/shot\('impact','prize'/.test(code),'gold in a pack shares the hit of a jackpot')
+ assert(/shot\('switch','nudge'/.test(code),'a nudge has no click of its own')
+}
 const bells=JSON.parse(readFileSync('art/milestones.json'))
 const meter=JSON.parse(readFileSync('art/counter.json'))
 const credits=readFileSync('sound/CREDITS.txt','utf8')
@@ -59,6 +73,15 @@ for(const name of ['key','punch','vault','nova','clear','diamond0','diamond1','d
  assert(clips['sea-'+name])
 }
 assert(clips.stop&&clips.unlock)
+// every size of win has a hit of its own, a relic chain keeps the light ones
+{
+ const none={steps:[],length:0},chain=chainPlan(example())
+ const hit=(amount,show)=>payoutCues(tally(amount),none,{kind:'',choir:true,...show}).filter(c=>c.bank==='impact').map(c=>c.sample).join()
+ assert.deepEqual([hit(25),hit(150),hit(150,{kind:'match',match:true}),hit(300,{kind:'match',match:true,big:true}),hit(500,{kind:'royal',big:true,jackpot:true}),hit(3200,{kind:'royal',big:true})],
+  ['key','punch','match','vault','vault','unlock,nova'])
+ const links=payoutCues(tally(25),chain,{kind:''}).filter(c=>c.bank==='impact').map(c=>c.sample)
+ assert.deepEqual(links,[...chain.steps.map((_,i)=>i?'link1':'link0'),'key'])
+}
 assert(clips.nova[1]>clips.vault[1]&&clips.vault[1]>clips.punch[1])
 assert(meter.slice(0,8).every(([,d])=>d<.08))
 assert.equal(new Set(meter.slice(0,8).map(([a])=>a)).size,8)

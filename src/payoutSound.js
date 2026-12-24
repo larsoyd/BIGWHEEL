@@ -27,7 +27,7 @@ export function payoutCues(plan,chain,show,variation=0,sea=false){
  const leads=list.filter(c=>c.lead)
  leads.forEach(({at},i)=>{
   if(lean(chain.steps[i].sign)==='cost'){list.push({bank:'loss',sample:'step',at,gain:.62,rate:1-.03*Math.min(i,4),pan:0});return}
-  list.push({bank:'impact',sample:i===0?'key':'punch',at,gain:.55+.056*Math.min(i,5),rate:1,pan:0})
+  list.push({bank:'impact',sample:i===0?'link0':'link1',at,gain:.55+.056*Math.min(i,5),rate:1,pan:0})
   list.push({bank:'landing',sample:'step'+(i<4?i:2+i%2),at,gain:.355+.056*Math.min(i,4),rate:1,pan:0})
  })
  // Chips that go make low, falling sounds of their own. No bell, drawer or coin of a win joins in
@@ -42,7 +42,7 @@ export function payoutCues(plan,chain,show,variation=0,sea=false){
   add('impact','unlock',0,.70)
   add('impact','nova',burst,1.35)
  }else if(big||kind==='royal')add('impact','vault',0,jackpot?1.04:.88+.019*plan.rank)
- else if(match||plan.rank>=2)add('impact','punch',0,.83)
+ else if(match||plan.rank>=2)add('impact',match?'match':'punch',0,.83)
  else add('impact','key',0,.69)
  const motion=landing(plan,show,variation)
  if(motion)add('landing',motion[0],Number.isFinite(burst)?burst:0,motion[1])

@@ -1,0 +1,16 @@
+{
+ "lock_steel": ["One heavy steel pawl slams into a thick brass gear and locks it, a single solid low clunk, close microphone, dry room", 501, 2, 2],
+ "lock_wood": ["One big wooden wheel jolts to a dead stop against a heavy wooden block, a single deep knock, close microphone, dry", 502, 2, 2],
+ "key_thunk": ["One firm keystroke of an antique brass cash register, a short heavy mechanical thunk, close microphone, dry", 503, 2, 2],
+ "punch_drum": ["One tight deep punch, a padded mallet hitting a large wooden box, short and powerful, close microphone, dry", 504, 2, 2],
+ "punch_snap": ["One hard snap of a thick leather strap with a metal buckle on wood, short and crisp, close microphone, dry", 505, 2, 1],
+ "vault_slam": ["A massive bank vault door slams shut, one deep steel boom with a short heavy tail, close microphone", 506, 3, 2],
+ "boom_big": ["One huge cinematic impact, a very deep boom with a hard front, powerful bass, slow decay, no music", 508, 4, 2],
+ "boom_glass": ["One explosion of golden sparks, a hard crack followed by glittering glass and metal debris falling, no music", 509, 4, 1],
+ "gong_drum": ["One warm brass gong struck together with a deep concert bass drum, a single triumphant hit, no melody", 510, 4, 2],
+ "button": ["One big round arcade push button pressed hard to the bottom, deep plastic and spring clack, close microphone, dry", 511, 2, 2],
+ "card_slap": ["One thick playing card slapped flat onto a felt covered wooden table, a single full slap, close microphone, dry", 512, 2, 2],
+ "loss_down": ["An old electric machine loses power, the motor and gears slow down to a stop with a falling pitch, no music", 517, 3, 2],
+ "loss_thud": ["One heavy sack of coins dropped on a wooden floor, a dull low thud, muffled, close microphone, dry", 518, 2, 2],
+ "loss_chip": ["One single clay poker chip dropped on a felt table, a dull short click, close microphone, dry", 519, 1, 2]
+}

@@ -1,0 +1,16 @@
+{
+ "lock_steel": {"eq": [2, 170, 0, 4200, -3, 0], "transient": [30, -20, -1], "saturation": [22]},
+ "lock_wood": {"eq": [3, 140, 0, 3200, -2, -1], "transient": [25, -25, -1]},
+ "key_thunk": {"eq": [3, 240, 0, 5200, -3, -1], "transient": [25, -20, -1], "saturation": [20]},
+ "punch_drum": {"saturation": [38], "transient": [22, -8, -1]},
+ "punch_snap": {"lowpass": [7200, 0], "transient": [20, -35, -1]},
+ "vault_slam": {"saturation": [30], "limiter": [-9, 90, -1]},
+ "boom_big": {"saturation": [34], "limiter": [-9, 120, -1]},
+ "boom_glass": {"eq": [1, 220, 0, 6200, -4, 0]},
+ "gong_drum": {"transient": [14, 0, -1], "saturation": [14]},
+ "button": {"eq": [-1, 90, 1, 3800, 1, 0], "transient": [28, -22, -1]},
+ "card_slap": {"transient": [22, -28, -1], "saturation": [18]},
+ "loss_thud": {"lowpass": [2600, 0], "saturation": [25]},
+ "loss_chip": {"lowpass": [3000, 0]},
+ "loss_down": {"lowpass": [1500, 0], "saturation": [20]}
+}
