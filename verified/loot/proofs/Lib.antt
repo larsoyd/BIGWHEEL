@@ -26,6 +26,9 @@ pub mod Keeps
 pub mod Surveys
 pub mod Added
 pub mod Solves
+pub mod Builds
+pub mod Tunes
+pub mod Deals
 
 from Rattle.core.specs.Lemmas.Auto use with_elements, with_powers
 from Rattle.loot.crate.proofs.Field use laid_end, places_end

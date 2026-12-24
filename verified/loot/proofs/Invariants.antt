@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
-from RattleGenerated.Prelude use cond, drop, leb, length, take, ◌++◌, ◌+◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use cond, drop, leb, length, take, ◌++◌, ◌+◌, ◌≡◌, ◌≢◌, ◌⊎◌, true, ⊤
 from native.List use get_or
 from Rattle.loot.crate.given use
     board-fall-given, board-floor-given, board-minted-given, board-painted-given, board-reads-given, board-share-given,
@@ -12,11 +12,14 @@ from Rattle.loot.crate.given use
     odds-chosen-given, odds-clear-given, odds-follow-size-type, odds-gather-given, odds-judge-given, odds-keep-given,
     odds-lift-given, odds-rise-given, odds-rise_past-given, odds-shares-given, odds-solve-given, odds-solve-size-type,
     odds-survey-given, odds-survey-size-type, odds-tried-given, odds-ways-given
+from Rattle.loot.crate.given use
+    deal-earned-given, deal-main_part-given, deal-mechanics-given, deal-power-given, deal-prepare-given, deal-tune-given
 from Rattle.loot.specs use
-    Added, Best, Changed, Fit, around, arrives, asked, better_of, chosen_by, climbed, clipped, face_at, fall, fall_from,
-    lifted, mark_at, minted, painted, print_at, reads, share_at, shared, best_of, gathered, kept, laid, lands, may_pick,
-    meets, peeks, places, raised, raised_to, sights, skulls, stowed, summed, tallied, tally, total, tried_by, wanted,
-    ways, Filled, Kept, Laid, value, view
+    copies, extra_of, like, lines_of, part_of, power, prepared, priced, size_at, sized, themed, toll_of, touched,
+    trial_sum, without, Added, Best, Changed, Fit, around, arrives, asked, better_of, chosen_by, climbed, clipped,
+    face_at, fall, fall_from, lifted, mark_at, minted, painted, print_at, reads, share_at, shared, best_of, gathered,
+    kept, laid, lands, may_pick, meets, peeks, places, raised, raised_to, sights, skulls, stowed, summed, tallied,
+    tally, total, tried_by, wanted, ways, Filled, Kept, Laid, value, view
 
 abbrev pub rule-tally {𝓁} : rule-tally-given {𝓁, _}
 rule-tally = record {
@@ -238,4 +241,59 @@ odds-solve = record {
     × ((bank : ℕ) → bank < now.f.now.goal → view now.f.now bank < now.v ⊎ (view now.f.now bank ≡ now.v × bank < now.bank)
       → get_or now.row bank 0 ≡ value now.f.now now.rules.now (record now.m.now { bank = bank }));
   loop-n = λ now. now.t.old.cells ++ now.n-iterator ≡ now.t-initial.old.cells ++ now.n-iterator-initial;
+}
+
+abbrev pub deal-mechanics {𝓁} : deal-mechanics-given {𝓁, _}
+deal-mechanics = record { loop-r = λ now. ⊤; loop-k = λ now. now.k ≤ 11; }
+
+abbrev pub deal-prepare {𝓁} : deal-prepare-given {𝓁, _}
+deal-prepare = record {
+  loop-i = λ now. now.rules ≡ prepared now.build.now now.i;
+  loop-part = λ now.
+    now.rules
+      ++ lines_of now.i (touched now.build.now now.i 72) (touched now.build.now now.i 56) (touched now.build.now now.i 57)
+        (like now.build.now now.i) now.part-iterator
+    ≡ prepared now.build.now (suc now.i);
+  loop-other = λ now.
+    now.rules
+      ++ (copies now.i now.other-iterator
+        ++ lines_of now.i (touched now.build.now now.i 72) (touched now.build.now now.i 56) (touched now.build.now now.i 57)
+          (like now.build.now now.i) now.part-iterator)
+    ≡ prepared now.build.now (suc now.i);
+}
+
+abbrev pub deal-power {𝓁} : deal-power-given {𝓁, _}
+deal-power = record {
+  loop-k = λ now.
+    (now.sum ≡ trial_sum now.from now.k now.relic.now) × (now.sum ≤ now.k * 1000000);
+  loop-part = λ now.
+    (now.sum + priced extra_of now.part-iterator ≡ trial_sum now.from 3 now.relic.now + priced extra_of now.relic.now.parts)
+    × (now.toll + priced toll_of now.part-iterator ≡ priced toll_of now.relic.now.parts)
+    × (now.sum + 400000 * length now.part-iterator ≤ 4600000)
+    × (now.toll + 350000 * length now.part-iterator ≤ 1400000);
+}
+
+abbrev pub deal-main_part {𝓁} : deal-main_part-given {𝓁, _}
+deal-main_part = record {
+  loop-n = λ now. (now.n ≤ 5) × ((i : ℕ) → i < now.n → get_or now.row i 255 ≢ 255);
+  loop-n-measure = λ now. 5 - now.n;
+  loop-t = λ now. themed now.option ≡ true;
+  loop-t-measure = λ now. 5 - now.i;
+}
+
+abbrev pub deal-tune {𝓁} : deal-tune-given {𝓁, _}
+deal-tune = record {
+  loop-low = λ now.
+    (now.low ≤ now.high) × (now.high ≤ now.top) × (now.low_end ≤ now.low)
+    × ((size : ℕ) × (now.relic.old ≡ sized now.args.relic.old now.part size))
+    × (now.reached ≡ power now.sea (sized now.args.relic.old now.part (size_at now.lid now.by now.top now.low_end now.high)))
+    × (leb now.goal now.reached ≡ now.rising)
+    × (now.reached ≤ 5000000);
+  loop-low-measure = λ now. now.high - now.low;
+}
+
+abbrev pub deal-earned {𝓁} : deal-earned-given {𝓁, _}
+deal-earned = record {
+  loop-part = λ now. (part : ℕ) → part < now.part → 0 < (part_of now.relic.now part).does
+    → power now.sea (without now.relic.now part) + 20000 ≤ power now.sea now.relic.now;
 }

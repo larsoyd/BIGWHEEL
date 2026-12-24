@@ -1,0 +1,288 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Deals ⦃this_target : ThisTarget⦄ where
+
+-- Dealt relics are legal, and as strong as their rarity asks
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], bit_or, eqb, false, inl, inr, leb, ltb, refl, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.Bits use bit_or-lt-two-pow, two-pow-lt-two-pow
+from native.List use get_elem?, get_or, replicate
+from Rattle.loot.crate.needs use
+    deal-both-returns-then-has-clause-small-goal, deal-earned-loop-part-preserved-goal, deal-earned-returns-goal,
+    deal-earned-returns-then-does-eq0-goal, deal-main_part-loop-t-init-goal, deal-main_part-loop-t-preserved-goal,
+    deal-pick-overflow_add-kind-goal, deal-pick-returns-then-has-clause-act-goal,
+    deal-pick-returns-then-has-clause-cost-goal, deal-pick-returns-then-has-clause-count-goal,
+    deal-pick-returns-then-has-clause-fact-goal, deal-pick-returns-then-has-clause-gain-goal,
+    deal-pick-returns-then-has-goal, deal-relic-earned-requires-goal, deal-relic-returns-then-earned-clause-fair-goal,
+    deal-trial-chance-requires-goal, deal-trial-invariant_of-rules-goal, deal-trial-returns-goal,
+    deal-without-invariant_of-rest-goal
+from Rattle.loot.crate.contracts use deal-THEMES-value
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Table use read_of, step, wide
+from Rattle.loot.crate.proofs.Tunes use line_set
+from Rattle.loot.specs use
+    Earned, Fair, Line, Lines, all, costs, deep, filler, first, floor, harmless, high_of, least_toll, low_of, no_relic,
+    nothing, part_of, power, prepare, themed, trial, trial_entry, trial_on, trials, value, ways, without
+from Rattle.loot.types use
+    board-Entry as Entry, board-Floor as Floor, deal-Relic as Relic, field-Moment as Moment, rule-Rule as Rule
+
+-- What holds for every entry of a list holds for the one that was read
+pub all_at : (p : ℕ → Bool) (xs : List ℕ) (i x : ℕ) → all p xs ≡ true → get_elem? xs i ≡ Some x → p x ≡ true
+all_at p [] i x every is = absurd (grind is)
+all_at p (y ∷ ys) zero x every is = grind (every, is)
+all_at p (y ∷ ys) (suc i) x every is = all_at p ys i x (grind_qf every) (grind is)
+
+pub deal-pick-overflow_add-kind {𝓁} : deal-pick-overflow_add-kind-goal {𝓁}
+deal-pick-overflow_add-kind known =
+    let low = all_at (λ x. ltb x 128) known.args.from.now known.draw.result known.element-from.value known.requires.2
+      known.element-from.is in
+    grind_qf (low, known.requires.1)
+
+pub deal-pick-returns-then-has {𝓁} : deal-pick-returns-then-has-goal {𝓁}
+deal-pick-returns-then-has known p none every =
+    all_at p known.args.from.now known.draw.result known.element-from.value every known.element-from.is
+
+pub deal-pick-returns-then-has-clause-fact {𝓁} : deal-pick-returns-then-has-clause-fact-goal {𝓁}
+deal-pick-returns-then-has-clause-fact known every =
+    grind_qf (all_at (λ x. ltb x 44) known.args.from.now known.draw.result known.element-from.value every known.element-from.is)
+
+pub deal-pick-returns-then-has-clause-count {𝓁} : deal-pick-returns-then-has-clause-count-goal {𝓁}
+deal-pick-returns-then-has-clause-count known every =
+    grind_qf (all_at (λ x. ltb x 27) known.args.from.now known.draw.result known.element-from.value every known.element-from.is)
+
+pub deal-pick-returns-then-has-clause-act {𝓁} : deal-pick-returns-then-has-clause-act-goal {𝓁}
+deal-pick-returns-then-has-clause-act known every =
+    grind_qf (all_at (λ x. ltb x 96) known.args.from.now known.draw.result known.element-from.value every known.element-from.is)
+
+pub deal-pick-returns-then-has-clause-gain {𝓁} : deal-pick-returns-then-has-clause-gain-goal {𝓁}
+deal-pick-returns-then-has-clause-gain known every =
+    all_at harmless known.args.from.now known.draw.result known.element-from.value every known.element-from.is
+
+pub deal-pick-returns-then-has-clause-cost {𝓁} : deal-pick-returns-then-has-clause-cost-goal {𝓁}
+deal-pick-returns-then-has-clause-cost known every _ =
+    all_at costs known.args.from.now known.draw.result known.element-from.value every known.element-from.is
+
+-- Two facts fit below the forty-fifth
+pub two_facts : (a b : ℕ) → a < 44 → b < 44 → bit_or ((1 * 2 ^ a) % 2 ^ 64) ((1 * 2 ^ b) % 2 ^ 64) ≤ 17592186044415
+two_facts a b first second =
+    let one : (1 * 2 ^ a) % 2 ^ 64 < 2 ^ 44 = grind_qf (two-pow-lt-two-pow a 44 first) in
+    let two : (1 * 2 ^ b) % 2 ^ 64 < 2 ^ 44 = grind_qf (two-pow-lt-two-pow b 44 second) in
+    omega (bit_or-lt-two-pow 44 ((1 * 2 ^ a) % 2 ^ 64) ((1 * 2 ^ b) % 2 ^ 64) one two)
+
+pub deal-both-returns-then-has-clause-small {𝓁} : deal-both-returns-then-has-clause-small-goal {𝓁}
+deal-both-returns-then-has-clause-small known =
+    subst (λ n. bit_or n ((1 * 2 ^ known.pick-b.result) % 2 ^ 64) ≤ 17592186044415) (sym known.one.is)
+      (two_facts known.args.a known.pick-b.result known.requires (known.pick-b.ensures.fact refl))
+
+-- An empty place in a row of the models, or something that a relic can stand for
+abbrev pub option : ℕ → Bool
+option x = eqb x 255 || themed x
+
+abbrev pub all_rows : (ℕ → Bool) → List (List ℕ) → Bool
+all_rows p [] = true
+all_rows p (row ∷ rows) = all p row && all_rows p rows
+
+pub row_at :
+    (p : ℕ → Bool) (rows : List (List ℕ)) (i : ℕ) (row : List ℕ) → all_rows p rows ≡ true → get_elem? rows i ≡ Some row
+    → all p row ≡ true
+row_at p [] i row every is = absurd (grind is)
+row_at p (y ∷ ys) zero row every is = grind (every, is)
+row_at p (y ∷ ys) (suc i) row every is = row_at p ys i row (grind_qf every) (grind is)
+
+pub option_at {𝓁} :
+    (k i x : ℕ) (row : List ℕ) → get_elem? (deal-THEMES-value {𝓁}) (k % 72) ≡ Some row → get_elem? row i ≡ Some x → x ≢ 255
+    → themed x ≡ true
+option_at k i x row here is some =
+    let every : all_rows option (deal-THEMES-value {𝓁}) ≡ true = refl in
+    let known = all_at option row i x (row_at option (deal-THEMES-value {𝓁}) (k % 72) row every here) is in
+    grind_qf (known, some)
+
+pub deal-main_part-loop-t-init {𝓁} : deal-main_part-loop-t-init-goal {𝓁}
+deal-main_part-loop-t-init known =
+    let row = known.element-value.value in
+    let some : known.element-row.value ≢ 255 = λ same.
+      known.loop-n.invariant.1 known.draw.result known.draw.ensures.small
+        (read_of 255 row known.draw.result known.element-row.value known.element-row.is ∙ same) in
+    option_at {𝓁} known.args.k known.draw.result known.element-row.value row known.element-value.is known.element-row.is some
+
+pub deal-main_part-loop-t-preserved {𝓁} : deal-main_part-loop-t-preserved-goal {𝓁}
+deal-main_part-loop-t-preserved known =
+    let row = known.element-value.value in
+    let some : known.element-row-2.value ≢ 255 = λ same.
+      known.loop-n.invariant.1 known.loop-t.i (grind_qf known.loop-t-test.is)
+        (read_of 255 row known.loop-t.i known.element-row-2.value known.element-row-2.is ∙ same) in
+    option_at {𝓁} known.args.k known.loop-t.i known.element-row-2.value row known.element-value.is known.element-row-2.is some
+
+pub four_lines : (a b c d : Rule) → Line a → Line b → Line c → Line d → Lines [ a, b, c, d ]
+four_lines a b c d one two three four zero r is = let same : a ≡ r = grind is in subst Line same one
+four_lines a b c d one two three four (suc zero) r is = let same : b ≡ r = grind is in subst Line same two
+four_lines a b c d one two three four (suc (suc zero)) r is = let same : c ≡ r = grind is in subst Line same three
+four_lines a b c d one two three four (suc (suc (suc zero))) r is = let same : d ≡ r = grind is in subst Line same four
+four_lines a b c d one two three four (suc (suc (suc (suc i)))) r is = absurd (grind is)
+
+pub no_line : Line nothing
+no_line = grind_qf
+
+pub deal-trial-invariant_of-rules {𝓁} : deal-trial-invariant_of-rules-goal {𝓁}
+unfolding replicate
+deal-trial-invariant_of-rules known = record { lines = four_lines nothing nothing nothing nothing no_line no_line no_line no_line; }
+
+pub first_fresh : (f : Floor) (rules : List Rule) → ((first f rules).turn ≡ 0) × (0 < (first f rules).left)
+unfolding first
+first_fresh f rules = (refl, grind_qf)
+
+pub deal-trial-chance-requires {𝓁} : deal-trial-chance-requires-goal {𝓁}
+deal-trial-chance-requires known =
+    subst (λ m. (m.turn ≡ 0) × (0 < m.left)) (sym known.first-m.ensures.value)
+      (first_fresh known.floor-f.result known.deref-2.result.now)
+
+trial_is :
+    (site add plus : ℕ) (relic : Relic) (e : Entry) (rules : List Rule) (f : Floor) (m : Moment) (n : ℕ)
+    → e ≡ trial_entry site → rules ≡ prepare [ filler add plus, no_relic, relic ] → f ≡ floor e rules → m ≡ first f rules
+    → n ≡ value f rules m * 1000000 / ways f 0 → n ≡ trial_on site add plus relic
+unfolding trial_on
+trial_is site add plus relic e rules f m n e_is rules_is f_is m_is is =
+    let build = [ filler add plus, no_relic, relic ] in
+    is ∙ ap (λ x. value f rules x * 1000000 / ways f 0) m_is
+      ∙ ap (λ x. value x rules (first x rules) * 1000000 / ways x 0) f_is
+      ∙ ap (λ x. value (floor x rules) rules (first (floor x rules) rules) * 1000000 / ways (floor x rules) 0) e_is
+      ∙ ap (λ x. value (floor (trial_entry site) x) x (first (floor (trial_entry site) x) x) * 1000000
+        / ways (floor (trial_entry site) x) 0) rules_is
+
+pub trial_same :
+    (relic : Relic) (row : List ℕ) (k site add plus n : ℕ) → get_elem? trials (k % 6) ≡ Some row → get_elem? row 0 ≡ Some site
+    → get_elem? row 1 ≡ Some add → get_elem? row 2 ≡ Some plus → n ≡ trial_on site add plus relic → n ≡ trial k relic
+trial_same relic row k site add plus n here one two three is =
+    let whole : row ≡ get_or trials (k % 6) [] = sym (read_of [] trials (k % 6) row here) in
+    subst (λ x. n ≡ trial_on (get_or x 0 0) (get_or x 1 0) (get_or x 2 0) relic) whole
+      (is ∙ ap (λ x. trial_on x add plus relic) (sym (read_of 0 row 0 site one))
+        ∙ ap (λ x. trial_on (get_or row 0 0) x plus relic) (sym (read_of 0 row 1 add two))
+        ∙ ap (λ x. trial_on (get_or row 0 0) (get_or row 1 0) x relic) (sym (read_of 0 row 2 plus three)))
+
+pub deal-trial-returns {𝓁} : deal-trial-returns-goal {𝓁}
+unfolding replicate
+deal-trial-returns known n some =
+    let site = known.element-value-2.value in
+    let add = known.element-value-3.value in
+    let plus = known.element-value-4.value in
+    let relic = known.args.relic.now in
+    let rules = known.prepare-rules.result in
+    let f = known.floor-f.result in
+    let m = known.first-m.result in
+    let e : Entry =
+      record {
+        site = site;
+        coin = 25;
+        aim = known.goal.result;
+        mild = false;
+        held = site;
+        scars = site / 2;
+        rerolls = 1;
+        surplus = 8;
+        nudges = 1;
+        spins = 1;
+        golds = known.at.result / 2;
+        escapes = known.at.result / 4;
+        nudged = known.at.result;
+        matches = 2 * known.at.result;
+      } in
+    let even : e ≡ trial_entry site = grind_qf only (known.goal.ensures.value, known.at.is) in
+    trial_same relic known.element-value.value known.args.k site add plus n known.element-value.is known.element-value-2.is
+      known.element-value-3.is known.element-value-4.is
+      (trial_is site add plus relic e rules f m n even known.prepare-rules.ensures.value
+        (known.floor-f.ensures.value ∙ ap (floor e) known.deref.ensures.value)
+        (known.first-m.ensures.value ∙ ap (first f) known.deref-2.ensures.value)
+        (known.chance.ensures.value n some ∙ ap (λ x. value f x m * 1000000 / ways f 0) known.deref-3.ensures.value))
+
+pub deal-without-invariant_of-rest {𝓁} : deal-without-invariant_of-rest-goal {𝓁}
+deal-without-invariant_of-rest known =
+    record { lines = line_set known.args.relic.now.parts known.args.part nothing known.ranges.relic-invariant.lines no_line; }
+
+-- What the loop over both gains has shown for those before k holds for one more
+earned_on :
+    (sea : Bool) (relic : Relic) (k p : ℕ) (r : Rule) → p ≡ power sea relic → get_elem? relic.parts k ≡ Some r
+    → ((part : ℕ) → part < k → 0 < (part_of relic part).does → power sea (without relic part) + 20000 ≤ power sea relic)
+    → (0 < r.does → power sea (without relic k) + 20000 ≤ p)
+    → (part : ℕ) → part < suc k → 0 < (part_of relic part).does → power sea (without relic part) + 20000 ≤ power sea relic
+earned_on sea relic k p r whole here before now part low some =
+    let cases : (part ≡ k) ⊎ (part < k) = omega in
+    elim cases
+      [ inl same ↦
+        let there : 0 < (part_of relic k).does = subst (λ x. 0 < (part_of relic x).does) same some in
+        let does : 0 < r.does = subst (λ x. 0 < x.does) (read_of nothing relic.parts k r here) there in
+        subst (λ x. power sea (without relic x) + 20000 ≤ power sea relic) (sym same)
+          (subst (λ x. power sea (without relic k) + 20000 ≤ x) whole (now does))
+      | inr less ↦ before part less some
+      ]
+
+pub deal-earned-loop-part-preserved {𝓁} : deal-earned-loop-part-preserved-goal {𝓁}
+deal-earned-loop-part-preserved known =
+    let sea = known.args.sea in
+    let relic = known.args.relic.now in
+    let k = known.loop-part.part in
+    let next = earned_on sea relic k known.args.p known.element-relic-parts.value known.requires.0 known.element-relic-parts.is
+      known.loop-part.invariant
+      (λ some. elim known.if-does-gt0.branch
+        [ inl way ↦
+          subst (λ n. n + 20000 ≤ known.args.p) (way.without.ensures.value way.in-Some.field-0 way.in-Some.is) way.if-q-p.is
+        | inr way ↦ absurd (omega (some, way.if-does-gt0.is))
+        ]) in
+    step
+      (λ n. (part : ℕ) → part < n → 0 < (part_of relic part).does → power sea (without relic part) + 20000 ≤ power sea relic) k 2 _
+      known.loop-part-test.is (omega (wide known.target)) next
+
+pub deal-earned-returns-then-does-eq0 {𝓁} : deal-earned-returns-then-does-eq0-goal {𝓁}
+deal-earned-returns-then-does-eq0 known _ =
+    let relic = known.args.relic.now in
+    let none : (part_of relic 2).does ≡ 0 =
+      ap (λ r. r.does) (read_of nothing relic.parts 2 known.element-relic-parts.value known.element-relic-parts.is)
+        ∙ known.if-does-eq0.is in
+    ( λ part low. known.loop-part.invariant part (omega (low, known.loop-part-test.is))
+    , λ some. absurd (omega only (some, none)))
+
+pub deal-earned-returns {𝓁} : deal-earned-returns-goal {𝓁}
+deal-earned-returns known holds =
+    let sea = known.args.sea in
+    ( λ part low. known.loop-part.invariant part (omega (low, known.loop-part-test.is))
+    , λ _. elim known.match-without-2.branch
+      [ inl way ↦
+        let more : known.args.p + known.args.toll ≤ way.in-Some-without.field-0 = grind_qf only (way.value-is, holds) in
+        subst (λ n. n + known.args.toll ≤ power sea (without known.args.relic.now 2)) known.requires.0
+          (subst (λ n. known.args.p + known.args.toll ≤ n)
+            (known.without-2.ensures.value way.in-Some-without.field-0 way.in-Some-without.is) more)
+      | inr way ↦ absurd (grind_qf only (way.value-is, holds))
+      ])
+
+pub deal-relic-earned-requires {𝓁} : deal-relic-earned-requires-goal {𝓁}
+deal-relic-earned-requires known =
+    let p = known.in-Some.field-0 in
+    ( (known.tune.ensures.value p known.in-Some.is).0
+    , known.tune.ensures.small p known.in-Some.is
+    , omega (known.band-b.ensures.toll))
+
+pub deal-relic-returns-then-earned-clause-fair {𝓁} : deal-relic-returns-then-earned-clause-fair-goal {𝓁}
+deal-relic-returns-then-earned-clause-fair known r face is =
+    let rank = known.args.rank in
+    let base = known.args.base in
+    let sea = deep known.args.k in
+    let style = leb 100 known.args.k in
+    let new = known.borrow-tune-2.new in
+    let p = known.in-Some.field-0 in
+    let same : new ≡ r = grind only is in
+    let tuned = known.tune.ensures.value p known.in-Some.is in
+    let strong : p ≡ power sea new = tuned.0 ∙ ap (λ x. power x new) known.deep-sea.ensures.value in
+    let band = known.band-b.ensures.value in
+    let low : known.band-b.result.low ≡ low_of style rank = band.0 ∙ ap (λ x. low_of x rank) known.style.is in
+    let high : known.band-b.result.high ≡ high_of style rank = band.1 ∙ ap (λ x. high_of x rank) known.style.is in
+    let past : known.aim.result ≤ p = grind_qf only (tuned.1) in
+    let from : base + 1000 * low_of style rank ≤ p =
+      subst (λ n. base + 1000 * n ≤ p) low (omega (past, known.aim.is)) in
+    let to : p ≤ base + 1000 * high_of style rank = subst (λ n. p ≤ base + 1000 * n) high known.if-p-base.is in
+    let whole : Earned sea new (500 * least_toll rank) =
+      subst (λ x. Earned x new (500 * least_toll rank)) known.deep-sea.ensures.value
+        (subst (λ n. Earned known.deep-sea.result new (500 * n)) band.2 (known.earned.ensures.value known.if-earned.is)) in
+    subst (λ x. Fair sea style rank base x × Earned sea x (500 * least_toll rank)) same
+      ( ( subst (λ n. base + 1000 * low_of style rank ≤ n) strong from
+        , subst (λ n. n ≤ base + 1000 * high_of style rank) strong to)
+      , whole)

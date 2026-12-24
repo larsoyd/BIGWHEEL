@@ -1,3 +1,5 @@
+ghost { from native.List use get_elem?, get_or };
+
 use crate::field::*;
 use crate::odds::*;
 use crate::pay::*;
@@ -8,6 +10,7 @@ use crate::board::*;
 #[derive(Clone, Copy)]
 pub struct Relic {
     pub parts: [Rule; 4],
+    ghost lines: { specs.Lines parts },
 }
 
 pub const NOTHING: Rule = Rule { needs: 1, counts: 0, does: 0, size: 0, by: 0 };
@@ -116,7 +119,10 @@ const PRICES: [u8; 30] = [
 const PRINTED: [u8; 10] = [3, 4, 5, 6, 7, 8, 9, 21, 31, 28];
 const AHEAD: [u8; 9] = [12, 13, 14, 15, 16, 32, 27, 24, 25];
 
-pub fn draw(r: &mut u64, n: u64) -> u64 {
+pub fn draw(r: &mut u64, n: u64) -> u64
+    requires { 0 < n }
+    ensures small { result < n }
+{
     *r ^= *r << 13;
     *r ^= *r >> 7;
     *r ^= *r << 17;
@@ -124,7 +130,9 @@ pub fn draw(r: &mut u64, n: u64) -> u64 {
 }
 
 /// A stream of its own for every thing that a seed decides
-pub fn stream(seed: u64, k: u64) -> u64 {
+pub fn stream(seed: u64, k: u64) -> u64
+    requires { k < 4294967296 }
+{
     let mut r = (seed.wrapping_mul(6364136223846793005) ^ (k + 1).wrapping_mul(11400714819323198485)) | 1;
     for _ in 0..4 {
         let _ = draw(&mut r, 2);
@@ -133,7 +141,9 @@ pub fn stream(seed: u64, k: u64) -> u64 {
 }
 
 /// The mechanic that a rule makes the next spin remember, or 0
-fn fact_recalls(k: u8) -> u8 {
+fn fact_recalls(k: u8) -> u8
+    ensures small { result ≤ 11 }
+{
     match k {
         10 | 11 => 1,
         18 | 27 => 2,
@@ -146,7 +156,9 @@ fn fact_recalls(k: u8) -> u8 {
     }
 }
 
-fn count_recalls(k: u8) -> u8 {
+fn count_recalls(k: u8) -> u8
+    ensures small { result ≤ 11 }
+{
     match k {
         2 | 13 => 3,
         8 => 4,
@@ -155,7 +167,9 @@ fn count_recalls(k: u8) -> u8 {
     }
 }
 
-fn act_recalls(k: u8) -> u8 {
+fn act_recalls(k: u8) -> u8
+    ensures small { result ≤ 11 }
+{
     match k {
         67 => 1,
         9 | 26 => 3,
@@ -174,15 +188,20 @@ pub fn mechanics(seed: u64) -> u64 {
     let mut set = 1;
     for _ in 0..3 {
         let mut k = 1 + draw(&mut r, 11) as u8;
-        while has(set, k) {
-            k = 1 + k % 11;
+        // three of eleven are taken at most
+        for _ in 0..3 {
+            if has(set, k) {
+                k = 1 + k % 11;
+            }
         }
         set = joined(set, k);
     }
     set
 }
 
-fn recalled(option: u8) -> u8 {
+fn recalled(option: u8) -> u8
+    ensures small { result ≤ 11 }
+{
     if option < COUNT {
         fact_recalls(option)
     } else if option < ACT {
@@ -200,7 +219,15 @@ struct Taste {
 }
 
 /// Draws from a list until the run remembers what the choice needs
-fn pick(r: &mut u64, t: &Taste, from: &[u8], kind: u8) -> u8 {
+fn pick(r: &mut u64, t: &Taste, from: &[u8], kind: u8) -> u8
+    requires { 0 < length from.now × kind ≤ 128 × specs.all (λ x. ltb x 128) from.now ≡ true }
+    ensures { (p : ℕ → Bool) → p 0 ≡ true → specs.all p from.now ≡ true → p result ≡ true }
+    ensures fact { specs.all (λ x. ltb x 44) from.now ≡ true → result < 44 }
+    ensures count { specs.all (λ x. ltb x 27) from.now ≡ true → result < 27 }
+    ensures act { specs.all (λ x. ltb x 96) from.now ≡ true → result < 96 }
+    ensures gain { specs.all specs.harmless from.now ≡ true → specs.harmless result ≡ true }
+    ensures cost { specs.all specs.costs from.now ≡ true → 0 < result → specs.costs result ≡ true }
+{
     for _ in 0..40 {
         let x = from[draw(r, from.len() as u64) as usize];
         if has(t.known, recalled(kind + x)) {
@@ -211,7 +238,10 @@ fn pick(r: &mut u64, t: &Taste, from: &[u8], kind: u8) -> u8 {
 }
 
 /// Adds a second condition that neither follows from the first nor rules it out
-fn both(r: &mut u64, t: &Taste, a: u8, odds: u64) -> u64 {
+fn both(r: &mut u64, t: &Taste, a: u8, odds: u64) -> u64
+    requires { a < 44 }
+    ensures small { result ≤ 17592186044415 }
+{
     let one = 1 << a;
     if draw(r, 100) >= odds {
         return one;
@@ -226,7 +256,10 @@ fn both(r: &mut u64, t: &Taste, a: u8, odds: u64) -> u64 {
 }
 
 /// The largest size of a part, in steps
-pub fn most(rule: &Rule) -> u16 {
+pub fn most(rule: &Rule) -> u16
+    ensures { result ≡ specs.most_of rule.now }
+    ensures small { 1 ≤ result × result ≤ 24 }
+{
     let flat = rule.counts == 0;
     match rule.does {
         1 | 4 | 20 | 22 => if flat { 24 } else { 8 },
@@ -245,7 +278,9 @@ pub fn most(rule: &Rule) -> u16 {
 }
 
 /// The smallest size, in steps, that still reads as an effect
-pub fn least(rule: &Rule) -> u16 {
+pub fn least(rule: &Rule) -> u16
+    ensures small { 1 ≤ result × result ≤ 6 × result ≤ specs.most_of rule.now }
+{
     let flat = rule.counts == 0;
     match rule.does {
         1 | 20 => if flat { 2 } else { 1 },
@@ -258,7 +293,9 @@ pub fn least(rule: &Rule) -> u16 {
     }
 }
 
-fn step(does: u8) -> u16 {
+fn step(does: u8) -> u16
+    ensures small { 1 ≤ result × result ≤ 5 }
+{
     if (does == EASE) | (does == RAISE) { 5 } else { 1 }
 }
 
@@ -268,7 +305,10 @@ fn sized(does: u8) -> bool {
 }
 
 /// Fills in the rest of a rule that does one thing
-fn complete(r: &mut u64, t: &Taste, does: u8, fact: u8, counts: u8) -> Rule {
+fn complete(r: &mut u64, t: &Taste, does: u8, fact: u8, counts: u8) -> Rule
+    requires { does ≤ 95 × fact < 44 × counts ≤ 26 }
+    ensures { specs.Line result × result.does ≡ does × result.size ≤ 24 }
+{
     let mut rule = Rule { needs: OPENS, counts: 0, does, size: 1, by: 0 };
     if (does >= 41) & (does <= 45) | (does == CLIP) {
         let from = PRINTED[draw(r, if t.sea { 10 } else { 9 }) as usize];
@@ -321,7 +361,9 @@ fn complete(r: &mut u64, t: &Taste, does: u8, fact: u8, counts: u8) -> Rule {
 }
 
 /// A gain that does nothing but feed this one, or 0
-fn feeder(gain: &Rule) -> u8 {
+fn feeder(gain: &Rule) -> u8
+    ensures small { result ≤ 40 × specs.harmless result ≡ true }
+{
     if (gain.counts == 2) | (gain.counts == 13) {
         HEAT
     } else if (gain.counts == 8) | has(gain.needs, 20) {
@@ -340,7 +382,9 @@ fn feeds(does: u8) -> bool {
 }
 
 /// A gain that reads what the first one feeds
-fn reader(r: &mut u64, t: &Taste, first: u8) -> Rule {
+fn reader(r: &mut u64, t: &Taste, first: u8) -> Rule
+    ensures { specs.Line result × specs.harmless result.does ≡ true }
+{
     let counting = [ADD, EXTRA, PLUS][draw(r, 3) as usize];
     let number = [ADD, EXTRA][draw(r, 2) as usize];
     let does = pick(r, t, &SIZED[..17], ACT);
@@ -363,7 +407,9 @@ const MANNERS: [u8; 45] = [
 ];
 
 /// The part that a model stands for
-fn main_part(r: &mut u64, t: &Taste, k: u8) -> Rule {
+fn main_part(r: &mut u64, t: &Taste, k: u8) -> Rule
+    ensures { specs.Line result × specs.harmless result.does ≡ true }
+{
     let row = THEMES[k as usize % 72];
     let mut n = 0;
     while (n < 5) && row[n] != 255 {
@@ -392,7 +438,10 @@ fn main_part(r: &mut u64, t: &Taste, k: u8) -> Rule {
 }
 
 /// The part that a playstyle stands for
-fn style_part(r: &mut u64, t: &Taste, does: u8) -> Rule {
+fn style_part(r: &mut u64, t: &Taste, does: u8) -> Rule
+    requires { does ≤ 95 × specs.harmless does ≡ true }
+    ensures { specs.Line result × specs.harmless result.does ≡ true }
+{
     if !has(t.known, act_recalls(does)) {
         return NOTHING;
     }
@@ -403,7 +452,9 @@ fn style_part(r: &mut u64, t: &Taste, does: u8) -> Rule {
 }
 
 /// The second gain. Rarer relics get one more often, and mostly one that bends a rule
-fn second_part(r: &mut u64, t: &Taste, first: &Rule, rank: u8) -> Rule {
+fn second_part(r: &mut u64, t: &Taste, first: &Rule, rank: u8) -> Rule
+    ensures { specs.Line result × specs.harmless result.does ≡ true }
+{
     if feeds(first.does) {
         return reader(r, t, first.does);
     }
@@ -432,7 +483,10 @@ fn second_part(r: &mut u64, t: &Taste, first: &Rule, rank: u8) -> Rule {
 const TRIALS: [[u8; 3]; 6] = [[1, 0, 0], [4, 3, 2], [8, 9, 3], [6, 5, 3], [8, 9, 3], [11, 14, 5]];
 
 /// The chance to clear a trial floor with nothing but plain help and this relic
-pub fn trial(t: &mut Table, k: usize, relic: &Relic) -> Option<u64> {
+pub fn trial(t: &mut Table, k: usize, relic: &Relic) -> Option<u64>
+    ensures { (n : ℕ) → result ≡ Some n → n ≡ specs.trial k relic.now }
+    ensures small { (n : ℕ) → result ≡ Some n → n ≤ 1000000 }
+{
     let [site, add, plus] = TRIALS[k % 6];
     let filler = Relic {
         parts: [
@@ -467,7 +521,9 @@ pub fn trial(t: &mut Table, k: usize, relic: &Relic) -> Option<u64> {
 }
 
 /// What a part is worth that no floor shows, in millionths over three floors
-fn worth(does: u8) -> u64 {
+fn worth(does: u8) -> u64
+    ensures { result ≡ specs.extra_of does }
+{
     match does {
         19 | 47 | 51 => 60000,
         48 | 35 | 53 => 30000,
@@ -480,7 +536,9 @@ fn worth(does: u8) -> u64 {
     }
 }
 
-fn burden(does: u8) -> u64 {
+fn burden(does: u8) -> u64
+    ensures { result ≡ specs.toll_of does }
+{
     match does {
         71 => 180000,
         69 => 160000,
@@ -491,7 +549,10 @@ fn burden(does: u8) -> u64 {
 }
 
 /// The sum of the chances to clear the three trial floors, with fixed prices for what they can't show
-pub fn power(t: &mut Table, sea: bool, relic: &Relic) -> Option<u64> {
+pub fn power(t: &mut Table, sea: bool, relic: &Relic) -> Option<u64>
+    ensures { (n : ℕ) → result ≡ Some n → n ≡ specs.power sea relic.now }
+    ensures small { (n : ℕ) → result ≡ Some n → n ≤ 5000000 }
+{
     let from = if sea { 3 } else { 0 };
     let mut sum = 0;
     for k in 0..3 {
@@ -505,23 +566,33 @@ pub fn power(t: &mut Table, sea: bool, relic: &Relic) -> Option<u64> {
     Some(less(sum, toll))
 }
 
-fn holds(relic: &Relic, does: u8) -> bool {
+fn holds(relic: &Relic, does: u8) -> bool
+    ensures { result ≡ specs.holds relic.now does }
+{
     (relic.parts[0].does == does) | (relic.parts[1].does == does) | (relic.parts[2].does == does)
 }
 
 /// Whether a card's neighbor does this to it: the pick after it, or the playstyle for the first relic
-fn touched(build: &[Relic], i: usize, does: u8) -> bool {
+fn touched(build: &[Relic], i: usize, does: u8) -> bool
+    requires { i < length build.now }
+    ensures { result ≡ specs.touched build.now i does }
+{
     (i + 1 < build.len() && holds(&build[i + 1], does)) || (i == 1 && holds(&build[0], does))
 }
 
 /// What one relic hands on to another
-fn copied(part: &Rule) -> bool {
+fn copied(part: &Rule) -> bool
+    ensures { result ≡ specs.copied part.now }
+{
     (part.does > 0) & !costs(part.does) & !twists(part.does) & (part.does != COPY) & (part.does != BLESS) & (part.does != LOOSE)
 }
 
 /// All rules of a build in the order that it was picked. Some relics change the pick before them,
 /// and a playstyle that does so changes the first relic
-pub fn prepare(build: &[Relic]) -> Vec<Rule> {
+pub fn prepare(build: &[Relic]) -> Vec<Rule>
+    requires { length build.now ≤ 64 }
+    ensures { result ≡ specs.prepare build.now }
+{
     let mut rules = Vec::new();
     for i in 0..build.len() {
         let mute = touched(build, i, MUTE);
@@ -561,7 +632,11 @@ pub struct Band {
     pub steep: u64,
 }
 
-pub fn band(rank: u8, style: bool) -> Band {
+pub fn band(rank: u8, style: bool) -> Band
+    ensures { result.low ≡ specs.low_of style rank × result.high ≡ specs.high_of style rank × result.toll ≡ specs.least_toll rank }
+    ensures toll { result.toll ≤ 150 }
+    ensures steep { (result.steep ≡ 0 ⊎ result.toll + 100 ≤ result.steep) × result.steep ≤ 750 × ltb 0 result.steep ≡ ltb (rank % 4) 3 }
+{
     let (low, high, toll, steep) = if style {
         [(390, 480, 150, 600), (480, 570, 90, 400), (570, 680, 30, 200), (700, 850, 0, 0)][rank as usize % 4]
     } else {
@@ -571,7 +646,12 @@ pub fn band(rank: u8, style: bool) -> Band {
 }
 
 /// Finds the least size of a part that takes a relic past a goal, up for a gain and down for a cost
-fn tune(t: &mut Table, sea: bool, relic: &mut Relic, part: usize, goal: u64, rising: bool) -> Option<u64> {
+fn tune(t: &mut Table, sea: bool, relic: &mut Relic, part: usize, goal: u64, rising: bool) -> Option<u64>
+    requires { part < 4 }
+    ensures { (p : ℕ) → result ≡ Some p → p ≡ specs.power sea relic.new × leb goal p ≡ rising }
+    ensures sized { (p : ℕ) → result ≡ Some p → (size : ℕ) × (relic.new ≡ specs.sized relic.old part size) }
+    ensures small { (p : ℕ) → result ≡ Some p → p ≤ 5000000 }
+{
     let by = step(relic.parts[part].does);
     // a limit is harsher the lower it is
     let lid = relic.parts[part].does == LID;
@@ -610,14 +690,21 @@ fn opposed(a: u8, b: u8) -> bool {
 }
 
 /// How strong a relic is without one of its parts
-fn without(t: &mut Table, sea: bool, relic: &Relic, part: usize) -> Option<u64> {
+fn without(t: &mut Table, sea: bool, relic: &Relic, part: usize) -> Option<u64>
+    requires { part < 4 }
+    ensures { (p : ℕ) → result ≡ Some p → p ≡ specs.power sea (specs.without relic.now part) }
+    ensures small { (p : ℕ) → result ≡ Some p → p ≤ 5000000 }
+{
     let mut rest = *relic;
     rest.parts[part] = NOTHING;
     power(t, sea, &rest)
 }
 
 /// Whether each line of a relic matters: both gains raise its odds and the cost lowers them
-fn earned(t: &mut Table, sea: bool, relic: &Relic, p: u64, toll: u64) -> bool {
+fn earned(t: &mut Table, sea: bool, relic: &Relic, p: u64, toll: u64) -> bool
+    requires { p ≡ specs.power sea relic.now × p ≤ 5000000 × toll ≤ 1000000 }
+    ensures { result ≡ true → specs.Earned sea relic.now toll }
+{
     for part in 0..2 {
         if relic.parts[part].does > 0 {
             match without(t, sea, relic, part) {
@@ -638,13 +725,24 @@ fn earned(t: &mut Table, sea: bool, relic: &Relic, p: u64, toll: u64) -> bool {
 }
 
 /// Whether a relic is one of the sea, and so measured on its floors
-pub fn deep(k: u8) -> bool {
+pub fn deep(k: u8) -> bool
+    ensures { result ≡ specs.deep k }
+{
     (k >= 36) & (k < 45) | (k >= 54) & (k < 72)
 }
 
 /// Relic k of a run, or a playstyle from 100 on, with the model that it stands for.
 /// The solver sizes it until it is as strong as its rarity
-pub fn relic(t: &mut Table, seed: u64, k: u8, rank: u8, base: u64) -> Option<(Relic, u8)> {
+pub fn relic(t: &mut Table, seed: u64, k: u8, rank: u8, base: u64) -> Option<(Relic, u8)>
+    requires { rank ≤ 3 × k ≤ 111 × base ≤ 3000000 }
+    ensures face { (r : types.deal-Relic) → (face : ℕ) → result ≡ Some (r, face) → face ≤ 116 }
+    ensures legal { (r : types.deal-Relic) → (face : ℕ) → result ≡ Some (r, face) → specs.Legal rank r }
+    ensures fair {
+        (r : types.deal-Relic) → (face : ℕ) → result ≡ Some (r, face) →
+            specs.Fair (specs.deep k) (leb 100 k) rank base r
+            × specs.Earned (specs.deep k) r (500 * specs.least_toll rank)
+    }
+{
     let style = k >= 100;
     let sea = deep(k);
     let mut r = stream(seed, k as u64);
@@ -669,7 +767,7 @@ pub fn relic(t: &mut Table, seed: u64, k: u8, rank: u8, base: u64) -> Option<(Re
             relic.parts[2] = cost;
             if does != COOL {
                 let mut toll = Relic { parts: [NOTHING, NOTHING, cost, NOTHING] };
-                let aim = base - 1000 * (b.toll + draw(&mut r, (b.steep - b.toll) / 2));
+                let aim = less(base, 1000 * (b.toll + draw(&mut r, (b.steep - b.toll) / 2)));
                 let reached = tune(t, sea, &mut toll, 2, aim, false);
                 // half of all spins is more than any other cost, and only Commons may ask for it
                 let steep = if (does == PACE) & (rank == 0) { 2000 } else { b.steep };

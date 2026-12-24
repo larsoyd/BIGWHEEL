@@ -1,0 +1,154 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Builds ⦃this_target : ThisTarget⦄ where
+
+-- The rules of a build are those of its cards in order
+
+from Prim.Native.Nat use suc, ℕ
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, eqb, false, inl, inr, length, ltb, not, true, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append-nil, append_assoc
+from Rattle.loot.crate.needs use
+    deal-prepare-loop-i-preserved-goal, deal-prepare-loop-other-preserved-goal, deal-prepare-loop-part-preserved-goal
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Table use read_of, step
+from Rattle.loot.specs use beside_of, copied, copies, costs, like, line_of, lines_of, no_relic, prepared, touched
+from Rattle.loot.types use deal-Relic as Relic, rule-Rule as Rule
+
+other_step :
+    (by : ℕ) (r : Rule) (rest rules new tail whole : List Rule) (is : Bool) → is ≡ copied r
+    → ((is ≡ true) × (new ≡ rules ++ [ record r { by = by } ])) ⊎ ((is ≡ false) × (new ≡ rules))
+    → rules ++ (copies by (r ∷ rest) ++ tail) ≡ whole → new ++ (copies by rest ++ tail) ≡ whole
+other_step by r rest rules new tail whole is same (inl (holds, made)) before =
+    grind_qf only (same, holds, made, before, append_assoc rules [ record r { by = by } ] (copies by rest ++ tail))
+other_step by r rest rules new tail whole is same (inr (fails, made)) before = grind_qf only (same, fails, made, before)
+
+pub deal-prepare-loop-other-preserved {𝓁} : deal-prepare-loop-other-preserved-goal {𝓁}
+deal-prepare-loop-other-preserved known =
+    let build = known.args.build.now in
+    let i = known.loop-i.i in
+    let r = known.in-Some-next.field-0 in
+    let rest = known.borrow-next-then-like-mute.new in
+    let tail = lines_of i (touched build i 72) (touched build i 56) (touched build i 57) (like build i) known.borrow-next.new in
+    let whole = prepared build (suc i) in
+    let next : known.loop-other.other-iterator ≡ r ∷ rest =
+      (rw (known.in-Some-next.is) at known.next-then-like-mute.ensures.value).lower in
+    other_step i r rest known.loop-other.rules known.if-copied.rules tail whole known.copied.result known.copied.ensures.value
+      (elim known.if-copied.branch
+        [ inl way ↦ inl (way.if-copied.is, way.rules-is ∙ way.push.ensures.value) | inr way ↦ inr (way.if-copied.is, way.rules-is) ])
+      (subst (λ list. known.loop-other.rules ++ (copies i list ++ tail) ≡ whole) next known.loop-other.invariant)
+
+part_step :
+    (by : ℕ) (mute blessed loose : Bool) (like : List Rule) (r : Rule) (rest rules new whole : List Rule)
+    → new ≡ rules ++ line_of by mute blessed loose like r → rules ++ lines_of by mute blessed loose like (r ∷ rest) ≡ whole
+    → new ++ lines_of by mute blessed loose like rest ≡ whole
+part_step by mute blessed loose like r rest rules new whole made before =
+    let tail = lines_of by mute blessed loose like rest in
+    ap (λ x. x ++ tail) made ∙ append_assoc rules (line_of by mute blessed loose like r) tail ∙ before
+
+line_plain :
+    (by : ℕ) (mute blessed loose costly : Bool) (like : List Rule) (r : Rule) (needs : ℕ) → r.does ≢ 55 → costly ≡ costs r.does
+    → (ltb 0 r.does && not mute) && not (blessed && costly) ≡ true
+    → needs ≡ cond ((loose && ltb r.does 20) && not (eqb r.needs 536870912)) 1 r.needs
+    → line_of by mute blessed loose like r ≡ [ record r { by = by; needs = needs } ]
+line_plain by mute blessed loose costly like r needs other price stays is = grind_qf only (other, price, stays, is)
+
+line_none :
+    (by : ℕ) (mute blessed loose costly : Bool) (like : List Rule) (r : Rule) → r.does ≢ 55 → costly ≡ costs r.does
+    → (ltb 0 r.does && not mute) && not (blessed && costly) ≡ false → line_of by mute blessed loose like r ≡ []
+line_none by mute blessed loose costly like r other price gone = grind_qf only (other, price, gone)
+
+either :
+    (is wanted : Bool) (x a b : ℕ) → is ≡ wanted → ((is ≡ true) × (x ≡ a)) ⊎ ((is ≡ false) × (x ≡ b)) → x ≡ cond wanted a b
+either is wanted x a b same (inl (holds, one)) = grind_qf only (same, holds, one)
+either is wanted x a b same (inr (fails, other)) = grind_qf only (same, fails, other)
+
+-- A copy without a neighbor, or one that is muted, does nothing
+copy_none :
+    (build : List Relic) (i at many : ℕ) (blessed loose mute : Bool) (r : Rule) → r.does ≡ 55 → at ≡ beside_of i
+    → many ≡ length build → ltb at many && not mute ≡ false → line_of i mute blessed loose (like build i) r ≡ []
+copy_none build i at many blessed loose mute r copy place size gone = grind_qf only (copy, place, size, gone)
+
+copy_all :
+    (build : List Relic) (i at many : ℕ) (blessed loose mute : Bool) (r : Rule) (other : Relic) → r.does ≡ 55 → at ≡ beside_of i
+    → many ≡ length build → ltb at many && not mute ≡ true → get_elem? build at ≡ Some other
+    → line_of i mute blessed loose (like build i) r ≡ copies i other.parts
+copy_all build i at many blessed loose mute r other copy place size stays is =
+    grind_qf only (copy, place, size, stays, read_of no_relic build at other is)
+
+pub deal-prepare-loop-part-preserved {𝓁} : deal-prepare-loop-part-preserved-goal {𝓁}
+deal-prepare-loop-part-preserved known =
+    let build = known.args.build.now in
+    let i = known.loop-i.i in
+    let r = known.in-Some.field-0 in
+    let rest = known.borrow-next.new in
+    let mute = touched build i 72 in
+    let blessed = touched build i 56 in
+    let loose = touched build i 57 in
+    let whole = prepared build (suc i) in
+    let rules = known.loop-part.rules in
+    let next : known.loop-part.part-iterator ≡ r ∷ rest = (rw (known.in-Some.is) at known.next.ensures.value).lower in
+    let before : rules ++ lines_of i mute blessed loose (like build i) (r ∷ rest) ≡ whole =
+      subst (λ list. rules ++ lines_of i mute blessed loose (like build i) list ≡ whole) next known.loop-part.invariant in
+    elim known.if-does-eq55.branch
+      [ inl way ↦
+        elim way.if-like-mute.branch
+          [ inl deep ↦
+            let last : deep.loop-other.other-iterator ≡ [] =
+              (rw (deep.in-None.is) at deep.next-then-like-mute.ensures.value).lower.0 in
+            subst (λ list. list ++ lines_of i mute blessed loose (like build i) rest ≡ whole) (sym (way.rules-is ∙ deep.rules-is))
+              (subst (λ list. deep.loop-other.rules ++ (copies i list ++ lines_of i mute blessed loose (like build i) rest) ≡ whole)
+                last deep.loop-other.invariant)
+          | inr deep ↦
+            part_step i mute blessed loose (like build i) r rest rules known.if-does-eq55.rules whole
+              (way.rules-is ∙ deep.rules-is ∙ sym (append-nil rules)
+                ∙ ap (λ x. rules ++ x)
+                  (sym (copy_none build i known.if-i-eq0.like way.len-then-does-eq55.result blessed loose mute r way.if-does-eq55.is
+                    (grind_qf only (known.if-i-eq0.branch)) way.len-then-does-eq55.ensures.value
+                    (subst (λ x. ltb known.if-i-eq0.like way.len-then-does-eq55.result && not x ≡ false)
+                      known.touched-mute.ensures.value deep.if-like-mute.is))))
+              before
+          ]
+      | inr way ↦
+        elim way.if-does-blessed.branch
+          [ inl deep ↦
+            part_step i mute blessed loose (like build i) r rest rules known.if-does-eq55.rules whole
+              (way.rules-is ∙ deep.rules-is ∙ deep.push-then-does-blessed.ensures.value
+                ∙ ap (λ x. rules ++ x)
+                  (sym (line_plain i mute blessed loose way.costs.result (like build i) r deep.if-loose-needs.rule-needs
+                    way.if-does-eq55.is way.costs.ensures.value
+                    (subst (λ x. (ltb 0 r.does && not x) && not (blessed && way.costs.result) ≡ true) known.touched-mute.ensures.value
+                      (subst (λ x. (ltb 0 r.does && not known.touched-mute.result) && not (x && way.costs.result) ≡ true)
+                        known.touched-blessed.ensures.value deep.if-does-blessed.is))
+                    (either
+                      ((known.touched-loose.result && ltb r.does 20) && not (eqb r.needs 536870912))
+                      ((loose && ltb r.does 20) && not (eqb r.needs 536870912)) deep.if-loose-needs.rule-needs 1 r.needs
+                      (ap (λ x. (x && ltb r.does 20) && not (eqb r.needs 536870912)) known.touched-loose.ensures.value)
+                      (elim deep.if-loose-needs.branch
+                        [ inl last ↦ inl (last.if-loose-needs.is, last.rule-needs-is)
+                        | inr last ↦ inr (last.if-loose-needs.is, last.rule-needs-is) ])))))
+              before
+          | inr deep ↦
+            part_step i mute blessed loose (like build i) r rest rules known.if-does-eq55.rules whole
+              (way.rules-is ∙ deep.rules-is ∙ sym (append-nil rules)
+                ∙ ap (λ x. rules ++ x)
+                  (sym (line_none i mute blessed loose way.costs.result (like build i) r way.if-does-eq55.is way.costs.ensures.value
+                    (subst (λ x. (ltb 0 r.does && not x) && not (blessed && way.costs.result) ≡ false) known.touched-mute.ensures.value
+                      (subst (λ x. (ltb 0 r.does && not known.touched-mute.result) && not (x && way.costs.result) ≡ false)
+                        known.touched-blessed.ensures.value deep.if-does-blessed.is)))))
+              before
+          ]
+      ]
+
+pub deal-prepare-loop-i-preserved {𝓁} : deal-prepare-loop-i-preserved-goal {𝓁}
+deal-prepare-loop-i-preserved known =
+    let build = known.args.build.now in
+    let i = known.loop-i.i in
+    let rules = known.loop-part.rules in
+    let last : known.loop-part.part-iterator ≡ [] = (rw (known.in-None-next.is) at known.next.ensures.value).lower.0 in
+    let whole : rules ≡ prepared build (suc i) =
+      sym (append-nil rules)
+        ∙ subst
+          (λ list. rules ++ lines_of i (touched build i 72) (touched build i 56) (touched build i 57) (like build i) list
+            ≡ prepared build (suc i)) last known.loop-part.invariant in
+    step (λ n. rules ≡ prepared build n) i known.len.result _ known.loop-i-test.is known.len.range whole

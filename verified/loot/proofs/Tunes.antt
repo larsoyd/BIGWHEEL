@@ -1,0 +1,157 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Tunes ⦃this_target : ThisTarget⦄ where
+
+-- Sizing one line of a relic leaves all else as it was
+
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, Some, inl, inr, leb, length, true, ◌≡◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set, at_set_same
+from native.List use get_elem?, lengths, set, set-set
+from std.Bool use beq
+from Rattle.loot.crate.needs use
+    deal-tune-invariant_of-relic-2-goal, deal-tune-invariant_of-relic-3-goal, deal-tune-invariant_of-relic-goal,
+    deal-tune-loop-low-init-goal, deal-tune-loop-low-preserved-goal, deal-tune-returns-clause-sized-goal,
+    deal-tune-returns-goal
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Table use read_of
+from Rattle.loot.specs use Line, Lines, nothing, part_of, power, size_at, sized
+from Rattle.loot.types use deal-Relic as Relic, rule-Rule as Rule
+
+pub line_set : (parts : List Rule) (at : ℕ) (x : Rule) → Lines parts → Line x → Lines (set parts at x)
+line_set parts at x old new i r is =
+    elim (at_set parts at i x is)
+      [ inl (here, same) ↦ let back : x ≡ r = sym same in subst Line back new | inr (other, still) ↦ old i r still ]
+
+pub beq_is : (a b : Bool) → beq a b ≡ true → a ≡ b
+beq_is a b same = grind_qf
+
+-- A line at its first size
+first_sized :
+    (relic : Relic) (part size : ℕ) (r : Rule) → get_elem? relic.parts part ≡ Some r
+    → record { parts = set relic.parts part (record r { size = size }) } ≡ sized relic part size
+first_sized relic part size r is =
+    let whole : r ≡ part_of relic part = sym (read_of nothing relic.parts part r is) in
+    ap (λ x. record { parts = set relic.parts part (record x { size = size }) }) whole
+
+resized :
+    (relic : Relic) (part size next : ℕ) (parts : List Rule) (r : Rule) → record { parts = parts } ≡ sized relic part size
+    → get_elem? parts part ≡ Some r
+    → record { parts = set parts part (record r { size = next }) } ≡ sized relic part next
+resized relic part size next parts r before is =
+    let line : Rule = record (part_of relic part) { size = size } in
+    let lists : parts ≡ set relic.parts part line = ap (λ x. x.parts) before in
+    let found : get_elem? (set relic.parts part line) part ≡ Some r = subst (λ x. get_elem? x part ≡ Some r) lists is in
+    let low : part < length relic.parts = grind (lengths, at_bound (set relic.parts part line) part found) in
+    let same : r ≡ line = grind_qf (found, at_set_same relic.parts part line low) in
+    ap (λ x. record { parts = set x part (record r { size = next }) }) lists
+      ∙ ap (λ x. record { parts = set (set relic.parts part line) part (record x { size = next }) }) same
+      ∙ ap (λ x. record { parts = x }) (set-set relic.parts part line (record (part_of relic part) { size = next }))
+
+pub deal-tune-invariant_of-relic {𝓁} : deal-tune-invariant_of-relic-goal {𝓁}
+deal-tune-invariant_of-relic known =
+    let r = known.element-relic-parts.value in
+    let lines = known.ranges.relic-invariant.lines in
+    record {
+      lines =
+        line_set known.args.relic.old.parts known.args.part (record r { size = known.if-lid.value }) lines
+          (lines known.args.part r known.element-relic-parts.is);
+    }
+
+pub deal-tune-invariant_of-relic-2 {𝓁} : deal-tune-invariant_of-relic-2-goal {𝓁}
+deal-tune-invariant_of-relic-2 known =
+    let r = known.element-relic-parts-2.value in
+    let lines = known.invariant_of-relic.lines in
+    record {
+      lines =
+        line_set known.loop-low.relic-parts known.args.part (record r { size = known.if-lid-2.value }) lines
+          (lines known.args.part r known.element-relic-parts-2.is);
+    }
+
+pub deal-tune-invariant_of-relic-3 {𝓁} : deal-tune-invariant_of-relic-3-goal {𝓁}
+deal-tune-invariant_of-relic-3 known =
+    let r = known.element-relic-parts-2.value in
+    let lines = known.invariant_of-relic.lines in
+    record {
+      lines =
+        line_set known.loop-low.relic-parts known.args.part (record r { size = known.if-lid-3.value }) lines
+          (lines known.args.part r known.element-relic-parts-2.is);
+    }
+
+pub deal-tune-loop-low-init {𝓁} : deal-tune-loop-low-init-goal {𝓁}
+deal-tune-loop-low-init known =
+    let r = known.element-relic-parts.value in
+    let start = known.args.relic.old in
+    let part = known.args.part in
+    let made = first_sized start part known.if-lid.value r known.element-relic-parts.is in
+    let at = size_at known.lid.result known.step-by.result known.most-top.result known.least-low_end.result known.most-top.result in
+    let sizes : known.if-lid.value ≡ at = grind_qf only (known.if-lid.branch) in
+    ( grind_qf only (known.most-top.ensures.value, known.least-low_end.ensures.small)
+    , omega
+    , omega
+    , (known.if-lid.value, made)
+    , known.power-reached.ensures.value known.in_ok-reached.field-0 known.in_ok-reached.is
+      ∙ ap (power known.args.sea) (made ∙ ap (sized start part) sizes)
+    , beq_is _ _ known.if-reached-rising.is
+    , known.power-reached.ensures.small known.in_ok-reached.field-0 known.in_ok-reached.is)
+
+pub deal-tune-loop-low-preserved {𝓁} : deal-tune-loop-low-preserved-goal {𝓁}
+deal-tune-loop-low-preserved known =
+    let r = known.element-relic-parts-2.value in
+    let start = known.args.relic.old in
+    let part = known.args.part in
+    let lid = known.lid.result in
+    let by = known.step-by.result in
+    let top = known.most-top.result in
+    let low_end = known.least-low_end.result in
+    let mid = known.mid.result in
+    let old = known.loop-low.invariant in
+    let made = resized start part old.3.0 known.if-lid-2.value known.loop-low.relic-parts r old.3.1 known.element-relic-parts-2.is in
+    let sizes : known.if-lid-2.value ≡ size_at lid by top low_end mid = grind_qf only (known.if-lid-2.branch) in
+    let strong = known.power-p.ensures.value known.in_ok-p.field-0 known.in_ok-p.is
+      ∙ ap (power known.args.sea) (made ∙ ap (sized start part) sizes) in
+    elim known.if-p-rising.branch
+      [ inl way ↦
+        let highest = sym way.high-is in
+        ( omega (known.mid.is, known.loop-low-test.is, way.low-is, way.high-is)
+        , omega (known.mid.is, known.loop-low-test.is, old.1, way.high-is)
+        , omega (old.2, way.low-is)
+        , (known.if-lid-2.value, made)
+        , way.reached-is ∙ strong
+          ∙ ap (λ n. power known.args.sea (sized start part (size_at lid by top low_end n))) highest
+        , ap (λ n. leb known.args.goal n) way.reached-is ∙ beq_is _ _ way.if-p-rising.is
+        , subst (λ n. n ≤ 5000000) (sym way.reached-is) (known.power-p.ensures.small known.in_ok-p.field-0 known.in_ok-p.is))
+      | inr way ↦
+        let highest = sym way.high-is in
+        ( omega (known.mid.is, known.loop-low-test.is, way.low.is, way.low-is, way.high-is)
+        , omega (old.1, way.high-is)
+        , omega (old.2, known.mid.is, known.loop-low-test.is, way.low.is, way.low-is)
+        , (known.if-lid-2.value, made)
+        , way.reached-is ∙ old.4 ∙ ap (λ n. power known.args.sea (sized start part (size_at lid by top low_end n))) highest
+        , ap (λ n. leb known.args.goal n) way.reached-is ∙ old.5
+        , subst (λ n. n ≤ 5000000) (sym way.reached-is) old.6)
+      ]
+
+pub deal-tune-returns {𝓁} : deal-tune-returns-goal {𝓁}
+deal-tune-returns known p is =
+    let r = known.element-relic-parts-2.value in
+    let start = known.args.relic.old in
+    let part = known.args.part in
+    let lid = known.lid.result in
+    let by = known.step-by.result in
+    let top = known.most-top.result in
+    let low_end = known.least-low_end.result in
+    let old = known.loop-low.invariant in
+    let same : known.loop-low.reached ≡ p = grind only is in
+    let made = resized start part old.3.0 known.if-lid-3.value known.loop-low.relic-parts r old.3.1 known.element-relic-parts-2.is in
+    let sizes : size_at lid by top low_end known.loop-low.high ≡ known.if-lid-3.value = grind_qf only (known.if-lid-3.branch) in
+    ( sym same ∙ old.4 ∙ ap (λ n. power known.args.sea (sized start part n)) sizes
+      ∙ sym (ap (power known.args.sea) (known.end-relic ∙ made))
+    , ap (λ n. leb known.args.goal n) (sym same) ∙ old.5)
+
+pub deal-tune-returns-clause-sized {𝓁} : deal-tune-returns-clause-sized-goal {𝓁}
+deal-tune-returns-clause-sized known p is =
+    let old = known.loop-low.invariant in
+    ( known.if-lid-3.value
+    , known.end-relic
+      ∙ resized known.args.relic.old known.args.part old.3.0 known.if-lid-3.value known.loop-low.relic-parts
+        known.element-relic-parts-2.value old.3.1 known.element-relic-parts-2.is)

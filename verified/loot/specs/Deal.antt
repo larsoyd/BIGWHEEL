@@ -1,0 +1,222 @@
+-- What a relic is made of, the rules that a build of relics comes to, and how strong one is
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, eqb, false, leb, length, ltb, not, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_elem?, get_or, set
+from Rattle.loot.specs.Board use aim_of, floor
+from Rattle.loot.specs.Odds use value, ways
+from Rattle.loot.specs.Pay use first
+from Rattle.loot.specs.Rule use costs
+from Rattle.loot.types use board-Entry as Entry, deal-Relic as Relic, rule-Rule as Rule
+
+abbrev pub all : (ℕ → Bool) → List ℕ → Bool
+all p [] = true
+all p (x ∷ xs) = p x && all p xs
+
+abbrev pub twists : ℕ → Bool
+twists does = leb 80 does
+
+-- A gain or nothing
+abbrev pub harmless : ℕ → Bool
+harmless does = not (costs does) && not (twists does)
+
+abbrev pub gains : ℕ → Bool
+gains does = ltb 0 does && harmless does
+
+-- A line that a save can hold
+abbrev pub Line : Rule → Type 0
+Line r = (r.needs ≤ 17592186044415) × (r.counts ≤ 26) × (r.does ≤ 95) × (r.by ≡ 0)
+
+abbrev pub Lines : List Rule → Type 0
+Lines parts = (i : ℕ) → (r : Rule) → get_elem? parts i ≡ Some r → Line r
+
+abbrev pub nothing : Rule
+nothing = record { needs = 1; counts = 0; does = 0; size = 0; by = 0 }
+
+abbrev pub part_of : Relic → ℕ → Rule
+part_of relic i = get_or relic.parts i nothing
+
+abbrev pub no_relic : Relic
+no_relic = record { parts = [ nothing, nothing, nothing, nothing ] }
+
+-- A relic does this with one of its gains or its cost
+abbrev pub holds : Relic → ℕ → Bool
+holds relic does =
+    eqb (part_of relic 0).does does || eqb (part_of relic 1).does does || eqb (part_of relic 2).does does
+
+-- The pick after a card acts on it, and the playstyle acts on the first relic
+abbrev pub touched : List Relic → (i does : ℕ) → Bool
+touched build i does =
+    (ltb (i + 1) (length build) && holds (get_or build (i + 1) no_relic) does)
+    || (eqb i 1 && holds (get_or build 0 no_relic) does)
+
+abbrev pub copied : Rule → Bool
+copied r = gains r.does && not (eqb r.does 55) && not (eqb r.does 56) && not (eqb r.does 57)
+
+abbrev pub copies : (by : ℕ) → List Rule → List Rule
+copies by [] = []
+copies by (r ∷ rest) = cond (copied r) [ record r { by = by } ] [] ++ copies by rest
+
+-- The rules of one line. A copy hands on the gains of its neighbor instead
+abbrev pub line_of : (by : ℕ) → (mute blessed loose : Bool) → List Rule → Rule → List Rule
+line_of by mute blessed loose like r =
+    cond (eqb r.does 55) (cond mute [] (copies by like))
+      (cond (ltb 0 r.does && not mute && not (blessed && costs r.does))
+        [ record r { by = by; needs = cond (loose && ltb r.does 20 && not (eqb r.needs 536870912)) 1 r.needs } ] [])
+
+abbrev pub lines_of : (by : ℕ) → (mute blessed loose : Bool) → List Rule → List Rule → List Rule
+lines_of by mute blessed loose like [] = []
+lines_of by mute blessed loose like (r ∷ rest) =
+    line_of by mute blessed loose like r ++ lines_of by mute blessed loose like rest
+
+abbrev pub beside_of : ℕ → ℕ
+beside_of i = cond (eqb i 0) 1 (i - 1)
+
+abbrev pub like : List Relic → ℕ → List Rule
+like build i = cond (ltb (beside_of i) (length build)) (get_or build (beside_of i) no_relic).parts []
+
+abbrev pub rules_of : List Relic → ℕ → List Rule
+rules_of build i =
+    lines_of i (touched build i 72) (touched build i 56) (touched build i 57) (like build i) (get_or build i no_relic).parts
+
+abbrev pub prepared : List Relic → (many : ℕ) → List Rule
+prepared build zero = []
+prepared build (suc n) = prepared build n ++ rules_of build n
+
+abbrev pub prepare : List Relic → List Rule
+prepare build = prepared build (length build)
+
+-- Three floors for the relics of the casino and three for those of the sea, with an even start
+abbrev pub trial_entry : (site : ℕ) → Entry
+trial_entry site = record {
+  site = site;
+  coin = 25;
+  aim = aim_of site 25;
+  mild = false;
+  held = site;
+  scars = site / 2;
+  rerolls = 1;
+  surplus = 8;
+  nudges = 1;
+  spins = 1;
+  golds = site / 2;
+  escapes = site / 4;
+  nudged = site;
+  matches = 2 * site;
+}
+
+abbrev pub filler : (add plus : ℕ) → Relic
+filler add plus = record {
+  parts =
+    [ record { needs = 1; counts = 0; does = 1; size = add; by = 0 }
+    , record { needs = 1; counts = 0; does = 2; size = plus; by = 0 }
+    , nothing
+    , nothing
+    ];
+}
+
+-- The exact chance to clear a trial floor with a relic, in millionths and rounded down
+unfoldable pub trial_on : (site add plus : ℕ) → Relic → ℕ
+trial_on site add plus relic =
+    let rules = prepare [ filler add plus, no_relic, relic ] in
+    let f = floor (trial_entry site) rules in
+    value f rules (first f rules) * 1000000 / ways f 0
+
+-- A site, an add and a multiplier for each
+abbrev pub trials : List (List ℕ)
+trials = [ [ 1, 0, 0 ], [ 4, 3, 2 ], [ 8, 9, 3 ], [ 6, 5, 3 ], [ 8, 9, 3 ], [ 11, 14, 5 ] ]
+
+abbrev pub trial : (k : ℕ) → Relic → ℕ
+trial k relic =
+    let row = get_or trials (k % 6) [] in trial_on (get_or row 0 0) (get_or row 1 0) (get_or row 2 0) relic
+
+-- Fixed prices for what no single floor shows
+abbrev pub extra_of : ℕ → ℕ
+extra_of does =
+    cond (eqb does 19 || eqb does 47 || eqb does 51) 60000
+      (cond (eqb does 48 || eqb does 35 || eqb does 53) 30000
+        (cond (eqb does 49) 90000
+          (cond (eqb does 52) 120000
+            (cond (eqb does 50 || eqb does 55 || eqb does 57) 300000
+              (cond (eqb does 54) 400000 (cond (eqb does 56) 150000 0))))))
+
+abbrev pub toll_of : ℕ → ℕ
+toll_of does =
+    cond (eqb does 71) 180000 (cond (eqb does 69) 160000 (cond (eqb does 70) 120000 (cond (eqb does 72) 350000 0)))
+
+abbrev pub priced : (ℕ → ℕ) → List Rule → ℕ
+priced price [] = 0
+priced price (r ∷ rest) = price r.does + priced price rest
+
+abbrev pub from_of : Bool → ℕ
+from_of sea = cond sea 3 0
+
+abbrev pub trial_sum : (from many : ℕ) → Relic → ℕ
+trial_sum from zero relic = 0
+trial_sum from (suc k) relic = trial_sum from k relic + trial (from + k) relic
+
+-- How strong a relic is: its chances on three trial floors and its fixed prices, in millionths
+abbrev pub power : (sea : Bool) → Relic → ℕ
+power sea relic = trial_sum (from_of sea) 3 relic + priced extra_of relic.parts - priced toll_of relic.parts
+
+-- A relic with one of its lines at another size
+abbrev pub sized : Relic → (part size : ℕ) → Relic
+sized relic part size = record { parts = set relic.parts part (record (part_of relic part) { size = size }) }
+
+-- The largest size of a line, in steps. Lines that count something stay smaller
+abbrev pub most_of : Rule → ℕ
+most_of r =
+    let flat = eqb r.counts 0 in
+    cond (eqb r.does 1 || eqb r.does 4 || eqb r.does 20 || eqb r.does 22) (cond flat 24 8)
+      (cond (eqb r.does 2) (cond flat 10 4)
+        (cond (eqb r.does 3) (cond flat 9 3)
+          (cond (eqb r.does 7 || eqb r.does 30) 6
+            (cond (eqb r.does 8) 4
+              (cond (eqb r.does 13 || eqb r.does 42) 10
+                (cond (eqb r.does 23) 9
+                  (cond (eqb r.does 14 || eqb r.does 15) 20
+                    (cond (eqb r.does 28) 24 (cond (eqb r.does 32 || eqb r.does 64) 12 1)))))))))
+
+-- Sizes go up with a step, and those of a limit go down
+abbrev pub size_at : (lid : Bool) → (by top low step : ℕ) → ℕ
+size_at lid by top low step = cond lid (top + low - step) (step * by)
+
+-- What a model may stand for: a fact, a count from 64 on or an effect from 128 on
+abbrev pub themed : ℕ → Bool
+themed x = ltb x 44 || (leb 64 x && leb x 90) || (leb 128 x && leb x 223 && gains (x - 128))
+
+abbrev pub without : Relic → (part : ℕ) → Relic
+without relic part = record { parts = set relic.parts part nothing }
+
+-- What a rarity adds to the three chances and what its cost takes off, in thousandths
+abbrev pub low_of : (style : Bool) → (rank : ℕ) → ℕ
+low_of style rank = get_or (cond style [ 390, 480, 570, 700 ] [ 420, 560, 720, 900 ]) (rank % 4) 0
+
+abbrev pub high_of : (style : Bool) → (rank : ℕ) → ℕ
+high_of style rank = get_or (cond style [ 480, 570, 680, 850 ] [ 540, 700, 880, 1100 ]) (rank % 4) 0
+
+abbrev pub least_toll : (rank : ℕ) → ℕ
+least_toll rank = get_or [ 150, 90, 30, 0 ] (rank % 4) 0
+
+-- One or two gains, then a cost and maybe a twist. The rarest relics have neither
+abbrev pub Legal : (rank : ℕ) → Relic → Type 0
+Legal rank relic =
+    (gains (part_of relic 0).does ≡ true)
+    × (harmless (part_of relic 1).does ≡ true)
+    × (rank < 3 → (costs (part_of relic 2).does ≡ true) × ((part_of relic 3 ≡ nothing) ⊎ (twists (part_of relic 3).does ≡ true)))
+    × (rank ≡ 3 → (part_of relic 2 ≡ nothing) × (part_of relic 3 ≡ nothing))
+
+abbrev pub Fair : (sea style : Bool) → (rank base : ℕ) → Relic → Type 0
+Fair sea style rank base relic =
+    (base + 1000 * low_of style rank ≤ power sea relic) × (power sea relic ≤ base + 1000 * high_of style rank)
+
+-- A relic is weaker without one of its gains, and stronger without its cost
+abbrev pub Earned : (sea : Bool) → Relic → (toll : ℕ) → Type 0
+Earned sea relic toll =
+    ((part : ℕ) → part < 2 → 0 < (part_of relic part).does → power sea (without relic part) + 20000 ≤ power sea relic)
+    × (0 < (part_of relic 2).does → power sea relic + toll ≤ power sea (without relic 2))
+
+-- Relics of the sea are measured on its floors
+abbrev pub deep : ℕ → Bool
+deep k = (leb 36 k && ltb k 45) || (leb 54 k && ltb k 72)

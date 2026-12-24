@@ -5,6 +5,7 @@ pub mod Pay
 pub mod Play
 pub mod Odds
 pub mod Table
+pub mod Deal
 pub from Rule use *
 pub from Board use *
 unfoldable pub from Field use *
@@ -12,4 +13,5 @@ unfoldable pub from Pay use *
 unfoldable pub from Play use *
 unfoldable pub from Odds use *
 pub from Table use *
+unfoldable pub from Deal use *
 pub mod Saves
