@@ -102,7 +102,7 @@ shared (r ∷ rest) print n =
       (cond (eqb r.does 44 && eqb n 1 && fires r print) 2 (cond (eqb r.does 45 && fires r print) 0 n))
 
 -- The parts of a moment that one rule asks about: the pick before, a streak, heat, the suits seen,
--- the suit before, the lamps, any count, half the target, a quarter, a bank that ends in 00, an escape
+-- the suit before, the lamps, any count, half the target, a quarter, a bank that ends in 00
 abbrev pub asks : Rule → ℕ
 asks r = facts (on (has r.needs 10 || has r.needs 11 || eqb r.does 67) 0)
     ( (has r.needs 18 || has r.needs 27, 1)
@@ -114,7 +114,6 @@ asks r = facts (on (has r.needs 10 || has r.needs 11 || eqb r.does 67) 0)
     ∷ (has r.needs 25, 7)
     ∷ (eqb r.counts 11, 8)
     ∷ (has r.needs 34, 9)
-    ∷ (has r.needs 43, 10)
     ∷ [])
 
 abbrev pub reads : List Rule → ℕ → ℕ

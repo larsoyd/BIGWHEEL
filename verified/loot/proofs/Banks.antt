@@ -1,0 +1,107 @@
+-- A landing pays the same for every bank below the target, as long as rules see that bank the same way
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌/◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use List, false, leb, ltb, min, refl, true, ◌≡◌
+from native.List use get_or
+from std.Path use ap, sym, ◌∙◌
+from Rattle.loot.specs use
+    bank_after, banked, best_of, gathered, land, leave, moved, paid, settled, skulls, struck, totals_as, whole
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, rule-Rule as Rule
+
+abbrev pub holding : Moment → (bank : ℕ) → Moment
+holding m bank = record m { bank = bank }
+
+pub skulls_same : (f : Floor) (m : Moment) (one two : ℕ) → one < f.goal → two < f.goal
+    → skulls f (holding m one) ≡ skulls f (holding m two)
+skulls_same f m one two first second =
+    let below : leb f.goal one ≡ leb f.goal two = grind (first, second) in
+    grind_qf (below)
+
+mod _ (f : Floor) (m : Moment) (rules : List Rule) (bank : ℕ) where
+  pub settled_same : (l : Landing) → settled f (holding m bank) rules l ≡ settled f m rules l
+  unfolding settled totals_as paid
+  settled_same l = refl
+
+  pub gathered_same : (l : Landing) (far by : ℕ) → gathered f (holding m bank) rules l far by ≡ gathered f m rules l far by
+  unfolding gathered
+  gathered_same l far zero = refl
+  gathered_same l far (suc by) = rw (gathered_same l far by, settled_same (moved l by)) refl
+
+  pub whole_same : (l : Landing) → whole f (holding m bank) rules l ≡ whole f m rules l
+  unfolding whole
+  whole_same l =
+      rw (settled_same l, gathered_same l (get_or (settled f m rules l).totals 16 0) 16) refl
+
+  pub best_of_same : (l : Landing) (far by : ℕ) → best_of f (holding m bank) rules l far by ≡ best_of f m rules l far by
+  unfolding best_of
+  best_of_same l far zero = whole_same l
+  best_of_same l far (suc by) = rw (best_of_same l far by, whole_same (moved l by)) refl
+
+  pub land_same : (l : Landing) → land f (holding m bank) rules l ≡ land f m rules l
+  unfolding land
+  land_same l =
+      ap (λ o. best_of f (holding m bank) rules l (get_or o.totals 12 0) 16) (whole_same l)
+      ∙ best_of_same l (get_or (whole f m rules l).totals 12 0) 16
+
+  pub struck_same : (l : Landing) → struck f (holding m bank) rules l ≡ struck f m rules l
+  unfolding struck
+  struck_same l = rw (land_same l) refl
+
+-- Losses in tenths of a bank never take more than it holds, so a larger bank stays the larger one
+pub banked_low :
+    (bank points gain fine tithe : ℕ) → banked 0 points gain fine tithe ≤ banked bank points gain fine tithe
+banked_low bank points gain fine tithe =
+    let part : bank * min tithe 10 / 10 ≤ bank = grind in
+    omega (part)
+
+pub banked_more :
+    (bank points more gain fine tithe : ℕ) → points ≤ more
+    → banked bank points gain fine tithe ≤ banked bank more gain fine tithe
+banked_more bank points more gain fine tithe low = omega (low)
+
+-- Below the target only the bank of the next moment depends on the bank and on the payout
+pub leave_same :
+    (f : Floor) (m : Moment) (l : Landing) (o : Outcome) (points one two : ℕ)
+    → (leave f (holding m one) l (record o { points = points })).bank < f.goal → (leave f (holding m two) l o).bank < f.goal
+    → leave f (holding m one) l (record o { points = points })
+    ≡ holding (leave f (holding m two) l o) (leave f (holding m one) l (record o { points = points })).bank
+unfolding leave
+leave_same f m l o points one two first second =
+    let low : ltb (bank_after f (holding m one) l (record o { points = points })) f.goal ≡ true = grind first in
+    let low_two : ltb (bank_after f (holding m two) l o) f.goal ≡ true = grind second in
+    let high : leb f.goal (bank_after f (holding m one) l (record o { points = points })) ≡ false = grind first in
+    let high_two : leb f.goal (bank_after f (holding m two) l o) ≡ false = grind second in
+    rw (low, low_two, high, high_two) refl
+
+pub leave_bank : (f : Floor) (m : Moment) (l : Landing) (o : Outcome) → (leave f m l o).bank ≡ bank_after f m l o
+unfolding leave
+leave_bank f m l o = refl
+
+pub leave_turn : (f : Floor) (m : Moment) (l : Landing) (o : Outcome) → (leave f m l o).turn ≡ m.turn + 1
+unfolding leave
+leave_turn f m l o = refl
+
+-- Spins that are left never pass the last turn
+pub leave_left :
+    (f : Floor) (m : Moment) (l : Landing) (o : Outcome) → m.turn < 12
+    → (leave f m l o).left + (leave f m l o).turn ≤ 12
+unfolding leave
+leave_left f m l o low = grind_qf (low)
+
+pub leave_low :
+    (f : Floor) (m : Moment) (l : Landing) (o : Outcome) (bank : ℕ)
+    → (leave f (holding m 0) l o).bank ≤ (leave f (holding m bank) l o).bank
+unfolding leave
+leave_low f m l o bank =
+    banked_low bank o.points (get_or o.totals 13 0) (get_or o.totals 22 0) (get_or o.totals 23 0)
+
+-- The next skulls lie in the same places, too
+pub skulls_after :
+    (f : Floor) (m : Moment) (l : Landing) (o : Outcome) (bank : ℕ) → m.bank ≡ 0
+    → (leave f (holding m bank) l o).bank < f.goal → skulls f (leave f m l o) ≡ skulls f (leave f (holding m bank) l o)
+skulls_after f m l o bank empty short =
+    let first : (leave f (holding m 0) l o).bank < f.goal = omega (leave_low f m l o bank, short) in
+    ap (λ n. skulls f (leave f (holding m n) l o)) empty
+    ∙ skulls_same f (leave f (holding m 0) l o) (leave f (holding m 0) l o).bank (leave f (holding m bank) l o).bank first short
+    ∙ ap (skulls f) (sym (leave_same f m l o o.points bank 0 short first))

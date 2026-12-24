@@ -62,7 +62,6 @@ pub const TALLIES: u8 = 6;
 const HALF: u8 = 7;
 const QUARTER: u8 = 8;
 const HUNDREDS: u8 = 9;
-pub const FLED: u8 = 10;
 
 /// The view of a bank that has met the target
 pub const PAID: u8 = 8;
@@ -217,7 +216,6 @@ fn asks(r: &Rule) -> u64
         | on(has(n, 25), HALF)
         | on(r.counts == 11, QUARTER)
         | on(has(n, 34), HUNDREDS)
-        | on(has(n, 43), FLED)
 }
 
 fn reads(rules: &[Rule]) -> u64

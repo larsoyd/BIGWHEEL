@@ -2,7 +2,7 @@
 
 from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌, ◌≤◌
 from RattleGenerated.Prelude use
-    Bool, List, [], bit_and, bit_or, cond, eqb, leb, ltb, max, min, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌
+    Bool, List, [], bit_and, bit_or, cond, eqb, false, leb, ltb, max, min, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌
 from native.List use get_or, replicate, set
 from Rattle.loot.types use rule-Rule as Rule
 
@@ -19,6 +19,10 @@ on holds k = cond holds (2 ^ k) 0
 
 abbrev pub fires : Rule → ℕ → Bool
 fires r facts = eqb (bit_and facts r.needs) r.needs
+
+abbrev pub wanted : List Rule → (k : ℕ) → Bool
+wanted [] k = false
+wanted (r ∷ rest) k = has r.needs k || wanted rest k
 
 abbrev pub costs : ℕ → Bool
 costs does = (leb 20 does && ltb does 32) || (leb 64 does && ltb does 80)

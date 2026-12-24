@@ -1,0 +1,124 @@
+-- How many of all equally likely spins clear a floor, with the best pick and nudge each time
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌^◌
+from RattleGenerated.Prelude use Bool, List, cond, eqb, false, leb, ltb, max, min, not, true, ◌&&◌
+from native.List use get_or
+from Rattle.loot.specs.Board use view
+from Rattle.loot.specs.Field use foreseen, may_pick, skulls
+from Rattle.loot.specs.Pay use land, leave, limit
+from Rattle.loot.specs.Play use beside, struck
+from Rattle.loot.specs.Rule use has
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, rule-Rule as Rule
+
+-- All ways that the spins from a turn on can fall. A first spin that lands twice counts for two.
+abbrev pub ways : Floor → (turn : ℕ) → ℕ
+ways f turn = cond (f.twice && eqb turn 0) f.parts 1 * f.parts ^ (12 - turn)
+
+abbrev pub summed : (many : ℕ) → (ℕ → ℕ) → ℕ
+summed zero h = 0
+summed (suc n) h = summed n h + h n
+
+-- The most that one of the first picks gives, among those that are allowed
+abbrev pub best_pick : (allowed : ℕ → Bool) → (ℕ → ℕ) → (many : ℕ) → ℕ
+best_pick allowed h zero = 0
+best_pick allowed h (suc n) = cond (allowed n) (max (best_pick allowed h n) (h n)) (best_pick allowed h n)
+
+mod _ (f : Floor) (rules : List Rule) (m : Moment) (pick : ℕ) where
+  abbrev pub spot : (wedge : ℕ) → Landing
+  spot wedge = record {
+      pick = pick;
+      wedge = wedge;
+      nudged = false;
+      fled = false;
+      skulls = skulls f m;
+      view = view f m.bank;
+    }
+
+  abbrev pub on_reef : (wedge : ℕ) → Bool
+  on_reef wedge = has (skulls f m) wedge
+
+  -- A skull that nothing wards off
+  abbrev pub lost : (wedge : ℕ) → Bool
+  lost wedge = on_reef wedge && eqb m.ward 0
+
+  abbrev pub outcome : (wedge : ℕ) → Outcome
+  outcome wedge = struck f m rules (spot wedge)
+
+  -- The moment after a spin that nobody nudges
+  abbrev pub stayed : (wedge : ℕ) → Moment
+  stayed wedge =
+      leave f (cond (on_reef wedge) (record m { ward = m.ward - 1 }) m) (spot wedge) (outcome wedge)
+
+  -- What a spin pays before any nudge, the bank with it, and the wedges that no nudge may enter
+  abbrev pub paid_first : (wedge : ℕ) → ℕ
+  paid_first wedge = cond (lost wedge) 0 (outcome wedge).points
+
+  abbrev pub bank_first : (wedge : ℕ) → ℕ
+  bank_first wedge = cond (lost wedge) m.bank (stayed wedge).bank
+
+  abbrev pub shut_first : (wedge : ℕ) → ℕ
+  shut_first wedge = cond (on_reef wedge) (skulls f m) (skulls f (stayed wedge))
+
+  mod _ (from to : ℕ) where
+    abbrev pub shove : Landing
+    shove = record (spot to) { nudged = true; fled = on_reef from }
+
+    abbrev pub shoved : Outcome
+    shoved = land f (record m { nudges = m.nudges - 1 }) rules shove
+
+    -- The moment after a nudge, which can pay both landings
+    abbrev pub pushed : Moment
+    pushed =
+        leave f (record m { nudges = m.nudges - 1 }) shove
+          (cond f.both (record shoved { points = min (shoved.points + paid_first from) limit }) shoved)
+
+  mod _ (next : Moment → ℕ) where
+    abbrev pub stay : (wedge : ℕ) → ℕ
+    stay wedge = cond (lost wedge) 0 (next (stayed wedge))
+
+    -- In older runs a nudge has to pay more than the landing that it leaves
+    abbrev pub push : (from to : ℕ) → ℕ
+    push from to =
+        cond (eqb f.round 100 && leb (pushed from to).bank (bank_first from)) 0 (next (pushed from to))
+
+    -- The best nudge to one side: to the wedge beside, or past it if that is open too
+    abbrev pub side : (wedge : ℕ) → (right : Bool) → ℕ
+    side wedge right =
+        let near = beside (outcome wedge).wedge right in
+        let far = beside near right in
+        cond (has (shut_first wedge) near) 0
+          (max (push wedge near) (cond (ltb 1 f.reach && not (has (shut_first wedge) far)) (push wedge far) 0))
+
+    abbrev pub landed : (wedge : ℕ) → ℕ
+    landed wedge = max (stay wedge) (cond (ltb 0 m.nudges) (max (side wedge true) (side wedge false)) 0)
+
+    -- Of two landings the second counts if it pays more, and a skull only if both are one
+    abbrev pub of_two : (one two : ℕ) → ℕ
+    of_two one two =
+        cond (not (on_reef two) && (cond (on_reef one) true (ltb (outcome one).points (outcome two).points))) two one
+
+mod _ (f : Floor) (rules : List Rule) where
+  mod _ (next : Moment → ℕ) (m : Moment) where
+    -- The ways from a pick on, where each part of the wheel is as likely as the next
+    abbrev pub picked : (pick : ℕ) → ℕ
+    picked pick =
+        cond (f.twice && eqb m.turn 0)
+          (summed 16 λ i.
+            summed 16 λ j. get_or f.odds i 0 * get_or f.odds j 0 * landed f rules m pick next (of_two f rules m pick next i j))
+          (summed 16 λ i. get_or f.odds i 0 * landed f rules m pick next i)
+
+    -- The best pick for one spin, or for each wedge if that is known before
+    abbrev pub spun : ℕ
+    spun =
+        cond (foreseen f m (view f m.bank) rules)
+          (summed 16 λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 3)
+          (best_pick (may_pick f m) picked 3)
+
+  -- What a moment is worth: all ways once the target is met, and none when no spin is left
+  unfoldable pub worth : (turns : ℕ) → Moment → ℕ
+  worth zero m = cond (leb f.goal m.bank) (ways f m.turn) 0
+  worth (suc n) m = cond (leb f.goal m.bank) (ways f m.turn) (cond (eqb m.left 0) 0 (spun (worth n) m))
+
+  abbrev pub value : Moment → ℕ
+  value m = worth (12 - m.turn) m

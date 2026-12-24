@@ -1,0 +1,81 @@
+-- What is known of a table still holds once more rows are in it
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, cond, eqb, false, leb, length, refl, true, ◌&&◌, ◌++◌, ◌||◌, ◌≡◌
+from native.List use elements, get_or, lengths
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.specs use
+    Bound, Kept, Laid, Leads, Moved, Solved, Sound, Told, dead, land, leave, seen_as, shut_spot, shut_way, struck, ways
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Board as Board, odds-Spot as Spot,
+    odds-Way as Way, pay-Outcome as Outcome, rule-Rule as Rule
+
+pub kept_same : (cells : List ℕ) → Kept cells cells
+kept_same cells = (omega, λ i _. refl)
+
+pub kept_on : (one two three : List ℕ) → Kept one two → Kept two three → Kept one three
+kept_on one two three first second =
+    (omega (first.0, second.0), λ i low. second.1 i (omega (low, first.0)) ∙ first.1 i low)
+
+pub kept_more : (cells row : List ℕ) → Kept cells (cells ++ row)
+kept_more cells row = (grind (lengths), λ i low. grind (elements, lengths))
+
+pub cell_in : (row goal bank size : ℕ) → 0 < row → row * goal ≤ size → bank < goal → (row - 1) * goal + bank < size
+cell_in zero goal bank size some fits low = absurd (omega some)
+cell_in (suc r) goal bank size some fits low =
+    let same : (suc r - 1) * goal ≡ r * goal = ap (λ n. n * goal) omega in
+    omega (fits, low, same)
+
+mod _ (old new : List ℕ) (kept : Kept old new) where
+  pub bound_kept : (goal all : ℕ) (w : Way) → Bound old goal all w → Bound new goal all w
+  bound_kept goal all w known =
+      ( omega (known.0, kept.0)
+      , λ bank low some.
+          subst (λ n. n ≤ all) (sym (kept.1 ((w.row - 1) * goal + bank) (cell_in w.row goal bank (length old) some known.0 low)))
+            (known.1 bank low some))
+
+  pub sound_kept : (goal all : ℕ) (b : Board) → Sound old goal all b → Sound new goal all b
+  sound_kept goal all b known =
+      ( λ x. bound_kept goal all (get_or b.stay x shut_spot).way (known.0 x)
+      , λ x. bound_kept goal all (get_or b.moved x shut_way) (known.1 x)
+      , λ x. bound_kept goal all (get_or b.fled x shut_way) (known.2 x))
+
+  mod _ (f : Floor) (rules : List Rule) where
+    pub solved_kept : (m : Moment) (row : ℕ) → Solved f rules old m row → Solved f rules new m row
+    solved_kept m row known =
+        ( known.0
+        , omega (known.1, kept.0)
+        , λ bank low.
+            kept.1 ((row - 1) * f.goal + bank) (cell_in row f.goal bank (length old) known.0 known.1 low) ∙ known.2 bank low)
+
+    other_kept : {A B C : Type 0} (c : Bool) → (B → C) → cond c A B → cond c A C
+    other_kept true go known = known
+    other_kept false go known = go known
+
+    pub leads_kept : (o : Outcome) (next : Moment) (w : Way) → Leads f rules old o next w → Leads f rules new o next w
+    leads_kept o next w known =
+        (known.0, other_kept (eqb next.left 0 || leb f.goal next.bank) (solved_kept next w.row) known.1)
+
+    pub told_kept : (m : Moment) (l : Landing) (s : Spot) → Told f rules old m l s → Told f rules new m l s
+    told_kept m l s known =
+        let o = struck f m rules l in
+        let next = leave f (cond (dead l) (record m { ward = m.ward - 1 }) m) l o in
+        other_kept (dead l && eqb m.ward 0) (λ all. (leads_kept o next s.way all.0, all.1, all.2)) known
+
+    pub moved_kept :
+        (m : Moment) (view x : ℕ) (fled : Bool) (w : Way) → Moved f rules old m view x fled w
+        → Moved f rules new m view x fled w
+    moved_kept m view x fled w known =
+        let from = record m { nudges = m.nudges - 1 } in
+        let l = seen_as f rules m view x true fled in
+        let o = land f from rules l in
+        leads_kept o (leave f from l o) w known
+
+    pub laid_kept :
+        (m : Moment) (view many : ℕ) (b : Board) → Laid f rules old m view many b → Laid f rules new m view many b
+    laid_kept m view many b known =
+        ( sound_kept f.goal (ways f (m.turn + 1)) b known.0
+        , λ x low. told_kept m (seen_as f rules m view x false false) (get_or b.stay x shut_spot) (known.1 x low)
+        , λ some x low.
+            ( moved_kept m view x false (get_or b.moved x shut_way) (known.2 some x low).0
+            , moved_kept m view x true (get_or b.fled x shut_way) (known.2 some x low).1))

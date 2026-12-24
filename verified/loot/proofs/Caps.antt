@@ -1,0 +1,68 @@
+-- No landing pays more than the limit
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+from RattleGenerated.Prelude use Bool, List, cond, eqb, false, ltb, min, true
+from native.List use get_or
+from Rattle.loot.specs use
+    best_of, better, gathered, held_to, land, leads, limit, matches, moved, paid, settled, taken, totals_as, whole
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, rule-Rule as Rule
+
+pick_low : (c : Bool) (a b : Outcome) → a.points ≤ limit → b.points ≤ limit → (cond c a b).points ≤ limit
+pick_low true a b first second = first
+pick_low false a b first second = second
+
+mod _ (f : Floor) (m : Moment) (rules : List Rule) where
+  taken_low : (l : Landing) (hit : Bool) → (taken f m rules l hit).points ≤ limit
+  unfolding paid
+  taken_low l hit = grind_qf
+
+  settled_low : (l : Landing) → (settled f m rules l).points ≤ limit
+  unfolding settled
+  settled_low l =
+      let yes_low = taken_low l true in
+      let no_low = taken_low l false in
+      pick_low (matches f m rules l)
+        (cond (eqb (get_or (totals_as f m rules l true) 29 0) 0) (taken f m rules l true) (taken f m rules l false))
+        (cond (eqb (get_or (totals_as f m rules l false) 11 0) 0) (taken f m rules l false)
+          (better (taken f m rules l false) (taken f m rules l true)))
+        (pick_low (eqb (get_or (totals_as f m rules l true) 29 0) 0) (taken f m rules l true) (taken f m rules l false) yes_low
+          no_low)
+        (pick_low (eqb (get_or (totals_as f m rules l false) 11 0) 0) (taken f m rules l false)
+          (better (taken f m rules l false) (taken f m rules l true)) no_low
+          (pick_low (ltb (taken f m rules l false).points (taken f m rules l true).points) (taken f m rules l true)
+            (taken f m rules l false) yes_low no_low))
+
+  held_low : (lid : ℕ) (o : Outcome) → o.points ≤ limit → (held_to lid o).points ≤ limit
+  held_low lid o low = pick_low (ltb 0 lid) (record o { points = min o.points lid }) o grind_qf low
+
+  whole_low : (l : Landing) → (whole f m rules l).points ≤ limit
+  unfolding whole
+  whole_low l =
+      let o = settled f m rules l in
+      held_low (get_or o.totals 28 0)
+        (cond (ltb 0 (get_or o.totals 16 0))
+          (record o {
+            points = min (o.points + gathered f m rules l (get_or o.totals 16 0) 16) limit;
+            also = gathered f m rules l (get_or o.totals 16 0) 16;
+          })
+          o)
+        (pick_low (ltb 0 (get_or o.totals 16 0))
+          (record o {
+            points = min (o.points + gathered f m rules l (get_or o.totals 16 0) 16) limit;
+            also = gathered f m rules l (get_or o.totals 16 0) 16;
+          }) o omega (settled_low l))
+
+  best_of_low : (l : Landing) (far by : ℕ) → (best_of f m rules l far by).points ≤ limit
+  unfolding best_of
+  best_of_low l far zero = whole_low l
+  best_of_low l far (suc by) =
+      pick_low (leads l far by) (better (best_of f m rules l far by) (whole f m rules (moved l by)))
+        (best_of f m rules l far by)
+        (pick_low (ltb (best_of f m rules l far by).points (whole f m rules (moved l by)).points) (whole f m rules (moved l by))
+          (best_of f m rules l far by) (whole_low (moved l by)) (best_of_low l far by))
+        (best_of_low l far by)
+
+  pub land_low : (l : Landing) → (land f m rules l).points ≤ limit
+  unfolding land
+  land_low l = best_of_low l (get_or (whole f m rules l).totals 12 0) 16

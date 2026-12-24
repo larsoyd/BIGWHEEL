@@ -1,0 +1,134 @@
+-- When no rule asks whether the wheel was nudged off a skull, a landing comes to the same either way
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌^◌
+from RattleGenerated.Prelude use
+    Bool, List, [], bit_and, bit_or, cond, eqb, false, ltb, min, not, refl, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌
+from native.Bits use digit_laws, eq_of_test_bit-eq, test_bit
+from native.List use get_or, replicate, set
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.specs use
+    Leads, Moved, amount, best_of, better, counts, facts, fires, gathered, glance, grown, has, held_to, land, leads,
+    leave, limit, matches, mood, moved, on, paid, seen_as, settled, tallied, totals_as, wanted, whole
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Way as Way, pay-Outcome as Outcome,
+    rule-Rule as Rule
+
+neither : (a b : Bool) → (a || b) ≡ false → (a ≡ false) × (b ≡ false)
+neither false b is = (refl, is)
+neither true b is = (is, grind_qf is)
+
+bits_same :
+    (x a n i : ℕ) → test_bit n 43 ≡ false
+    → test_bit (bit_and (bit_or x (bit_or a (2 ^ 43))) n) i ≡ test_bit (bit_and (bit_or x (bit_or a 0)) n) i
+bits_same x a n i deaf = simp digit_laws (grind_qf deaf)
+
+-- A rule that doesn't ask for a fact can't tell whether it holds
+fires_same : (r : Rule) (x a : ℕ) → has r.needs 43 ≡ false → fires r (bit_or x (bit_or a (2 ^ 43))) ≡ fires r (bit_or x (bit_or a 0))
+unfolding test_bit
+fires_same r x a deaf =
+    ap (λ n. eqb n r.needs)
+      (eq_of_test_bit-eq (bit_and (bit_or x (bit_or a (2 ^ 43))) r.needs) (bit_and (bit_or x (bit_or a 0)) r.needs)
+        (λ i. bits_same x a r.needs i deaf))
+
+tallied_same :
+    (rules : List Rule) (a b : ℕ) (counts totals : List ℕ)
+    → ((r : Rule) → has r.needs 43 ≡ false → fires r a ≡ fires r b) → wanted rules 43 ≡ false
+    → tallied rules a counts totals ≡ tallied rules b counts totals
+tallied_same [] a b counts totals same deaf = refl
+tallied_same (r ∷ rest) a b counts totals same deaf =
+    let both = neither (has r.needs 43) (wanted rest 43) deaf in
+    let after : Bool → List ℕ =
+      λ c.
+        cond (ltb r.does 32 && ltb r.counts 27 && c)
+          (set totals r.does (grown (get_or totals r.does 0) r.does (amount r counts))) totals in
+    ap (λ c. tallied rest a counts (after c)) (same r both.0) ∙ tallied_same rest a b counts (after (fires r b)) same both.1
+
+mod _ (f : Floor) (m : Moment) (rules : List Rule) (deaf : wanted rules 43 ≡ false) where
+  abbrev pub flee : Landing → Bool → Landing
+  flee l fled = record l { fled = fled }
+
+  -- The facts that hang on the pick, but for the last one
+  abbrev pick_facts : Landing → Bool → ℕ
+  pick_facts l hit = facts (on hit 1)
+      ( (not hit, 2)
+      ∷ (not (eqb m.last 3) && not (eqb m.last l.pick), 10)
+      ∷ (eqb m.last l.pick, 11)
+      ∷ (l.nudged, 17)
+      ∷ (m.hit && hit, 18)
+      ∷ (has (get_or f.prints (l.wedge % 16) 0) (4 + (l.pick + 1) % 3), 42)
+      ∷ [])
+
+  totals_same : (l : Landing) (hit : Bool) → totals_as f m rules (flee l true) hit ≡ totals_as f m rules (flee l false) hit
+  unfolding totals_as
+  totals_same l hit =
+      let rest = bit_or (mood f m l.view) (glance f m l) in
+      tallied_same rules (bit_or rest (bit_or (pick_facts l hit) (2 ^ 43))) (bit_or rest (bit_or (pick_facts l hit) 0))
+        (counts f m l) (set (replicate 32 0) 3 1) (λ r. fires_same r rest (pick_facts l hit)) deaf
+
+  settled_same : (l : Landing) → settled f m rules (flee l true) ≡ settled f m rules (flee l false)
+  unfolding settled paid
+  settled_same l =
+      let by_totals : (yes no : List ℕ) → Outcome =
+        λ yes no.
+          cond (matches f m rules l) (cond (eqb (get_or yes 29 0) 0) (paid f m l true yes) (paid f m l false no))
+            (cond (eqb (get_or no 11 0) 0) (paid f m l false no) (better (paid f m l false no) (paid f m l true yes))) in
+      ap (λ yes. by_totals yes (totals_as f m rules (flee l true) false)) (totals_same l true)
+      ∙ ap (by_totals (totals_as f m rules (flee l false) true)) (totals_same l false)
+
+  gathered_same :
+      (l : Landing) (far by : ℕ) → gathered f m rules (flee l true) far by ≡ gathered f m rules (flee l false) far by
+  unfolding gathered
+  gathered_same l far zero = refl
+  gathered_same l far (suc by) =
+      ap (λ n. cond (leads l far by) (min (n + (settled f m rules (flee (moved l by) true)).points) limit) n)
+        (gathered_same l far by)
+      ∙ ap
+        (λ o.
+          cond (leads l far by) (min (gathered f m rules (flee l false) far by + o.points) limit)
+            (gathered f m rules (flee l false) far by))
+        (settled_same (moved l by))
+
+  whole_same : (l : Landing) → whole f m rules (flee l true) ≡ whole f m rules (flee l false)
+  unfolding whole
+  whole_same l =
+      let with : Outcome → ℕ → Outcome =
+        λ o more.
+          held_to (get_or o.totals 28 0)
+            (cond (ltb 0 (get_or o.totals 16 0)) (record o { points = min (o.points + more) limit; also = more }) o) in
+      let o = settled f m rules (flee l true) in
+      let p = settled f m rules (flee l false) in
+      ap (with o) (gathered_same l (get_or o.totals 16 0) 16)
+      ∙ ap (λ o'. with o' (gathered f m rules (flee l false) (get_or o'.totals 16 0) 16)) (settled_same l)
+
+  best_of_same : (l : Landing) (far by : ℕ) → best_of f m rules (flee l true) far by ≡ best_of f m rules (flee l false) far by
+  unfolding best_of
+  best_of_same l far zero = whole_same l
+  best_of_same l far (suc by) =
+      ap (λ o. cond (leads l far by) (better o (whole f m rules (flee (moved l by) true))) o) (best_of_same l far by)
+      ∙ ap
+        (λ o.
+          cond (leads l far by) (better (best_of f m rules (flee l false) far by) o)
+            (best_of f m rules (flee l false) far by))
+        (whole_same (moved l by))
+
+  pub land_same : (l : Landing) → land f m rules (flee l true) ≡ land f m rules (flee l false)
+  unfolding land
+  land_same l =
+      best_of_same l (get_or (whole f m rules (flee l true)).totals 12 0) 16
+      ∙ ap (λ o. best_of f m rules (flee l false) (get_or o.totals 12 0) 16) (whole_same l)
+
+  pub leave_same : (l : Landing) (o : Outcome) → leave f m (flee l true) o ≡ leave f m (flee l false) o
+  unfolding leave
+  leave_same l o = refl
+
+-- So one row serves for a nudge from beside and for one off a skull
+pub moved_either :
+    (f : Floor) (rules : List Rule) (cells : List ℕ) (m : Moment) (view x : ℕ) (w : Way) → wanted rules 43 ≡ false
+    → Moved f rules cells m view x false w → Moved f rules cells m view x true w
+moved_either f rules cells m view x w deaf known =
+    let from = record m { nudges = m.nudges - 1 } in
+    let l = seen_as f rules m view x true false in
+    let same = land_same f from rules deaf l in
+    subst (λ o. Leads f rules cells o (leave f from (flee f from rules deaf l true) o) w) (sym same)
+      (subst (λ next. Leads f rules cells (land f from rules l) next w)
+        (sym (leave_same f from rules deaf l (land f from rules l))) known)

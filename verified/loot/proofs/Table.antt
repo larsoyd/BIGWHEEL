@@ -1,0 +1,89 @@
+-- Loops that fill a list from the front
+
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌+◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use List, Some, inl, inr, length, max, refl, ◌≡◌, ◌⊎◌
+from native.List use elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.Path use subst, sym, ◌∙◌
+from RattleLanguage.Target use Target, address_space, bits32, bits64
+from Rattle.loot.crate.proofs.Board use read_is
+from Rattle.loot.specs use Changed, raised_to
+
+-- An address has at least 32 bits
+pub wide : (target : Target) → 4294967296 ≤ address_space target
+wide target =
+    elim target.pointer_size as (λ size. 4294967296 ≤ address_space (record target { pointer_size = size }))
+      [ bits32 ↦ grind_qf | bits64 ↦ grind_qf ]
+
+-- The counter of a loop, which can't pass the largest number that it can hold
+pub step : (At : ℕ → Type 0) (k end most : ℕ) → k < end → end < most → At (suc k) → At ((k + 1) % most)
+step At k end most below fits at =
+    let next : suc k ≡ (k + 1) % most = grind (below, fits) in
+    subst At next at
+
+pub changed_start : (old : List ℕ) (value : ℕ → ℕ) → Changed old old value 0
+changed_start old value = (refl, λ i low. absurd (omega low), λ i _. refl)
+
+pub changed_on :
+    (old new : List ℕ) (value : ℕ → ℕ) (k x : ℕ) → k < length old → Changed old new value k → x ≡ value k
+    → Changed old (set new k x) value (suc k)
+changed_on old new value k x below (size, done, rest) is =
+    ( grind (size, lengths)
+    , λ i low. at i (omega low)
+    , λ i above. grind (elements, lengths, rest i (omega above)))
+  where
+    at : (i : ℕ) → (i < k) ⊎ (i ≡ k) → get_or (set new k x) i 0 ≡ value i
+    at i (inl low) = grind (elements, lengths, done i low)
+    at i (inr same) = grind (elements, lengths, size, same, is)
+
+pub changed_past :
+    (old new : List ℕ) (value : ℕ → ℕ) (k : ℕ) → Changed old new value k → get_or old k 0 ≡ value k
+    → Changed old new value (suc k)
+changed_past old new value k (size, done, rest) is =
+    (size, λ i low. at i (omega low), λ i above. rest i (omega above))
+  where
+    at : (i : ℕ) → (i < k) ⊎ (i ≡ k) → get_or new i 0 ≡ value i
+    at i (inl low) = done i low
+    at i (inr same) = subst (λ n. get_or new n 0 ≡ value n) (sym same) (rest k omega ∙ is)
+
+-- One step of a loop that keeps the larger of two numbers at each place
+pub raised_on :
+    (old new : List ℕ) (h : ℕ → ℕ) (k x : ℕ) → k < length old → Changed old new (raised_to old h) k → x ≡ h k
+    → get_or old k 0 ≤ x → Changed old (set new k x) (raised_to old h) (suc k)
+raised_on old new h k x below before is more = changed_on old new (raised_to old h) k x below before grind_qf
+
+pub raised_past :
+    (old new : List ℕ) (h : ℕ → ℕ) (k : ℕ) → Changed old new (raised_to old h) k → h k ≤ get_or old k 0
+    → Changed old new (raised_to old h) (suc k)
+raised_past old new h k before less = changed_past old new (raised_to old h) k before grind_qf
+
+pub changed_all :
+    (old new : List ℕ) (value : ℕ → ℕ) (done : ℕ) → Changed old new value done → length old ≤ done → (i : ℕ)
+    → i < length old → get_or new i 0 ≡ value i
+changed_all old new value done (size, is, rest) all i low = is i (omega (low, all))
+
+-- The number at this place was read, and written anew if the other one is larger
+pub raised_by :
+    (old new out : List ℕ) (h : ℕ → ℕ) (k x here : ℕ) → k < length old → Changed old new (raised_to old h) k
+    → get_elem? new k ≡ Some here → x ≡ h k → ((here < x) × (out ≡ set new k x)) ⊎ ((x ≤ here) × (out ≡ new))
+    → Changed old out (raised_to old h) (suc k)
+raised_by old new out h k x here below before read is way = go way
+  where
+    same : get_or old k 0 ≡ here
+    same = sym (before.2 k omega) ∙ read_is new k here read
+    go : ((here < x) × (out ≡ set new k x)) ⊎ ((x ≤ here) × (out ≡ new)) → Changed old out (raised_to old h) (suc k)
+    go (inl (more, written)) =
+        subst (λ list. Changed old list (raised_to old h) (suc k)) (sym written)
+          (raised_on old new h k x below before is (omega (more, same)))
+    go (inr (less, left)) =
+        subst (λ list. Changed old list (raised_to old h) (suc k)) (sym left)
+          (raised_past old new h k before (omega (less, same, is)))
+
+pub read_of : {A : Type 0} (other : A) (list : List A) (i : ℕ) (x : A) → get_elem? list i ≡ Some x → get_or list i other ≡ x
+read_of other list i x is = grind (is, get_elem?-eq-get_or list other {n = i}, get_elem?-eq-none)
+
+pub blank : (list : List ℕ) (n i : ℕ) → list ≡ replicate n 0 → get_or list i 0 ≡ 0
+blank list n i is = grind (elements, lengths, is)
+
+-- The first number that a fresh row is raised to
+pub from_blank : (list : List ℕ) (n i x : ℕ) → list ≡ replicate n 0 → max (get_or list i 0) x ≡ x
+from_blank list n i x is = grind_qf (blank list n i is)

@@ -1,0 +1,339 @@
+-- A surveyed spin counts for every bank what the best play from there is worth
+
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌%◌, ◌/◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, cond, eqb, false, leb, length, ltb, max, min, not, refl, true, ◌&&◌, ◌≡◌
+from native.List use get_or
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Banks use holding, leave_turn, skulls_same
+from Rattle.loot.crate.proofs.Nudges use nudge_bank, nudge_worth
+from Rattle.loot.crate.proofs.Rests use Rests, rests, rests_at, rests_bank, rests_pays, rests_shut, rests_worth
+from Rattle.loot.crate.proofs.Sums use best_same, summed_same
+from Rattle.loot.crate.proofs.Ways use side_in_low
+from Rattle.loot.crate.proofs.Worth use landed_low, worth_low, worth_met, worth_spun
+from Rattle.loot.specs use
+    best_pick, chosen_by, foreseen, judged, may_pick, picked, spun, summed, tried_by, value, Leads, Moved, Surveyed,
+    Told, arrives, bank_first, beside, better_of, climbed, has, land, landed, lands, leave, limit, of_two, on_reef,
+    outcome, paid_first, pays_of, push, push_in, pushed, seen_as, shove_way, shut_first, shut_spot, shut_way, side,
+    side_in, skulls, spot, stay, stayed, total, view, ways, worth
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Board as Board, odds-Spot as Spot,
+    odds-Way as Way, rule-Rule as Rule
+
+mod _
+    (f : Floor) (rules : List Rule) (cells : List ℕ) (m : Moment) (b : Board) (v bank : ℕ) (empty : m.bank ≡ 0)
+    (below : bank < f.goal) (small : f.goal ≤ 29000) (seen : v ≡ view f bank) (early : m.turn < 12)
+    (size : length f.odds ≡ 16) (sum : total f.odds ≡ f.parts) (known : Surveyed f rules cells m v b)
+    where
+  abbrev here : Moment
+  here = holding m bank
+
+  abbrev next : Moment → ℕ
+  next = worth f rules (11 - m.turn)
+
+  skulls_here : skulls f m ≡ skulls f here
+  skulls_here = ap (λ n. skulls f (holding m n)) empty ∙ skulls_same f m 0 bank (omega below) below
+
+  next_low :
+      (after : Moment) → after.turn ≡ m.turn + 1 → after.left + after.turn ≤ 12 → next after ≤ ways f (m.turn + 1)
+  next_low after turn late =
+      subst (λ t. next after ≤ ways f t) turn (worth_low f rules size sum (11 - m.turn) after late)
+
+  topped : (one rest all : ℕ) → one ≡ all → rest ≤ all → max one rest ≡ all
+  topped one rest all is low = omega (is, low)
+
+  mod _ (pick wedge : ℕ) (three : pick < 3) (sixteen : wedge < 16) where
+    abbrev at : ℕ
+    at = 16 * pick + wedge
+
+    abbrev kept_spot : Spot
+    kept_spot = get_or b.stay at shut_spot
+
+    of_pick : at / 16 ≡ pick
+    of_pick = omega sixteen
+
+    of_wedge : at % 16 ≡ wedge
+    of_wedge = omega sixteen
+
+    -- The landing that the solver looked at is the one of the game
+    seen_so :
+        (to : ℕ) (nudged fled : Bool) (x : ℕ) → x / 16 ≡ pick → x % 16 ≡ to
+        → seen_as f rules m v x nudged fled ≡ record (spot f rules here pick to) { nudged = nudged; fled = fled }
+    seen_so to nudged fled x first second = rw (first, second, seen, skulls_here) refl
+
+    rested : Rests f rules m (spot f rules here pick wedge) cells kept_spot
+    rested =
+        rests f rules m (spot f rules here pick wedge) cells kept_spot refl
+          (subst (λ l. Told f rules cells m l kept_spot) (seen_so wedge false false at of_pick of_wedge)
+            (known.3.1 at (omega (three, sixteen))))
+
+    stay_is : arrives cells f.goal (ways f (m.turn + 1)) kept_spot.way bank ≡ stay f rules here pick next wedge
+    stay_is = rests_worth f rules m (spot f rules here pick wedge) cells kept_spot bank empty rested
+
+    bank_is : lands kept_spot.way bank ≡ bank_first f rules here pick wedge
+    bank_is = rests_bank f rules m (spot f rules here pick wedge) cells kept_spot bank empty (omega (below, small)) rested
+
+    pays_is : kept_spot.way.points ≡ paid_first f rules here pick wedge
+    pays_is = rests_pays f rules m (spot f rules here pick wedge) cells kept_spot bank empty rested
+
+    at_is : kept_spot.at ≡ (outcome f rules here pick wedge).wedge
+    at_is = rests_at f rules m (spot f rules here pick wedge) cells kept_spot bank empty refl rested
+
+    shut_is :
+        (on_reef f rules here pick wedge ≡ false → (stayed f rules here pick wedge).bank < f.goal)
+        → kept_spot.shut ≡ shut_first f rules here pick wedge
+    shut_is = rests_shut f rules m (spot f rules here pick wedge) cells kept_spot bank empty rested
+
+    -- A nudge from this wedge, with one nudge less in hand
+    abbrev spent : Moment
+    spent = record m { nudges = m.nudges - 1 }
+
+    abbrev way_of : (to : ℕ) (off_reef : Bool) → Way
+    way_of to off_reef = get_or (cond off_reef b.fled b.moved) (16 * pick + to) shut_way
+
+    abbrev nudged_by : (to : ℕ) (off_reef : Bool) → Landing
+    nudged_by to off_reef = record (spot f rules here pick to) { nudged = true; fled = off_reef }
+
+    leads_of :
+        (to : ℕ) → to < 16 → 0 < m.nudges → (off_reef : Bool)
+        → Leads f rules cells (land f spent rules (nudged_by to off_reef))
+          (leave f spent (nudged_by to off_reef) (land f spent rules (nudged_by to off_reef))) (way_of to off_reef)
+    leads_of to low some off_reef =
+        subst
+          (λ l. Leads f rules cells (land f spent rules l) (leave f spent l (land f spent rules l)) (way_of to off_reef))
+          (seen_so to true off_reef (16 * pick + to) (omega low) (omega low)) (one off_reef)
+      where
+        one : (off : Bool) → Moved f rules cells m v (16 * pick + to) off (way_of to off)
+        one true = (known.3.2 some (16 * pick + to) (omega (three, low))).1
+        one false = (known.3.2 some (16 * pick + to) (omega (three, low))).0
+
+    -- The solver's way for a nudge, by the reef that the wheel lies on and by what the first landing paid
+    abbrev pushed_way : (to : ℕ) → Way
+    pushed_way to =
+        let w = way_of to (on_reef f rules here pick wedge) in
+        cond f.both (record w { points = min (w.points + paid_first f rules here pick wedge) limit }) w
+
+    shove_is : (to : ℕ) → shove_way f b at to ≡ pushed_way to
+    shove_is to =
+        let way : Bool → ℕ → ℕ → Way =
+          λ off place first.
+            let w = get_or (cond off b.fled b.moved) place shut_way in
+            cond f.both (record w { points = min (w.points + first) limit }) w in
+        let reef : has b.skulls (at % 16) ≡ on_reef f rules here pick wedge =
+          ap (has b.skulls) of_wedge ∙ ap (λ set. has set wedge) (known.0 ∙ skulls_here) in
+        let place : at / 16 * 16 + to ≡ 16 * pick + to = omega (of_pick) in
+        ap (λ off. way off (at / 16 * 16 + to) kept_spot.way.points) reef
+        ∙ ap (λ n. way (on_reef f rules here pick wedge) n kept_spot.way.points) place
+        ∙ ap (way (on_reef f rules here pick wedge) (16 * pick + to)) pays_is
+
+    push_is :
+        (to : ℕ) → to < 16 → 0 < m.nudges
+        → push_in cells f (ways f (m.turn + 1)) b at to bank ≡ push f rules here pick next wedge to
+    push_is to low some =
+        let off = on_reef f rules here pick wedge in
+        let first = paid_first f rules here pick wedge in
+        let leads = leads_of to low some off in
+        let worth_of = nudge_worth f rules cells spent (nudged_by to off) (way_of to off) bank first empty leads f.both in
+        let bank_of = nudge_bank f rules cells spent (nudged_by to off) (way_of to off) bank first empty leads f.both in
+        let weigh : ℕ → ℕ → ℕ → ℕ = λ there here n. cond (eqb f.round 100 && leb there here) 0 n in
+        let more = (pushed f rules here pick wedge to).bank in
+        ap (λ w. weigh (lands w bank) (lands kept_spot.way bank) (arrives cells f.goal (ways f (m.turn + 1)) w bank))
+          (shove_is to)
+        ∙ ap (λ n. weigh n (lands kept_spot.way bank) (arrives cells f.goal (ways f (m.turn + 1)) (pushed_way to) bank)) bank_of
+        ∙ ap (λ n. weigh more n (arrives cells f.goal (ways f (m.turn + 1)) (pushed_way to) bank)) bank_is
+        ∙ ap (weigh more (bank_first f rules here pick wedge)) worth_of
+
+    beside_low : (at : ℕ) (right : Bool) → beside at right < 16
+    beside_low at true = grind_qf
+    beside_low at false = grind_qf
+
+    side_is :
+        (right : Bool) → 0 < m.nudges
+        → (on_reef f rules here pick wedge ≡ false → (stayed f rules here pick wedge).bank < f.goal)
+        → side_in cells f (ways f (m.turn + 1)) b at right bank ≡ side f rules here pick next wedge right
+    side_is right some short =
+        let by : (place shut one two : ℕ) → ℕ =
+          λ place shut one two.
+            cond (has shut (beside place right)) 0
+              (max one (cond (ltb 1 f.reach && not (has shut (beside (beside place right) right))) two 0)) in
+        let pushes : ℕ → ℕ = λ to. push_in cells f (ways f (m.turn + 1)) b at to bank in
+        let true_place = (outcome f rules here pick wedge).wedge in
+        let near = beside true_place right in
+        let far = beside near right in
+        ap (λ place. by place kept_spot.shut (pushes (beside place right)) (pushes (beside (beside place right) right))) at_is
+        ∙ ap (λ shut. by true_place shut (pushes near) (pushes far)) (shut_is short)
+        ∙ ap (λ n. by true_place (shut_first f rules here pick wedge) n (pushes far))
+          (push_is near (beside_low true_place right) some)
+        ∙ ap (by true_place (shut_first f rules here pick wedge) (push f rules here pick next wedge near))
+          (push_is far (beside_low near right) some)
+
+    stay_all :
+        on_reef f rules here pick wedge ≡ false → leb f.goal (stayed f rules here pick wedge).bank ≡ true
+        → stay f rules here pick next wedge ≡ ways f (m.turn + 1)
+    stay_all off met =
+        let after = stayed f rules here pick wedge in
+        let turn : after.turn ≡ m.turn + 1 =
+          ap
+            (λ c.
+              (leave f (cond c (record here { ward = here.ward - 1 }) here) (spot f rules here pick wedge)
+                (outcome f rules here pick wedge)).turn) off
+          ∙ leave_turn f here (spot f rules here pick wedge) (outcome f rules here pick wedge) in
+        ap (λ c. cond (c && eqb m.ward 0) 0 (next after)) off ∙ worth_met f rules (11 - m.turn) after met ∙ ap (ways f) turn
+
+    -- Once staying meets the target, no nudge can add to it
+    met_is :
+        on_reef f rules here pick wedge ≡ false → leb f.goal (stayed f rules here pick wedge).bank ≡ true
+        → climbed cells f (ways f (m.turn + 1)) b at bank ≡ landed f rules here pick next wedge
+    met_is off met =
+        let all = ways f (m.turn + 1) in
+        let stays = stay_all off met in
+        let one = topped (arrives cells f.goal all kept_spot.way bank)
+            (cond b.nudges (max (side_in cells f all b at true bank) (side_in cells f all b at false bank)) 0) all
+            (stay_is ∙ stays) (sides_low b.nudges) in
+        let two = topped (stay f rules here pick next wedge)
+            (cond (ltb 0 m.nudges) (max (side f rules here pick next wedge true) (side f rules here pick next wedge false)) 0) all
+            stays (omega (landed_low f rules next here early next_low pick wedge)) in
+        one ∙ sym two
+      where
+        sides_low :
+            (c : Bool)
+            → cond c
+                (max (side_in cells f (ways f (m.turn + 1)) b at true bank) (side_in cells f (ways f (m.turn + 1)) b at false bank)) 0
+            ≤ ways f (m.turn + 1)
+        sides_low true =
+            omega
+              ( side_in_low cells f (ways f (m.turn + 1)) b known.3.0 at true bank
+              , side_in_low cells f (ways f (m.turn + 1)) b known.3.0 at false bank)
+        sides_low false = omega
+
+    short_is :
+        (on_reef f rules here pick wedge ≡ false → (stayed f rules here pick wedge).bank < f.goal)
+        → climbed cells f (ways f (m.turn + 1)) b at bank ≡ landed f rules here pick next wedge
+    short_is short = split (ltb 0 m.nudges) refl
+      where
+        by : Bool → (one two three : ℕ) → ℕ
+        by c one two three = max one (cond c (max two three) 0)
+        inside : (right : Bool) → ℕ
+        inside right = side_in cells f (ways f (m.turn + 1)) b at right bank
+        outside : (right : Bool) → ℕ
+        outside right = side f rules here pick next wedge right
+        staying : ℕ
+        staying = stay f rules here pick next wedge
+        first : climbed cells f (ways f (m.turn + 1)) b at bank ≡ by (ltb 0 m.nudges) staying (inside true) (inside false)
+        first =
+            ap (λ n. by b.nudges n (inside true) (inside false)) stay_is
+            ∙ ap (λ c. by c staying (inside true) (inside false)) known.1
+        split :
+            (some : Bool) → ltb 0 m.nudges ≡ some
+            → climbed cells f (ways f (m.turn + 1)) b at bank ≡ landed f rules here pick next wedge
+        split false is =
+            first ∙ ap (λ c. by c staying (inside true) (inside false)) is
+            ∙ sym (ap (λ c. by c staying (outside true) (outside false)) is)
+        split true is =
+            first ∙ ap (λ n. by (ltb 0 m.nudges) staying n (inside false)) (side_is true (grind is) short)
+            ∙ ap (by (ltb 0 m.nudges) staying (outside true)) (side_is false (grind is) short)
+
+    climbed_is : climbed cells f (ways f (m.turn + 1)) b at bank ≡ landed f rules here pick next wedge
+    climbed_is = split (on_reef f rules here pick wedge) (leb f.goal (stayed f rules here pick wedge).bank) refl refl
+      where
+        split :
+            (reef met : Bool) → on_reef f rules here pick wedge ≡ reef → leb f.goal (stayed f rules here pick wedge).bank ≡ met
+            → climbed cells f (ways f (m.turn + 1)) b at bank ≡ landed f rules here pick next wedge
+        split false true off is = met_is off is
+        split true met on is = short_is (λ off. absurd (grind_qf (on, off)))
+        split false false off is = short_is (λ _. grind is)
+
+    reef_is : has b.skulls wedge ≡ on_reef f rules here pick wedge
+    reef_is = ap (λ set. has set wedge) (known.0 ∙ skulls_here)
+
+    -- The solver compares what two landings pay, and a skull pays less than anything else
+    pays_so : pays_of b pick wedge ≡ cond (on_reef f rules here pick wedge) 0 (1 + (outcome f rules here pick wedge).points)
+    pays_so =
+        ap (λ c. cond c 0 (1 + kept_spot.way.points)) reef_is
+        ∙ ap (λ n. cond (on_reef f rules here pick wedge) 0 (1 + n)) pays_is
+        ∙ once (on_reef f rules here pick wedge) (eqb m.ward 0) (outcome f rules here pick wedge).points
+      where
+        once : (reef bare : Bool) (n : ℕ) → cond reef 0 (1 + cond (reef && bare) 0 n) ≡ cond reef 0 (1 + n)
+        once true bare n = refl
+        once false bare n = refl
+
+  weighed :
+      (one_dead two_dead : Bool) (one_pays two_pays one two : ℕ)
+      → cond (ltb (cond one_dead 0 (1 + one_pays)) (cond two_dead 0 (1 + two_pays))) two one
+      ≡ cond (not two_dead && (cond one_dead true (ltb one_pays two_pays))) two one
+  weighed true true one_pays two_pays one two = refl
+  weighed true false one_pays two_pays one two = grind_qf
+  weighed false true one_pays two_pays one two = grind_qf
+  weighed false false one_pays two_pays one two = grind_qf
+
+  better_is :
+      (pick one two : ℕ) → pick < 3 → one < 16 → two < 16 → better_of b pick one two ≡ of_two f rules here pick next one two
+  better_is pick one two three first second =
+      ap (λ n. cond (ltb n (pays_of b pick two)) two one) (pays_so pick one three first)
+      ∙ ap
+        (λ n.
+          cond (ltb (cond (on_reef f rules here pick one) 0 (1 + (outcome f rules here pick one).points)) n) two one)
+        (pays_so pick two three second)
+      ∙ weighed (on_reef f rules here pick one) (on_reef f rules here pick two) (outcome f rules here pick one).points
+        (outcome f rules here pick two).points one two
+
+  better_low : (pick one two : ℕ) → one < 16 → two < 16 → better_of b pick one two < 16
+  better_low pick one two first second = either (ltb (pays_of b pick one) (pays_of b pick two))
+    where
+      either : (c : Bool) → cond c two one < 16
+      either true = second
+      either false = first
+
+  chosen_is :
+      (wedge : ℕ) → wedge < 16
+      → chosen_by cells f m (ways f (m.turn + 1)) b wedge bank
+      ≡ best_pick (may_pick f here) (λ pick. landed f rules here pick next wedge) 3
+  chosen_is wedge sixteen =
+      best_same (may_pick f m) (λ pick. climbed cells f (ways f (m.turn + 1)) b (16 * pick + wedge) bank)
+        (λ pick. landed f rules here pick next wedge) 3 (λ pick three _. climbed_is pick wedge three sixteen)
+
+  tried_is : (pick : ℕ) → pick < 3 → tried_by cells f m (ways f (m.turn + 1)) b pick bank ≡ picked f rules next here pick
+  tried_is pick three =
+      let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
+      let inside : ℕ → ℕ = λ x. climbed cells f (ways f (m.turn + 1)) b (16 * pick + x) bank in
+      let outside : ℕ → ℕ = landed f rules here pick next in
+      let two : (i : ℕ) → i < 16
+          → summed 16 (λ j. odds i * odds j * inside (better_of b pick i j))
+          ≡ summed 16 (λ j. odds i * odds j * outside (of_two f rules here pick next i j)) =
+        λ i first.
+          summed_same 16 (λ j. odds i * odds j * inside (better_of b pick i j))
+            (λ j. odds i * odds j * outside (of_two f rules here pick next i j))
+            (λ j second.
+              ap (λ n. odds i * odds j * n)
+                (climbed_is pick (better_of b pick i j) three (better_low pick i j first second)
+                ∙ ap outside (better_is pick i j three first second))) in
+      ap (λ n. cond (f.twice && eqb m.turn 0) n (summed 16 (λ i. odds i * inside i)))
+        (summed_same 16 (λ i. summed 16 (λ j. odds i * odds j * inside (better_of b pick i j)))
+          (λ i. summed 16 (λ j. odds i * odds j * outside (of_two f rules here pick next i j))) two)
+      ∙ ap
+        (cond (f.twice && eqb m.turn 0)
+          (summed 16 (λ i. summed 16 (λ j. odds i * odds j * outside (of_two f rules here pick next i j)))))
+        (summed_same 16 (λ i. odds i * inside i) (λ i. odds i * outside i)
+          (λ i first. ap (λ n. odds i * n) (climbed_is pick i three first)))
+
+  pub judged_is : judged cells f m (ways f (m.turn + 1)) b bank ≡ spun f rules next here
+  judged_is =
+      let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
+      let ahead : ℕ → ℕ = λ i. best_pick (may_pick f here) (λ pick. landed f rules here pick next i) 3 in
+      ap
+        (λ n.
+          cond b.peek n (best_pick (may_pick f m) (λ pick. tried_by cells f m (ways f (m.turn + 1)) b pick bank) 3))
+        (summed_same 16 (λ i. odds i * chosen_by cells f m (ways f (m.turn + 1)) b i bank) (λ i. odds i * ahead i)
+          (λ i low. ap (λ n. odds i * n) (chosen_is i low)))
+      ∙ ap (cond b.peek (summed 16 (λ i. odds i * ahead i)))
+        (best_same (may_pick f m) (λ pick. tried_by cells f m (ways f (m.turn + 1)) b pick bank) (picked f rules next here) 3
+          (λ pick three _. tried_is pick three))
+      ∙ ap
+        (λ c. cond c (summed 16 (λ i. odds i * ahead i)) (best_pick (may_pick f here) (picked f rules next here) 3))
+        (known.2 ∙ ap (λ v. foreseen f m v rules) seen)
+
+  -- The best play from this moment, for a bank below the target
+  pub judged_worth : 0 < m.left → judged cells f m (ways f (m.turn + 1)) b bank ≡ value f rules here
+  judged_worth some =
+      let turns : 12 - m.turn ≡ suc (11 - m.turn) = omega early in
+      judged_is ∙ sym (worth_spun f rules (11 - m.turn) here (grind below) some)
+      ∙ sym (ap (λ n. worth f rules n here) turns)

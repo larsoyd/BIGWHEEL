@@ -1,0 +1,143 @@
+-- What a way of the table comes to for one bank
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌%◌, ◌/◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, bit_or, cond, drop, eqb, false, inl, inr, leb, length, ltb, max, min, not, take, true, ◌&&◌, ◌++◌, ◌≡◌,
+    ◌⊎◌
+from native.Bits use bit_or-eq-zero_iff
+from native.List use elements, get_or, lengths
+from std.Path use ap, subst
+from Rattle.loot.specs use
+    Bound, Changed, Sound, arrives, beside, has, lands, limit, push_in, raised_to, shove_way, shut_spot, shut_way,
+    side_in
+from Rattle.loot.types use board-Floor as Floor, odds-Board as Board, odds-Way as Way
+
+-- A landing that neither keeps nor takes a share of the bank only adds to it
+pub plain_lands :
+    (w : Way) (bank : ℕ) → bit_or (bit_or w.gain w.fine) w.tithe ≤ 0 → lands w bank ≡ min (bank + w.points) 10000000000000
+plain_lands w bank plain =
+    let both = (bit_or-eq-zero_iff (bit_or w.gain w.fine) w.tithe).0 (omega plain) in
+    let two = (bit_or-eq-zero_iff w.gain w.fine).0 both.0 in
+    grind_qf (both.1, two)
+
+-- Six numbers without a bit are six times nothing
+pub all_none :
+    (a b c d e f : ℕ) → bit_or (bit_or (bit_or (bit_or (bit_or a b) c) d) e) f ≡ 0
+    → (bit_or (bit_or a b) c ≤ 0) × (bit_or (bit_or d e) f ≤ 0)
+all_none a b c d e f none =
+    let last = (bit_or-eq-zero_iff _ f).0 none in
+    let fifth = (bit_or-eq-zero_iff _ e).0 last.0 in
+    let fourth = (bit_or-eq-zero_iff _ d).0 fifth.0 in
+    let pair : bit_or d e ≡ 0 = (bit_or-eq-zero_iff d e).1 (fourth.1, fifth.1) in
+    (omega (fourth.0), omega ((bit_or-eq-zero_iff (bit_or d e) f).1 (pair, last.1)))
+
+-- Between two plain payouts the larger one leads to more for every bank
+pub plain_past :
+    (w from : Way) (bank : ℕ) → bit_or (bit_or w.gain w.fine) w.tithe ≤ 0 → bit_or (bit_or from.gain from.fine) from.tithe ≤ 0
+    → bank + w.points ≤ 10000000000000 → bank + from.points ≤ 10000000000000
+    → leb (lands w bank) (lands from bank) ≡ leb w.points from.points
+plain_past w from bank first second fits also = grind (plain_lands w bank first, plain_lands from bank second)
+
+mod _
+    (cells : List ℕ) (goal all : ℕ) (w : Way) (live : w.live ≡ true)
+    (plain : bit_or (bit_or w.gain w.fine) w.tithe ≤ 0) (low : goal ≤ 29000)
+    where
+  pub arrives_full : (bank : ℕ) → goal - min w.points goal ≤ bank → arrives cells goal all w bank ≡ all
+  arrives_full bank past = grind_qf (plain_lands w bank plain)
+
+  pub arrives_nowhere : (bank : ℕ) → w.row ≤ 0 → bank < goal - min w.points goal → arrives cells goal all w bank ≡ 0
+  arrives_nowhere bank ends below = grind_qf (plain_lands w bank plain)
+
+  pub arrives_on :
+      (bank : ℕ) → 0 < w.row → bank < goal - min w.points goal
+      → arrives cells goal all w bank ≡ get_or cells (w.row * goal - (goal - min w.points goal) + bank) 0
+  arrives_on bank some below =
+      grind_qf (plain_lands w bank plain, ap (λ i. get_or cells i 0) (place w.row some))
+    where
+      place :
+          (row : ℕ) → 0 < row → (row - 1) * goal + (bank + w.points) ≡ row * goal - (goal - min w.points goal) + bank
+      place zero none = absurd (omega none)
+      place (suc row) _ = omega (below, ap (λ n. n * goal) (gone row))
+        where
+          gone : (row : ℕ) → suc row - 1 ≡ row
+          gone row = omega
+
+  -- The part of a row that a landing leads to is already at its place, and all beyond it is a win
+  pub lifted_row :
+      (old low : List ℕ) (cut : ℕ) → cut ≡ goal - min w.points goal → length old ≡ goal → w.row * goal ≤ length cells
+      → 0 < w.row
+      → Changed (take cut old) low (raised_to (take cut old) (λ i. get_or (drop (w.row * goal - cut) (take (w.row * goal) cells)) i 0))
+        cut
+      → Changed old (low ++ drop cut old) (raised_to old (arrives cells goal all w)) cut
+  lifted_row old low cut is size fits some (same, done, rest) =
+      ( grind (lengths, same)
+      , λ i below. first i below
+      , λ i past. grind (elements, lengths, same))
+    where
+      first : (i : ℕ) → i < cut → get_or (low ++ drop cut old) i 0 ≡ raised_to old (arrives cells goal all w) i
+      first i below =
+          let end = w.row * goal in
+          let own : get_or (low ++ drop cut old) i 0 ≡ get_or low i 0 = grind (elements, lengths, same) in
+          let was : get_or (take cut old) i 0 ≡ get_or old i 0 = grind (elements, lengths) in
+          let row : get_or (drop (end - cut) (take end cells)) i 0 ≡ get_or cells (end - cut + i) 0 = grind (elements, lengths) in
+          let on = arrives_on i some (subst (λ n. i < n) is below) in
+          grind_qf (own, was, row, on, done i below, is)
+
+pub arrives_low :
+    (cells : List ℕ) (goal all : ℕ) (w : Way) (bank : ℕ) → Bound cells goal all w → arrives cells goal all w bank ≤ all
+arrives_low cells goal all w bank bound = split omega
+  where
+    split : (goal ≤ lands w bank) ⊎ (lands w bank < goal) → arrives cells goal all w bank ≤ all
+    split (inl met) = grind_qf
+    split (inr short) = grind_qf (bound.1 (lands w bank) short)
+
+-- A list that was raised to numbers up to a limit stays up to it
+pub raised_low :
+    (old new : List ℕ) (h : ℕ → ℕ) (goal all : ℕ) → length new ≡ goal → ((k : ℕ) → get_or old k 0 ≤ all)
+    → ((k : ℕ) → h k ≤ all) → ((k : ℕ) → k < goal → get_or new k 0 ≡ max (get_or old k 0) (h k))
+    → (k : ℕ) → get_or new k 0 ≤ all
+raised_low old new h goal all size before low is k = split omega
+  where
+    split : (k < goal) ⊎ (goal ≤ k) → get_or new k 0 ≤ all
+    split (inl within) = grind_qf (is k within, before k, low k)
+    split (inr past) = grind (elements, lengths, size)
+
+-- Whatever is nudged in a sound survey, no more ways than there are come of it
+mod _ (cells : List ℕ) (f : Floor) (all : ℕ) (b : Board) (sound : Sound cells f.goal all b) where
+  shove_bound : (x to : ℕ) → Bound cells f.goal all (shove_way f b x to)
+  shove_bound x to = both f.both
+    where
+      way : Way
+      way = get_or (cond (has b.skulls (x % 16)) b.fled b.moved) (x / 16 * 16 + to) shut_way
+      from_reef : (off : Bool) → Bound cells f.goal all (get_or (cond off b.fled b.moved) (x / 16 * 16 + to) shut_way)
+      from_reef true = sound.2 (x / 16 * 16 + to)
+      from_reef false = sound.1 (x / 16 * 16 + to)
+      both :
+          (adds : Bool)
+          → Bound cells f.goal all
+            (cond adds (record way { points = min (way.points + (get_or b.stay x shut_spot).way.points) limit }) way)
+      both true = from_reef (has b.skulls (x % 16))
+      both false = from_reef (has b.skulls (x % 16))
+
+  push_in_low : (x to bank : ℕ) → push_in cells f all b x to bank ≤ all
+  push_in_low x to bank =
+      let low = arrives_low cells f.goal all (shove_way f b x to) bank (shove_bound x to) in
+      split (eqb f.round 100 && leb (lands (shove_way f b x to) bank) (lands (get_or b.stay x shut_spot).way bank)) low
+    where
+      split : (c : Bool) → arrives cells f.goal all (shove_way f b x to) bank ≤ all
+          → cond c 0 (arrives cells f.goal all (shove_way f b x to) bank) ≤ all
+      split true low = omega
+      split false low = low
+
+  pub side_in_low : (x : ℕ) (right : Bool) (bank : ℕ) → side_in cells f all b x right bank ≤ all
+  side_in_low x right bank =
+      let s = get_or b.stay x shut_spot in
+      let near = beside s.at right in
+      let far = beside near right in
+      sides (has s.shut near) (ltb 1 f.reach && not (has s.shut far)) (push_in cells f all b x near bank)
+        (push_in cells f all b x far bank) (push_in_low x near bank) (push_in_low x far bank)
+    where
+      sides : (shut open_far : Bool) (one two : ℕ) → one ≤ all → two ≤ all → cond shut 0 (max one (cond open_far two 0)) ≤ all
+      sides true c one two first second = omega
+      sides false true one two first second = omega (first, second)
+      sides false false one two first second = omega (first)

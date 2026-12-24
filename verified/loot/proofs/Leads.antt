@@ -1,0 +1,150 @@
+-- What the table says of a landing is what the moment after it is worth
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, cond, eqb, false, leb, length, refl, true, ◌||◌, ◌≡◌
+from native.List use get_or
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Banks use banked_low, banked_more, holding, leave_left, leave_same, leave_turn
+from Rattle.loot.crate.proofs.Worth use worth_low, worth_met, worth_over
+from Rattle.loot.specs use Bound, Leads, Solved, arrives, banked, lands, leave, total, value, ways, worth
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Way as Way, pay-Outcome as Outcome,
+    rule-Rule as Rule
+
+mod _
+    (f : Floor) (rules : List Rule) (cells : List ℕ) (m : Moment) (l : Landing) (o : Outcome) (w : Way) (points bank : ℕ)
+    (leads : Leads f rules cells o (leave f (holding m 0) l o) w) (more : o.points ≤ points)
+    where
+  start : Moment
+  start = leave f (holding m 0) l o
+  next : Moment
+  next = leave f (holding m bank) l (record o { points = points })
+  after : ℕ
+  after = banked bank points (get_or o.totals 13 0) (get_or o.totals 22 0) (get_or o.totals 23 0)
+  cell : ℕ
+  cell = get_or cells ((w.row - 1) * f.goal + after) 0
+
+  told : arrives cells f.goal (ways f (m.turn + 1)) (record w { points = points }) bank
+      ≡ cond (leb f.goal after) (ways f (m.turn + 1)) (cond (eqb w.row 0) 0 cell)
+  unfolding after cell
+  told = ap (λ w'. arrives cells f.goal (ways f (m.turn + 1)) (record w' { points = points }) bank) leads.0
+
+  next_bank : next.bank ≡ after
+  unfolding next after leave
+  next_bank = refl
+
+  next_turn : next.turn ≡ m.turn + 1
+  unfolding next
+  next_turn = leave_turn f (holding m bank) l (record o { points = points })
+
+  start_turn : start.turn ≡ m.turn + 1
+  unfolding start
+  start_turn = leave_turn f (holding m 0) l o
+
+  start_low : leb f.goal after ≡ false → start.bank < f.goal
+  unfolding start after leave
+  start_low short =
+      let less = banked_low bank o.points (get_or o.totals 13 0) (get_or o.totals 22 0) (get_or o.totals 23 0) in
+      let least = banked_more bank o.points points (get_or o.totals 13 0) (get_or o.totals 22 0) (get_or o.totals 23 0) more in
+      grind (short, less, least)
+
+  same : leb f.goal after ≡ false → next ≡ holding start after
+  unfolding start next
+  same short =
+      leave_same f m l o points bank 0 (grind (next_bank, short)) (start_low short)
+      ∙ ap (holding (leave f (holding m 0) l o)) next_bank
+
+  rest : ℕ
+  rest = cond (eqb w.row 0) 0 cell
+
+  over :
+      leb f.goal after ≡ true
+      → cond (leb f.goal after) (ways f (m.turn + 1)) (cond (eqb w.row 0) 0 cell) ≡ worth f rules (11 - m.turn) next
+  over met =
+      ap (λ c. cond c (ways f (m.turn + 1)) (cond (eqb w.row 0) 0 cell)) met
+      ∙ sym (worth_met f rules (11 - m.turn) next (ap (leb f.goal) next_bank ∙ met) ∙ ap (ways f) next_turn)
+
+  known : Leads f rules cells o start w
+  unfolding start
+  known = leads
+
+  -- Below the target the row of the moment after a landing has its worth, or there is no spin left
+  goes_on :
+      (ended : Bool) → eqb start.left 0 ≡ ended → leb f.goal after ≡ false
+      → cond (leb f.goal after) (ways f (m.turn + 1)) (cond (eqb w.row 0) 0 cell) ≡ worth f rules (11 - m.turn) next
+  unfolding cell
+  goes_on true is short =
+      let ends : (eqb start.left 0 || leb f.goal start.bank) ≡ true = grind_qf (is) in
+      let none : w.row ≡ 0 = subst (λ c. cond c (w.row ≡ 0) (Solved f rules cells start w.row)) ends known.1 in
+      let left : next.left ≡ 0 = ap (λ after. after.left) (same short) ∙ grind is in
+      ap (λ c. cond c (ways f (m.turn + 1)) (cond (eqb w.row 0) 0 cell)) short
+      ∙ ap (λ c. cond c 0 cell) (ap (λ n. eqb n 0) none)
+      ∙ sym (worth_over f rules (11 - m.turn) next (ap (leb f.goal) next_bank ∙ short) left)
+  goes_on false is short =
+      let low : leb f.goal start.bank ≡ false = grind (start_low short) in
+      let ends : (eqb start.left 0 || leb f.goal start.bank) ≡ false = grind_qf (is, low) in
+      let solved : Solved f rules cells start w.row =
+        subst (λ c. cond c (w.row ≡ 0) (Solved f rules cells start w.row)) ends known.1 in
+      let turns : 12 - start.turn ≡ 11 - m.turn = omega (start_turn) in
+      let some : eqb w.row 0 ≡ false = grind (solved.0) in
+      ap (λ c. cond c (ways f (m.turn + 1)) (cond (eqb w.row 0) 0 cell)) short ∙ ap (λ c. cond c 0 cell) some
+      ∙ solved.2 after (grind short) ∙ ap (λ n. worth f rules n (holding start after)) turns ∙ ap (worth f rules (11 - m.turn)) (sym (same short))
+
+  pub arrives_is :
+      arrives cells f.goal (ways f (m.turn + 1)) (record w { points = points }) bank
+      ≡ worth f rules (11 - m.turn) (leave f (holding m bank) l (record o { points = points }))
+  unfolding next
+  arrives_is = told ∙ split (leb f.goal after) refl
+    where
+      split :
+          (met : Bool) → leb f.goal after ≡ met
+          → cond (leb f.goal after) (ways f (m.turn + 1)) (cond (eqb w.row 0) 0 cell) ≡ worth f rules (11 - m.turn) next
+      split true is = over is
+      split false is = goes_on (eqb start.left 0) refl is
+
+  pub lands_is : lands (record w { points = points }) bank ≡ (leave f (holding m bank) l (record o { points = points })).bank
+  unfolding leave
+  lands_is = ap (λ w'. lands (record w' { points = points }) bank) leads.0
+
+-- A row that a landing leads to is in the table, and no cell in it has more ways than there are
+pub leads_bound :
+    (f : Floor) (rules : List Rule) (cells : List ℕ) (m : Moment) (l : Landing) (o : Outcome) (w : Way)
+    → length f.odds ≡ 16 → total f.odds ≡ f.parts → m.turn < 12 → Leads f rules cells o (leave f m l o) w
+    → Bound cells f.goal (ways f (m.turn + 1)) w
+leads_bound f rules cells m l o w size sum early (_, row) =
+    go (eqb next.left 0 || leb f.goal next.bank) row
+  where
+    next : Moment
+    next = leave f m l o
+    turn : next.turn ≡ m.turn + 1
+    turn = leave_turn f m l o
+    go :
+        (ended : Bool) → cond ended (w.row ≡ 0) (Solved f rules cells next w.row)
+        → Bound cells f.goal (ways f (m.turn + 1)) w
+    go true none = (subst (λ r. r * f.goal ≤ length cells) (sym none) omega, λ bank below some. absurd (omega (none, some)))
+    go false solved =
+        ( solved.1
+        , λ bank below some.
+          subst (λ n. n ≤ ways f (m.turn + 1)) (sym (solved.2 bank below))
+            (subst (λ t. value f rules (holding next bank) ≤ ways f t) turn
+              (worth_low f rules size sum (12 - next.turn) (holding next bank) (leave_left f m l o early))))
+
+-- The same for a moment that starts with an empty bank, and the payout of the landing alone
+mod _
+    (f : Floor) (rules : List Rule) (cells : List ℕ) (m : Moment) (l : Landing) (o : Outcome) (w : Way) (bank : ℕ)
+    (empty : m.bank ≡ 0) (leads : Leads f rules cells o (leave f m l o) w)
+    where
+  from_empty : Leads f rules cells o (leave f (holding m 0) l o) w
+  from_empty = subst (λ n. Leads f rules cells o (leave f (holding m n) l o) w) empty leads
+
+  pays : w ≡ record w { points = o.points }
+  pays = ap (λ n. record w { points = n }) (ap (λ w'. w'.points) leads.0)
+
+  pub way_is :
+      arrives cells f.goal (ways f (m.turn + 1)) w bank ≡ worth f rules (11 - m.turn) (leave f (holding m bank) l o)
+  way_is =
+      ap (λ w'. arrives cells f.goal (ways f (m.turn + 1)) w' bank) pays
+      ∙ arrives_is f rules cells m l o w o.points bank from_empty omega
+
+  pub way_lands : lands w bank ≡ (leave f (holding m bank) l o).bank
+  way_lands = ap (λ w'. lands w' bank) pays ∙ lands_is f rules cells m l o w o.points bank from_empty omega

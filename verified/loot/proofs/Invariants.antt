@@ -1,16 +1,22 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌, ◌≤◌, ◌<◌
-from RattleGenerated.Prelude use cond, drop, take, ◌≡◌
+from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use cond, drop, leb, length, take, ◌++◌, ◌+◌, ◌≡◌, ◌⊎◌
 from native.List use get_or
 from Rattle.loot.crate.given use
     board-fall-given, board-floor-given, board-minted-given, board-painted-given, board-reads-given, board-share-given,
     board-sights-given, board-stowed-given, field-foreseen-given, field-kept-given, field-skulls-given, pay-land-given,
-    pay-raised-given, pay-whole-given, play-outlook-given, rule-asked-given, rule-tally-given
+    pay-raised-given, pay-whole-given, play-outlook-given, rule-asked-given, rule-tally-given, rule-wanted-given
+from Rattle.loot.crate.given use
+    odds-chosen-given, odds-clear-given, odds-follow-size-type, odds-gather-given, odds-judge-given, odds-keep-given,
+    odds-lift-given, odds-rise-given, odds-rise_past-given, odds-shares-given, odds-solve-given, odds-solve-size-type,
+    odds-survey-given, odds-survey-size-type, odds-tried-given, odds-ways-given
 from Rattle.loot.specs use
-    Fit, around, asked, clipped, face_at, fall, fall_from, lifted, mark_at, minted, painted, print_at, reads, share_at,
-    shared, best_of, gathered, kept, laid, meets, peeks, places, raised, sights, skulls, stowed, tallied, tally, total
+    Added, Best, Changed, Fit, around, arrives, asked, better_of, chosen_by, climbed, clipped, face_at, fall, fall_from,
+    lifted, mark_at, minted, painted, print_at, reads, share_at, shared, best_of, gathered, kept, laid, lands, may_pick,
+    meets, peeks, places, raised, raised_to, sights, skulls, stowed, summed, tallied, tally, total, tried_by, wanted,
+    ways, Filled, Kept, Laid, value, view
 
 abbrev pub rule-tally {𝓁} : rule-tally-given {𝓁, _}
 rule-tally = record {
@@ -23,6 +29,9 @@ abbrev pub rule-asked {𝓁} : rule-asked-given {𝓁, _}
 rule-asked = record {
   loop-r = λ now. (asked now.r-iterator now.does now.sum ≡ asked now.rules.now now.does 0) × (now.sum ≤ 1048576);
 }
+
+abbrev pub rule-wanted {𝓁} : rule-wanted-given {𝓁, _}
+rule-wanted = record { loop-r = λ now. wanted now.r-iterator now.k ≡ wanted now.rules.now now.k; }
 
 abbrev pub board-fall {𝓁} : board-fall-given {𝓁, _}
 board-fall = record {
@@ -113,3 +122,120 @@ pay-land = record {
 
 abbrev pub play-outlook {𝓁} : play-outlook-given {𝓁, _}
 play-outlook = record { loop-wedge = λ now. now.sum ≤ now.wedge * 80000000000; }
+
+abbrev pub odds-ways {𝓁} : odds-ways-given {𝓁, _}
+odds-ways = record { loop-k = λ now. now.n * now.f.now.parts ^ (12 - now.k) ≡ ways now.f.now now.turn; }
+
+abbrev pub odds-clear {𝓁} : odds-clear-given {𝓁, _}
+odds-clear = record { loop-i = λ now. length now.t.old.slots ≡ 65536; }
+
+abbrev pub odds-keep {𝓁} : odds-keep-given {𝓁, _}
+odds-keep = record { loop-k = λ now. now.k ≤ 7; loop-k-measure = λ now. 7 - now.k; }
+
+abbrev pub odds-rise {𝓁} : odds-rise-given {𝓁, _}
+odds-rise = record {
+  loop-bank = λ now.
+    let old = now.args.top.old in
+    Changed old now.top.old (raised_to old (arrives now.cells.now now.goal now.all now.w.now)) now.bank;
+  loop-k = λ now.
+    let old = take now.cut now.args.top.old in Changed old now.low.old (raised_to old (λ i. get_or now.row.now i 0)) now.k;
+  loop-k-2 = λ now.
+    let old = now.args.top.old in
+    Changed old now.top.old (raised_to old (arrives now.cells.now now.goal now.all now.w.now)) now.k;
+}
+
+abbrev pub odds-rise_past {𝓁} : odds-rise_past-given {𝓁, _}
+odds-rise_past = record {
+  loop-bank = λ now.
+    let old = now.args.top.old in
+    Changed old now.top.old
+      (raised_to old
+        (λ i. cond (leb (lands now.w.now i) (lands now.from.now i)) 0 (arrives now.cells.now now.goal now.all now.w.now i)))
+      now.bank;
+}
+
+abbrev pub odds-gather {𝓁} : odds-gather-given {𝓁, _}
+odds-gather = record {
+  loop-k = λ now.
+    let old = now.args.sum.old in Changed old now.sum.old (λ i. get_or old i 0 + now.n * get_or now.top.now i 0) now.k;
+}
+
+abbrev pub odds-lift {𝓁} : odds-lift-given {𝓁, _}
+odds-lift = record {
+  loop-k = λ now.
+    let old = now.args.best.old in Changed old now.best.old (raised_to old (λ i. get_or now.sum.now i 0)) now.k;
+}
+
+abbrev pub odds-tried {𝓁} : odds-tried-given {𝓁, _}
+odds-tried = record {
+  loop-i = λ now.
+    Added now.f.now.goal now.all (λ i. get_or now.odds.now i 0)
+      (λ i. climbed now.cells.now now.f.now now.all now.b.now (16 * now.p + i)) now.i now.sum;
+}
+
+abbrev pub odds-chosen {𝓁} : odds-chosen-given {𝓁, _}
+odds-chosen = record {
+  loop-i = λ now.
+    Added now.f.now.goal now.all (λ i. get_or now.f.now.odds i 0)
+      (chosen_by now.cells.now now.f.now now.m.now now.all now.b.now) now.i now.sum;
+  loop-p = λ now.
+    Best now.f.now.goal (may_pick now.f.now now.m.now)
+      (λ p. climbed now.cells.now now.f.now now.all now.b.now (16 * p + now.i)) now.p now.top
+    × ((k : ℕ) → get_or now.top k 0 ≤ now.all);
+}
+
+abbrev pub odds-shares {𝓁} : odds-shares-given {𝓁, _}
+odds-shares = record {
+  loop-i = λ now.
+    ((h : ℕ → ℕ)
+      → summed 16 (λ k. get_or now.odds k 0 * h k)
+      ≡ summed now.i
+        (λ i. summed 16 (λ j. get_or now.f.now.odds i 0 * get_or now.f.now.odds j 0 * h (better_of now.b.now now.p i j))))
+    × ((k : ℕ) → get_or now.odds k 0 ≤ 64 * now.i);
+  loop-j = λ now.
+    ((h : ℕ → ℕ)
+      → summed 16 (λ k. get_or now.odds k 0 * h k)
+      ≡ summed now.i
+        (λ i. summed 16 (λ j. get_or now.f.now.odds i 0 * get_or now.f.now.odds j 0 * h (better_of now.b.now now.p i j)))
+      + summed now.j
+        (λ j. get_or now.f.now.odds now.i 0 * get_or now.f.now.odds j 0 * h (better_of now.b.now now.p now.i j)))
+    × ((k : ℕ) → get_or now.odds k 0 ≤ 64 * now.i + 4 * now.j);
+}
+
+abbrev pub odds-judge {𝓁} : odds-judge-given {𝓁, _}
+odds-judge = record {
+  loop-p = λ now.
+    Best now.f.now.goal (may_pick now.f.now now.m.now) (tried_by now.cells.now now.f.now now.m.now now.all now.b.now) now.p
+      now.best;
+}
+
+-- A row leads to rows of the next turn, by way of a survey and its landings
+abbrev pub odds-follow-size {𝓁} : odds-follow-size-type {𝓁}
+odds-follow-size t f m l rules = 4 * (12 - m.now.turn) + 1
+
+abbrev pub odds-survey-size {𝓁} : odds-survey-size-type {𝓁}
+odds-survey-size t f m view rules = 4 * (12 - m.now.turn) + 2
+
+abbrev pub odds-solve-size {𝓁} : odds-solve-size-type {𝓁}
+odds-solve-size t f m rules = 4 * (12 - m.now.turn) + 3
+
+abbrev pub odds-survey {𝓁} : odds-survey-given {𝓁, _}
+odds-survey = record {
+  loop-x = λ now.
+    Filled now.f.now now.rules.now now.t.old × Kept now.args.t.old.cells now.t.old.cells
+    × Laid now.f.now now.rules.now now.t.old.cells now.m.now now.view now.x now.b;
+}
+
+abbrev pub odds-solve {𝓁} : odds-solve-given {𝓁, _}
+odds-solve = record {
+  loop-v = λ now.
+    Filled now.f.now now.rules.now now.t.old × Kept now.args.t.old.cells now.t.old.cells
+    × (length now.row ≡ now.f.now.goal)
+    × ((bank : ℕ) → bank < now.f.now.goal → view now.f.now bank < now.v
+      → get_or now.row bank 0 ≡ value now.f.now now.rules.now (record now.m.now { bank = bank }));
+  loop-bank = λ now.
+    (length now.row ≡ now.f.now.goal)
+    × ((bank : ℕ) → bank < now.f.now.goal → view now.f.now bank < now.v ⊎ (view now.f.now bank ≡ now.v × bank < now.bank)
+      → get_or now.row bank 0 ≡ value now.f.now now.rules.now (record now.m.now { bank = bank }));
+  loop-n = λ now. now.t.old.cells ++ now.n-iterator ≡ now.t-initial.old.cells ++ now.n-iterator-initial;
+}

@@ -1,0 +1,360 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Solves ⦃this_target : ThisTarget⦄ where
+
+-- Each row of the table has the ways of the game's best play
+
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌%◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, [], cond, false, inl, inr, length, true, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use get_or, lengths, set, set-set
+from native.Nat use div-lt_iff_lt-mul, mul-pos, one-le-pow
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.needs use
+    odds-chance-nonzero_div-result-goal, odds-solve-loop-bank-preserved-goal, odds-solve-loop-n-preserved-goal,
+    odds-solve-loop-v-preserved-goal, odds-solve-returns-clause-filled-goal, odds-solve-returns-clause-kept-goal,
+    odds-solve-returns-clause-unnamed-3-goal, odds-survey-loop-x-preserved-goal, odds-wins-returns-clause-small-goal,
+    odds-wins-returns-goal, odds-wins-returns-then-bank-goal-goal
+from Rattle.loot.crate.proofs.Fled use moved_either
+from Rattle.loot.crate.proofs.Added use row_ends
+from Rattle.loot.crate.proofs.Board use read_is
+from Rattle.loot.crate.proofs.Judging use judged_worth
+from Rattle.loot.crate.proofs.Keeps use kept_on, kept_same, laid_kept, moved_kept, told_kept
+from Rattle.loot.crate.proofs.Surveys use laid_on, laid_still, moved_told, spread
+from Rattle.loot.crate.proofs.Table use step, wide
+from Rattle.loot.crate.proofs.Worth use worth_low, worth_met
+from Rattle.loot.specs use
+    Filled, Kept, Laid, Moved, Solved, Told, glimpse, has, judged, seen_as, skulls, value, view, ways
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Board as Board, odds-Spot as Spot,
+    odds-Table as Table, odds-Way as Way, rule-Rule as Rule
+
+-- The landing that the survey asks about, by what its parts are
+as_seen :
+    (f : Floor) (rules : List Rule) (m : Moment) (view x : ℕ) (P : Landing → Type 0) (pick wedge set : ℕ) (nudged fled : Bool)
+    → pick ≡ x / 16 → wedge ≡ x % 16 → set ≡ skulls f m
+    → P (record { pick = pick; wedge = wedge; nudged = nudged; fled = fled; skulls = set; view = view })
+    → P (seen_as f rules m view x nudged fled)
+as_seen f rules m view x P pick wedge set nudged fled first second third known =
+    let l : ℕ → ℕ → ℕ → Landing =
+      λ pick wedge set. record { pick = pick; wedge = wedge; nudged = nudged; fled = fled; skulls = set; view = view } in
+    subst (λ n. P (l n (x % 16) (skulls f m))) first
+      (subst (λ n. P (l pick n (skulls f m))) second (subst (λ n. P (l pick wedge n)) third known))
+
+pub odds-survey-loop-x-preserved {𝓁} : odds-survey-loop-x-preserved-goal {𝓁}
+odds-survey-loop-x-preserved known =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let m = known.args.m.now in
+    let view = known.args.view in
+    let x = known.loop-x.x in
+    let s = known.in_ok-stay.field-0 in
+    let before : Board = record {
+        stay = known.loop-x.b-stay;
+        moved = known.loop-x.b-moved;
+        fled = known.loop-x.b-fled;
+        skulls = known.skulls-set.result;
+        nudges = known.nudges.result;
+        peek = known.foreseen.result;
+      } in
+    let Good : Table → List Way → List Way → ℕ → Type 0 =
+      λ t moved fled n.
+        Filled f rules t × Kept known.args.t.old.cells t.cells
+        × Laid f rules t.cells m view n (record before { stay = set known.loop-x.b-stay x s; moved = moved; fled = fled }) in
+    let one = known.borrow-follow.new in
+    let kept_one = kept_on known.args.t.old.cells known.loop-x.t.cells one.cells known.loop-x.invariant.1 known.follow-stay.ensures.kept in
+    let told =
+      as_seen f rules m view x (λ l. Told f rules one.cells m l s) known.pick.result known.wedge.result known.skulls-set.result
+        false false known.pick.is known.wedge.is known.skulls-set.ensures.value
+        (known.follow-stay.ensures.unnamed-3 s known.in_ok-stay.is) in
+    let early : m.turn < 12 = omega (known.ranges.m-invariant.time.0, known.requires.unnamed-1.1) in
+    let size = known.ranges.f-odds-length in
+    let sum = known.ranges.f-invariant.shares.0 in
+    let stays : x < length known.loop-x.b-stay = omega (known.loop-x-test.is, known.ranges-loop-x.b-stay-length) in
+    let laid = laid_kept known.loop-x.t.cells one.cells known.follow-stay.ensures.kept f rules m view x before
+      known.loop-x.invariant.2 in
+    step (Good known.if-nudges-2.t known.if-nudges-2.b-moved known.if-nudges-2.b-fled) x 48 _ known.loop-x-test.is
+      (omega (wide known.target))
+      (elim known.if-nudges-2.branch
+        [ inl way ↦
+            let two = way.borrow-follow-then-nudges.new in
+            let w = way.in_ok-way.field-0.way in
+            let some : 0 < m.nudges = grind_qf (way.if-nudges-2.is, known.nudges.is) in
+            let spends : known.if-nudges.spent-nudges ≡ m.nudges - 1 =
+              elim known.if-nudges.branch
+                [ inl held ↦ held.spent-nudges-is | inr none ↦ absurd (grind_qf (none.if-nudges.is, way.if-nudges-2.is)) ] in
+            let shoved : (cells : List ℕ) (n : ℕ) (l : Landing) (s : Spot) → Type 0 =
+              λ cells n l s. Told f rules cells (record m { nudges = n }) l s in
+            let nudged = moved_told f rules m view size sum early two.cells x false way.in_ok-way.field-0
+              (subst (λ n. shoved two.cells n (seen_as f rules m view x true false) way.in_ok-way.field-0) spends
+                (as_seen f rules m view x
+                  (λ l. shoved two.cells known.if-nudges.spent-nudges l way.in_ok-way.field-0) known.pick.result
+                  known.wedge.result known.skulls-set.result true false known.pick.is known.wedge.is
+                  known.skulls-set.ensures.value
+                  (way.follow-way.ensures.unnamed-3 way.in_ok-way.field-0 way.in_ok-way.is))) in
+            let kept_two = kept_on known.args.t.old.cells one.cells two.cells kept_one way.follow-way.ensures.kept in
+            let both : (after : Table) (off : Way) → Filled f rules after → Kept two.cells after.cells
+                → Moved f rules after.cells m view x true off
+                → Good after (set known.loop-x.b-moved x w) (set known.loop-x.b-fled x off) (suc x) =
+              λ after off filled kept third.
+                let later = kept_on one.cells two.cells after.cells way.follow-way.ensures.kept kept in
+                ( filled
+                , kept_on known.args.t.old.cells two.cells after.cells kept_two kept
+                , laid_on f rules m view size sum early after.cells before x s stays
+                  (laid_kept one.cells after.cells later f rules m view x before laid)
+                  (told_kept one.cells after.cells later f rules m (seen_as f rules m view x false false) s told) w off
+                  (omega (known.loop-x-test.is, known.ranges-loop-x.b-moved-length))
+                  (omega (known.loop-x-test.is, known.ranges-loop-x.b-fled-length)) some
+                  (moved_kept two.cells after.cells kept f rules m view x false w nudged) third) in
+            let moved : (after : Table) (fled : List Way) → known.if-nudges-2.t ≡ after → known.if-nudges-2.b-fled ≡ fled
+                → Good after (set known.loop-x.b-moved x w) fled (suc x)
+                → Good known.if-nudges-2.t known.if-nudges-2.b-moved known.if-nudges-2.b-fled (suc x) =
+              λ after fled first second good.
+                subst (λ t. Good t known.if-nudges-2.b-moved known.if-nudges-2.b-fled (suc x)) (sym first)
+                  (subst (λ list. Good after list known.if-nudges-2.b-fled (suc x)) (sym way.b-moved-is)
+                    (subst (λ list. Good after (set known.loop-x.b-moved x w) list (suc x)) (sym second) good)) in
+            elim way.if-flees.branch
+              [ inl on ↦
+                  let three = on.borrow-follow-then-flees.new in
+                  let off = on.in_ok-fled.field-0.way in
+                  moved three (set known.loop-x.b-fled x off) (way.t-is ∙ on.t-is)
+                    (way.b-fled-is ∙ on.b-fled-is ∙ set-set known.loop-x.b-fled x w off)
+                    (both three off on.follow-fled.ensures.filled on.follow-fled.ensures.kept
+                      (moved_told f rules m view size sum early three.cells x true on.in_ok-fled.field-0
+                        (subst (λ n. shoved three.cells n (seen_as f rules m view x true true) on.in_ok-fled.field-0) spends
+                          (as_seen f rules m view x
+                            (λ l. shoved three.cells known.if-nudges.spent-nudges l on.in_ok-fled.field-0) known.pick.result
+                            known.wedge.result known.skulls-set.result true true known.pick.is known.wedge.is
+                            known.skulls-set.ensures.value
+                            (on.follow-fled.ensures.unnamed-3 on.in_ok-fled.field-0 on.in_ok-fled.is)))))
+              | inr off ↦
+                  moved two (set known.loop-x.b-fled x w) (way.t-is ∙ off.t-is) (way.b-fled-is ∙ off.b-fled-is)
+                    (both two w way.follow-way.ensures.filled (kept_same two.cells)
+                      (moved_either f rules two.cells m view x w (sym known.wanted-flees.ensures.value ∙ off.if-flees.is)
+                        nudged))
+              ]
+        | inr way ↦
+            subst (λ t. Good t known.if-nudges-2.b-moved known.if-nudges-2.b-fled (suc x)) (sym way.t-is)
+              (subst (λ moved. Good one moved known.if-nudges-2.b-fled (suc x)) (sym way.b-moved-is)
+                (subst (λ fled. Good one known.loop-x.b-moved fled (suc x)) (sym way.b-fled-is)
+                  ( known.follow-stay.ensures.filled
+                  , kept_one
+                  , laid_still f rules m view size sum early one.cells before x s stays laid told (grind_qf (way.if-nudges-2.is, known.nudges.is)))))
+        ])
+
+-- One step through the banks, which writes those that show the view at hand
+bank_on :
+    (row after : List ℕ) (look worth : ℕ → ℕ) (v bank n goal : ℕ) → length row ≡ goal → bank < goal
+    → ((k : ℕ) → k < goal → look k < v ⊎ (look k ≡ v × k < bank) → get_or row k 0 ≡ worth k)
+    → (look bank ≡ v × after ≡ set row bank n × n ≡ worth bank) ⊎ (look bank ≢ v × after ≡ row)
+    → (length after ≡ goal) × ((k : ℕ) → k < goal → look k < v ⊎ (look k ≡ v × k < suc bank) → get_or after k 0 ≡ worth k)
+bank_on row after look worth v bank n goal size below known (inl (here, is, right)) =
+    ( grind (is, size, lengths)
+    , λ k low reached.
+        ap (λ list. get_or list k 0) is
+        ∙ spread 0 (λ k x. look k < v ⊎ (look k ≡ v × k < suc bank) → x ≡ worth k) row bank n (omega (size, below))
+          (λ _. right) k (λ apart reached. known k low (earlier k apart reached)) reached)
+  where
+    earlier :
+        (k : ℕ) → (k < bank) ⊎ (bank < k) → look k < v ⊎ (look k ≡ v × k < suc bank) → look k < v ⊎ (look k ≡ v × k < bank)
+    earlier k apart (inl less) = inl less
+    earlier k apart (inr (same, low)) = inr (same, omega (apart, low))
+bank_on row after look worth v bank n goal size below known (inr (other, is)) =
+    ( ap length is ∙ size
+    , λ k low reached. ap (λ list. get_or list k 0) is ∙ known k low (earlier k reached))
+  where
+    earlier : (k : ℕ) → look k < v ⊎ (look k ≡ v × k < suc bank) → look k < v ⊎ (look k ≡ v × k < bank)
+    earlier k (inl less) = inl less
+    earlier k (inr (same, low)) = go omega
+      where
+        go : (k < bank) ⊎ (k ≡ bank) → look k < v ⊎ (look k ≡ v × k < bank)
+        go (inl less) = inr (same, less)
+        go (inr last) = absurd (other (ap look (sym last) ∙ same))
+
+pub odds-solve-loop-bank-preserved {𝓁} : odds-solve-loop-bank-preserved-goal {𝓁}
+odds-solve-loop-bank-preserved known =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let m = known.args.m.now in
+    let v = known.loop-v.v in
+    let bank = known.loop-bank.bank in
+    let b = known.in_ok-b.field-0 in
+    let worth : ℕ → ℕ = λ bank. value f rules (record m { bank = bank }) in
+    let look : ℕ → ℕ = view f in
+    step
+      (λ n.
+        (length known.if-view-v.row ≡ f.goal)
+        × ((k : ℕ) → k < f.goal → look k < v ⊎ (look k ≡ v × k < n) → get_or known.if-view-v.row k 0 ≡ worth k))
+      bank f.goal _ known.loop-bank-test.is known.ranges.f-goal
+      (elim known.if-view-v.branch
+        [ inl way ↦
+            let n = way.element-value.value in
+            let cells = known.borrow-survey.new.cells in
+            let here : look bank ≡ v = sym known.view.ensures.value ∙ way.if-view-v.is in
+            let written : known.if-view-v.row ≡ set known.loop-bank.row bank n =
+              way.row-is ∙ sym way.deref_mut.ensures.after ∙ way.end-value
+              ∙ ap (λ list. set list bank n) way.deref_mut.ensures.before in
+            let early : m.turn < 12 = omega (known.ranges.m-invariant.time.0, known.requires.unnamed-1.1) in
+            let right : n ≡ worth bank =
+              sym (read_is way.deref-deref_mut.result.now bank n way.element-value.is)
+              ∙ ap (λ list. get_or list bank 0) way.deref-deref_mut.ensures.value
+              ∙ known.judge-best.ensures.unnamed-2 bank known.loop-bank-test.is
+              ∙ ap (λ cells. judged cells f m known.ways-all.result b bank) known.deref.ensures.value
+              ∙ ap (λ all. judged cells f m all b bank) known.ways-all.ensures.value
+              ∙ judged_worth f rules cells m b v bank known.requires.unnamed-1.0 known.loop-bank-test.is
+                known.ranges.f-invariant.terms.2 (sym here) early known.ranges.f-odds-length known.ranges.f-invariant.shares.0
+                (known.survey-b.ensures.unnamed-3 b known.in_ok-b.is) known.requires.unnamed-1.1 in
+            bank_on known.loop-bank.row known.if-view-v.row look worth v bank way.element-value.value f.goal
+              known.loop-bank.invariant.0 known.loop-bank-test.is known.loop-bank.invariant.1 (inl (here, written, right))
+        | inr way ↦
+            bank_on known.loop-bank.row known.if-view-v.row look worth v bank 0 f.goal known.loop-bank.invariant.0
+              known.loop-bank-test.is known.loop-bank.invariant.1
+              (inr (λ same. way.if-view-v.is (known.view.ensures.value ∙ same), way.row-is))
+        ])
+
+-- Below the target a bank shows one of eight views
+glimpsed : (f : Floor) (bank : ℕ) → bank < f.goal → view f bank ≡ glimpse f.reads f.goal f.round bank
+glimpsed f bank low = grind_qf
+
+pub view_low : (f : Floor) (bank : ℕ) → bank < f.goal → view f bank < 8
+view_low f bank low =
+    let quarter : 4 * bank / f.goal < 4 = (div-lt_iff_lt-mul omega).1 (omega low) in
+    grind_qf
+
+pub odds-solve-loop-v-preserved {𝓁} : odds-solve-loop-v-preserved-goal {𝓁}
+odds-solve-loop-v-preserved known =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let m = known.args.m.now in
+    let v = known.loop-v.v in
+    let old = known.args.t.old.cells in
+    let look : ℕ → ℕ = view f in
+    let Good : Table → List ℕ → ℕ → Type 0 =
+      λ t row n.
+        Filled f rules t × Kept old t.cells × (length row ≡ f.goal)
+        × ((bank : ℕ) → bank < f.goal → look bank < n → get_or row bank 0 ≡ value f rules (record m { bank = bank })) in
+    let moved : (t : Table) (row : List ℕ) → known.if-has.t ≡ t → known.if-has.row ≡ row → Good t row (suc v)
+        → Good known.if-has.t known.if-has.row (suc v) =
+      λ t row first second good.
+        subst (λ t. Good t known.if-has.row (suc v)) (sym first) (subst (λ row. Good t row (suc v)) (sym second) good) in
+    step (Good known.if-has.t known.if-has.row) v 8 _ known.loop-v-test.is omega
+      (elim known.if-has.branch
+        [ inl way ↦
+            moved way.borrow-survey.new way.loop-bank.row way.t-is way.row-is
+              ( way.survey-b.ensures.filled
+              , kept_on old known.loop-v.t.cells way.borrow-survey.new.cells known.loop-v.invariant.1 way.survey-b.ensures.kept
+              , way.loop-bank.invariant.0
+              , λ bank low before.
+                  let end : bank < way.loop-bank.bank = omega (low, way.loop-bank-test.is) in
+                  let split : (look bank < v) ⊎ (look bank ≡ v) = omega before in
+                  way.loop-bank.invariant.1 bank low (elim split [ inl less ↦ inl less | inr same ↦ inr (same, end) ]))
+        | inr way ↦
+            moved known.loop-v.t known.loop-v.row way.t-is way.row-is
+              ( known.loop-v.invariant.0
+              , known.loop-v.invariant.1
+              , known.loop-v.invariant.2
+              , λ bank low before.
+                  let split : (look bank < v) ⊎ (look bank ≡ v) = omega before in
+                  known.loop-v.invariant.3 bank low
+                    (elim split
+                      [ inl less ↦ less
+                      | inr same ↦
+                          absurd
+                            (grind_qf
+                              ( known.ranges.f-invariant.seen bank low
+                              , ap (has f.views) (sym (glimpsed f bank low) ∙ same)
+                              , known.has.ensures.value
+                              , way.if-has.is))
+                      ]))
+        ])
+
+pub odds-solve-loop-n-preserved {𝓁} : odds-solve-loop-n-preserved-goal {𝓁}
+odds-solve-loop-n-preserved known =
+    let n = known.in-Some.field-0 in
+    let left : known.loop-n.n-iterator ≡ n ∷ known.borrow-next.new =
+      (rw (known.in-Some.is) at known.next.ensures.value).lower in
+    ap (λ list. list ++ known.borrow-next.new) known.push.ensures.value
+    ∙ append_assoc known.loop-n.t-cells [ n ] known.borrow-next.new
+    ∙ ap (λ list. known.loop-n.t-cells ++ list) (sym left) ∙ known.loop-n.invariant
+
+some_ways : (f : Floor) → 1 ≤ f.parts → 0 < ways f 0
+some_ways f some = split f.twice
+  where
+    split : (twice : Bool) → 0 < cond (twice && true) f.parts 1 * f.parts ^ 12
+    split true = mul-pos some (one-le-pow 12 f.parts some)
+    split false = mul-pos omega (one-le-pow 12 f.parts some)
+
+-- The table and the place of its new row, once the loops are through
+mod _
+    (f : Floor) (rules : List Rule) (m : Moment) (old : List ℕ) (before after : Table) (row left : List ℕ) (v : ℕ)
+    (known : Filled f rules before × Kept old before.cells × (length row ≡ f.goal)
+      × ((bank : ℕ) → bank < f.goal → view f bank < v → get_or row bank 0 ≡ value f rules (record m { bank = bank })))
+    (all : 8 ≤ v) (cells : after.cells ++ left ≡ before.cells ++ row) (none : left ≡ [])
+    (shapes : after.shapes ≡ before.shapes ++ [ m ])
+    where
+  solve_ends : Filled f rules after × Kept old after.cells × Solved f rules after.cells m (length after.shapes)
+  solve_ends =
+      row_ends f rules before m row known.0 known.2 (λ bank low. known.3 bank low (omega (view_low f bank low, all))) after old
+        known.1 shapes (sym (ap (λ list. after.cells ++ list) none ∙ append-nil after.cells) ∙ cells)
+
+pub odds-solve-returns-clause-filled {𝓁} : odds-solve-returns-clause-filled-goal {𝓁}
+odds-solve-returns-clause-filled known =
+    (solve_ends known.args.f.now known.args.rules.now known.args.m.now known.args.t.old.cells known.loop-v.t known.args.t.new
+      known.loop-v.row known.loop-n.n-iterator known.loop-v.v known.loop-v.invariant known.loop-v-test.is
+      (ap (λ list. list ++ known.loop-n.n-iterator) (ap (λ t. t.cells) known.end-t ∙ known.keep.ensures.value.1)
+      ∙ known.loop-n.invariant ∙ ap (λ list. known.loop-v.t.cells ++ list) known.into_iter.ensures.value)
+      (rw (known.in-None.is) at known.next.ensures.value).lower.0
+      (ap (λ t. t.shapes) known.end-t ∙ known.keep.ensures.value.0 ∙ known.push-2.ensures.value)).0
+
+pub odds-solve-returns-clause-kept {𝓁} : odds-solve-returns-clause-kept-goal {𝓁}
+odds-solve-returns-clause-kept known =
+    (solve_ends known.args.f.now known.args.rules.now known.args.m.now known.args.t.old.cells known.loop-v.t known.args.t.new
+      known.loop-v.row known.loop-n.n-iterator known.loop-v.v known.loop-v.invariant known.loop-v-test.is
+      (ap (λ list. list ++ known.loop-n.n-iterator) (ap (λ t. t.cells) known.end-t ∙ known.keep.ensures.value.1)
+      ∙ known.loop-n.invariant ∙ ap (λ list. known.loop-v.t.cells ++ list) known.into_iter.ensures.value)
+      (rw (known.in-None.is) at known.next.ensures.value).lower.0
+      (ap (λ t. t.shapes) known.end-t ∙ known.keep.ensures.value.0 ∙ known.push-2.ensures.value)).1
+
+pub odds-solve-returns-clause-unnamed-3 {𝓁} : odds-solve-returns-clause-unnamed-3-goal {𝓁}
+odds-solve-returns-clause-unnamed-3 known row is =
+    let at : length known.args.t.new.shapes ≡ row =
+      ap (λ t. length t.shapes) known.end-t ∙ sym known.len-3.ensures.value ∙ grind_qf is in
+    subst (Solved known.args.f.now known.args.rules.now known.args.t.new.cells known.args.m.now) at
+      (solve_ends known.args.f.now known.args.rules.now known.args.m.now known.args.t.old.cells known.loop-v.t known.args.t.new
+        known.loop-v.row known.loop-n.n-iterator known.loop-v.v known.loop-v.invariant known.loop-v-test.is
+        (ap (λ list. list ++ known.loop-n.n-iterator) (ap (λ t. t.cells) known.end-t ∙ known.keep.ensures.value.1)
+        ∙ known.loop-n.invariant ∙ ap (λ list. known.loop-v.t.cells ++ list) known.into_iter.ensures.value)
+        (rw (known.in-None.is) at known.next.ensures.value).lower.0
+        (ap (λ t. t.shapes) known.end-t ∙ known.keep.ensures.value.0 ∙ known.push-2.ensures.value)).2
+
+pub odds-wins-returns-then-bank-goal {𝓁} : odds-wins-returns-then-bank-goal-goal {𝓁}
+odds-wins-returns-then-bank-goal known n is =
+    let f = known.args.f.now in
+    let m = known.args.m.now in
+    let same : known.ways.result ≡ n = grind_qf is in
+    sym same ∙ known.ways.ensures.value ∙ ap (ways f) (sym known.requires.0)
+    ∙ sym (worth_met f known.args.rules.now (12 - m.turn) m (grind known.if-bank-goal.is))
+
+pub odds-wins-returns {𝓁} : odds-wins-returns-goal {𝓁}
+odds-wins-returns known n is =
+    let m = known.args.m.now in
+    let row = known.in_ok-row.field-0 in
+    let place = (row - 1) * known.args.f.now.goal + m.bank in
+    let same : known.element-value.value ≡ n = grind_qf is in
+    sym same ∙ sym (read_is known.deref.result.now place known.element-value.value known.element-value.is)
+    ∙ ap (λ list. get_or list place 0) known.deref.ensures.value
+    ∙ (known.solve-row.ensures.unnamed-3 row known.in_ok-row.is).2 m.bank known.if-bank-goal.is
+
+pub odds-wins-returns-clause-small {𝓁} : odds-wins-returns-clause-small-goal {𝓁}
+odds-wins-returns-clause-small known n is =
+    let f = known.args.f.now in
+    let m = known.args.m.now in
+    let low = worth_low f known.args.rules.now known.ranges.f-odds-length known.ranges.f-invariant.shares.0 (12 - m.turn) m
+      known.ranges.m-invariant.time.0 in
+    ( subst (λ k. k ≤ ways f 0) (sym (odds-wins-returns known n is))
+        (subst (λ t. value f known.args.rules.now m ≤ ways f t) known.requires.0 low)
+    , λ twice. grind_qf (known.if-twice-parts.is, twice))
+
+pub odds-chance-nonzero_div-result {𝓁} : odds-chance-nonzero_div-result-goal {𝓁}
+odds-chance-nonzero_div-result known =
+    let f = known.args.f.now in
+    subst (λ n. 0 < n) (sym known.ways.ensures.value) (some_ways f known.ranges.f-invariant.shares.1)

@@ -210,7 +210,7 @@ fn landing(f: &Floor, p: &Play, pick: u8, wedge: u8) -> Landing
 }
 
 /// What a landing comes to, where a skull pays nothing or what a warded one does
-fn struck(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome
+pub fn struck(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome
     ensures { result ≡ specs.struck f.now m.now rules.now l.now }
 {
     if has(l.skulls, l.wedge) & !l.nudged { saved(f, l.wedge, rules) } else { land(f, m, l, rules) }

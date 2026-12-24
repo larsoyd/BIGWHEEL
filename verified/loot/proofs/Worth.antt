@@ -1,0 +1,217 @@
+-- What a moment is worth: never more than all ways, whatever is picked and nudged
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, cond, eqb, false, leb, length, ltb, max, min, not, refl, true, ◌&&◌, ◌≡◌
+from native.List use get_or
+from native.Nat use mul-le-mul_left, mul_assoc, mul_comm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Banks use leave_left, leave_turn
+from Rattle.loot.crate.proofs.Sums use best_low, summed_low, summed_parts, summed_same, summed_scaled, ways_plain
+from Rattle.loot.specs use
+    bank_first, beside, best_pick, foreseen, has, landed, leave, limit, lost, may_pick, mood, of_two, on_reef, outcome,
+    paid_first, peeks, picked, push, pushed, shove, shoved, shut_first, side, spot, spun, stay, stayed, summed, total,
+    view, ways, worth
+from Rattle.loot.types use
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, rule-Rule as Rule
+
+pub branch_low : (c : Bool) (one two most : ℕ) → one ≤ most → two ≤ most → cond c one two ≤ most
+branch_low true one two most first second = first
+branch_low false one two most first second = second
+
+pub larger_low : (one two most : ℕ) → one ≤ most → two ≤ most → max one two ≤ most
+larger_low one two most first second = grind (first, second)
+
+-- No relic sees ahead where a spin lands twice
+seen_once : (double seen : Bool) → (not double && seen) ≡ true → double ≡ false
+seen_once double seen is = grind_qf (is)
+
+stopped : (met over : Bool) (all more : ℕ) → met ≡ false → over ≡ true → cond met all (cond over 0 more) ≡ 0
+stopped met over all more first second = grind_qf (first, second)
+
+going : (met over : Bool) (all more : ℕ) → met ≡ false → over ≡ false → cond met all (cond over 0 more) ≡ more
+going met over all more first second = grind_qf (first, second)
+
+-- The parts of a wheel, with no more ways behind each than there are
+mod _ (f : Floor) (size : length f.odds ≡ 16) (sum : total f.odds ≡ f.parts) where
+  pub one_low :
+      (h : ℕ → ℕ) (most : ℕ) → ((i : ℕ) → h i ≤ most) → summed 16 (λ i. get_or f.odds i 0 * h i) ≤ f.parts * most
+  one_low h most low =
+      let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
+      subst (λ n. summed 16 (λ i. odds i * h i) ≤ n)
+        (summed_scaled 16 odds most ∙ ap (λ s. s * most) (summed_parts f size sum))
+        (summed_low 16 (λ i. odds i * h i) (λ i. odds i * most) (λ i _. mul-le-mul_left (odds i) (low i)))
+
+  pub two_low :
+      (h : ℕ → ℕ → ℕ) (most : ℕ) → ((i j : ℕ) → h i j ≤ most)
+      → summed 16 (λ i. summed 16 (λ j. get_or f.odds i 0 * get_or f.odds j 0 * h i j)) ≤ f.parts * (f.parts * most)
+  two_low h most low =
+      let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
+      let row : (i : ℕ) → summed 16 (λ j. odds i * odds j * h i j) ≤ odds i * (f.parts * most) =
+        λ i.
+          subst (λ n. n ≤ odds i * (f.parts * most))
+            (sym
+              (summed_same 16 (λ j. odds i * odds j * h i j) (λ j. odds j * h i j * odds i)
+                (λ j _. omega (mul_assoc (odds i) (odds j) (h i j), mul_comm (odds i) (odds j * h i j)))
+              ∙ summed_scaled 16 (λ j. odds j * h i j) (odds i)))
+            (omega
+              ( mul-le-mul_left (odds i) (one_low (h i) most (low i))
+              , mul_comm (odds i) (summed 16 (λ j. odds j * h i j)))) in
+      subst (λ n. summed 16 (λ i. summed 16 (λ j. odds i * odds j * h i j)) ≤ n)
+        (summed_scaled 16 odds (f.parts * most) ∙ ap (λ s. s * (f.parts * most)) (summed_parts f size sum))
+        (summed_low 16 (λ i. summed 16 (λ j. odds i * odds j * h i j)) (λ i. odds i * (f.parts * most)) (λ i _. row i))
+
+  -- All ways from a turn on, by those from the next one
+  pub ways_one :
+      (turn : ℕ) → turn < 12 → (f.twice && eqb turn 0) ≡ false → f.parts * ways f (turn + 1) ≡ ways f turn
+  ways_one turn early single =
+      ways_plain f turn early ∙ sym (ap (λ c. cond c f.parts 1 * f.parts ^ (12 - turn)) single ∙ omega)
+
+  pub ways_two :
+      (turn : ℕ) → turn < 12 → (f.twice && eqb turn 0) ≡ true
+      → f.parts * (f.parts * ways f (turn + 1)) ≡ ways f turn
+  ways_two turn early double =
+      ap (λ n. f.parts * n) (ways_plain f turn early)
+      ∙ sym (ap (λ c. cond c f.parts 1 * f.parts ^ (12 - turn)) double)
+
+mod _ (f : Floor) (rules : List Rule) where
+  pub worth_met : (n : ℕ) (m : Moment) → leb f.goal m.bank ≡ true → worth f rules n m ≡ ways f m.turn
+  unfolding worth
+  worth_met zero m met = rw met refl
+  worth_met (suc n) m met = rw met refl
+
+  pub worth_over : (n : ℕ) (m : Moment) → leb f.goal m.bank ≡ false → m.left ≡ 0 → worth f rules n m ≡ 0
+  unfolding worth
+  worth_over zero m below none = rw below refl
+  worth_over (suc n) m below none =
+      stopped (leb f.goal m.bank) (eqb m.left 0) (ways f m.turn) (spun f rules (worth f rules n) m) below (grind none)
+
+  pub worth_spun :
+      (n : ℕ) (m : Moment) → leb f.goal m.bank ≡ false → 0 < m.left → worth f rules (suc n) m ≡ spun f rules (worth f rules n) m
+  unfolding worth
+  worth_spun n m below some =
+      going (leb f.goal m.bank) (eqb m.left 0) (ways f m.turn) (spun f rules (worth f rules n) m) below (grind some)
+
+  mod _
+      (next : Moment → ℕ) (m : Moment) (early : m.turn < 12)
+      (low : (after : Moment) → after.turn ≡ m.turn + 1 → after.left + after.turn ≤ 12 → next after ≤ ways f (m.turn + 1))
+      where
+    next_low : (from : Moment) (l : Landing) (o : Outcome) → from.turn ≡ m.turn → next (leave f from l o) ≤ ways f (m.turn + 1)
+    next_low from l o same =
+        low (leave f from l o) (leave_turn f from l o ∙ ap (λ n. n + 1) same) (leave_left f from l o (omega (same, early)))
+
+    start_turn : (c : Bool) → (cond c (record m { ward = m.ward - 1 }) m).turn ≡ m.turn
+    start_turn true = refl
+    start_turn false = refl
+
+    pub stay_low : (pick wedge : ℕ) → stay f rules m pick next wedge ≤ ways f (m.turn + 1)
+    stay_low pick wedge =
+        branch_low (lost f rules m pick wedge) 0 (next (stayed f rules m pick wedge)) (ways f (m.turn + 1)) omega
+          (next_low (cond (on_reef f rules m pick wedge) (record m { ward = m.ward - 1 }) m) (spot f rules m pick wedge)
+            (outcome f rules m pick wedge) (start_turn (on_reef f rules m pick wedge)))
+
+    pub push_low : (pick from to : ℕ) → push f rules m pick next from to ≤ ways f (m.turn + 1)
+    push_low pick from to =
+        branch_low (eqb f.round 100 && leb (pushed f rules m pick from to).bank (bank_first f rules m pick from)) 0
+          (next (pushed f rules m pick from to)) (ways f (m.turn + 1)) omega
+          (next_low (record m { nudges = m.nudges - 1 }) (shove f rules m pick from to)
+            (cond f.both
+              (record (shoved f rules m pick from to) {
+                points = min ((shoved f rules m pick from to).points + paid_first f rules m pick from) limit;
+              })
+              (shoved f rules m pick from to)) refl)
+
+    pub side_low : (pick wedge : ℕ) (right : Bool) → side f rules m pick next wedge right ≤ ways f (m.turn + 1)
+    side_low pick wedge right =
+        let near = beside (outcome f rules m pick wedge).wedge right in
+        let far = beside near right in
+        branch_low (has (shut_first f rules m pick wedge) near) 0
+          (max (push f rules m pick next wedge near)
+            (cond (ltb 1 f.reach && not (has (shut_first f rules m pick wedge) far)) (push f rules m pick next wedge far) 0))
+          (ways f (m.turn + 1)) omega
+          (larger_low (push f rules m pick next wedge near)
+            (cond (ltb 1 f.reach && not (has (shut_first f rules m pick wedge) far)) (push f rules m pick next wedge far) 0)
+            (ways f (m.turn + 1)) (push_low pick wedge near)
+            (branch_low (ltb 1 f.reach && not (has (shut_first f rules m pick wedge) far)) (push f rules m pick next wedge far) 0
+              (ways f (m.turn + 1)) (push_low pick wedge far) omega))
+
+    pub landed_low : (pick wedge : ℕ) → landed f rules m pick next wedge ≤ ways f (m.turn + 1)
+    landed_low pick wedge =
+        larger_low (stay f rules m pick next wedge)
+          (cond (ltb 0 m.nudges) (max (side f rules m pick next wedge true) (side f rules m pick next wedge false)) 0)
+          (ways f (m.turn + 1)) (stay_low pick wedge)
+          (branch_low (ltb 0 m.nudges) (max (side f rules m pick next wedge true) (side f rules m pick next wedge false)) 0
+            (ways f (m.turn + 1))
+            (larger_low (side f rules m pick next wedge true) (side f rules m pick next wedge false) (ways f (m.turn + 1))
+              (side_low pick wedge true) (side_low pick wedge false)) omega)
+
+    mod _ (size : length f.odds ≡ 16) (sum : total f.odds ≡ f.parts) where
+      pub picked_low : (pick : ℕ) → picked f rules next m pick ≤ ways f m.turn
+      picked_low pick = go (f.twice && eqb m.turn 0) refl
+        where
+          one : ℕ
+          one = summed 16 (λ i. get_or f.odds i 0 * landed f rules m pick next i)
+          two : ℕ
+          two =
+              summed 16
+                (λ i.
+                  summed 16
+                    (λ j.
+                      get_or f.odds i 0 * get_or f.odds j 0
+                      * landed f rules m pick next (of_two f rules m pick next i j)))
+          go : (double : Bool) → (f.twice && eqb m.turn 0) ≡ double → cond (f.twice && eqb m.turn 0) two one ≤ ways f m.turn
+          go true is =
+              subst (λ c. cond c two one ≤ ways f m.turn) (sym is)
+                (subst (λ n. two ≤ n) (ways_two f size sum m.turn early is)
+                  (two_low f size sum (λ i j. landed f rules m pick next (of_two f rules m pick next i j)) (ways f (m.turn + 1))
+                    (λ i j. landed_low pick (of_two f rules m pick next i j))))
+          go false is =
+              subst (λ c. cond c two one ≤ ways f m.turn) (sym is)
+                (subst (λ n. one ≤ n) (ways_one f size sum m.turn early is)
+                  (one_low f size sum (landed f rules m pick next) (ways f (m.turn + 1)) (landed_low pick)))
+
+      pub spun_low : spun f rules next m ≤ ways f m.turn
+      spun_low = go (foreseen f m (view f m.bank) rules) refl
+        where
+          ahead : ℕ
+          ahead =
+              summed 16
+                (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 3)
+          blind : ℕ
+          blind = best_pick (may_pick f m) (picked f rules next m) 3
+          go : (seen : Bool) → foreseen f m (view f m.bank) rules ≡ seen
+              → cond (foreseen f m (view f m.bank) rules) ahead blind ≤ ways f m.turn
+          go true is =
+              let single = seen_once (f.twice && eqb m.turn 0) (peeks rules (mood f m (view f m.bank))) is in
+              subst (λ c. cond c ahead blind ≤ ways f m.turn) (sym is)
+                (subst (λ n. ahead ≤ n) (ways_one f size sum m.turn early single)
+                  (one_low f size sum (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 3)
+                    (ways f (m.turn + 1))
+                    (λ i.
+                      best_low (may_pick f m) (λ pick. landed f rules m pick next i) 3 (ways f (m.turn + 1))
+                        (λ pick _. landed_low pick i))))
+          go false is =
+              subst (λ c. cond c ahead blind ≤ ways f m.turn) (sym is)
+                (best_low (may_pick f m) (picked f rules next m) 3 (ways f m.turn) (λ pick _. picked_low pick))
+
+  worth_last : (m : Moment) → worth f rules 0 m ≤ ways f m.turn
+  unfolding worth
+  worth_last m = branch_low (leb f.goal m.bank) (ways f m.turn) 0 (ways f m.turn) omega omega
+
+  worth_early :
+      (n : ℕ) (m : Moment) (met over : Bool) → leb f.goal m.bank ≡ met → eqb m.left 0 ≡ over
+      → (met ≡ false → over ≡ false → worth f rules n m ≤ ways f m.turn) → worth f rules n m ≤ ways f m.turn
+  worth_early n m true over is last rest = omega (worth_met n m is)
+  worth_early n m false true is last rest = omega (worth_over n m is (grind last))
+  worth_early n m false false is last rest = rest refl refl
+
+  pub worth_low :
+      length f.odds ≡ 16 → total f.odds ≡ f.parts → (n : ℕ) (m : Moment) → m.left + m.turn ≤ 12
+      → worth f rules n m ≤ ways f m.turn
+  worth_low size sum zero m fits = worth_last m
+  worth_low size sum (suc n) m fits =
+      worth_early (suc n) m (leb f.goal m.bank) (eqb m.left 0) refl refl
+        (λ below more.
+          let some : 0 < m.left = grind more in
+          subst (λ x. x ≤ ways f m.turn) (sym (worth_spun n m below some))
+            (spun_low (worth f rules n) m (omega (some, fits))
+              (λ after turn late. subst (λ t. worth f rules n after ≤ ways f t) turn (worth_low size sum n after late)) size sum))

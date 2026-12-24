@@ -121,6 +121,19 @@ pub fn fires(r: &Rule, facts: u64) -> bool
     facts & r.needs == r.needs
 }
 
+/// Whether some rule asks for a fact
+pub fn wanted(rules: &[Rule], k: u8) -> bool
+    requires { k < 64 }
+    ensures { result ≡ specs.wanted rules.now k }
+{
+    for r in rules {
+        if has(r.needs, k) {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn costs(does: u8) -> bool
     ensures { result ≡ specs.costs does }
 {

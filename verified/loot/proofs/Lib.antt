@@ -9,6 +9,23 @@ pub mod Fields
 pub mod Pay
 pub mod Pays
 pub mod Plays
+pub mod Sums
+pub mod Table
+pub mod Ways
+pub mod Rows
+pub mod Picks
+pub mod Banks
+pub mod Caps
+pub mod Worth
+pub mod Leads
+pub mod Rests
+pub mod Nudges
+pub mod Judging
+pub mod Fled
+pub mod Keeps
+pub mod Surveys
+pub mod Added
+pub mod Solves
 
 from Rattle.core.specs.Lemmas.Auto use with_elements, with_powers
 from Rattle.loot.crate.proofs.Field use laid_end, places_end

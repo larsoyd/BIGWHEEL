@@ -1,0 +1,169 @@
+-- Sums over the wheel, the best of some picks, and how many ways a floor can fall at most
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, [], cond, eqb, false, inl, inr, length, refl, true, ◌&&◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use elements, get_or, lengths, set
+from native.Nat use
+    add-mul, mul-le-mul_left, mul-le-mul_right, mul-one, mul_assoc, mul_comm, pow-le-pow_left, pow-le-pow_right,
+    pow-suc, pow-succ', pow-zero
+from std.Path use ap, sym, ◌∙◌
+from Rattle.loot.specs use best_pick, summed, total, ways
+from Rattle.loot.types use board-Floor as Floor
+
+pub summed_same : (n : ℕ) (g h : ℕ → ℕ) → ((i : ℕ) → i < n → g i ≡ h i) → summed n g ≡ summed n h
+summed_same zero g h same = refl
+summed_same (suc n) g h same = grind_qf (summed_same n g h (λ i low. same i (omega low)), same n omega)
+
+pub summed_low : (n : ℕ) (g h : ℕ → ℕ) → ((i : ℕ) → i < n → g i ≤ h i) → summed n g ≤ summed n h
+summed_low zero g h low = omega
+summed_low (suc n) g h low = omega (summed_low n g h (λ i below. low i (omega below)), low n omega)
+
+pub summed_scaled : (n : ℕ) (h : ℕ → ℕ) (c : ℕ) → summed n (λ i. h i * c) ≡ summed n h * c
+summed_scaled zero h c = omega
+summed_scaled (suc n) h c = grind (summed_scaled n h c)
+
+pub summed_ones : (n : ℕ) (h : ℕ → ℕ) → summed n (λ i. h i * 1) ≡ summed n h
+summed_ones n h = grind_qf (summed_scaled n h 1)
+
+pub summed_front : (n : ℕ) (h : ℕ → ℕ) → summed (suc n) h ≡ h 0 + summed n (λ i. h (suc i))
+summed_front zero h = grind_qf
+summed_front (suc n) h = grind_qf (summed_front n h)
+
+pub total_summed : (list : List ℕ) → total list ≡ summed (length list) (λ i. get_or list i 0)
+total_summed [] = refl
+total_summed (x ∷ rest) =
+    let front = summed_front (length rest) (λ i. get_or (x ∷ rest) i 0) in
+    let shift = summed_same (length rest) (λ i. get_or (x ∷ rest) (suc i) 0) (λ i. get_or rest i 0) (λ i _. refl) in
+    grind (total_summed rest, front, shift, lengths)
+
+pub best_same :
+    (allowed : ℕ → Bool) (g h : ℕ → ℕ) (n : ℕ) → ((i : ℕ) → i < n → allowed i ≡ true → g i ≡ h i)
+    → best_pick allowed g n ≡ best_pick allowed h n
+best_same allowed g h zero same = refl
+best_same allowed g h (suc n) same =
+    grind_qf (best_same allowed g h n (λ i low. same i (omega low)), same n omega)
+
+pub best_low :
+    (allowed : ℕ → Bool) (h : ℕ → ℕ) (n most : ℕ) → ((i : ℕ) → i < n → h i ≤ most) → best_pick allowed h n ≤ most
+best_low allowed h zero most low = omega
+best_low allowed h (suc n) most low =
+    grind_qf (best_low allowed h n most (λ i below. low i (omega below)), low n omega)
+
+pub ways_after : (f : Floor) (turn : ℕ) → ways f (turn + 1) ≡ f.parts ^ (11 - turn)
+ways_after f turn = grind
+
+pub ways_plain : (f : Floor) (turn : ℕ) → turn < 12 → f.parts * ways f (turn + 1) ≡ f.parts ^ (12 - turn)
+ways_plain f turn low =
+    let last : 12 - turn ≡ suc (11 - turn) = omega in
+    ap (λ n. f.parts * n) (ways_after f turn) ∙ sym (pow-succ' f.parts (11 - turn)) ∙ ap (λ n. f.parts ^ n) (sym last)
+
+-- At most a factor more when a first spin lands twice
+at_most_twice : (twice : Bool) (n rest : ℕ) → 1 ≤ n → cond twice n 1 * rest ≤ n * rest
+at_most_twice true n rest some = omega
+at_most_twice false zero rest some = absurd (omega some)
+at_most_twice false (suc n) rest some = omega
+
+pub ways_fit :
+    (f : Floor) (turn : ℕ) → 1 ≤ f.parts → f.parts ≤ 31 → (f.twice ≡ true → f.parts ≤ 30) → ways f turn < 18446744073709551616
+ways_fit f turn some many few = split f.twice refl
+  where
+    split : (twice : Bool) → f.twice ≡ twice → ways f turn < 18446744073709551616
+    split true is =
+        let more : f.parts * f.parts ^ (12 - turn) ≤ 30 ^ 13 =
+          omega
+            ( pow-succ' f.parts (12 - turn), pow-le-pow_left (few is) (suc (12 - turn))
+            , pow-le-pow_right {n = 30} omega {i = suc (12 - turn)} {j = 13} omega) in
+        grind_qf (more, at_most_twice (f.twice && eqb turn 0) f.parts (f.parts ^ (12 - turn)) some)
+    split false is =
+        let more : f.parts ^ (12 - turn) ≤ 31 ^ 12 =
+          omega (pow-le-pow_left many (12 - turn), pow-le-pow_right {n = 31} omega {i = 12 - turn} {j = 12} omega) in
+        grind_qf (more, is)
+
+-- A factor of a product that goes on
+pub factor_low : (n parts k : ℕ) → 1 ≤ parts → k < 12 → n * parts ≤ n * parts ^ (12 - k)
+factor_low n parts k some low =
+    let more : parts ≤ parts ^ (12 - k) =
+      omega (pow-le-pow_right some {i = 1} {j = 12 - k} (omega low), pow-suc parts 0, pow-zero parts) in
+    mul-le-mul_left n more
+
+pub nothing_left : (n parts k : ℕ) → 12 ≤ k → n * parts ^ (12 - k) ≡ n
+nothing_left n parts k ends =
+    let none : 12 - k ≡ 0 = omega ends in
+    grind_qf (ap (λ i. n * parts ^ i) none, ap (λ one. n * one) (pow-zero parts), mul-one n)
+
+pub summed_up : (h : ℕ → ℕ) (n more : ℕ) → summed n h ≤ summed (n + more) h
+summed_up h n zero = grind_qf
+summed_up h n (suc more) =
+    let next : n + suc more ≡ suc (n + more) = omega in
+    omega (summed_up h n more, ap (λ i. summed i h) next)
+
+-- One more part of a wheel, where no landing has more ways than there are
+pub summed_more :
+    (h : ℕ → ℕ) (all sum top i : ℕ) → sum ≤ summed i h * all → top ≤ all → sum + h i * top ≤ summed (suc i) h * all
+summed_more h all sum top i before low =
+    omega (before, mul-le-mul_left (h i) low, add-mul (summed i h) (h i) all)
+
+pub summed_room :
+    (h : ℕ → ℕ) (all sum top i many most : ℕ) → i < many → summed many h * all ≤ most → sum ≤ summed i h * all → top ≤ all
+    → sum + h i * top ≤ most
+summed_room h all sum top i many most below fits before low =
+    let end : suc i + (many - suc i) ≡ many = omega below in
+    let up : summed (suc i) h ≤ summed many h =
+      omega (summed_up h (suc i) (many - suc i), ap (λ n. summed n h) end) in
+    omega (summed_more h all sum top i before low, mul-le-mul_right all up, fits)
+
+-- One number of a list written anew moves the sum by the difference
+pub summed_write :
+    (n k x : ℕ) (list : List ℕ) (h : ℕ → ℕ) → k < n → n ≤ length list
+    → summed n (λ i. get_or (set list k x) i 0 * h i) + get_or list k 0 * h k ≡ summed n (λ i. get_or list i 0 * h i) + x * h k
+summed_write zero k x list h below long = absurd (omega below)
+summed_write (suc n) k x list h below long =
+    go omega (λ low. summed_write n k x list h low (omega long))
+  where
+    old : ℕ → ℕ
+    old i = get_or list i 0 * h i
+    new : ℕ → ℕ
+    new i = get_or (set list k x) i 0 * h i
+    go :
+        (k < n) ⊎ (k ≡ n) → (k < n → summed n new + old k ≡ summed n old + x * h k)
+        → summed (suc n) new + old k ≡ summed (suc n) old + x * h k
+    go (inl low) before =
+        let last : get_or (set list k x) n 0 ≡ get_or list n 0 = grind (elements, lengths) in
+        grind_qf (before low, last)
+    go (inr same) before =
+        let rest : summed n new ≡ summed n old = summed_same n new old (λ i low. grind (elements, lengths)) in
+        let here : get_or (set list k x) k 0 ≡ x = grind (elements, lengths) in
+        let last : new n ≡ x * h k = grind_qf (same, ap (λ i. get_or (set list k x) i 0 * h i) same, here) in
+        let was : old n ≡ old k = ap old (sym same) in
+        grind_qf (rest, last, was)
+
+-- Every wedge with the best that can follow it still fits, and so does every pair of them
+pub parts_fit : (f : Floor) (turn : ℕ) → 1 ≤ f.parts → f.parts ≤ 31 → f.parts * ways f (turn + 1) ≤ 18446744073709551615
+parts_fit f turn some many =
+    let power : f.parts * ways f (turn + 1) ≡ f.parts ^ suc (11 - turn) =
+      ap (λ n. f.parts * n) (ways_after f turn) ∙ sym (pow-succ' f.parts (11 - turn)) in
+    let top : 31 ^ suc (11 - turn) ≤ 31 ^ 12 = pow-le-pow_right omega {i = suc (11 - turn)} {j = 12} omega in
+    omega (power, pow-le-pow_left many (suc (11 - turn)), top)
+
+pub pairs_fit : (f : Floor) → 1 ≤ f.parts → f.parts ≤ 30 → f.parts * f.parts * ways f 1 ≤ 18446744073709551615
+pairs_fit f some few =
+    let power : f.parts * (f.parts * ways f 1) ≡ f.parts ^ 13 =
+      ap (λ n. f.parts * (f.parts * n)) (ways_after f 0)
+      ∙ ap (λ n. f.parts * n) (sym (pow-succ' f.parts 11)) ∙ sym (pow-succ' f.parts 12) in
+    let low : f.parts ^ 13 ≤ 30 ^ 13 = pow-le-pow_left few 13 in
+    omega (power, low, mul_assoc f.parts f.parts (ways f 1))
+
+pub summed_parts : (f : Floor) → length f.odds ≡ 16 → total f.odds ≡ f.parts → summed 16 (λ i. get_or f.odds i 0) ≡ f.parts
+summed_parts f size all =
+    ap (λ n. summed n (λ i. get_or f.odds i 0)) (sym size) ∙ sym (total_summed f.odds) ∙ all
+
+pub summed_pairs :
+    (h : ℕ → ℕ) (n parts : ℕ) → summed n h ≡ parts → summed n (λ i. summed n (λ j. h i * h j * 1)) ≡ parts * parts
+summed_pairs h n parts all =
+    summed_same n (λ i. summed n (λ j. h i * h j * 1)) (λ i. h i * parts) (λ i _. row i)
+    ∙ summed_scaled n h parts ∙ ap (λ s. s * parts) all
+  where
+    row : (i : ℕ) → summed n (λ j. h i * h j * 1) ≡ h i * parts
+    row i =
+        summed_same n (λ j. h i * h j * 1) (λ j. h j * h i) (λ j _. omega (mul_comm (h i) (h j)))
+        ∙ summed_scaled n h (h i) ∙ ap (λ s. s * h i) all ∙ mul_comm parts (h i)
