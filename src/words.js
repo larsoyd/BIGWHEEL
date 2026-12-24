@@ -152,7 +152,7 @@ function where(t,i,owned,card){
  const spin=asks([13],[...ran(owned,true),...ran(card,false)])?', last spin':asks(timing)||rules.some(p=>[1,3].includes(p.counts))?', spin '+(t.turn+1):''
  const ahead=t.before||(t.turn&&asks([MISSED])?2:0)
  const timingLabel=spin?spin[2].toUpperCase()+spin.slice(3)+' · ':''
- const match=t.hit?'Match '+picks[t.pick].toLowerCase()+'s':'Miss'
+ const match='Pick '+picks[t.pick].toLowerCase()+'s · '+(t.hit?'match':'miss')
  const example=timingLabel+match+' on '+fmt(t.face)+(t.nudged?' after a nudge':'')+['',', after a match',', after a miss'][ahead]
  const when=(t.hit?picks[t.pick]:'Miss')+' on '+fmt(t.face)+(t.nudged?', nudged':'')+spin+['',', after a match',', after a miss'][ahead]
  return {when,example}
@@ -174,7 +174,7 @@ export function pairing({i,up,down},owned,card,held=0){
  const act=grips[Math.abs(held)],told=act?.[held>0?0:1]
  if(t){
   const [paid,spared]=t.all.map(n=>n-t.bank),value=paid-spared
-  return {way:value>0?'gain':'cost',value,effect:told??telling(t,i,owned),...where(t,i,owned,card),without:signed(spared),withCard:signed(paid),sum:signed(paid)+' instead of '+signed(spared),big:signed(value,'+'),small:'chips'}
+  return {way:value>0?'gain':'cost',value,effect:told??telling(t,i,owned),...where(t,i,owned,card),landing:t,without:signed(spared),withCard:signed(paid),sum:signed(paid)+' instead of '+signed(spared),big:signed(value,'+'),small:'chips'}
  }
  if(act){const off=Math.abs(held)===72;return {way:off?'cost':'gain',value:off?-1:1,effect:told,when:'',sum:'',big:act[2],small:act[3]}}
  return nudges(owned,card)

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
-const {known,face,pocket,chances,foremost,ledger,strongest,dealt,run,read,write,foresight,ask,names}=await bundled(`
+const {explain,known,face,pocket,chances,foremost,ledger,strongest,dealt,run,read,write,foresight,ask,names}=await bundled(`
+ export {explain} from './src/explain.js'
  export {face,pocket,chances} from './src/cards.js'
  export {foremost,ledger,strongest} from './src/synergy.js'
  export * as dealt from './src/dealt.js'
@@ -60,6 +61,17 @@ assert.deepEqual(tables,['repeat(3,minmax(auto,1fr))','repeat(3,minmax(17.6em,au
 
 // the window names the three relics that matter most to a card, and marks every relic of the run
 const mind={seek:words=>ask(words)},eye=foresight(mind)
+// A wheel shift turns a miss into a match and activates the low-number bank bonus.
+{
+ const s=dealt.deal(1),pack=dealt.pack(s,1)
+ dealt.take(s,s.choices[0])
+ const r=read(s.run),full=dealt.settle({...s},write({...r,build:[...r.build,...pack],entry:{...r.entry,site:3}}))
+ const {ties}=eye.insight(full,full.style)
+ const row=ledger(full,full.style,ties).rows.find(e=>e.value===200)
+ const saved=JSON.stringify(full),why=strip(explain(full,full.style,row))
+ for(const part of ['Frosted Impostor','10 wedges','Diamonds count as a match','Wheel 75 (miss)','Match ×2 → 100','Humble Cocktail','60% of 300','+175','275 − 75 = +200'])assert(why.includes(part),why)
+ assert.equal(JSON.stringify(full),saved)
+}
 let windows=0,rows=0,harms=0,idle=0,squeezed=0
 for(let seed=3;seed<24;seed+=4){
  const s=dealt.deal(seed*31)

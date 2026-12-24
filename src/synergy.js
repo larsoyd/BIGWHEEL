@@ -1,3 +1,4 @@
+import {explain} from './explain.js'
 import {prize} from './prizes.js'
 import {card} from './run.js'
 import {known} from './dealt.js'
@@ -42,9 +43,17 @@ export function advisor(insight){
  }
  function row(e){
   const node=once(rows,e.id,'li',()=>prize(card(e.id).model)+'<p></p><em></em>'),[,text,number]=node.children
+  node.querySelector('details')?.remove()
+  node.removeAttribute('title')
   node.className=e.way
   if(root.classList.contains('holdings')&&e.withCard!==undefined){
-   node.title=e.effect
+   const details=document.createElement('details'),selected=id,run=state
+   details.innerHTML='<summary>Why '+e.big+' chips?</summary><div></div>'
+   details.ontoggle=()=>{
+    if(details.open&&!details.lastElementChild.childElementCount)
+     details.lastElementChild.innerHTML=explain(run,selected,e)
+   }
+   node.append(details)
    write(text,named(e.id)+'<span>'+e.example+'</span><strong>Without '+e.without+' · With '+e.withCard+'</strong>')
   }else write(text,named(e.id)+e.effect+'<strong>'+[e.when,e.sum].filter(Boolean).join('<br>')+'</strong>')
   write(number,e.big+(e.small?'<small>'+e.small+'</small>':''))
