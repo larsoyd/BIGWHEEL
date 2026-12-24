@@ -48,5 +48,5 @@ for(const engine of ['chromium','electron'])for(const [build,name] of [[baseline
   assert.deepEqual(res.meta.errors,[])
   assert.equal(res.meta.settings.state.bank,500)
   if(name==='after'){assert.equal(res.meta.enhancement,'ready');assert.ok(chip)}
- }finally{b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})}
+ }finally{await b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})}
 }

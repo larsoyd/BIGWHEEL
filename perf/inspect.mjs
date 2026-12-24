@@ -139,7 +139,7 @@ async function capture(name){
   assert.equal(r.stats.base,40)
   assert.ok(r.stats.autoClear&&r.stats.defaultTarget&&!r.stats.scissor&&!r.stats.frameError)
   assert.deepEqual(r.stats.viewport,[0,0,r.stats.size,r.stats.size])
- }finally{b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})}
+ }finally{await b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})}
 }
 for(const name of ['original','neutral','quarks','matter','post','full'])await capture(name)
 const diff={},size=results.full.size

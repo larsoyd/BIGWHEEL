@@ -106,7 +106,7 @@ async function show(name){
    ' blank_models='+(lab.blank.join()||0)+' unknown_figures='+(lab.unknown.join()||0)+' locked='+lab.locked+' errors='+lab.errors.length+' frames='+gaps.length+' worst_ms='+Math.max(...gaps).toFixed(0))
   return ok
  }catch(e){console.log('[show] scene='+name+' ok=false reason="'+e.message.slice(0,200)+'"');return false}
- finally{b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
+ finally{await b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
 }
 // counts do not depend on speed, so scenes may share the machine
 const named=flags.filter(f=>!f.startsWith('--')),queue=named.length?named:Object.keys(scenes),total=queue.length,failed=[]

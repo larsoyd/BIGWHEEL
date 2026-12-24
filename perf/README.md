@@ -10,15 +10,28 @@ npm run desktop:setup
 npm run perf
 ```
 
-Set `CHROMIUM` to an executable path if the binary is not named `chromium`. The output directory defaults to `perf-results/<timestamp>`. The runner builds the minified production game, starts Chromium against loopback, then launches Electron with the game's own main process, sandbox, asset protocol and window preferences. Each gets an isolated temporary profile. The injected probe, chosen wedge indices and inspector connection exist only in the temporary benchmark. They never enter a distributed build or use your save.
+Set `CHROMIUM` to an executable path if the binary is not named `chromium`. The output directory defaults to `perf-results/<timestamp>`. The runner builds the minified production game, starts Chromium against loopback, then launches Electron with the game's own main process, sandbox, asset protocol and window preferences. Each gets an isolated temporary profile that holds only the shader programs of the last run. The injected probe, chosen wedge indices and inspector connection exist only in the temporary benchmark. They never enter a distributed build or use your save.
 
 The native path requests fullscreen and uses the desktop's real scale. Verify the **reported** viewport, DPR, active renderer, context sizes, acceleration flags and compositor cadence. A window request alone proves none of these. Look at the renderer of the actual high-performance wheel context, the other four contexts and the browser GPU process. Mixed devices, integrated graphics, a lost context, a baked wheel and software paths are flagged or unverified. Electron also reports display bounds, frequencies and scale factors. A display server may omit a frequency.
 
 An RTX 4070 device match and a 180 Hz scheduler interval are separate checks. Even both together do not guarantee smooth presentation. Compare presentation timestamps and missed frames with the 5.556 ms refresh budget. A software run cannot establish native performance.
 
+## Shader programs
+
+A browser keeps the shader programs that it has finished, and so does the graphics driver. A player has them after the first evening. An empty profile has none, makes each one when it is first drawn, and stalls for up to 100 ms where a player's browser takes 20 to 40.
+
+The tools therefore keep them between runs, in `bw-programs` in the system's temporary folder or in the folder named by `PROGRAMS`. Each run says what it had and what it added:
+
+```text
+[launch] engine=chromium programs=none made_kb=6261 note="run it again before judging frame times"
+[launch] engine=chromium programs=kept made_kb=0
+```
+
+Time the run that says `kept` with few new ones. A new version of the game, the browser or the driver needs one run first. `COLD=1` starts without any, like the first start after an installation. The comparison refuses a first start beside a later one.
+
 ## What runs
 
-One first-play cycle on a fresh process and profile, then ten new runs in the same process, per engine. The cold measurement includes the first payout and the first reveals. Startup and initial page load are outside the timed region. The game uses its real clocks, animation loop, Web Audio and production shader paths. No screenshot readbacks, artificial frame waits or pixel captures occur in the timed loop.
+One first-play cycle in a fresh process, then ten new runs in the same process, per engine. The cold measurement includes the first payout and the first reveals. Startup and initial page load are outside the timed region. The game uses its real clocks, animation loop, Web Audio and production shader paths. No screenshot readbacks, artificial frame waits or pixel captures occur in the timed loop.
 
 1. Start a new run with Hyper, music, sound and choir on, normal spin speed, then idle for at least 1.1 seconds. The run always deals the same playstyles, and the one that is picked leaves these spins alone.
 2. Spin the 100-chip wedge, then the gold 500. The floor target is 500. The run passes through clear and surplus.
@@ -72,7 +85,7 @@ node build.mjs perf-results/site --site
 node perf/shows.mjs perf-results/site
 ```
 
-Eighteen scenes each run in a fresh browser. The check fails if a shader is linked, a picture requested, a model still blank or a figure still worked out when it shows. It counts and does not time, so the scenes share the machine. Name scenes behind the folder to run only those. Set `CHROMIUM` to test another browser.
+Eighteen scenes each run in a browser of their own. The check fails if a shader is linked, a picture requested, a model still blank or a figure still worked out when it shows. It counts and does not time, so the scenes share the machine. Name scenes behind the folder to run only those. Set `CHROMIUM` to test another browser.
 
 | Scenes | What they open |
 | --- | --- |

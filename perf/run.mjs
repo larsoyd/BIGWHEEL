@@ -81,7 +81,7 @@ for(const engine of (v.engine||'chromium,electron').split(',')){
   const meta=await evaluate('bench.snap()')
   console.log(engine,meta.viewport,meta.renderer,meta.gl.map(g=>g.renderer),gpu.featureStatus?.rasterization)
   const bundleHash=createHash('sha256').update(await readFile(path.join(content,'game.js'))).digest('hex')
-  await json(engine+'-info',{engine,opt,gpu,meta,displays:b.displays(),version:await call('Browser.getVersion'),
+  await json(engine+'-info',{engine,opt,programs:b.programs,gpu,meta,displays:b.displays(),version:await call('Browser.getVersion'),
    bundleHash,host:[platform(),arch(),cpus()[0]?.model],timerMode:v.timers?'all':v.software?'off':'traced'})
   await page('Performance.enable')
   for(let i=0;i<=warm;i++){
@@ -97,7 +97,7 @@ for(const engine of (v.engine||'chromium,electron').split(',')){
    await json(name,{...row,before,after,traced,traceLost,processes})
    console.log(name,row.rows.length,'frames',Math.round(row.end-row.started)+'ms',row.overlap?'overlap OK':'missed overlap',row.audio.length,'audio starts')
   }
- }finally{b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})}
+ }finally{await b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})}
  const report=await summary(output,engine)
  console.log(output,report.driver.classification,report.cadenceHz,'Hz')
  console.log(report.driver.acceleration,report.driver.viewport,'DPR',report.driver.dpr)

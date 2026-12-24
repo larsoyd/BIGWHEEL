@@ -50,7 +50,7 @@ async function capture(build,folder){
   meta.audio=await b.evaluate('bench.cues')
   await writeFile(path.join(folder,'state.json'),JSON.stringify(meta,null,1))
   return meta
- }finally{b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})}
+ }finally{await b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})}
 }
 const before=await capture(from,out+'/before'),after=await capture(to,out+'/after')
 const context=createCanvas(width,height).getContext('2d')

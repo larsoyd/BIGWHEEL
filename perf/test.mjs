@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {prizeFaces} from '../src/flight.js'
-import {stats,frames,identify,traceStats,summary} from './metrics.mjs'
+import {stats,frames,identify,traceStats,summary,alike} from './metrics.mjs'
 import {example,chainPlan,activeSteps} from '../src/chain.js'
 import {tally,readout} from '../src/tally.js'
 import {milestones,announce} from '../src/milestones.js'
@@ -84,6 +84,15 @@ try{
  assert.equal(x.untracedWarm.phases.chain.occurrences,1)
  assert.equal(x.warm.audio.noLead,0)
  assert.equal(x.warm.webglElapsedMs.n,0)
+ const first=/first start/
+ assert(!x.issues.some(s=>first.test(s)))
+ await save('info',{...info,programs:'kept'})
+ const kept=await summary(folder,'engine')
+ assert.equal(kept.programs,'kept');assert(!kept.issues.some(s=>first.test(s)))
+ await save('info',{...info,programs:'none'})
+ const none=await summary(folder,'engine')
+ assert.equal(none.programs,'none');assert(none.issues.some(s=>first.test(s)))
+ assert.throws(()=>alike(kept,none),/shader programs/);alike(kept,kept)
 }finally{await rm(folder,{recursive:true,force:true})}
 // A value can return after other payouts. Cache only the fixed digit pass.
 let draws=0

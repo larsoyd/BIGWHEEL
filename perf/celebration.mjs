@@ -157,5 +157,5 @@ try{
  console.log('Replay passed')
 }finally{
  await writeFile(join(out,'steps.json'),JSON.stringify({records,errors},null,2))
- b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})
+ await b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})
 }

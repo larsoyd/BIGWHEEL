@@ -51,6 +51,10 @@ export function traceStats(data){
  return {marks,droppedFrameEvents:dropped.length,displayMs,hz:displayMs.p50?round(1000/displayMs.p50):null,
   presentationMs:stats(presented.slice(1).map((v,i)=>(v-presented[i])/1000)),events:Object.fromEntries(Object.entries(statsByName).map(([k,a])=>[k,{...stats(a),threadCpuMs:cpu[k]==null?null:round(cpu[k]),sum:round(a.reduce((x,y)=>x+y,0))}]))}
 }
+// A first start makes every shader program, so its stalls say nothing about a change
+export function alike(a,b){
+ if(a.programs!==b.programs)throw Error('One run made its shader programs and the other had them, run both again')
+}
 export async function summary(folder,engine){
  const files=await readdir(folder)
  const read=async s=>JSON.parse(await readFile(join(folder,engine+'-'+s+'.json')))
@@ -67,6 +71,8 @@ export async function summary(folder,engine){
  cadence=result.cadenceHz=Object.values(result.traces).at(-1)?.hz??null
  result.issues=[]
  result.bundleHash=info.bundleHash
+ result.programs=info.programs
+ if(info.programs==='none')result.issues.push('This first start made every shader program')
  result.audioRunning=runs.every(r=>r.audio.length&&r.audio.every(a=>a.state==='running'))
  if(!result.audioRunning)result.issues.push('Check Web Audio state')
  if(!driver.targetGPU)result.issues.push('Target graphics path unverified')

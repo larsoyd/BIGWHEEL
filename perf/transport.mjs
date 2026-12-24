@@ -3,7 +3,9 @@ import {once} from 'node:events'
 import {createServer} from 'node:http'
 import {readFile,mkdir,writeFile,copyFile,readdir,cp} from 'node:fs/promises'
 import path from 'node:path'
+import {tmpdir} from 'node:os'
 import {createRequire} from 'node:module'
+import {programs} from './programs.mjs'
 const require=createRequire(import.meta.url)
 // Puts the opening and a probe ahead of the game's own script
 export async function inject(site,probe){
@@ -14,6 +16,8 @@ export async function inject(site,probe){
 export async function launch(engine,tmp,content,opt){
  const electron=engine==='electron'
  const {width,height,software}=opt
+ const cold=software||!!process.env.COLD,lab=programs(cold?null:process.env.PROGRAMS||path.join(tmpdir(),'bw-programs'),engine,
+  electron?path.join(tmp,JSON.parse(await readFile('desktop/game.json')).id):path.join(tmp,'profile')),lent=await lab.lend()
  const args=['--remote-debugging-port=0','--user-data-dir='+path.join(tmp,'profile'),
   '--no-first-run','--no-default-browser-check','--autoplay-policy=no-user-gesture-required']
  if(software)args.push('--use-gl=angle','--use-angle=swiftshader-webgl','--enable-unsafe-swiftshader',
@@ -54,7 +58,8 @@ export async function launch(engine,tmp,content,opt){
   if(!software)args.push('--start-fullscreen')
   args.push('http://127.0.0.1:'+server.address().port+'/')
  }
- const child=spawn(exe,args,{stdio:['ignore','ignore','pipe'],env:{...process.env,ELECTRON_RUN_AS_NODE:''}})
+ const child=spawn(exe,args,{stdio:['ignore','ignore','pipe'],
+  env:{...process.env,ELECTRON_RUN_AS_NODE:'',...(cold?{__GL_SHADER_DISK_CACHE_PATH:tmp,MESA_SHADER_CACHE_DIR:tmp}:{})}})
  let diagnostic='',endpoint
  const stop=()=>{server?.close();if(child.exitCode===null)child.kill()}
  process.once('exit',stop)
@@ -111,6 +116,13 @@ export async function launch(engine,tmp,content,opt){
    await new Promise(r=>setTimeout(r,100))
   }
   return {call,page,evaluate,events,displays:()=>diagnostic.match(/BW_DISPLAYS (.*)/)?.[1],
-   close(){socket.close();stop();process.removeListener('exit',stop)}}
+   programs:lent,
+   // The browser writes its last programs while it stops
+   async close(){
+    socket.close();stop();process.removeListener('exit',stop)
+    if(child.exitCode===null&&child.signalCode===null)await Promise.race([once(child,'exit'),new Promise(r=>setTimeout(r,6000).unref())])
+    const made=Math.round(await lab.keep()/1024)
+    console.log('[launch] engine='+engine+' programs='+lent+' made_kb='+made+(!cold&&made>256?' note="run it again before judging frame times"':''))
+   }}
  }catch(e){stop();throw e}
 }

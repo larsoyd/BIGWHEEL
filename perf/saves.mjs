@@ -100,7 +100,7 @@ for(const name of ['baseline','live','baselineSoft','soft','partial']){
   assert.deepEqual(errors,[])
   console.log(name,record.seedBeforeDraft,record.draft,record.icon,record.fusion||'')
  }finally{
-  b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})
+  await b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:3})
   await writeFile(join(out,'saves.json'),JSON.stringify(checks,null,1))
  }
 }

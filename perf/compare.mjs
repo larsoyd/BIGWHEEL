@@ -1,4 +1,4 @@
-import {summary} from './metrics.mjs'
+import {alike,summary} from './metrics.mjs'
 import {writeFile} from 'node:fs/promises'
 import path from 'node:path'
 const [base,current]=process.argv.slice(2)
@@ -6,6 +6,7 @@ if(!base||!current)throw Error('Provide baseline and candidate results directori
 const result={}
 for(const engine of ['chromium','electron']){
  const a=await summary(base,engine),b=await summary(current,engine)
+ alike(a,b)
  const diff=result[engine]={}
  const renderPath=d=>JSON.stringify([d.name,d.driver,d.classification,d.acceleration,[...d.gl].sort(),d.dpr])
  const same=renderPath(a.driver)===renderPath(b.driver)&&
