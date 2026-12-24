@@ -43,7 +43,10 @@ export function advisor(insight){
  function row(e){
   const node=once(rows,e.id,'li',()=>prize(card(e.id).model)+'<p></p><em></em>'),[,text,number]=node.children
   node.className=e.way
-  write(text,named(e.id)+e.effect+'<strong>'+[e.when,e.sum].filter(Boolean).join('<br>')+'</strong>')
+  if(root.classList.contains('holdings')&&e.withCard!==undefined){
+   node.title=e.effect
+   write(text,named(e.id)+'<span>'+e.example+'</span><strong>Without '+e.without+' · With '+e.withCard+'</strong>')
+  }else write(text,named(e.id)+e.effect+'<strong>'+[e.when,e.sum].filter(Boolean).join('<br>')+'</strong>')
   write(number,e.big+(e.small?'<small>'+e.small+'</small>':''))
   return node
  }
@@ -66,8 +69,11 @@ export function advisor(insight){
   if(shown===now)return
   shown=now
   const [title,ties,foot]=panel.children
-  write(title,named(id)+'<span>'+heading+'</span>')
-  ties.replaceChildren(...list?.length?list.map(row):[note(list?marks.length?'This card has little to do with your relics.':'Every relic you take shows up here with what the two do together.':'Working it out…')])
+  const inventory=root.classList.contains('holdings')
+  const examples=list?.some(e=>e.withCard!==undefined)
+  write(title,named(id)+'<span>'+(inventory?(examples?'Example payouts without and with this card':'How this card interacts') :heading)+'</span>')
+  if(inventory)foot.firstElementChild.textContent='Other cards'
+  ties.replaceChildren(...list?.length?list.map(row):[note(list?marks.length?'No strong interaction found with your other cards.':'Pick up a relic to see how it works with your playstyle.':'Working it out…')])
   foot.lastElementChild.replaceChildren(...marks.map(icon))
   foot.hidden=!marks.length
  }
