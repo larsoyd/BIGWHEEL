@@ -1,6 +1,6 @@
 import {prize} from './prizes.js'
 import {card} from './run.js'
-import {ladder,nameOf,sheet} from './dealt.js'
+import {ladder,nameOf,sheet,targetWith} from './dealt.js'
 import {chances,payout,rail,ribbon} from './cards.js'
 import {charts,chartOf,crossing,seaPack} from './blacktide.js'
 import {glyph} from './glyphs.js'
@@ -17,14 +17,14 @@ export function strongest(s,tiesOf){
 // What a card brings to a run, with the relics that it owes that to
 export function bondOf(s,id,{worth,at}){
  if(!worth)return worth
- const all=s.cards.includes(id)?s.cards:[...s.cards,id],told=bond(worth,at)
+ const all=s.cards.includes(id)?s.cards:[...s.cards,id],told=bond(worth,at,s.cards.includes(id))
  return {...told,mates:told.mates.map(m=>({...m,id:all[m.i]}))}
 }
 const fmt=new Intl.NumberFormat('en-US').format
 const named=id=>'<b class="grade g'+card(id).rank+'">'+card(id).name+'</b>'
 // How far an average floor goes without the card and with it, against the target
-const sums=(before,after,way,goal)=>[['Average without it',before,''],['Average with it',after,way],['Target',goal,'']].map(([name,n,css])=>'<span><small>'+name+'</small><b class="'+css+'">'+n+'</b></span>').join('')
-export const gauge=({floor,brings},goal)=>sums(fmt(floor-brings),fmt(floor),wayOf(brings),fmt(goal))
+const sums=(before,after,way,goal,moved='')=>[['Floor without it',before,''],['Floor with it',after,way],['Target',goal,moved]].map(([name,n,css])=>'<span><small>'+name+'</small><b class="'+css+'">'+n+'</b></span>').join('')
+export const gauge=({floor,brings},goal,usual=goal)=>sums(fmt(floor-brings),fmt(floor),wayOf(brings),fmt(goal),wayOf(usual-goal))
 // The chart of the floor that a card is judged by, if that is at sea
 const waters=s=>s.phase!=='draft'?chartOf(s):seaPack(s)?charts[crossing(s)?0:s.floor+1]:null
 
@@ -82,8 +82,8 @@ export function advisor({insight,lens}){
   if(shown===now)return
   shown=now
   write(part('title'),named(id))
-  const goal=sheet(state)[state.phase==='draft'?'next':'goal']
-  write(part('gauge'),told?gauge(told,goal):sums(...told===null?['?','?']:['…','…'],'',fmt(goal)))
+  const pack=state.phase==='draft',usual=sheet(state)[pack?'next':'goal'],goal=pack&&state.choices.includes(id)?targetWith(state,id):usual
+  write(part('gauge'),told?gauge(told,goal,usual):sums(...told===null?['?','?']:['…','…'],'',fmt(goal),wayOf(usual-goal)))
   const value=new Map(told?.mates.map(m=>[m.id,m.value])),button=root.querySelector('[data-take]')
   if(button){button.dataset.action='take-'+id;write(button.querySelector('em'),'Take '+card(id).name)}
   for(const node of root.querySelectorAll('[data-mate]')){

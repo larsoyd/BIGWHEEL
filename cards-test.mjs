@@ -92,11 +92,14 @@ for(let seed=3;seed<24;seed+=4){
   assert.equal(new Set(told.mates.map(m=>m.id)).size,told.mates.length)
   assert(text.includes(told.text));assert.equal(html.split('class="mate ').length-1,each.length)
   // the floor grows by what the card says, and its target stands beside it
-  const board=strip(gauge(told,goal)),[before,after,target]=/Average without it ([\d,]+) Average with it ([\d,]+) Target ([\d,]+)/.exec(board).slice(1).map(number)
+  const board=strip(gauge(told,goal)),[before,after,target]=/Floor without it ([\d,]+) Floor with it ([\d,]+) Target ([\d,]+)/.exec(board).slice(1).map(number)
   assert.equal(after-before,told.brings,board);assert.equal(target,goal);boards++
   mates+=told.mates.length;harms+=told.mates.filter(m=>m.value<0).length;windows++
   assert(!/undefined|NaN/.test(html+board))
  }
+ // one floor has one number, whichever card of the pack or relic of the run is looked at
+ const about=ids=>ids.map(id=>bondOf(full,id,eye.insight(full,id))),pack=dealt.pack({...s,run:s.run},0,0).map(c=>dealt.file(seed*31,c)).filter(id=>!full.cards.includes(id))
+ assert(pack.length>1);assert.equal(new Set(about(pack).map(t=>t.floor-t.brings)).size,1);assert.equal(new Set(about(full.cards).map(t=>t.floor)).size,1)
  assert.match(payout(undefined),/Checking relics/);assert.match(payout(null),/Nobody can tell/);assert.equal(rail(undefined),'')
  // every line of a card has a picture that is there
  for(const id of full.cards)for(const l of lines(known(id).parts,known(id).k>99))assert(l.icon&&glyph(l.icon),l.text)

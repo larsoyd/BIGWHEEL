@@ -149,6 +149,11 @@ export function offer(s,cards){
  for(const c of read(s.run).offers)if(!s.met.some(w=>w[0]===c.k))s.met.push(cardWords(c))
 }
 export const take=(s,id)=>play(s,'take',{a:s.choices.indexOf(id)},'Unknown relic')
+// The next floor's target once a card of the pack is taken, since some cards move it
+export function targetWith(s,id){
+ const next=move('take',s.run,{a:s.choices.indexOf(id)})
+ return report(next)[read(next).stage===2?'next':'goal']
+}
 // Every relic that this run has offered, in the order in which they came up
 export const offered=s=>{
  const {seed}=read(s.run)

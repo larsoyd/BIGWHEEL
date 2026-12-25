@@ -73,6 +73,17 @@ known=new Map();await guide.figures(rich)
 for(const card of rich.choices){const quick=page(card);guide.open(quick,rich,'');for(const part of [quick.figure,quick.sums])assert.doesNotMatch(part.html,/…|[?]|Nobody/)}
 const quick=page(id);guide.open(quick,rich,id)
 assert.match(quick.parts.gauge.html,/without it.*with it.*Target/s)
+// the target beside the averages is the one that the next floor really has with the card
+const shown=(run,card)=>{const view=page(card);guide.open(view,run,card);return +/Target<.small><b class="(?:gain|cost|even)">([\d,]+)/.exec(view.parts.gauge.html)[1].replace(',','')}
+let moved=0
+for(let i=0;i<24;i++){
+ const cards=dealt.pack(rich,0,i),at=structuredClone(rich);at.run=write({...read(rich.run),offers:cards});dealt.settle(at,at.run)
+ for(const card of at.choices){
+  const next=structuredClone(at);run.pick(next,card);const goal=run.targetFor(next)
+  assert.equal(shown(at,card),goal);moved+=goal!==dealt.sheet(at).next
+ }
+}
+assert(moved>3,'too few cards that move a target')
 assert.match(quick.parts.dial.html,/class="disc"|Never touches the wheel/)
 // figures that come later are filled in once a frame, and only when there is news
 known=new Map();guide.point(other)

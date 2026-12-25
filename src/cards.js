@@ -20,9 +20,9 @@ export function chances({now,after}={}){
 // How a card fits a build: a ribbon, and what it adds to a floor alone and with the relics
 export const ribbon=({way,text})=>'<span class="ribbon '+way+'"><b>'+text+'</b></span>'
 export function payout(bond){
- if(!bond)return '<span class="sum"><b>'+(bond===null?'?':'…')+'</b><small>chips a floor</small></span><span class="ribbon"><b>'+(bond===null?'Nobody can tell':'Checking relics')+'</b></span>'
+ if(!bond)return '<span class="sum"><b>'+(bond===null?'?':'…')+'</b><small>chips a floor on average</small></span><span class="ribbon"><b>'+(bond===null?'Nobody can tell':'Checking relics')+'</b></span>'
  const {brings,alone,combos,mates}=bond,part=(name,n)=>name+' <b class="'+wayOf(n)+'">'+signed(n)+'</b>'
- return '<span class="sum '+wayOf(brings)+'"><b>'+signed(brings)+'</b><small>chips a floor</small></span>'+ribbon(bond)+
+ return '<span class="sum '+wayOf(brings)+'"><b>'+signed(brings)+'</b><small>chips a floor on average</small></span>'+ribbon(bond)+
   '<span class="split">'+(mates.length?part('Alone',alone)+'<i></i>'+part('Combos',combos):'No combo with your relics')+'</span>'
 }
 // The relics that matter most to it. The others are one sum, so that all adds up

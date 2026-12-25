@@ -77,9 +77,9 @@
 .mate .art{font-size:1em;width:4.6em;height:4.6em;filter:drop-shadow(0 .2em .15em #0009)}
 .mate b{font:min(2.15em,47em/var(--n))/1.1 Sign,Head}
 .mate small{display:grid;align-content:center;height:2.36em;font:var(--text)/1 Tall;color:#ffe0a2}
-.chance{display:flex;align-items:baseline;justify-content:space-between;margin-top:.7em;padding:.55em .55em 0;border-top:.09em solid #c98f48;font:var(--text)/1.1 Tall;color:#ffe0a2;white-space:nowrap}
+.chance{display:flex;align-items:baseline;justify-content:space-between;margin-top:.7em;padding:.45em .5em 0;border-top:.09em solid #c98f48;font:var(--text)/1.1 Tall;color:#ffe0a2;white-space:nowrap}
 .face:not(.told) .chance{margin-top:auto}
-.figures{font-family:Tall;color:#fff3cf}
+.figures{font-size:1.2em;color:#fff3cf}
 .figures i{display:inline-block;width:.66em;height:.46em;margin:0 .1em;overflow:hidden;vertical-align:.18em;color:#0000;background:#e0a552;clip-path:var(--arrow)}
 .figures b{color:#fff3cf;text-shadow:none}
 .figures .gain{color:var(--gain)}

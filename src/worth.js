@@ -21,11 +21,13 @@ function verdict({floor,bare,cards},at){
  return {way:'twist',links:0,text:extra<=-SLIGHT?'Overlaps':alone>=SLIGHT*rest?'Works on its own':'Little change'}
 }
 // Alone and mates add up to what the card brings. The mates come with the strongest first
-export function bond(worth,at){
+export function bond(worth,at,owned=true){
  const {alone,links}=worth.cards[at],[own,...rest]=tidy([alone,...links])
  const mates=rest.map((value,i)=>({i,value})).filter(m=>m.value).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value))
  const combos=mates.reduce((sum,m)=>sum+m.value,0)
- return {...verdict(worth,at),alone:own,combos,brings:own+combos,mates,floor:STEP*Math.round(worth.floor/STEP)}
+ const brings=own+combos,round=n=>STEP*Math.round(n/STEP)
+ // cards in a pack share the floor without them, relics of a run the floor with them
+ return {...verdict(worth,at),alone:own,combos,brings,mates,floor:owned?round(worth.floor):round(worth.floor-worth.cards[at].brings)+brings}
 }
 const fmt=new Intl.NumberFormat('en-US').format
 export const signed=n=>(n<0?'−':n?'+':'')+fmt(Math.abs(n))

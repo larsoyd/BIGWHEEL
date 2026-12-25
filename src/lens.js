@@ -46,7 +46,7 @@ export function wheel(chart,view,wedge){
  const mean=10*Math.round(average(chart,view)/10)
  return '<div class="disc"><canvas class="replica" width="'+SIZE+'" height="'+SIZE+'"></canvas><svg viewBox="-100 -100 200 200" aria-hidden="true">'+
   cells.map((c,i)=>'<path data-wedge="'+i+'"'+(i===wedge?' class="on"':'')+' d="'+slice(28,83,i,.48)+'"/>').join('')+'</svg>'+pins+
-  '<div class="hub">'+(later?glyph('Clock')+'later':'<b class="'+wayOf(mean)+'">'+(mean?signed(mean):'0')+'</b>on average')+'</div></div>'
+  '<div class="hub">'+(later?glyph('Clock')+'later':'<b class="'+wayOf(mean)+'">'+(mean?signed(mean):'0')+'</b>per spin')+'</div></div>'
 }
 // Many spins stand in two rows of the same length
 const across=n=>n>5?Math.ceil(n/2):n
