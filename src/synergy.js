@@ -22,8 +22,9 @@ export function bondOf(s,id,{worth,at}){
 }
 const fmt=new Intl.NumberFormat('en-US').format
 const named=id=>'<b class="grade g'+card(id).rank+'">'+card(id).name+'</b>'
-// How far an average floor goes with the card, against the target
-export const gauge=({floor,brings},goal)=>'<span><small>Average floor</small><b>'+fmt(floor-brings)+' <i>→</i> <b class="'+wayOf(brings)+'">'+fmt(floor)+'</b></b></span><span><small>Target</small><b>'+fmt(goal)+'</b></span>'
+// How far an average floor goes without the card and with it, against the target
+const sums=(before,after,way,goal)=>[['Average without it',before,''],['Average with it',after,way],['Target',goal,'']].map(([name,n,css])=>'<span><small>'+name+'</small><b class="'+css+'">'+n+'</b></span>').join('')
+export const gauge=({floor,brings},goal)=>sums(fmt(floor-brings),fmt(floor),wayOf(brings),fmt(goal))
 // The chart of the floor that a card is judged by, if that is at sea
 const waters=s=>s.phase!=='draft'?chartOf(s):seaPack(s)?charts[crossing(s)?0:s.floor+1]:null
 
@@ -81,7 +82,8 @@ export function advisor({insight,lens}){
   if(shown===now)return
   shown=now
   write(part('title'),named(id))
-  write(part('gauge'),told?gauge(told,sheet(state)[state.phase==='draft'?'next':'goal']):'<span><small>Average floor</small><b>'+(told===null?'?':'…')+'</b></span>')
+  const goal=sheet(state)[state.phase==='draft'?'next':'goal']
+  write(part('gauge'),told?gauge(told,goal):sums(...told===null?['?','?']:['…','…'],'',fmt(goal)))
   const value=new Map(told?.mates.map(m=>[m.id,m.value])),button=root.querySelector('[data-take]')
   if(button){button.dataset.action='take-'+id;write(button.querySelector('em'),'Take '+card(id).name)}
   for(const node of root.querySelectorAll('[data-mate]')){

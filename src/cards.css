@@ -1,6 +1,6 @@
 /* Words are cream, numbers have the color of what they do, names and totals stand in Head */
 /* A relic or playstyle. All sizes are shares of its width, so the same card fits every screen */
-:root{--gain:#5fe88a;--cost:#ff5f57;--twist:#f4e7c6;--text:1.95em;--title:2.7em;--figure:3.8em}
+:root{--arrow:polygon(0 34%,58% 34%,58% 0,100% 50%,58% 100%,58% 66%,0 66%);--gain:#5fe88a;--cost:#ff5f57;--twist:#f4e7c6;--text:1.95em;--title:2.7em;--figure:3.8em}
 .gain{color:var(--gain)}
 .cost{color:var(--cost)}
 .hand{display:grid;grid-template-columns:repeat(var(--cards,3),minmax(0,1fr));gap:2em;perspective:149em}
@@ -37,9 +37,8 @@
 .sum,.gauge,.receipt,.suitKey{--gain:#08682f;--cost:#b20f1b;border:0;border-image:var(--key) 58 fill/round(2.5em,1px);background:linear-gradient(#ecd8ad 0 0) center/calc(100% - 2em) calc(100% - 2em) no-repeat;color:#2c160e;text-shadow:0 .04em #fffbe6;filter:drop-shadow(0 .3em .22em #0009)}
 .payout{display:grid;justify-items:center;margin-top:.55em}
 .sum{display:grid;place-content:center;justify-items:center;width:100%;height:9.8em;padding-bottom:.7em;box-sizing:border-box}
-.sum b{font:4.6em/1.04 Head;letter-spacing:.01em;color:inherit}
-/* The signs of the big typeface are too small to read beside its digits */
-.sum b i{margin-right:.04em;font:.96em/0 Barlow;font-weight:800}
+/* The signs of the big typeface are too small beside its digits, so they come from another */
+.sum b{font:4.6em/1.04 Sign,Head;letter-spacing:.01em;color:inherit}
 .sum small{font:1.95em/1 Tall;color:#5b3a1b}
 .sum.gain b{color:var(--gain)}
 .sum.cost b{color:var(--cost)}
@@ -73,15 +72,15 @@
 .caption{display:flex;align-items:center;gap:.6em;font:var(--text)/1 Tall;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:#ffe0a2}
 .caption:before,.caption:after{content:"";flex:1;height:.07em;background:#c98f48}
 .rail{margin-top:auto;padding-top:.8em}
-.mates{display:grid;grid-template-columns:repeat(3,1fr);margin-top:.55em}
+.mates{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:.55em}
 .mate{display:grid;justify-items:center;gap:.1em}
-.mate:only-child{grid-column:2}
 .mate .art{font-size:1em;width:4.6em;height:4.6em;filter:drop-shadow(0 .2em .15em #0009)}
-.mate b{font:2.15em/1 Head;letter-spacing:.01em}
+.mate b{font:min(2.15em,47em/var(--n))/1.1 Sign,Head}
+.mate small{display:grid;align-content:center;height:2.36em;font:var(--text)/1 Tall;color:#ffe0a2}
 .chance{display:flex;align-items:baseline;justify-content:space-between;margin-top:.7em;padding:.55em .55em 0;border-top:.09em solid #c98f48;font:var(--text)/1.1 Tall;color:#ffe0a2;white-space:nowrap}
 .face:not(.told) .chance{margin-top:auto}
 .figures{font-family:Tall;color:#fff3cf}
-.figures i{background:#e0a552}
+.figures i{display:inline-block;width:.66em;height:.46em;margin:0 .1em;overflow:hidden;vertical-align:.18em;color:#0000;background:#e0a552;clip-path:var(--arrow)}
 .figures b{color:#fff3cf;text-shadow:none}
 .figures .gain{color:var(--gain)}
 .figures .cost{color:var(--cost)}
@@ -192,10 +191,8 @@
  .print{grid-area:3/1/4/-1;margin:.9em 0 0;align-content:start}
  .told .print{grid-column-start:3}
  .purpose{text-align:left}
- .rail{grid-area:4/1/5/-1;display:flex;align-items:center;gap:1.4em;padding-top:.8em}
- .rail .caption:before,.rail .caption:after{display:none}
- .mates{flex:1;margin:0}
- .mate{display:flex;align-items:center;gap:.5em}
+ .rail{grid-area:4/1/5/-1;padding-top:.8em}
+ .mate{display:flex;align-items:center;justify-content:center;gap:.5em}
  .chance{grid-area:5/1/6/-1}
  .face[aria-pressed=true]:after{top:-.3em;right:-.1em}
  #sheet.glass,#sheet .leaf{--corner:6em}
@@ -226,6 +223,7 @@
 
 /* Owned cards show the same signed effects as the pack, even when unselected. */
 #sheet.holdings .leaf .close{right:0;top:0}
+#sheet .close{--round:50%}
 #sheet.holdings:has(.inventory){width:min(150em,97vw)}
 #sheet.holdings .inventory{grid-template-columns:minmax(0,.86fr) 28.5em minmax(0,1.14fr);gap:2em}
 .inventory:has(.synergy){min-height:74em}
@@ -265,14 +263,14 @@
 .synergy{flex:1.95 1 0;min-width:0;contain:size;display:flex;flex-direction:column;gap:1.2em;padding:2em 2.9em 2.5em;border-image:var(--panelArt) 62 fill/round(3em,1px);text-align:center;color:#fff1cf;filter:drop-shadow(0 .45em .35em #0009158a)}
 #sheet .synergy h4{margin:0;font:4.1em/1.05 Head;letter-spacing:.012em;text-transform:uppercase}
 .synergy h4 b{font-weight:inherit;color:color-mix(in srgb,var(--foil) 62%,#fff);text-shadow:0 .035em color-mix(in srgb,var(--foil) 70%,#000),0 .08em color-mix(in srgb,var(--shade) 80%,#000),0 .13em #0a0612,0 .2em .1em #0009}
-.gauge{display:grid;grid-template-columns:1fr auto;align-items:center;height:8.6em;padding:0 4.2em 0 3.4em;flex:none}
-.gauge span{display:grid;justify-items:center;gap:.35em}
-.gauge span+span{padding-left:2.6em;border-left:.14em solid #a5733c66}
-.gauge small,.receipt .caption{font:var(--text)/1 Tall;letter-spacing:.05em;text-transform:uppercase;color:#5b3a1b}
-.gauge span>b{font:4em/1 Head;letter-spacing:.01em}
-.gauge span+span>b{font-size:2.9em;line-height:1.38}
+.gauge{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;height:8.6em;padding:0 3.6em 0 2.4em;flex:none}
+.gauge span{position:relative;display:grid;justify-items:center;gap:.3em}
 /* A drawn arrow, the one of the typeface is a hairline */
-:is(.gauge,.figures) i{display:inline-block;width:.66em;height:.46em;margin:0 .1em;overflow:hidden;vertical-align:.18em;color:#0000;background:#a5642a;clip-path:polygon(0 34%,58% 34%,58% 0,100% 50%,58% 100%,58% 66%,0 66%)}
+.gauge span+span:not(:last-child):before{content:"";position:absolute;left:0;bottom:.95em;translate:-50%;width:3em;height:2em;background:#a5642a;clip-path:var(--arrow)}
+.gauge span:last-child{padding-left:2.4em;border-left:.14em solid #a5733c66}
+.gauge small,.receipt .caption{font:var(--text)/1 Tall;letter-spacing:.05em;text-transform:uppercase;color:#5b3a1b}
+.gauge b{font:4em/1 Head;letter-spacing:.01em}
+.gauge span:last-child b{font-size:3em;line-height:1.333}
 .gauge b.gain,.receipt .gain b,.suitKey .gain{color:var(--gain)}
 .gauge b.cost,.receipt .cost b,.suitKey .cost{color:var(--cost)}
 .lens{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 15.4em;gap:2.4em}
@@ -282,7 +280,7 @@
 .disc path{fill:#0000;cursor:pointer}
 .disc .on{stroke:#fffdf0;stroke-width:1.9;filter:drop-shadow(0 0 2px #fff)}
 .tag,.mark{position:absolute;translate:-50% -50%;pointer-events:none;font-style:normal}
-.tag{padding:.2em .4em .24em;border:.09em solid #ffd98a;border-radius:.3em;background:linear-gradient(#1f9d50,#0a5a2b);box-shadow:0 .12em .2em #000b;font:var(--text)/1 Head;color:#fffbe9;text-shadow:0 .07em #0009;white-space:nowrap}
+.tag{padding:.2em .4em .24em;border:.09em solid #ffd98a;border-radius:.3em;background:linear-gradient(#1f9d50,#0a5a2b);box-shadow:0 .12em .2em #000b;font:var(--text)/1 Sign,Head;color:#fffbe9;text-shadow:0 .07em #0009;white-space:nowrap}
 .tag.cost{background:linear-gradient(#dd2a39,#7f0b18)}
 .tag.on{z-index:1;scale:1.18;box-shadow:0 0 0 .1em #fffdf0,0 .12em .3em #000b}
 .mark .glyph{font-size:3em;filter:drop-shadow(0 .05em .05em #000b)}
@@ -290,12 +288,12 @@
 .mark b{position:absolute;right:-.35em;bottom:-.25em;width:.8em;height:.8em;display:grid;place-items:center;border-radius:50%;background:var(--gain);box-shadow:0 0 0 .13em #04161a;color:#04161a;font:bold 2em/.8 Barlow}
 .mark.cost b{background:var(--cost)}
 .hub{position:absolute;inset:34.6%;display:grid;place-content:center;justify-items:center;background:var(--gilt) center/100% no-repeat;font:var(--text)/1 Tall;color:#ffe0a2;pointer-events:none}
-.hub b{font:1.45em/1.1 Head;text-shadow:0 .07em #0009}
+.hub b{font:1.45em/1.1 Sign,Head;text-shadow:0 .07em #0009}
 .hub .glyph{font-size:1.6em}
 .keys{display:flex;flex-direction:column;justify-content:center;gap:1.1em}
 .keys .suits{display:grid;gap:.75em}
 .suitKey{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.4em;width:100%;height:5.7em;padding:0 1.75em 0 1.45em;border-image-width:1.75em;border-radius:0;cursor:pointer}
-.suitKey b{font:2.5em/1 Head;text-align:right}
+.suitKey b{font:2.5em/1 Sign,Head;text-align:right}
 .suitKey .suit{width:3.1em;height:3.1em}
 .suitKey[aria-pressed=true]{filter:drop-shadow(0 0 .8em #ffad23) brightness(1.08);transform:scale(1.05)}
 .suitKey[aria-pressed=false]{filter:drop-shadow(0 .3em .22em #0009) brightness(.8)}
@@ -312,24 +310,28 @@
 .nudgedKey .glyph{font-size:1.2em}
 .nudgedKey[aria-pressed=true]{filter:drop-shadow(0 0 .4em #ffb52e) brightness(1.25)}
 .nudgedKey:disabled{opacity:.45;cursor:default}
-.keys button:focus-visible{outline:.14em solid #fff6c8;outline-offset:.1em}
+.keys button:focus-visible,#sheet .close:focus-visible{border-radius:var(--round,.4em);outline:.14em solid #fff6c8;outline-offset:.1em}
 /* How a landing pays: the number on the wheel, then what each relic does to it */
-.receipt{display:grid;place-content:center;justify-items:center;gap:.5em;height:12em;padding:0 3em;flex:none}
+.receipt{display:grid;place-content:center;justify-items:center;gap:.5em;height:13em;padding:0 3em;flex:none}
 .receipt .caption{letter-spacing:.05em}
 .receipt :is(.caption:before,.caption:after){display:none}
 .receipt ol{display:flex;align-items:center;justify-content:center;gap:clamp(.5em,7em/var(--steps,1),1.6em);margin:0;padding:0;list-style:none;font-size:1em}
 .receipt li{display:flex;align-items:center;gap:.25em;white-space:nowrap}
-.receipt li b{font:2.6em/1 Head;font-weight:inherit;text-shadow:none}
+.receipt li b{font:2.6em/1 Sign,Head;font-weight:inherit;text-shadow:none}
+/* The steps of the card itself */
+.receipt .mine{padding:.22em .5em .28em;border-radius:.6em;background:#0a7a361f;box-shadow:inset 0 0 0 .11em #0a7a3699}
+.receipt .mine.cost{background:#c4121f1a;box-shadow:inset 0 0 0 .11em #c4121f99}
 .receipt :is(.from,.total) b{font-size:3.6em}
 .receipt li :is(.pic,.glyph){width:3em;height:3em;font-size:1em}
 .receipt li .glyph{font-size:2.7em;width:1em;height:1em;filter:drop-shadow(0 .03em .03em #0008)}
 .receipt .pic :is(span,.art){display:block;width:100%;height:100%}
 .receipt ol:has(li:nth-child(6)) li:not(.from,.total){flex-direction:column;gap:.1em}
 .receipt ol:has(li:nth-child(6)) li:not(.from,.total) b{font-size:1.95em}
-.receipt:has(li:nth-child(6)){gap:.15em}
+.receipt:has(li:nth-child(6)){gap:.3em}
+.receipt ol:has(li:nth-child(6)) :is(.from,.total) b{font-size:3em}
 .receipt ol:has(li:nth-child(6)) .pic{width:2.7em;height:2.7em}
 #sheet .receipt p{margin:0;font:var(--text)/1 Tall;color:#5b3a1b}
-.receipt p b{font-weight:inherit}
+.receipt p b{font:1.15em/1 Head;font-weight:inherit;color:#2c160e}
 .receipt p span{margin-left:.6em}
 .lens.idle{grid-template-columns:1fr}
 .keys:empty,.receipt:empty{display:none}
@@ -340,7 +342,7 @@
 .dealer [data-take] .inscription{width:66%}
 .dealer [data-action=reroll]{order:2}
 /* What each owned relic does together with the one that is looked at */
-.inventory .tile em{justify-self:end;display:flex;align-items:center;gap:.15em;font:2.3em/1 Head;font-style:normal}
+.inventory .tile em{justify-self:end;display:flex;align-items:center;gap:.15em;font:2.3em/1 Sign,Head;font-style:normal}
 .tile em.gain{color:var(--gain)}
 .tile em.cost{color:var(--cost)}
 @media(max-aspect-ratio:11/10){

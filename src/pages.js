@@ -100,7 +100,7 @@ function pack({s,pending,again}){
  return {back:false,css:'wide deck',
   head:again?'Pick '+many[s.picks]+' more':boarding?'Choose your treasure':ship?'Choose your loot':'Pick '+(s.picks>1?many[s.picks]+' relics':'a relic'),
   hint:boarding?'Take one treasure to set sail':'Pick '+many[s.picks||1]+' to keep · '+s.choices.map((_,i)=>i+1).join(' / '),
-  sub:(boarding?'Neon Royale':place(s))+' cleared · '+fmt(s.bank)+' chips'+(sure?' · '+tiers[sure]+(sure<3?'+':'')+' guaranteed':''),
+  sub:(boarding?'Neon Royale':place(s))+' cleared · '+fmt(s.bank)+' chips'+(sure?' · One '+tiers[sure]+(sure<3?'+':'')+' guaranteed':''),
   body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame:'')+'</div>'+
    '<div class="dealer"><p class="dealhint">'+(pending?'Shuffling':'Opening pack')+'</p>'+(pending?'':btn('Skip reveal · Space','skip','sub'))+
    (dealt&&!pending?'<button disabled class="action" data-take>'+inscription('Take it')+'</button>':'<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(goal)+' chips</p>')+

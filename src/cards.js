@@ -19,17 +19,27 @@ export function chances({now,after}={}){
 }
 // How a card fits a build: a ribbon, and what it adds to a floor alone and with the relics
 export const ribbon=({way,text})=>'<span class="ribbon '+way+'"><b>'+text+'</b></span>'
-const plate=n=>signed(n).replace(/^[+−]/,'<i>$&</i>')
 export function payout(bond){
  if(!bond)return '<span class="sum"><b>'+(bond===null?'?':'…')+'</b><small>chips a floor</small></span><span class="ribbon"><b>'+(bond===null?'Nobody can tell':'Checking relics')+'</b></span>'
  const {brings,alone,combos,mates}=bond,part=(name,n)=>name+' <b class="'+wayOf(n)+'">'+signed(n)+'</b>'
- return '<span class="sum '+wayOf(brings)+'"><b>'+plate(brings)+'</b><small>chips a floor</small></span>'+ribbon(bond)+
+ return '<span class="sum '+wayOf(brings)+'"><b>'+signed(brings)+'</b><small>chips a floor</small></span>'+ribbon(bond)+
   '<span class="split">'+(mates.length?part('Alone',alone)+'<i></i>'+part('Combos',combos):'No combo with your relics')+'</span>'
 }
-// The relics that it owes the most to, or that it costs the most
-const SHOWN=3
-export const rail=bond=>bond?.mates.length?'<span class="caption">With your relics</span><span class="mates">'+
- bond.mates.slice(0,SHOWN).map(m=>'<span class="mate '+wayOf(m.value)+'" title="With '+card(m.id).name+'">'+prize(card(m.id).model)+'<b>'+signed(m.value)+'</b></span>').join('')+'</span>':''
+// The relics that matter most to it. The others are one sum, so that all adds up
+const SHOWN=3,WIDE=24
+const mate=({value,about,picture})=>'<span class="mate '+wayOf(value)+'" title="'+about+'">'+picture+'<b>'+signed(value)+'</b></span>'
+export function row(mates,shown=mates.length===SHOWN+1?SHOWN+1:SHOWN){
+ const rest=mates.slice(shown),cells=mates.slice(0,shown).map(({id,value})=>({value,about:'With '+card(id).name,picture:prize(card(id).model)}))
+ if(rest.length)cells.push({value:rest.reduce((sum,m)=>sum+m.value,0),about:rest.map(m=>card(m.id).name+' '+signed(m.value)).join(', '),picture:'<small>'+rest.length+' more</small>'})
+ const chars=cells.reduce((sum,c)=>sum+signed(c.value).length,0)
+ // numbers that would run into each other leave the place of one relic to the sum
+ return chars>WIDE&&shown>1?row(mates,Math.min(shown,mates.length)-1):{cells,chars}
+}
+export function rail(bond){
+ if(!bond?.mates.length)return ''
+ const {cells,chars}=row(bond.mates)
+ return '<span class="caption">With your relics</span><span class="mates" style="--n:'+chars+'">'+cells.map(mate).join('')+'</span>'
+}
 // Name, rarity and a line for each effect, in the order in which a player reads them
 export function face(id,{tag='div',attrs='',badge='',note='',purpose='',more=[],goal='',odds,bonds=false,foot=''}={}){
  const {name,model,rank,lines}=card(id)

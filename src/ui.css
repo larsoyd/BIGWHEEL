@@ -1,4 +1,4 @@
-@font-face{font-family:Barlow;src:url(BARLOW)}@font-face{font-family:Tall;src:url(CONDENSED)}@font-face{font-family:Read;src:url(READING)}@font-face{font-family:Head;src:url(ANTON)}
+@font-face{font-family:Barlow;src:url(BARLOW)}@font-face{font-family:Tall;src:url(CONDENSED)}@font-face{font-family:Read;src:url(READING)}@font-face{font-family:Head;src:url(ANTON)}@font-face{font-family:Sign;src:url(CONDENSED);unicode-range:U+2B,U+D7,U+2212}
 *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
 :root{color-scheme:dark;--u:min(1dvh,.68vw);--side:min(62.5vw,62.2dvh);--p:#ffcf53;--panel:30.3em;--gap:1.55em}
 body{margin:0;background:#10012c;color:white;font:16px Barlow,Arial,sans-serif;overflow:hidden}

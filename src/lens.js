@@ -46,7 +46,7 @@ export function wheel(chart,view,wedge){
  const mean=10*Math.round(average(chart,view)/10)
  return '<div class="disc"><canvas class="replica" width="'+SIZE+'" height="'+SIZE+'"></canvas><svg viewBox="-100 -100 200 200" aria-hidden="true">'+
   cells.map((c,i)=>'<path data-wedge="'+i+'"'+(i===wedge?' class="on"':'')+' d="'+slice(28,83,i,.48)+'"/>').join('')+'</svg>'+pins+
-  '<div class="hub">'+(later?glyph('Clock')+'later':'<b class="'+wayOf(mean)+'">'+(mean?signed(mean):'0')+'</b>a spin')+'</div></div>'
+  '<div class="hub">'+(later?glyph('Clock')+'later':'<b class="'+wayOf(mean)+'">'+(mean?signed(mean):'0')+'</b>on average')+'</div></div>'
 }
 // Many spins stand in two rows of the same length
 const across=n=>n>5?Math.ceil(n/2):n
@@ -59,8 +59,8 @@ const more=(n,word)=>n?' <span class="'+wayOf(n)+'"><b>'+signed(n)+'</b> '+word+
 // How a landing pays, step by step, and what it would pay without the card
 export function receipt({view,face,steps,pay,was,name,mine,lasts,nudge,spin}){
  const row=steps.map(e=>'<li class="'+(e.id===mine?'mine ':'')+(/^[−÷≤]/.test(e.sign)?'cost':'gain')+'" title="'+name(e.id)+'">'+
-  (pictures[e.id]?glyph(pictures[e.id]):'<span class="pic" data-pic="'+e.id+'"></span>')+'<b>'+e.sign+'</b></li>').join('')
+  (pictures[e.id]?glyph(pictures[e.id]):'<span class="pic" data-pic="'+e.id+'"></span>')+'<b>'+e.sign.replace('≤','max ')+'</b></li>').join('')
  return '<span class="caption">'+suits[view.pick]+' on spin '+(view.turn+1)+(view.nudged?', nudged':'')+'</span>'+
   '<ol style="--steps:'+steps.length+'"><li class="from"><b>'+fmt(face)+'</b></li>'+row+'<li class="total '+wayOf(pay-was)+'"><b>= '+fmt(pay)+'</b></li></ol>'+
-  '<p>'+(pay===was?lasts?'Later spins change':'The same without it':'Without it '+fmt(was)+(lasts?', and later spins change too':''))+more(spin,'spin')+more(nudge,'nudge')+'</p>'
+  '<p>'+(pay===was?lasts?'Later spins change':'The same without it':'Without it <b>'+fmt(was)+'</b>'+(lasts?', and later spins change too':''))+more(spin,'spin')+more(nudge,'nudge')+'</p>'
 }

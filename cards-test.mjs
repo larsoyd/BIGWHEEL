@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
-const {aboard,cleared,known,face,pocket,chances,effect,payout,rail,bondOf,gauge,strongest,signed,dealt,run,read,write,foresight,ask,names,glyph,lines}=await bundled(`
+const {aboard,cleared,known,face,pocket,chances,effect,payout,rail,row,bondOf,gauge,strongest,signed,dealt,run,read,write,foresight,ask,names,glyph,lines}=await bundled(`
  export {aboard,cleared} from './perf/staged.mjs'
- export {face,pocket,chances,effect,payout,rail} from './src/cards.js'
+ export {face,pocket,chances,effect,payout,rail,row} from './src/cards.js'
  export {bondOf,gauge,strongest} from './src/synergy.js'
  export {signed} from './src/worth.js'
  export {glyph} from './src/glyphs.js'
@@ -62,6 +62,13 @@ const bold=text=>[...effect({sign:1,icon:'',text}).matchAll(/<b>(.*?)<\/b>/g)].m
 for(const [text,...told] of [['Misses pay ×3','×3'],['Matches cost 100 chips','100'],['Spades add 1½ to the multiplier','1½'],['Nudged spins cost 10% of your floor chips','10%'],['Targets 5% higher','5%'],
  ['Numbers up to 50 pay 75 more','75'],['Every second spin pays ×2','×2'],['Numbers from 100 up come up twice as often'],['All numbers move 12 wedges on, suits stay','12']])assert.deepEqual(bold(text),told,text)
 
+// however large the numbers are, they fit beside each other, and what is left out is in the last one
+for(const values of [[5],[-13650,900],[12,11,10,9],[12,11,10,9,8],[-13650,-12400,11800,-10300,9100],[-113650,112400,-111800,110300,-99100,5]]){
+ const {cells,chars}=row(values.map(value=>({id:'key',value})))
+ assert(chars<=24&&cells.length<=4&&cells.length>=Math.min(2,values.length),values+' '+chars)
+ assert.equal(cells.reduce((sum,c)=>sum+c.value,0),values.reduce((sum,n)=>sum+n,0))
+}
+
 // the window and the cards show the same sums, and they add up
 const mind={seek:words=>ask(words)},eye=foresight(mind),number=text=>+text.replace('−','-').replace('+','').replaceAll(',','')
 let windows=0,mates=0,harms=0,boards=0
@@ -74,15 +81,18 @@ for(let seed=3;seed<24;seed+=4){
  const build=more.reduce((list,w)=>{const [k,rank,face,...rest]=w;return [...list,{k,rank,face,parts:[0,1,2,3].map(i=>({needs:rest[4*i],counts:rest[4*i+1],does:rest[4*i+2],size:rest[4*i+3]})).filter(p=>p.does)}]},r.build)
  const full=dealt.settle({...s},write({...r,build,entry:{...r.entry,site:5}})),goal=run.sheet(full).goal
  for(const id of [...full.cards,dealt.file(seed*31,build[0].k===2?build[1]:{k:2,rank:0,face:2,parts:[{needs:1,counts:0,does:1,size:1}]})]){
-  const told=bondOf(full,id,eye.insight(full,id)),html=payout(told)+rail(told),text=strip(html.replace(/<\/?i>/g,'')),shown=[...text.matchAll(/[+−][\d,]+|\b0\b/g)].map(m=>number(m[0]))
+  const told=bondOf(full,id,eye.insight(full,id)),html=payout(told)+rail(told),text=strip(html),shown=[...text.matchAll(/[+−][\d,]+|\b0\b/g)].map(m=>number(m[0]))
   // the three that matter most, the strongest first, each once and never the card itself
-  assert.deepEqual(shown,[told.brings,...told.mates.length?[told.alone,told.combos]:[],...told.mates.slice(0,3).map(m=>m.value)].map(n=>n||0),text)
-  assert.equal(told.alone+told.combos,told.brings)
+  const [brings,alone=0,combos=0,...each]=shown,add=list=>list.reduce((sum,n)=>sum+n,0)
+  assert.equal(brings,told.brings);assert(each.length<=4&&(each.length===told.mates.length||/\d+ more/.test(text)),text)
+  // a player who adds up what the card shows comes to the numbers that it shows
+  if(told.mates.length){assert.equal(alone+combos,brings,text);assert.equal(add(each),combos,text)}
+  const whole=each.length===told.mates.length?each:each.slice(0,-1);assert.deepEqual(whole,told.mates.slice(0,whole.length).map(m=>m.value))
   assert(told.mates.every((m,i,all)=>full.cards.includes(m.id)&&m.id!==id&&(!i||Math.abs(m.value)<=Math.abs(all[i-1].value))))
   assert.equal(new Set(told.mates.map(m=>m.id)).size,told.mates.length)
-  assert(text.includes(told.text));assert.equal(html.split('class="mate ').length-1,Math.min(3,told.mates.length))
+  assert(text.includes(told.text));assert.equal(html.split('class="mate ').length-1,each.length)
   // the floor grows by what the card says, and its target stands beside it
-  const board=strip(gauge(told,goal)),[before,after,target]=/Average floor ([\d,]+) → ([\d,]+) Target ([\d,]+)/.exec(board).slice(1).map(number)
+  const board=strip(gauge(told,goal)),[before,after,target]=/Average without it ([\d,]+) Average with it ([\d,]+) Target ([\d,]+)/.exec(board).slice(1).map(number)
   assert.equal(after-before,told.brings,board);assert.equal(target,goal);boards++
   mates+=told.mates.length;harms+=told.mates.filter(m=>m.value<0).length;windows++
   assert(!/undefined|NaN/.test(html+board))

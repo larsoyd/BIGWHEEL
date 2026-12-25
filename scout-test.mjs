@@ -72,7 +72,7 @@ assert.equal(node.button.dataset.action,'take-'+id,'the button takes the card th
 known=new Map();await guide.figures(rich)
 for(const card of rich.choices){const quick=page(card);guide.open(quick,rich,'');for(const part of [quick.figure,quick.sums])assert.doesNotMatch(part.html,/…|[?]|Nobody/)}
 const quick=page(id);guide.open(quick,rich,id)
-assert.match(quick.parts.gauge.html,/Average floor.*→.*Target/s)
+assert.match(quick.parts.gauge.html,/without it.*with it.*Target/s)
 assert.match(quick.parts.dial.html,/class="disc"|Never touches the wheel/)
 // figures that come later are filled in once a frame, and only when there is news
 known=new Map();guide.point(other)
