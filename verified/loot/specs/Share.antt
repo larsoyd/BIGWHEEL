@@ -1,0 +1,14 @@
+-- The fair split of what a build earns
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌
+from RattleGenerated.Prelude use List, [], ⊤, ◌∷◌
+
+-- Potentials low enough for the sums of a split
+abbrev pub tame : List ℕ → Type 0
+tame [] = ⊤
+tame (p ∷ rest) = (p ≤ 100000000000000000) × tame rest
+
+-- What each card is held against, from the potentials of the build without it
+abbrev pub held_against : ℕ → ℕ → List ℕ → List ℕ
+held_against _ _ [] = []
+held_against n bare (p ∷ rest) = (n * p + bare) ∷ held_against n bare rest

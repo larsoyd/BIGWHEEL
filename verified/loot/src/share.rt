@@ -1,0 +1,212 @@
+use crate::board::*;
+use crate::chart::*;
+use crate::field::*;
+use crate::rule::*;
+use crate::run::*;
+
+/// The most cards that a floor's chips are split among
+pub const HANDS: usize = 12;
+const FACTORIALS: [u64; 13] = [1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880, 3628800, 39916800, 479001600];
+/// Far above the potential of any build of eleven cards
+const HIGH: u64 = 100000000000000000;
+/// Above both sides of any split
+const HUGE: u64 = 4000000000000000000;
+/// The most that a build earns in all its trials
+const MOST: u64 = 256000000;
+
+fn factorial(n: usize) -> u64
+    ensures small { result ≤ 479001600 }
+{
+    capped(FACTORIALS[if n < 13 { n } else { 12 }], 479001600)
+}
+
+/// What each card earns: the potential of all cards less that without it
+pub fn split(part: u64, all: u64, bare: u64, rest: &[u64]) -> (u64, Vec<u64>)
+    requires { length rest.now ≤ 12 × part ≤ 479001600 × all ≤ 256000000 × bare ≤ 256000000 × specs.tame rest.now }
+    ensures even {
+        specs.total result.1 + length rest.now * (part * all) ≡ length rest.now * result.0 + length rest.now * (part * bare)
+    }
+{
+    let mut gain = part * all;
+    for &r in rest {
+        gain += r;
+    }
+    let mut out = Vec::new();
+    for &r in rest {
+        out.push(rest.len() as u64 * r + part * bare);
+    }
+    (gain, out)
+}
+
+/// A number of a list, no higher than a limit and zero past the end
+fn at(list: &[u64], i: usize, most: u64) -> u64
+    ensures small { result ≤ most }
+{
+    if i < list.len() { capped(list[i], most) } else { 0 }
+}
+
+/// A set of cards without one of them
+fn without(set: usize, k: usize) -> usize {
+    set & !(1 << (k % 32))
+}
+
+/// The potential of every set of cards, from those with one card less
+fn potentials(worths: &[u64], n: usize) -> Vec<u64>
+    requires { n ≤ 12 }
+{
+    let mut out = Vec::new();
+    for set in 0..worths.len() {
+        let mut size = 0;
+        let mut sum = 0;
+        for i in 0..n {
+            if set >> i & 1 == 1 {
+                size += 1;
+                sum = capped(sum + at(&out, without(set, i), HIGH), HIGH);
+            }
+        }
+        out.push(if size == 0 { 0 } else { capped(sum + factorial(size - 1) * at(worths, set, MOST), HIGH) });
+    }
+    out
+}
+
+fn apart(a: u64, b: u64) -> u64
+    ensures small { result ≤ a + b }
+{
+    if a > b { a - b } else { b - a }
+}
+
+/// How much a card changes the trials of a build and of a bare wheel
+fn weight(e: &Entry, build: &[Card], all: u64, i: u8, whole: u64, bare: u64) -> u64
+    requires { length build.now ≤ 24 × i < 24 × whole ≤ 256000000 × bare ≤ 256000000 }
+{
+    let own = 1 << i as u64;
+    apart(whole, worth(&seat(e, build, less(all, own)), 1)) + apart(worth(&seat(e, build, own), 1), bare)
+}
+
+/// Which cards the chips are split among: those that change a trial, at most twelve
+fn hands(e: &Entry, build: &[Card], all: u64) -> Vec<usize>
+    requires { length build.now ≤ 24 }
+    ensures few { length result ≤ 12 }
+{
+    let whole = worth(&seat(e, build, all), 1);
+    let bare = worth(&seat(e, build, 0), 1);
+    let mut weights = [0; 24];
+    let mut count = 0;
+    for i in 0..build.len() {
+        weights[i] = weight(e, build, all, i as u8, whole, bare);
+        if weights[i] > 0 {
+            count += 1;
+        }
+    }
+    let mut spare = HANDS;
+    while spare > 0 {
+        spare -= 1;
+        if count > HANDS {
+            let mut least = 0;
+            for i in 0..24 {
+                if (weights[i] > 0) & ((weights[least] == 0) | (weights[i] < weights[least])) {
+                    least = i;
+                }
+            }
+            weights[least] = 0;
+            count -= 1;
+        }
+    }
+    let mut out = Vec::new();
+    for i in 0..build.len() {
+        if (weights[i] > 0) & (out.len() < HANDS) {
+            out.push(i);
+        }
+    }
+    out
+}
+
+/// The cards of a build that are in a set of the hands, besides those that never change a trial
+fn chosen(hands: &[usize], fixed: u64, set: usize) -> u64
+    requires { length hands.now ≤ 12 }
+{
+    let mut kept = fixed;
+    for k in 0..hands.len() {
+        if set >> k & 1 == 1 {
+            kept = joined(kept, (hands[k] % 24) as u8);
+        }
+    }
+    kept
+}
+
+/// The potentials of the cards of a set without each of them, in the order of the hands
+fn spared(pots: &[u64], n: usize, set: usize) -> Vec<u64>
+    requires { n ≤ 12 }
+    ensures { length result ≤ n × specs.tame result }
+{
+    let mut out = Vec::new();
+    for i in 0..n {
+        if set >> i & 1 == 1 {
+            out.push(at(pots, without(set, i), HIGH));
+        }
+    }
+    out
+}
+
+/// What the sets of cards earn when one more card is always there
+fn joining(worths: &[u64], k: usize) -> Vec<u64> {
+    let mut out = Vec::new();
+    for set in 0..worths.len() {
+        out.push(at(worths, set | 1 << (k % 32), MOST));
+    }
+    out
+}
+
+/// What each card of a build brings to a floor: what it earns alone, and a fair split of all that it
+/// earns on top among the cards that it does so with. Two cards always owe each other the same
+pub fn shares(e: &Entry, build: &[Card]) -> Vec<u64>
+    requires { length build.now ≤ 24 }
+{
+    let all = (1 << build.len() as u64) - 1;
+    let hands = hands(e, build, all);
+    let n = hands.len();
+    let mut fixed = all;
+    for &i in &hands {
+        fixed = less(fixed, 1 << (i % 24) as u64);
+    }
+    let rounds = if n <= 8 { 8 } else if n == 9 { 4 } else if n == 10 { 2 } else { 1 };
+    let mut worths = Vec::new();
+    for set in 0..1 << n {
+        worths.push(worth(&seat(e, build, chosen(&hands, fixed, set)), rounds));
+    }
+    let pots = potentials(&worths, n);
+    let full = (1 << n) - 1;
+    let (whole, bare) = (at(&worths, full, MOST), at(&worths, 0, MOST));
+    let others = less(n as u64, 1) as usize;
+    let part = factorial(less(others as u64, 1) as usize);
+    let mut out = Vec::new();
+    out.push(n as u64);
+    out.push(16 * rounds);
+    out.push(factorial(others));
+    out.push(e.coin * whole);
+    out.push(e.coin * bare);
+    for i in 0..n {
+        let rest = without(full, i);
+        let (alone, missing) = (at(&worths, 1 << i, MOST), at(&worths, rest, MOST));
+        let joined = potentials(&joining(&worths, i), n);
+        let (gain, losses) = split(part, whole, alone, &spared(&joined, n, rest));
+        let (own, owed) = split(part, missing, bare, &spared(&pots, n, rest));
+        out.push(hands[i] as u64);
+        out.push(e.coin * alone);
+        out.push(e.coin * missing);
+        let mut k = 0;
+        for j in 0..n {
+            if i == j {
+                out.push(0);
+                out.push(0);
+            } else {
+                let more = capped(gain, HUGE) + at(&owed, k, HUGE);
+                let fewer = capped(own, HUGE) + at(&losses, k, HUGE);
+                out.push(less(more, fewer));
+                out.push(less(fewer, more));
+                k += 1;
+            }
+        }
+    }
+    out
+}

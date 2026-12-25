@@ -1,5 +1,6 @@
 use crate::board::*;
 use crate::bond::*;
+use crate::chart::*;
 use crate::deal::*;
 use crate::field::*;
 use crate::odds::*;
@@ -7,6 +8,7 @@ use crate::pay::*;
 use crate::play::*;
 use crate::rule::*;
 use crate::run::*;
+use crate::share::*;
 use crate::view::*;
 
 /// A place in a list of numbers. One number that is missing or too large spoils all that is read
@@ -455,6 +457,30 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
             return Vec::new();
         }
         return ties(t, &e, &build, at);
+    }
+    if what == 9 {
+        // what each card of a build brings to a floor
+        let e = read_entry(words, c);
+        let build = read_cards(words, c, 24);
+        return if c.sound & (build.len() > 0) { shares(&e, &build) } else { Vec::new() };
+    }
+    if (what == 22) | (what == 23) {
+        // what every wedge pays with a card and without it, or one landing in full
+        let e = read_entry(words, c);
+        let now = read_moment(words, c);
+        let build = read_cards(words, c, 24);
+        let at = next(words, c, 23) as usize;
+        if !c.sound | (at >= build.len()) {
+            return Vec::new();
+        }
+        if what == 22 {
+            return chart(&e, &build, at, &now);
+        }
+        let turn = byte(words, c, 11);
+        let pick = byte(words, c, 2);
+        let wedge = byte(words, c, 15);
+        let nudged = yes(words, c);
+        return if c.sound { recipe(&e, &build, &now, turn, pick, wedge, nudged) } else { Vec::new() };
     }
     if what == 7 {
         // the cards that a run has shown, as a save keeps them

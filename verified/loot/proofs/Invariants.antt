@@ -17,6 +17,9 @@ from Rattle.loot.crate.given use
 from Rattle.loot.crate.given use
     bond-bond-given, bond-side-given, bond-ties-given, bond-together-given, bond-without-given
 from Rattle.loot.crate.given use
+    chart-best_pick-given, chart-only-given, chart-worth-given, share-hands-given,
+    share-potentials-given, share-shares-given, share-spared-given, share-split-given
+from Rattle.loot.crate.given use
     run-lot-given, run-owned-given, run-pack-given, run-pool-given, run-ranks-given, run-rarity-given, run-rules-given,
     run-scars-given, run-styles-given, run-take-given, run-with-given
 from Rattle.loot.crate.given use wire-read_cards-given, wire-write_card-given, wire-write_cards-given
@@ -27,6 +30,7 @@ from Rattle.loot.specs use
     face_at, fall, fall_from, lifted, mark_at, minted, painted, print_at, reads, share_at, shared, best_of, gathered,
     kept, laid, lands, may_pick, meets, peeks, places, raised, raised_to, sights, skulls, stowed, summed, tallied,
     shares_of, tally, total, tried_by, wanted, ways, Filled, Kept, Laid, value, view
+from Rattle.loot.specs use held_against, tame
 from Rattle.loot.types use field-Moment as Moment, run-Card as Card
 
 abbrev pub rule-tally {𝓁} : rule-tally-given {𝓁, _}
@@ -409,4 +413,56 @@ wire-read_cards = record {
       → At now.words.now now.args.c.old (deck_words all ++ rest)
       → (now.n ≡ length all) × (now.cards ≡ take now.for-counter all)
         × At now.words.now now.c.old (cards_words (drop now.for-counter all) ++ rest));
+}
+
+abbrev pub chart-only {𝓁} : chart-only-given {𝓁, _}
+chart-only = record { loop-n = λ now. length now.out ≡ now.n; }
+
+abbrev pub chart-best_pick {𝓁} : chart-best_pick-given {𝓁, _}
+chart-best_pick = record { loop-other = λ now. now.best < 3; }
+
+abbrev pub chart-worth {𝓁} : chart-worth-given {𝓁, _}
+chart-worth = record {
+  loop-way = λ now. now.best ≤ 256000000;
+  loop-lane = λ now. now.sum ≤ 2000000 * now.lane;
+}
+
+abbrev pub share-split {𝓁} : share-split-given {𝓁, _}
+share-split = record {
+  loop-r = λ now.
+    (now.gain + total now.r-iterator ≡ now.args.part * now.args.all + total now.args.rest.now)
+    × tame now.r-iterator
+    × (now.gain + length now.r-iterator * 100000000000000000
+      ≤ now.args.part * now.args.all + length now.args.rest.now * 100000000000000000);
+  loop-r-2 = λ now.
+    (now.out ++ held_against (length now.args.rest.now) (now.args.part * now.args.bare) now.r-iterator
+      ≡ held_against (length now.args.rest.now) (now.args.part * now.args.bare) now.args.rest.now)
+    × tame now.r-iterator;
+}
+
+abbrev pub share-potentials {𝓁} : share-potentials-given {𝓁, _}
+share-potentials = record {
+  loop-set = λ now. ⊤;
+  loop-i = λ now. (now.size ≤ now.i) × (now.sum ≤ 100000000000000000);
+}
+
+abbrev pub share-hands {𝓁} : share-hands-given {𝓁, _}
+share-hands = record {
+  loop-i = λ now. now.count ≤ now.i;
+  loop-spare = λ now. ⊤;
+  loop-spare-measure = λ now. now.spare;
+  loop-i-then-count-gt12 = λ now. now.least < 24;
+  loop-i-then-count-gt12-measure = λ now. 24 - now.i;
+  loop-i-2 = λ now. length now.out ≤ 12;
+}
+
+abbrev pub share-spared {𝓁} : share-spared-given {𝓁, _}
+share-spared = record { loop-i = λ now. (length now.out ≤ now.i) × tame now.out; }
+
+abbrev pub share-shares {𝓁} : share-shares-given {𝓁, _}
+share-shares = record {
+  loop-i = λ now. ⊤;
+  loop-set = λ now. ⊤;
+  loop-i-2 = λ now. ⊤;
+  loop-j = λ now. now.k ≤ now.j;
 }

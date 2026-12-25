@@ -4,6 +4,7 @@
 
 mod board;
 mod bond;
+mod chart;
 mod classic;
 mod deal;
 mod field;
@@ -13,11 +14,13 @@ mod pay;
 mod play;
 mod rule;
 mod run;
+mod share;
 mod view;
 mod wire;
 
 pub use crate::board::{Entry, Floor, PAID, fall, floor, goal, view};
 pub use crate::bond::ties;
+pub use crate::chart::{Seat, chart, only, recipe, seat, worth};
 pub use crate::classic::CLASSIC;
 pub use crate::deal::{Band, NOTHING, Relic, band, deep, draw, mechanics, most, power, prepare, relic, stream, trial};
 pub use crate::field::{Landing, Moment, TURNS, aim, counts, foreseen, glance, kinds, mood, open, skulls};
@@ -29,5 +32,6 @@ pub use crate::run::{
     Card, DECK, FLOOR, Haul, PACK, Run, STYLE, ahead, cap, card, coming, guarantee, haul, mend, offer, older, pack, prospect, push, ranks, rise, rules, sane, scars,
     see, start, stop, styles, take, terms, turn, width,
 };
+pub use crate::share::{HANDS, shares, split};
 pub use crate::view::{guess, report, story};
 pub use crate::wire::{Cursor, answer, read_run, write_run};

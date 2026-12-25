@@ -37,6 +37,7 @@ pub mod Gains
 pub mod Legends
 pub mod Counts
 pub mod Plans
+pub mod Shares
 
 from Rattle.core.specs.Lemmas.Auto use with_elements, with_powers
 from Rattle.loot.crate.proofs.Field use laid_end, places_end

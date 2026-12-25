@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Shares ⦃this_target : ThisTarget⦄ where
+
+-- The shares of all cards together are exactly what the cards earn
+
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌≤◌
+from RattleGenerated.Prelude use List, [], inl, inr, length, refl, ◌++◌, ◌∷◌, ◌≡◌
+from native.List use elements, lengths
+from native.Nat use add-mul, mul-add, mul_assoc, mul_comm
+from Rattle.loot.crate.needs use
+    share-spared-loop-i-preserved-goal, share-split-loop-r-2-preserved-goal, share-split-returns-clause-even-goal
+from Rattle.core.specs.Lemmas.Auto use with_elements, with_lists
+from Rattle.loot.specs use held_against, tame, total
+from std.List use append-nil, append_assoc
+
+pub tame-append : (list : List ℕ) (p : ℕ) → tame list → p ≤ 100000000000000000 → tame (list ++ (p ∷ []))
+tame-append [] p _ low = (low, tt)
+tame-append (x ∷ rest) p known low = (known.0, tame-append rest p known.1 low)
+
+pub all_held : (n bare : ℕ) (rest : List ℕ) → total (held_against n bare rest) ≡ n * total rest + length rest * bare
+all_held n bare [] = grind
+all_held n bare (p ∷ rest) = grind (all_held n bare rest, mul-add, add-mul, lengths)
+
+pub shares_add_up : (part all bare : ℕ) (rest : List ℕ)
+    → total (held_against (length rest) (part * bare) rest) + length rest * (part * all)
+      ≡ length rest * (part * all + total rest) + length rest * (part * bare)
+shares_add_up part all bare rest = grind (all_held (length rest) (part * bare) rest, mul-add)
+
+-- What a card brings is what it earns alone and with each other card, down to the last chip
+pub combos_add_up : (part whole alone missing bare : ℕ) (joined pots : List ℕ) → length joined ≡ length pots
+    → (length pots * (part * whole + total joined) + total (held_against (length pots) (part * bare) pots))
+        + length pots * (part * alone + part * missing)
+      ≡ (length pots * (part * missing + total pots) + total (held_against (length pots) (part * alone) joined))
+        + length pots * (part * whole + part * bare)
+combos_add_up part whole alone missing bare joined pots same =
+    grind (all_held (length pots) (part * alone) joined, all_held (length pots) (part * bare) pots, same, mul-add)
+
+pub share-split-loop-r-2-preserved {𝓁} : share-split-loop-r-2-preserved-goal {𝓁}
+share-split-loop-r-2-preserved known = grind (append_assoc, with_lists)
+
+pub share-split-returns-clause-even {𝓁} : share-split-returns-clause-even-goal {𝓁}
+share-split-returns-clause-even known =
+    grind (append-nil, shares_add_up known.args.part known.args.all known.args.bare known.args.rest.now)
+
+pub share-spared-loop-i-preserved {𝓁} : share-spared-loop-i-preserved-goal {𝓁}
+share-spared-loop-i-preserved known =
+    elim known.if-set-eq1.branch
+      [ inl way ↦
+        grind (tame-append known.loop-i.out way.at.result known.loop-i.invariant.1 way.at.ensures.small, with_lists, lengths)
+      | inr way ↦ grind (known.loop-i.invariant, way.out-is)
+      ]

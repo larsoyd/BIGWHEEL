@@ -11,6 +11,7 @@ pub mod Gains
 pub mod Count
 pub mod Plans
 pub mod Words
+pub mod Share
 pub from Rule use *
 pub from Board use *
 unfoldable pub from Field use *
@@ -24,4 +25,5 @@ pub from Gains use *
 unfoldable pub from Count use *
 unfoldable pub from Plans use *
 pub from Words use *
+pub from Share use *
 pub mod Saves

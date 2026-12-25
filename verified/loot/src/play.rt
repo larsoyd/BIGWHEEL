@@ -217,7 +217,7 @@ pub fn struck(f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> Outcome
 }
 
 /// A skull that nothing wards off pays nothing, and no relic has a say
-fn blanked(o: &Outcome) -> Outcome
+pub fn blanked(o: &Outcome) -> Outcome
     ensures { result ≡ specs.blanked o.now }
 {
     let mut out = *o;
