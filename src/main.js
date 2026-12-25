@@ -32,6 +32,8 @@ import {looks,mount,pages} from './pages.js'
 import {scout} from './scout.js'
 import {lean,signed,toned} from './signs.js'
 import {dialOf} from './dial.js'
+import {prepare} from './replica.js'
+import {suit} from './suits.js'
 import {motion,step,ease,floorTempo} from './motion.js'
 import {audio} from './audio.js'
 import {makeFX,cabinetWave} from './fx.js'
@@ -46,9 +48,7 @@ const icons={
  close:'<path d="M6 6l12 12M6 18 18 6"/>',
  nudge:'<path d="M4 13a8 8 0 0 1 13-7l3 3m0-5v5h-5M20 12A8 8 0 0 1 7 18l-3-3m0 5v-5h5"/>'
 }
-const signs=['M12 22C8 18 1 14 1 8 1 1 9 1 12 6 16 1 23 1 23 8 23 14 16 18 12 22Z','M12 1 22 12 12 23 2 12Z','M12 1C9 5 2 9 2 14 2 19 8 20 11 17L9 22H15L13 17C17 20 22 19 22 14 22 9 15 5 12 1Z']
 function icon(id){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[id]+'</svg>'}
-function suit(i){return '<span class="suit"><svg viewBox="0 0 24 24"><defs><linearGradient id="gem'+i+'" x2="0" y2="1"><stop stop-color="white"/><stop offset=".46" stop-color="currentColor"/><stop offset="1" stop-color="var(--b)"/></linearGradient></defs><path d="'+signs[i]+'" fill="url(#gem'+i+')" stroke="#fffae8" stroke-linejoin="round" stroke-width=".89"/><path d="'+['M4 9Q4 4 9 6','M6 12 12 5','M5 14Q5 11 10 8'][i]+'" stroke="#fff" stroke-width="1.25" fill="none" stroke-linecap="round"/></svg></span>'}
 import {ahead,painted} from './ready.js'
 import urls,{hold,still,strip} from './sheets.js'
 import {piece,plates,chainPlan,example,grants,activeSteps,scoreLight,treasureBase,unit,exitDuration} from './chain.js'
@@ -630,7 +630,7 @@ function show(what,table={}){
   if(selected)selected.scrollIntoView({block:'nearest'})
  }
  focusLayer()
- if(dealt)guide.open(sheetNode,s,dealing?'':looks(what==='gallery'?what:'relics',s,looked,filter),'with your relics')
+ if(dealt)guide.open(sheetNode,s,dealing?'':looks(what==='gallery'?what:'relics',s,looked,filter))
  if(dealing)fitHand(sheetNode)
  armed=''
  if(dealing&&!shuffling)openHand(what==='sample',boarding,{calm:boarding,...table},hint)
@@ -653,7 +653,8 @@ function openHand(preview,boarding,table,hint){
    if(skip)skip.hidden=true
    const reroll=node.querySelector('[data-action=reroll]')
    if(reroll)reroll.disabled=false
-   for(const b of node.querySelectorAll('[data-preview]'))b.disabled=false
+   const button=node.querySelector('[data-take]')
+   if(button)button.disabled=false
    if(!preview)node.querySelector('.face').focus({preventScroll:true})
   }})
  if(boarding&&!pack.ready)skip?.focus({preventScroll:true})
@@ -829,15 +830,6 @@ document.addEventListener('click',e=>{
  if(b===S){if(!e.detail)switchFX.tap();roll();return}
  if(b.id==='cash'){leaveFloor();return}
  if(b.dataset.lens){guide.turn(b.dataset.lens);sound('inspect',.26);return}
- if(b.dataset.preview){
-  if(dialog==='draft'&&pack?.ready){
-   armed=''
-   guide.point(b.dataset.preview)
-   sound('inspect',.34)
-   $('sheet').querySelector('.dealhint').textContent='Preview only · Choose a card to take it'
-  }
-  return
- }
  if(b.dataset.filter!==undefined){
   filter=+b.dataset.filter
   sound('toggleOn',.37,0,1+filter*.094);show('gallery');return
@@ -857,7 +849,7 @@ document.addEventListener('click',e=>{
  if(action.startsWith('take-')){
   const id=action.slice(5)
   // a finger can't point, so its first tap shows what goes with the card
-  if(finger&&isDealt(state)&&pack?.ready&&armed!==id&&!e.target.closest('.claim')){
+  if(finger&&isDealt(state)&&pack?.ready&&armed!==id&&!e.target.closest('.claim,[data-take]')){
    armed=id;guide.point(id);sound('inspect',.34)
    $('sheet').querySelector('.dealhint').textContent='Tap again to take it'
    return
@@ -999,6 +991,7 @@ function* wings(){
   yield* surge.rehearse(loss)
   yield* orb.rehearse(loss,{...chain,steps:chain.steps.map(step=>({...step,sign:'−300',total:-150}))})
  }
+ yield prepare
  yield* rehearsePages($('game'),()=>!foyer.hidden&&!dialog)
  // locked buttons have a look of their own, first seen when a spin starts
  yield async()=>{

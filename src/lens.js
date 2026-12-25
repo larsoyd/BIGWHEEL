@@ -1,8 +1,9 @@
 // A small wheel that shows where a card pays: every wedge with what the card changes about it
 import {glyph} from './glyphs.js'
+import {suit} from './suits.js'
 import {brief,signed,wayOf} from './worth.js'
 const fmt=new Intl.NumberFormat('en-US').format
-export const suits=[['hearts','♥','#ff7da6','#c40a45'],['diamonds','♦','#6fdcff','#0a63b8'],['spades','♠','#c899ff','#6a1fc4'],['gold','★','#ffe96b','#d98200']]
+export const suits=['Hearts','Diamonds','Spades'],SIZE=960
 const spin=(chart,turn)=>chart.turns.find(t=>t.turn===turn)
 const cellsOf=(chart,{turn,pick,nudged})=>spin(chart,turn).cells.slice((nudged*3+pick)*16,(nudged*3+pick+1)*16)
 const shift=c=>c.state===2&&c.old===2||c.state!==c.old?c.pay-c.was:0
@@ -26,44 +27,40 @@ export function bestView(chart){
 export const busy=(chart,view)=>cellsOf(chart,view).some(acts)
 export const topWedge=(chart,view)=>cellsOf(chart,view).reduce((best,c,i,all)=>Math.abs(shift(c))>Math.abs(shift(all[best]))?i:best,0)
 export const payAt=(chart,view,wedge)=>cellsOf(chart,view)[wedge]
+// Where things lie on the wheel, in parts of its rim
+const SUIT=.45,FACE=.64,RIM=.94
 const at=(r,i)=>[r*Math.sin(i*Math.PI/8),-r*Math.cos(i*Math.PI/8)].map(n=>n.toFixed(1))
-const ring=(near,far,i,wide)=>'M'+at(far,i-wide)+'A'+far+' '+far+' 0 0 1 '+at(far,i+wide)+'L'+at(near,i+wide)+'A'+near+' '+near+' 0 0 0 '+at(near,i-wide)+'Z'
-const label=(css,r,i,text,size)=>{const [x,y]=at(r,i);return '<text class="'+css+'" x="'+x+'" y="'+y+'"'+(size?' font-size="'+size+'"':'')+'>'+text+'</text>'}
-const EDGE=121
-// How wide the letters of the display face are, in shares of its size
-const advance={1:.331,'+':.355,'−':.311,'.':.229,',':.236}
-const span=text=>[...String(text)].reduce((n,c)=>n+(advance[c]??.494),0)
-// As large as the look asks for and as small as the room demands
-export const sized=(text,room,most)=>Math.min(most,room/span(text)).toFixed(1)
-// The rim outside of the wedges that a card changes says by how much
+const slice=(near,far,i,wide)=>'M'+at(far,i-wide)+'A'+far+' '+far+' 0 0 1 '+at(far,i+wide)+'L'+at(near,i+wide)+'A'+near+' '+near+' 0 0 0 '+at(near,i-wide)+'Z'
+export const wedges=(chart,view)=>cellsOf(chart,view).map(c=>({skull:c.state===1,lit:!!acts(c),way:wayOf(shift(c))}))
+// Tags on the rim say what a card adds to a landing there
 export function wheel(chart,view,wedge){
- const cells=cellsOf(chart,view),{faces,kinds,odds}=chart.after,paid=cells.some(shift),later=!paid&&cells.some(c=>c.lasts)
+ const cells=cellsOf(chart,view),paid=cells.some(shift),later=!paid&&cells.some(c=>c.lasts)
  // what every wedge does alike is said once, beside the wheel
  const live=cells.filter(c=>c.state===2),apart=what=>live.some(c=>c[what]!==live[0][what]),[nudges,spins]=['nudge','spin'].map(apart)
- const slices=cells.map((c,i)=>{
-  const d=shift(c),kind=[1,2,3,0].findIndex(k=>kinds[i]>>k&1),[,sign,,paint]=suits[kind<0?3:kind],soon=later&&c.lasts
-  return '<g data-wedge="'+i+'" class="'+(soon?'later':wayOf(d))+(acts(c)?' lit':'')+(i===wedge?' on':'')+(odds[i]?'':' never')+'"><path class="slice" fill="'+(c.state===1?'#1c1522':paint)+'" d="'+ring(32,86,i,.485)+'"/>'+
-   (c.state===1?'':label('face',70,i,faces[i],sized(faces[i],23,16))+(nudges&&c.nudge||spins&&c.spin?'':label('suit',47,i,sign)))+
-   (d?'<path class="rim" d="'+ring(89,EDGE-3,i,.47)+'"/>'+label('shift',103.5,i,brief(d),sized(brief(d),23,14)):soon?'<path class="rim" d="'+ring(89,95,i,.47)+'"/>':'')+'</g>'
+ const pin=(css,r,i,html)=>{const [x,y]=at(50*r,i).map(n=>50+ +n);return '<i class="'+css+'" style="left:'+x+'%;top:'+y+'%">'+html+'</i>'}
+ const pins=cells.map((c,i)=>{
+  const d=shift(c),mark=nudges&&c.nudge?['Nudge',c.nudge]:spins&&c.spin?['Spin',c.spin]:null
+  return (c.state===1?pin('mark skull',FACE,i,glyph('Skull')):'')+(mark?pin('mark '+wayOf(mark[1]),SUIT,i,glyph(mark[0])+'<b>'+(mark[1]>0?'+':'−')+'</b>'):'')+
+   (d?pin('tag '+wayOf(d)+(i===wedge?' on':''),RIM,i,brief(d)):'')
  }).join('')
- const marks=cells.flatMap((c,i)=>[c.state===1&&['Skull',64],nudges&&c.nudge&&['Nudge',47,c.nudge],spins&&c.spin&&['Spin',47,c.spin]].filter(Boolean).slice(0,1).map(([name,r,n])=>{
-  const [x,y]=at(r,i).map(n=>(50+50*n/EDGE).toFixed(1))
-  return '<i class="mark '+wayOf(n??0)+'" style="left:'+x+'%;top:'+y+'%">'+glyph(name)+(n?'<b>'+(n>0?'+':'−')+'</b>':'')+'</i>'
- })).join('')
  const mean=10*Math.round(average(chart,view)/10)
- return '<div class="disc"><svg viewBox="'+[-EDGE,-EDGE,2*EDGE,2*EDGE].join(' ')+'" aria-hidden="true"><circle class="rail" r="'+(EDGE-1)+'"/>'+slices+'</svg>'+marks+'<div class="hub">'+(later?glyph('Clock')+'Pays later':'<b class="'+wayOf(mean)+'">'+(mean?signed(mean):'0')+'</b>a spin')+'</div></div>'
+ return '<div class="disc"><canvas class="replica" width="'+SIZE+'" height="'+SIZE+'"></canvas><svg viewBox="-100 -100 200 200" aria-hidden="true">'+
+  cells.map((c,i)=>'<path data-wedge="'+i+'"'+(i===wedge?' class="on"':'')+' d="'+slice(28,83,i,.48)+'"/>').join('')+'</svg>'+pins+
+  '<div class="hub">'+(later?glyph('Clock')+'later':'<b class="'+wayOf(mean)+'">'+(mean?signed(mean):'0')+'</b>a spin')+'</div></div>'
 }
-export const controls=chart=>'<div class="suits" role="group" aria-label="Suit you pick">'+suits.slice(0,3).map(([name,sign,ink,deep],i)=>
-  '<button data-lens="pick-'+i+'" aria-label="Pick '+name+'" style="--ink:'+ink+';--deep:'+deep+'"><b>'+sign+'</b><span></span></button>').join('')+'</div>'+
- '<div class="turns" role="group" aria-label="Spin of the floor"><small>Spin</small>'+chart.turns.map(({turn})=>'<button data-lens="turn-'+turn+'">'+(turn+1)+'</button>').join('')+'</div>'+
+// Many spins stand in two rows of the same length
+const across=n=>n>5?Math.ceil(n/2):n
+export const controls=chart=>'<div class="suits" role="group" aria-label="Suit you pick">'+suits.map((name,i)=>
+  '<button class="suitKey" data-suit="'+i+'" data-lens="pick-'+i+'" aria-label="Pick '+name+'">'+suit(i)+'<b></b></button>').join('')+'</div>'+
+ '<div class="turns" role="group" aria-label="Spin of the floor" style="--across:'+across(chart.turns.length)+'"><small>Spin</small>'+chart.turns.map(({turn})=>'<button data-lens="turn-'+turn+'">'+(turn+1)+'</button>').join('')+'</div>'+
  '<button class="nudgedKey" data-lens="nudged" aria-label="After a nudge" title="After a nudge">'+glyph('Nudge')+'Nudged</button>'
 const pictures={match:'Match',grow:'Rise',rust:'Fall',charge:'Bolt',cannon:'Twin',cache:'Chest',saber:'Times'}
-// How a landing pays, and what it would pay without the card
-const extra=(icon,n,word)=>n?'<p class="later '+wayOf(n)+'">'+glyph(icon)+' <span><b>'+signed(n)+'</b> '+word+(Math.abs(n)>1?'s':'')+'</span></p>':''
-export function receipt({face,steps,pay,was,name,mine,lasts,nudge,spin}){
- const total=n=>'<b>'+fmt(Math.round(n))+'</b>'
- const rows=steps.map(e=>'<li class="'+(e.id===mine?'mine ':'')+(/^[−÷≤]/.test(e.sign)?'cost':'gain')+'" title="'+name(e.id)+'">'+
-  (pictures[e.id]?glyph(pictures[e.id]):'<span class="pic" data-pic="'+e.id+'"></span>')+'<i>'+e.sign+'</i>'+total(e.total)+'</li>').join('')
- return '<ol><li><span>Wheel</span>'+total(face)+'</li>'+rows+'</ol>'+
-  '<p class="without">'+(pay===was?'The same without it':'Without it <b class="'+wayOf(was-pay)+'">'+fmt(was)+'</b>')+'</p>'+extra('Spin',spin,'spin')+extra('Nudge',nudge,'nudge')+(lasts?'<p class="later">'+glyph('Clock')+(pay===was?' Later spins change':' Later spins too')+'</p>':'')
+const more=(n,word)=>n?' <span class="'+wayOf(n)+'"><b>'+signed(n)+'</b> '+word+(Math.abs(n)>1?'s':'')+'</span>':''
+// How a landing pays, step by step, and what it would pay without the card
+export function receipt({view,face,steps,pay,was,name,mine,lasts,nudge,spin}){
+ const row=steps.map(e=>'<li class="'+(e.id===mine?'mine ':'')+(/^[−÷≤]/.test(e.sign)?'cost':'gain')+'" title="'+name(e.id)+'">'+
+  (pictures[e.id]?glyph(pictures[e.id]):'<span class="pic" data-pic="'+e.id+'"></span>')+'<b>'+e.sign+'</b></li>').join('')
+ return '<span class="caption">'+suits[view.pick]+' on spin '+(view.turn+1)+(view.nudged?', nudged':'')+'</span>'+
+  '<ol style="--steps:'+steps.length+'"><li class="from"><b>'+fmt(face)+'</b></li>'+row+'<li class="total '+wayOf(pay-was)+'"><b>= '+fmt(pay)+'</b></li></ol>'+
+  '<p>'+(pay===was?lasts?'Later spins change':'The same without it':'Without it '+fmt(was)+(lasts?', and later spins change too':''))+more(spin,'spin')+more(nudge,'nudge')+'</p>'
 }

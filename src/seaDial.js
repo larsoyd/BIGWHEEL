@@ -68,37 +68,14 @@ export function inlay(rotor,chart){
  return spots=>figures.forEach(show=>show(spots))
 }
 
-let stamps
-export function seaDial(chart,baked=false){
- const cv=document.createElement('canvas')
- cv.width=cv.height=baked?1560:1536
- const c=cv.getContext('2d')
- c.translate(cv.width/2,cv.height/2)
- const scale=baked?208:cv.width/5.694
- c.scale(scale,scale)
+// The painted wedges of a floor at sea, around the origin and in the units of the wheel
+export function ground(c,chart){
  function circle(r,color,x=0,y=0){
   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill()
  }
  function sector(r,inside,offset){
   const a=-Math.PI/2,b=step*.5-offset
   c.beginPath();c.arc(0,0,r,a-b,a+b);c.arc(0,0,inside,a+b,a-b,true);c.closePath()
- }
- if(baked){
-  stamps??=new Image()
-  if(!stamps.src)stamps.src=atlas
- }
- function gem(i,r,width){
-  const draw=()=>{
-   c.save()
-   c.setTransform(scale,0,0,scale,cv.width/2,cv.height/2)
-   c.rotate(i*step)
-   const y=markAt(chart,i)?1.697:1.526
-   c.drawImage(stamps,symbol(i)*160,0,160,160,-width/2,-y-width/2,width,width)
-   if(r)c.drawImage(stamps,r*160,0,160,160,-.236,-1.476,.472,.472)
-   c.restore()
-  }
-  if(stamps.naturalWidth)draw()
-  else stamps.addEventListener('load',draw,{once:true})
  }
  const colors=[
   ['#fb6a40','#c72228','#7d1229','#381123'],
@@ -128,14 +105,44 @@ export function seaDial(chart,baked=false){
   }else{
    circle(.037,'#ffee90',0,-1.135)
   }
-  if(baked){
-   gem(i,({cache:4,cannon:5,saber:6})[mark],mark?.45:.6)
-   c.font='bold 96px Arial';c.textAlign='center';c.textBaseline='middle'
-   c.save();c.translate(0,-2.24);c.scale(.005,.0066)
-   c.strokeStyle='#320f19';c.lineWidth=13;c.lineJoin='round'
-   c.strokeText(chart.values[i],0,0,143);c.fillStyle='#fff7de';c.fillText(chart.values[i],0,0,143)
+  c.restore()
+ }
+}
+let stamps
+export function seaDial(chart,baked=false){
+ const cv=document.createElement('canvas')
+ cv.width=cv.height=baked?1560:1536
+ const c=cv.getContext('2d')
+ c.translate(cv.width/2,cv.height/2)
+ const scale=baked?208:cv.width/5.694
+ c.scale(scale,scale)
+ if(baked){
+  stamps??=new Image()
+  if(!stamps.src)stamps.src=atlas
+ }
+ function gem(i,r,width){
+  const draw=()=>{
+   c.save()
+   c.setTransform(scale,0,0,scale,cv.width/2,cv.height/2)
+   c.rotate(i*step)
+   const y=markAt(chart,i)?1.697:1.526
+   c.drawImage(stamps,symbol(i)*160,0,160,160,-width/2,-y-width/2,width,width)
+   if(r)c.drawImage(stamps,r*160,0,160,160,-.236,-1.476,.472,.472)
    c.restore()
   }
+  if(stamps.naturalWidth)draw()
+  else stamps.addEventListener('load',draw,{once:true})
+ }
+ ground(c,chart)
+ if(baked)for(let i=0;i<16;i++){
+  const mark=markAt(chart,i)
+  c.save();c.rotate(i*step)
+  gem(i,({cache:4,cannon:5,saber:6})[mark],mark?.45:.6)
+  c.font='bold 96px Arial';c.textAlign='center';c.textBaseline='middle'
+  c.save();c.translate(0,-2.24);c.scale(.005,.0066)
+  c.strokeStyle='#320f19';c.lineWidth=13;c.lineJoin='round'
+  c.strokeText(chart.values[i],0,0,143);c.fillStyle='#fff7de';c.fillText(chart.values[i],0,0,143)
+  c.restore()
   c.restore()
  }
  if(baked)stamped(c,chart)

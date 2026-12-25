@@ -52,15 +52,14 @@ export function looks(what,s,looked,filter){
  const ids=listing(what,s,filter)
  return ids.includes(looked)?looked:ids[0]??''
 }
-const standing=(s,id)=>s.style===id?'Playstyle':s.rel.includes(id)?'In this run':isDealt(s)?'Passed on':'Collection'
 // These pages only open during a floor, so the odds are for that one
-export const mount=(s,id)=>face(id,{badge:standing(s,id),more:paired(s,id),goal:isDealt(s)?'Clear this floor':''})
+export const mount=(s,id)=>face(id,{note:s.style===id||s.rel.includes(id)?'':isDealt(s)?'Passed on':'Collection',more:paired(s,id),bonds:isDealt(s),goal:isDealt(s)?'Clear this floor':''})
 function inventory(s,ids,at){
  const style=isDealt(s)?'':'<div class="legacyStyle entry"><b>'+styles[s.style].name+'</b><small>Playstyle</small><span>'+styles[s.style].desc+'</span></div>'
  const rows=ids.map(id=>{
   const {name,rank,lines}=card(id)
   return '<button class="tile grade g'+rank+'" data-action="look-'+id+'" aria-pressed="'+(id===at)+'">'+
-   relic(id)+'<span class="entry">'+(isDealt(s)?'<em data-mate="'+id+'"></em>':'')+'<b>'+name+'</b><small>'+brand(id)+'</small>'+lines.map(effect).join('')+'</span></button>'
+   '<span class="medal">'+relic(id)+'</span><span class="entry"><b>'+name+'</b><small>'+brand(id)+'</small>'+(isDealt(s)?'<em data-mate="'+id+'"></em>':'')+lines.map(effect).join('')+'</span></button>'
  }).join('')
  return '<div class="album inventory"><div class="tiles">'+style+rows+'</div>'+
   (at?'<div class="mount">'+mount(s,at)+'</div>':'')+(isDealt(s)?windowFrame:'')+'</div>'
@@ -95,8 +94,6 @@ function pack({s,pending,again}){
  const next=ship?charts[boarding?0:s.floor+1]:null,goal=dealt?sheet(s).next:next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1)
  const width=pending?sheet(s).width??3:s.choices.length
  const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),bonds:dealt,more:paired(s,id),goal:dealt?'Clear next floor':'',foot:boarding?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
- const compare=dealt&&!pending?'<div class="compare" role="group" aria-label="Preview a relic without taking it">Preview'+
-  s.choices.map((id,i)=>'<button disabled data-preview="'+id+'" aria-label="Preview '+card(id).name+'" aria-pressed="false">'+(i+1)+'</button>').join('')+'</div>':''
  const arrival=!boarding?'':'<aside class="arrival"><div id="landfall"></div><div class="port">Stage II · '+next.name+'</div>'+
   '<p><strong>'+fmt(s.total+s.bank)+' chips</strong> · '+s.rel.length+' relics kept</p>'+
   '<div class="bonusTitle">Wheel bonuses</div><div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+toned(effect)+'</span></div>').join('')+'</div></aside>'
@@ -104,10 +101,10 @@ function pack({s,pending,again}){
   head:again?'Pick '+many[s.picks]+' more':boarding?'Choose your treasure':ship?'Choose your loot':'Pick '+(s.picks>1?many[s.picks]+' relics':'a relic'),
   hint:boarding?'Take one treasure to set sail':'Pick '+many[s.picks||1]+' to keep · '+s.choices.map((_,i)=>i+1).join(' / '),
   sub:(boarding?'Neon Royale':place(s))+' cleared · '+fmt(s.bank)+' chips'+(sure?' · '+tiers[sure]+(sure<3?'+':'')+' guaranteed':''),
-  body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame.replace('</h4>','</h4>'+compare):'')+'</div>'+
+  body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame:'')+'</div>'+
    '<div class="dealer"><p class="dealhint">'+(pending?'Shuffling':'Opening pack')+'</p>'+(pending?'':btn('Skip reveal · Space','skip','sub'))+
-   (s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+
-   '<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(goal)+' chips</p></div>'}
+   (dealt&&!pending?'<button disabled class="action" data-take>'+inscription('Take it')+'</button>':'<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(goal)+' chips</p>')+
+   (s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+'</div>'}
 }
 
 function help({older,s}){
@@ -121,8 +118,8 @@ function help({older,s}){
   ...older?['<strong>Choose a style.</strong> Press S before the first spin of each floor. Overdrive builds heat, Prism collects suits, Burnout spends two spins and Mirror rewards switching.']:
   ['<strong>No two runs are alike.</strong> Every new run deals its own relics and three playstyles. You keep your playstyle for the whole run. Rarer cards do more and cost less, and Legendary ones cost nothing.',
    '<strong>Read a card.</strong> The picture beside a line shows what it does. A green + line helps you, a red − line costs you and a ± line can do both. The last line is your chance to clear the next floor without the card and with it, worked out exactly for the best play.',
-   '<strong>Look for combos.</strong> Each card says how well it fits your build. Chain links mark a combo, up to three for the best. Below them is what the card brings on an average floor, and which of your relics it owes that to.',
-   '<strong>See it on the wheel.</strong> The window beside the cards lights the wedges where a card pays, for the suit and the spin that you choose there. Point at a wedge to see how its payout comes about. Your strongest pairs earn medals under Artifacts.'],
+   '<strong>Look for combos.</strong> Each card says how well it fits your build. The plate shows what the card adds to an average floor, the ribbon how well it fits, and the row below which of your relics it owes that to.',
+   '<strong>See it on the wheel.</strong> The wheel beside the cards lights the wedges where a card pays, for the suit and the spin that you choose there. Point at a wedge to see how its payout comes about. Your strongest pairs earn medals under Artifacts.'],
   'Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
   '<strong>Hidden bonuses.</strong> A normal spin can uncover a spare nudge, an extra spin or a pack reroll. One surprise per floor. Only rerolls carry forward.',
   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You start with one reroll per run. At '+(old?150:165)+'% of the target, one choice is Rare or better. At '+(old?200:225)+'%, one is Epic or better.'

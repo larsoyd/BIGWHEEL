@@ -76,11 +76,11 @@ for(let seed=1;seed<14;seed++){
   dealt.offer(s,dealt.pack(s))
   const deal=open('draft',s)
   assert.deepEqual([...deal.body.matchAll(/data-bond="([^"]+)"/g)].map(m=>m[1]),s.choices)
-  assert.deepEqual([...deal.body.matchAll(/data-preview="([^"]+)"/g)].map(m=>m[1]),s.choices)
+  assert.equal(count(deal.body,'data-take'),1)
   assert.deepEqual([...deal.body.matchAll(/data-action="take-([^"]+)"/g)].map(m=>m[1]),s.choices)
   assert.equal(count(deal.body,'Clear next floor'),s.choices.length);assert.equal(count(deal.body,'class="synergy"'),1);assert.equal(deal.back,false)
   const next=run.sheet(s).next
-  assert(deal.text.includes(fmt(next)+' chips'));if(s.reroll)assert(deal.text.includes('Reroll · '+s.reroll+' left'))
+  if(s.reroll)assert(deal.text.includes('Reroll · '+s.reroll+' left'))
   const passed=s.choices.find(id=>!dealt.known(id).parts.some(p=>p.does===32||p.does===64)),left=s.choices.find(id=>id!==passed)
   run.pick(s,passed??s.choices[random(s.choices.length)])
   if(passed&&s.phase==='ready'){

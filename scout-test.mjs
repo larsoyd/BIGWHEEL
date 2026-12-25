@@ -48,10 +48,10 @@ assert.deepEqual(guide.pairs(s),[],'a playstyle alone has no pair')
 
 // a page with a card's odds, its sums and the window
 const page=id=>{
- const root=new Node(),panel=new Node(),figure=new Node(),sums=new Node(),parts={}
+ const root=new Node(),panel=new Node(),figure=new Node(),sums=new Node(),button=new Node(),parts={}
  panel.querySelector=name=>parts[name.slice(1)]??=new Node()
  figure.dataset.chance=sums.dataset.bond=id
- return Object.assign(root,{panel,parts,figure,sums,looks:0,querySelector:()=>panel,querySelectorAll(what){root.looks++;return what==='[data-chance]'?[figure]:what==='[data-bond]'?[sums]:[]}})
+ return Object.assign(root,{panel,parts,figure,sums,looks:0,button,querySelector:what=>what==='.synergy'?panel:button,querySelectorAll(what){root.looks++;return what==='[data-chance]'?[figure]:what==='[data-bond]'?[sums]:[]}})
 }
 // a cleared floor whose pack is on the table
 const bank=run.targetFor(s)/dealt.coin
@@ -60,22 +60,23 @@ const rich=run.recover({state:{...s,run:write({...told,play:{...told.play,now:{.
 run.cashOut(rich);assert.equal(rich.phase,'clear')
 dealt.offer(rich,await guide.pack(rich));assert.equal(rich.phase,'draft')
 const [id,other]=rich.choices,node=page(id)
-guide.open(node,rich,'','with what you have')
+guide.open(node,rich,'')
 assert.match(node.figure.html,/%/,'the figures were worked out while the floor was played')
 assert.match(node.sums.html,/chips a floor/)
 assert.equal(node.parts.title?.html,undefined,'no card has turned over yet')
 guide.point(id);assert.equal(guide.at,id)
 assert.equal(node.parts.title?.html,undefined,'a row that comes after the models are drawn is blank for a frame')
 guide.tick();assert.match(node.parts.title.html,new RegExp(run.card(id).name))
+assert.equal(node.button.dataset.action,'take-'+id,'the button takes the card that the window shows')
 // a pack that is dealt right away waits for all its first card shows, and for the others' odds
 known=new Map();await guide.figures(rich)
-for(const card of rich.choices){const quick=page(card);guide.open(quick,rich,'','with what you have');for(const part of [quick.figure,quick.sums])assert.doesNotMatch(part.html,/…|[?]|Nobody/)}
-const quick=page(id);guide.open(quick,rich,id,'with what you have')
-assert.match(quick.parts.gauge.html,/on its own.*with your relics.*Average floor/s);assert.equal(quick.parts.strip.children.length,rich.cards.length)
-assert.match(quick.parts.dial.html,/class="disc"|never touches the wheel/)
+for(const card of rich.choices){const quick=page(card);guide.open(quick,rich,'');for(const part of [quick.figure,quick.sums])assert.doesNotMatch(part.html,/…|[?]|Nobody/)}
+const quick=page(id);guide.open(quick,rich,id)
+assert.match(quick.parts.gauge.html,/Average floor.*→.*Target/s)
+assert.match(quick.parts.dial.html,/class="disc"|Never touches the wheel/)
 // figures that come later are filled in once a frame, and only when there is news
 known=new Map();guide.point(other)
-const blank=page(other);guide.open(blank,rich,other,'with what you have')
+const blank=page(other);guide.open(blank,rich,other)
 assert.match(blank.figure.html,/…/)
 const before=blank.figure.writes
 guide.tick();guide.tick();assert.equal(blank.figure.writes,before,'nothing new, nothing written')
