@@ -1,0 +1,4 @@
+lens = egg((0, 0, 0), 1.06, 0.42, 0.7) | ink(ivory)
+iris = egg((0, -0.3, 0), 0.52, 0.24, 0.52) | ink(blue)
+pupil = egg((0, -0.48, 0), 0.27, 0.12, 0.27) | ink(black)
+glint = ball((0.15, -0.62, 0.17), 0.1) | ink(ivory)

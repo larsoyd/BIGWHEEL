@@ -1,7 +1,6 @@
-import {plan,role} from './plan.js'
 // What each page of the dialog says. The game decides which one is open and gives it what it needs
 import {chartOf,charts,crossing,marksAtSea,seaPack} from './blacktide.js'
-import {blanks,effect,face,kind,pocket} from './cards.js'
+import {blanks,brand,effect,face,pocket} from './cards.js'
 import {previewHand} from './deal.js'
 import {nameOf,offered} from './dealt.js'
 import {inscription} from './lettering.js'
@@ -57,11 +56,11 @@ const standing=(s,id)=>s.style===id?'Playstyle':s.rel.includes(id)?'In this run'
 // These pages only open during a floor, so the odds are for that one
 export const mount=(s,id)=>face(id,{badge:standing(s,id),more:paired(s,id),goal:isDealt(s)?'Clear this floor':''})
 function inventory(s,ids,at){
- const style=isDealt(s)?'':'<div class="legacyStyle"><small>Playstyle</small><b>'+styles[s.style].name+'</b>'+styles[s.style].desc+'</div>'
+ const style=isDealt(s)?'':'<div class="legacyStyle entry"><b>'+styles[s.style].name+'</b><small>Playstyle</small><span>'+styles[s.style].desc+'</span></div>'
  const rows=ids.map(id=>{
   const {name,rank,lines}=card(id)
   return '<button class="tile grade g'+rank+'" data-action="look-'+id+'" aria-pressed="'+(id===at)+'">'+
-   relic(id)+'<span class="entry"><small>'+kind(id)+'</small><b>'+name+'</b>'+lines.map(effect).join('')+'</span></button>'
+   relic(id)+'<span class="entry">'+(isDealt(s)?'<em data-mate="'+id+'"></em>':'')+'<b>'+name+'</b><small>'+brand(id)+'</small>'+lines.map(effect).join('')+'</span></button>'
  }).join('')
  return '<div class="album inventory"><div class="tiles">'+style+rows+'</div>'+
   (at?'<div class="mount">'+mount(s,at)+'</div>':'')+(isDealt(s)?windowFrame:'')+'</div>'
@@ -95,7 +94,7 @@ function pack({s,pending,again}){
  const boarding=crossing(s),ship=seaPack(s),dealt=isDealt(s),sure=guarantee(s)
  const next=ship?charts[boarding?0:s.floor+1]:null,goal=dealt?sheet(s).next:next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1)
  const width=pending?sheet(s).width??3:s.choices.length
- const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),purpose:dealt?role(id):'',more:paired(s,id),goal:dealt?'Clear next floor':'',foot:boarding?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
+ const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),bonds:dealt,more:paired(s,id),goal:dealt?'Clear next floor':'',foot:boarding?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
  const compare=dealt&&!pending?'<div class="compare" role="group" aria-label="Preview a relic without taking it">Preview'+
   s.choices.map((id,i)=>'<button disabled data-preview="'+id+'" aria-label="Preview '+card(id).name+'" aria-pressed="false">'+(i+1)+'</button>').join('')+'</div>':''
  const arrival=!boarding?'':'<aside class="arrival"><div id="landfall"></div><div class="port">Stage II · '+next.name+'</div>'+
@@ -105,7 +104,7 @@ function pack({s,pending,again}){
   head:again?'Pick '+many[s.picks]+' more':boarding?'Choose your treasure':ship?'Choose your loot':'Pick '+(s.picks>1?many[s.picks]+' relics':'a relic'),
   hint:boarding?'Take one treasure to set sail':'Pick '+many[s.picks||1]+' to keep · '+s.choices.map((_,i)=>i+1).join(' / '),
   sub:(boarding?'Neon Royale':place(s))+' cleared · '+fmt(s.bank)+' chips'+(sure?' · '+tiers[sure]+(sure<3?'+':'')+' guaranteed':''),
-  body:(dealt?plan(s):'')+'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame.replace('</aside>',compare+'</aside>'):'')+'</div>'+
+  body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame.replace('</h4>','</h4>'+compare):'')+'</div>'+
    '<div class="dealer"><p class="dealhint">'+(pending?'Shuffling':'Opening pack')+'</p>'+(pending?'':btn('Skip reveal · Space','skip','sub'))+
    (s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+
    '<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(goal)+' chips</p></div>'}
@@ -121,8 +120,9 @@ function help({older,s}){
   '<strong>Use your nudge.</strong> Start each floor with one nudge. Spend it to move one wedge after a spin. The buttons show the change in chips. Spin again to keep your result.',
   ...older?['<strong>Choose a style.</strong> Press S before the first spin of each floor. Overdrive builds heat, Prism collects suits, Burnout spends two spins and Mirror rewards switching.']:
   ['<strong>No two runs are alike.</strong> Every new run deals its own relics and three playstyles. You keep your playstyle for the whole run. Rarer cards do more and cost less, and Legendary ones cost nothing.',
-   '<strong>Read a card.</strong> A green + line helps you, a red − line costs you and a ± line can do both. The figures below them are your chance to clear the next floor without the card and with it, worked out exactly for the best play.',
-   '<strong>Look for synergies.</strong> The window beside the cards lists what a card does with everything you have, best match first. Its percentage comes on top of what the two bring alone. Your strongest pairs earn medals under Artifacts.'],
+   '<strong>Read a card.</strong> The picture beside a line shows what it does. A green + line helps you, a red − line costs you and a ± line can do both. The last line is your chance to clear the next floor without the card and with it, worked out exactly for the best play.',
+   '<strong>Look for combos.</strong> Each card says how well it fits your build. Chain links mark a combo, up to three for the best. Below them is what the card brings on an average floor, and which of your relics it owes that to.',
+   '<strong>See it on the wheel.</strong> The window beside the cards lights the wedges where a card pays, for the suit and the spin that you choose there. Point at a wedge to see how its payout comes about. Your strongest pairs earn medals under Artifacts.'],
   'Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
   '<strong>Hidden bonuses.</strong> A normal spin can uncover a spare nudge, an extra spin or a pack reroll. One surprise per floor. Only rerolls carry forward.',
   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You start with one reroll per run. At '+(old?150:165)+'% of the target, one choice is Rare or better. At '+(old?200:225)+'%, one is Epic or better.'
@@ -146,7 +146,7 @@ export const pages={
   body:'<div class="table" style="--cards:'+previewHand.length+'"><div class="hand">'+previewHand.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1)})).join('')+'</div></div><div class="dealer"><p class="dealhint">Opening pack</p>'+
    btn('Skip reveal · Space','skip','sub')+btn('Replay','sample','sub')+btn('Back','debug','sub')+'</div>'}),
  relics:ctx=>({css:'wide shelf holdings',head:'Inventory',sub:ctx.s.rel.length+(ctx.s.rel.length===1?' relic':' relics')+' · '+fmt(ctx.s.total+ctx.s.bank)+' chips',
-  body:(isDealt(ctx.s)?plan(ctx.s):'')+(ctx.s.rel.length?'':para(isDealt(ctx.s)?'Clear a floor to pick your first relic.':'Clear a floor to draft your first relic. Carry up to eleven powers across both stages.'))+album('relics',ctx)+
+  body:(ctx.s.rel.length?'':para(isDealt(ctx.s)?'Clear a floor to pick your first relic.':'Clear a floor to draft your first relic. Carry up to eleven powers across both stages.'))+album('relics',ctx)+
    btn('Relic gallery','gallery','sub')+btn('Artifacts','artifacts','sub')+(isDealt(ctx.s)?'':btn('Pairs','pairs','sub'))+btn('Back','close')}),
  gallery(ctx){
   const {s,filter}=ctx,all=listing('gallery',s,-1).length

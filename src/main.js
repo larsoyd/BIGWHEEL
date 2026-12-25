@@ -631,11 +631,18 @@ function show(what,table={}){
  }
  focusLayer()
  if(dealt)guide.open(sheetNode,s,dealing?'':looks(what==='gallery'?what:'relics',s,looked,filter),'with your relics')
+ if(dealing)fitHand(sheetNode)
  armed=''
  if(dealing&&!shuffling)openHand(what==='sample',boarding,{calm:boarding,...table},hint)
  else if(!dealing)sheetNode.querySelector('button')?.focus({preventScroll:true})
  move()
  save()
+}
+// Long texts make a page a little smaller, so that its buttons stay in sight
+function fitHand(node){
+ node.style.removeProperty('--fit')
+ const over=(node.scrollHeight+node.offsetHeight-node.clientHeight)/node.offsetHeight
+ if(over>1&&innerWidth>1.1*innerHeight)node.style.setProperty('--fit',(.996/over).toFixed(3))
 }
 // Cards that lay on the table before the last pick are not dealt a second time
 function openHand(preview,boarding,table,hint){
@@ -800,10 +807,16 @@ function mute(){
  update()
 }
 // Pointing at a card, or moving the focus to it, shows what it goes with
-let finger=false
+let finger=false,aiming=0
+const DWELL=110
 function regard(e){
+ clearTimeout(aiming)
  const action=e.target.closest?.('.face:enabled')?.dataset.action
- if(dialog==='draft'&&pack&&isDealt(state)&&action?.startsWith('take-')&&!(e.type==='pointerover'&&e.pointerType==='touch'))guide.point(action.slice(5))
+ if(dialog==='draft'&&pack&&isDealt(state)&&action?.startsWith('take-')&&!(e.type==='pointerover'&&e.pointerType==='touch')){
+  // on its way to the window the pointer crosses other cards, which must not change what it shows
+  if(e.type==='pointerover'&&guide.at)aiming=setTimeout(()=>{if(dialog==='draft')guide.point(action.slice(5))},DWELL)
+  else guide.point(action.slice(5))
+ }
 }
 document.addEventListener('pointerover',regard)
 document.addEventListener('focusin',regard)
@@ -815,6 +828,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.door){door(b.dataset.door);return}
  if(b===S){if(!e.detail)switchFX.tap();roll();return}
  if(b.id==='cash'){leaveFloor();return}
+ if(b.dataset.lens){guide.turn(b.dataset.lens);sound('inspect',.26);return}
  if(b.dataset.preview){
   if(dialog==='draft'&&pack?.ready){
    armed=''

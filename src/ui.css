@@ -1,4 +1,4 @@
-@font-face{font-family:Barlow;src:url(BARLOW)}@font-face{font-family:Tall;src:url(CONDENSED)}@font-face{font-family:Head;src:url(ANTON)}
+@font-face{font-family:Barlow;src:url(BARLOW)}@font-face{font-family:Tall;src:url(CONDENSED)}@font-face{font-family:Read;src:url(READING)}@font-face{font-family:Head;src:url(ANTON)}
 *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
 :root{color-scheme:dark;--u:min(1dvh,.68vw);--side:min(62.5vw,62.2dvh);--p:#ffcf53;--panel:30.3em;--gap:1.55em}
 body{margin:0;background:#10012c;color:white;font:16px Barlow,Arial,sans-serif;overflow:hidden}
@@ -95,7 +95,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 #sheet{position:relative;text-align:center;max-height:93dvh;overflow:auto;width:min(64em,94vw);border-radius:3em}
 #sheet.wide{width:min(102em,96vw)}
 #sheet .heading{font-size:5.32em;letter-spacing:.03em;margin:.19em 0 .33em;justify-content:center}
-#sheet p{font-size:2.25em;line-height:1.36;color:#efe2ff;margin:.55em 0 1em}
+#sheet p{font:2.25em/1.36 Read;color:#efe2ff;margin:.55em 0 1em}
 #sheet .close{position:absolute;right:calc(1.1em - var(--rim));top:calc(1.1em - var(--rim));width:4.36em;height:4.36em}
 #sheet h3{margin:0;font:2.3em Tall;letter-spacing:.155em;text-transform:uppercase;color:#ffc2f5}
 #sheet strong{color:#ffdf72}

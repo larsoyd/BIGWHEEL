@@ -1,0 +1,3 @@
+def coin(x, z, y=0) = cyl(0.52, 0.24, segs=30) | bevel(all, 0.05) | move(x, y, z)
+low = join(coin(-0.42, -0.74), [coin(-0.42, -0.46), coin(-0.42, -0.18), coin(-0.42, 0.1), coin(-0.42, 0.38), coin(-0.42, 0.66)]) | ink(gold)
+side = join(coin(0.5, -0.74, -0.2), [coin(0.5, -0.46, -0.2), coin(0.5, -0.18, -0.2)]) | ink(light)

@@ -1,3 +1,4 @@
+import {glyphOf} from './glyphs.js'
 // Each fact as a subject with its number, and as a tail behind another subject
 const facts=[
  ['Every spin',1,''],['Matches',2,'that match'],['Misses',2,'that miss'],['Gold',1,'on gold'],
@@ -106,7 +107,7 @@ export function line({needs,counts,does,size}){
 export const kind=does=>does>=80?0:does>=20&&does<32||does>=64?-1:1
 // A playstyle acts on the first relic where a relic acts on the pick before it
 const firsts={55:'Also has the gains of your first relic',56:'Your first relic loses its cost',57:'Your first relic works on every spin',72:'Your first relic stops working'}
-export const lines=(parts,style)=>parts.map(p=>({sign:kind(p.does),text:style&&firsts[p.does]||line(p)}))
+export const lines=(parts,style)=>parts.map(p=>({sign:kind(p.does),icon:glyphOf(p.does),text:style&&firsts[p.does]||line(p)}))
 
 const nouns=('Deck Medal Gem Key Cocktail Star Bell Chip Crown Flame Heart Sapphire Spade Seven Die Ticket Bolt Rocket Planet Storm Watch Bullseye Rainbow Heartbreak '+
  'Cherries Horseshoe Clover Hourglass Moon Top Magnet Scarab Potion Drum Eye Eclipse Doubloon Chest Cannon Compass Helm Pearl Cutlass Anchor Rum '+
@@ -125,59 +126,6 @@ export function title({k,face,parts}){
  const [first]=parts
  if(k<100)return mood(first)+' '+(nouns[face]===mood(first)?'Arch':nouns[face])
  return first.needs===OPENS?manners[first.does]:mood(first)+' '+manners[first.does]
-}
-const picks=['Heart','Diamond','Spade'],timing=[12,13,14,15,16,32,41],MISSED=27
-// What a card does to the one it acts on, as told of either, with its mark
-const grips={55:['Its gains count twice','Copies this card’s gains','×2','gains'],56:['Loses its cost','Takes away this card’s cost','No','cost'],
- 57:['Works on every spin','Makes this card work on every spin','Every','spin'],72:['Stops working','Keeps this card from working','Off','']}
-// Relics act on the pick before them and playstyles on the first relic
-const acting=(card,from,on)=>on===from-1||!from&&on===1?card.parts.find(p=>grips[p.does])?.does??0:0
-// The act that the card at one place does to the other, below zero if the owned one does it
-export const grip=(i,at,owned,card)=>acting(card,at,i)||0-acting(owned,i,at)
-// What changes the floor itself, what waits for a later spin and what never touches a payout
-const shapes=[29,40,41,42,43,44,45,66,67,68,80,81,82],lasting=[7,8,9,10,17,18,27,30],aside=[5,6,19,24,25,26]
-const signed=(n,plus='')=>(n<0?'−':plus)+fmt(Math.abs(n))
-// Whether a line can't have counted at a landing, as far as the landing shows
-const idle=(p,t)=>[[1,!t.hit],[2,t.hit],[12,t.turn],[17,!t.nudged]].some(([fact,off])=>off&&bits(p.needs).includes(fact))
-// The line of an owned relic that has to do with a landing. What paid there comes first
-function telling(t,i,{k,parts}){
- const later=p=>t.before&&lasting.includes(p.does)
- const paid=p=>t.parts.some(e=>e.by===i&&e.does===p.does)&&!lasting.includes(p.does)&&!aside.includes(p.does)
- const worth=p=>(paid(p)?4:shapes.includes(p.does)||later(p)?2:0)+(kind(p.does)===Math.sign(t.all[0]-t.all[1]))-(idle(p,t)&&!later(p)?8:0)
- return lines(parts,k>99)[parts.reduce((best,p,n)=>worth(p)>worth(parts[best])?n:best,0)].text
-}
-function where(t,i,owned,card){
- const rules=[...owned.parts,...card.parts],asks=(facts,of=rules)=>of.some(p=>bits(p.needs).some(f=>facts.includes(f)))
- const ran=(c,mine)=>c.parts.filter(p=>t.parts.some(e=>(e.by===i)===mine&&e.does===p.does))
- const spin=asks([13],[...ran(owned,true),...ran(card,false)])?', last spin':asks(timing)||rules.some(p=>[1,3].includes(p.counts))?', spin '+(t.turn+1):''
- const ahead=t.before||(t.turn&&asks([MISSED])?2:0)
- const timingLabel=spin?spin[2].toUpperCase()+spin.slice(3)+' · ':''
- const match='Pick '+picks[t.pick].toLowerCase()+'s · '+(t.hit?'match':'miss')
- const example=timingLabel+match+' on '+fmt(t.face)+(t.nudged?' after a nudge':'')+['',', after a match',', after a miss'][ahead]
- const when=(t.hit?picks[t.pick]:'Miss')+' on '+fmt(t.face)+(t.nudged?', nudged':'')+spin+['',', after a match',', after a miss'][ahead]
- return {when,example}
-}
-const nudgy=p=>bits(p.needs).includes(17)||[6,25].includes(p.counts)||[36,37,38].includes(p.does)
-// A landing says nothing about the number of nudges, which matters to a card that needs them
-function nudges(owned,card){
- for(const [does,value,use,used] of [[5,1,'One more nudge to use it with','This card can use it'],[24,-1,'One nudge less to use it with','This card needs nudges']]){
-  const gives=p=>p.does===does,most=own=>({way:value>0?'gain':'cost',value,sum:'',big:signed(value,'+'),small:'nudge',effect:lines(owned.parts,owned.k>99)[owned.parts.findIndex(own)].text})
-  if(card.parts.some(gives)&&owned.parts.some(nudgy))return {...most(nudgy),when:use}
-  if(owned.parts.some(gives)&&card.parts.some(nudgy))return {...most(gives),when:used}
- }
- return null
-}
-// What a card and an owned relic do for each other, or nothing if it is hardly more
-// than the card does alone
-export function pairing({i,up,down},owned,card,held=0){
- const [good,bad]=[up,down].map(t=>t&&t.gap*4>=Math.abs(t.after[0]-t.after[1])?t:null),t=(good?.gap??0)>=(bad?.gap??0)?good??bad:bad
- const act=grips[Math.abs(held)],told=act?.[held>0?0:1]
- if(t){
-  const [paid,spared]=t.all.map(n=>n-t.bank),value=paid-spared
-  return {way:value>0?'gain':'cost',value,effect:told??telling(t,i,owned),...where(t,i,owned,card),landing:t,without:signed(spared),withCard:signed(paid),sum:signed(paid)+' instead of '+signed(spared),big:signed(value,'+'),small:'chips'}
- }
- if(act){const off=Math.abs(held)===72;return {way:off?'cost':'gain',value:off?-1:1,effect:told,when:'',sum:'',big:act[2],small:act[3]}}
- return nudges(owned,card)
 }
 // A chance in millionths as a player reads it, and the change that a card brings
 export function percent(n){

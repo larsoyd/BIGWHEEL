@@ -1,0 +1,1 @@
+slice = sign([(0, -1.02)] + [(1.94 * sin(radians(a)), -1.02 + 1.94 * cos(radians(a))) for a in [-26, -13, 0, 13, 26]], 0.36, 0.05) | ink(violet)

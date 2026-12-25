@@ -1,0 +1,3 @@
+case = cyl(0.98, 0.3, axis="y", segs=44) | bevel(all, 0.06) | ink(gold)
+face = cyl(0.76, 0.38, axis="y", segs=40) | bevel(all, 0.03) | ink(ivory)
+hands = join(rod((0, -0.24, 0), (0, -0.24, 0.52), 0.08), [rod((0, -0.24, 0), (0.36, -0.24, -0.2), 0.08), ball((0, -0.24, 0), 0.12)]) | ink(night)

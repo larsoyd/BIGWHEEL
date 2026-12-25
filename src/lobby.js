@@ -1,4 +1,4 @@
-import {role} from './plan.js'
+import {role} from './role.js'
 import {crossing} from './blacktide.js'
 import {blanks,pocket} from './cards.js'
 import {card,isDealt,styles} from './run.js'

@@ -6,7 +6,8 @@ class Node{
  querySelector(){return null}
  querySelectorAll(){return []}
  removeAttribute(name){delete this[name]}
- constructor(){this.children=[];this.dataset={};this.isConnected=true;this.writes=0;this.classList={toggle(){}}}
+ setAttribute(name,value){this[name]=value}
+ constructor(){this.children=[];this.dataset={};this.style={setProperty(){}};this.isConnected=true;this.writes=0;this.classList={toggle(){}}}
  set innerHTML(html){this.html=html;this.writes++;this.children=html.startsWith('<canvas')?[new Node(),new Node(),new Node()]:[]}
  get innerHTML(){return this.html}
  get lastElementChild(){return this.last??=new Node()}
@@ -45,11 +46,12 @@ assert.equal(turns.length,1);guide.watch(s);assert.equal(turns.length,1,'one loo
 turn();assert(asked.length>0);assert(settle()>2,'what is found out leads to more questions')
 assert.deepEqual(guide.pairs(s),[],'a playstyle alone has no pair')
 
-// a page with one figure and the window
+// a page with a card's odds, its sums and the window
 const page=id=>{
- const root=new Node(),panel=new Node(),figure=new Node()
- panel.children=[new Node(),new Node(),new Node()];figure.dataset.chance=id
- return Object.assign(root,{panel,figure,looks:0,querySelector:()=>panel,querySelectorAll(){root.looks++;return [figure]}})
+ const root=new Node(),panel=new Node(),figure=new Node(),sums=new Node(),parts={}
+ panel.querySelector=name=>parts[name.slice(1)]??=new Node()
+ figure.dataset.chance=sums.dataset.bond=id
+ return Object.assign(root,{panel,parts,figure,sums,looks:0,querySelector:()=>panel,querySelectorAll(what){root.looks++;return what==='[data-chance]'?[figure]:what==='[data-bond]'?[sums]:[]}})
 }
 // a cleared floor whose pack is on the table
 const bank=run.targetFor(s)/dealt.coin
@@ -60,16 +62,17 @@ dealt.offer(rich,await guide.pack(rich));assert.equal(rich.phase,'draft')
 const [id,other]=rich.choices,node=page(id)
 guide.open(node,rich,'','with what you have')
 assert.match(node.figure.html,/%/,'the figures were worked out while the floor was played')
-assert.equal(node.panel.children[0].html,undefined,'no card has turned over yet')
+assert.match(node.sums.html,/chips a floor/)
+assert.equal(node.parts.title?.html,undefined,'no card has turned over yet')
 guide.point(id);assert.equal(guide.at,id)
-assert.equal(node.panel.children[0].html,undefined,'a row that comes after the models are drawn is blank for a frame')
-guide.tick();assert.match(node.panel.children[0].html,new RegExp(run.card(id).name))
+assert.equal(node.parts.title?.html,undefined,'a row that comes after the models are drawn is blank for a frame')
+guide.tick();assert.match(node.parts.title.html,new RegExp(run.card(id).name))
 // a pack that is dealt right away waits for all its first card shows, and for the others' odds
 known=new Map();await guide.figures(rich)
-for(const card of rich.choices){const quick=page(card);guide.open(quick,rich,'','with what you have');assert.doesNotMatch(quick.figure.html,/…|[?]/)}
+for(const card of rich.choices){const quick=page(card);guide.open(quick,rich,'','with what you have');for(const part of [quick.figure,quick.sums])assert.doesNotMatch(part.html,/…|[?]|Nobody/)}
 const quick=page(id);guide.open(quick,rich,id,'with what you have')
-const shares=quick.panel.children[1].children.map(row=>row.children[2].html)
-assert.equal(shares.length+/Nothing in common/.test(quick.panel.children[2].html),1);assert(!shares.some(html=>/…/.test(html)))
+assert.match(quick.parts.gauge.html,/on its own.*with your relics.*Average floor/s);assert.equal(quick.parts.strip.children.length,rich.cards.length)
+assert.match(quick.parts.dial.html,/class="disc"|never touches the wheel/)
 // figures that come later are filled in once a frame, and only when there is news
 known=new Map();guide.point(other)
 const blank=page(other);guide.open(blank,rich,other,'with what you have')
@@ -81,7 +84,7 @@ guide.tick();assert.equal(blank.looks,looks,'a frame without news costs nothing'
 answer(1);answer(Infinity);assert.equal(blank.figure.writes,before,'not between two frames')
 guide.tick();assert.match(blank.figure.html,/%.*%/);assert.equal(blank.figure.writes,before+1)
 // pointing at another card is news of its own
-guide.point(id);guide.tick();assert.match(blank.panel.children[0].html,new RegExp(run.card(id).name));guide.point(other);guide.tick()
+guide.point(id);guide.tick();assert.match(blank.parts.title.html,new RegExp(run.card(id).name));guide.point(other);guide.tick()
 // the run moves on while the cards that were left behind still lie on the table
 const kept=blank.figure.html
 run.pick(rich,id);assert.equal(rich.phase,'ready')

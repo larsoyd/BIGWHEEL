@@ -1,4 +1,4 @@
-import {entryWords,listWords,move,orders,read,readCards,readTies,tiesWords,write,fields} from './wire.js'
+import {chart,entryWords,listWords,move,orders,read,readCards,readShares,readTies,recipe,sharesWords,tiesWords,write,fields} from './wire.js'
 import {base,known,sheet} from './dealt.js'
 // Asks the solver ahead for the next packs, the odds with each card and what cards do together
 const zeros=names=>Object.fromEntries(names.map(name=>[name,0]))
@@ -14,8 +14,9 @@ const settled=cards=>!leftovers.some(name=>has(cards,'counts',counted[name]))
 const blank={k:0,rank:0,face:0,parts:[]}
 const oddsWords=(entry,cards)=>[orders.odds,...entryWords(needed(entry,cards)),...listWords(cards)]
 const pairWords=(entry,cards,at)=>tiesWords(needed(entry,cards),cards,at)
+const worthWords=(entry,cards)=>sharesWords(needed(entry,cards),cards)
 
-// The offer preview and its payout replay must use the same next floor.
+// The floor after this one, as a pack leaves it
 export function coming(s){
  const said=move('next',s.run)
  return Object.fromEntries(fields.entry.map((name,i)=>[name,said[i]]))
@@ -29,11 +30,11 @@ export function foresight(mind){
   const said=mind.seek(oddsWords(entry,cards),rank)
   return said&&(said[0]??null)
  }
- // Odds without and with a card, and each pair that it makes. What nobody knows yet is undefined
+ // Odds without and with a card, and what every card brings then. What nobody knows yet is undefined
  function weigh(entry,cards,at,rank){
   const now=chance(entry,cards.with(at,blank),rank),after=chance(entry,cards,rank)
-  const said=mind.seek(pairWords(entry,cards,at),rank+1)
-  return {now,after,ties:said&&readTies(said)}
+  const said=mind.seek(worthWords(entry,cards),rank)
+  return {now,after,at,worth:said&&readShares(said,cards.length)}
  }
  // A playstyle shows its worth on the third floor, since nearly everyone clears the first two
  function trial(r,id,rank){
@@ -43,21 +44,33 @@ export function foresight(mind){
  function insight(s,id,rank=NOW){
   const r=read(s.run),own=s.cards.indexOf(id)
   if(!r.stage)return trial(r,id,rank)
-  const cards=own<0?[...r.build,known(id)]:r.build
-  return weigh(r.stage===PACK?coming(s):r.entry,cards,own<0?r.build.length:own,rank)
+  const {entry,cards,at}=table(s,r,id,own)
+  return weigh(entry,cards,at,rank)
+ }
+ // The floor that a card is judged by, and the build with it
+ const table=(s,r,id,own=s.cards.indexOf(id))=>({entry:r.stage===PACK?coming(s):r.entry,now:r.stage===PACK?still.now:r.play.now,cards:own<0?[...r.build,known(id)]:r.build,at:own<0?r.build.length:own})
+ // What a card changes about each wedge, and how one landing of that pays
+ function lens(s,id){
+  const {entry,now,cards,at}=table(s,read(s.run),id)
+  return {chart:chart(entry,now,cards,at),pays:view=>recipe(entry,now,cards,view)}
+ }
+ // What the card does together with each other one for the odds of this floor
+ function ties(s,id,rank){
+  const r=read(s.run),{entry,cards,at}=table(s,r,id),said=r.stage&&mind.seek(pairWords(entry,cards,at),rank)
+  return said?readTies(said):undefined
  }
  const deal=seed=>[orders.deal,seed,...base()]
  return {
-  insight,
+  insight,lens,ties,
   // The next pack as soon as it is known
   async pack(s){
    const r=read(s.run)
    return readCards(await mind.wait(packWords(r,sheet(s).rank,r.stage===PACK?r.rolled+1:0),NOW))
   },
-  // Waits for all that the first card of an open pack shows, and for the odds of the others
+  // Waits for all that the cards of an open pack show
   async figures(s){
    const {build}=read(s.run),entry=coming(s),hands=[blank,...s.choices.map(known)].map(card=>[...build,card])
-   await Promise.all([...hands.map(cards=>oddsWords(entry,cards)),pairWords(entry,hands[1],build.length)].map(words=>mind.wait(words,NOW)))
+   await Promise.all([...hands.map(cards=>oddsWords(entry,cards)),...hands.slice(1).map(cards=>worthWords(entry,cards))].map(words=>mind.wait(words,NOW)))
   },
   run:seed=>mind.wait(deal(seed),NOW),
   // Everything that the player may want to see next, in the order in which it is needed
@@ -74,7 +87,8 @@ export function foresight(mind){
      if(open||settled(cards))weigh(entry,cards,r.build.length,LATER)
     }
    }
-   for(const id of s.cards)insight(s,id,LAST)
+   for(const id of s.cards)insight(s,id,LATER)
+   for(const id of s.cards)ties(s,id,LAST)
   }
  }
 }

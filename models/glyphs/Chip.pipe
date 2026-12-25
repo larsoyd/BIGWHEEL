@@ -1,0 +1,4 @@
+face = cyl(0.92, 0.3, axis="y", segs=40) | bevel(all, 0.06) | ink(blue)
+notches = join(box(0.34, 0.34, 0.26, at=(0, 0, 0.82)), [box(0.34, 0.34, 0.26, at=(0, 0, 0.82)) | rot(0, 60 * k, 0) for k in range(1, 6)]) | intersect(cyl(0.95, 0.36, axis="y", segs=40)) | ink(ivory)
+plate = cyl(0.56, 0.4, axis="y", segs=36) | bevel(all, 0.05) | ink(gold)
+plus = join(slab(0.62, 0.14, 0.2, (0, -0.22, 0), 0.03), [slab(0.2, 0.14, 0.62, (0, -0.22, 0), 0.03)]) | ink(ivory)

@@ -8,7 +8,7 @@ const rule='needs counts does size'.split(' ')
 export const fields={moment,play,entry,tail}
 export const phases=['ready','chance','escape','clear','passage','won','lost']
 export const stages=['style','floor','pack']
-export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21}
+export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,shares:9,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21,chart:22,recipe:23}
 
 const row=(names,next)=>Object.fromEntries(names.map(name=>[name,next()]))
 const cards=next=>Array.from({length:next()},()=>({k:next(),rank:next(),face:next(),parts:Array.from({length:4},()=>row(rule,next)).filter(p=>p.does)}))
@@ -71,3 +71,46 @@ export function readTies(said){
 }
 export const tiesWords=(entry,cards,at)=>[orders.ties,...entryWords(entry),...listWords(cards),at]
 export const guess=(words,wedge,pick,nudged)=>tale(move('guess',words,{a:wedge,b:+nudged,pick}))
+
+const COIN=25,KEEPS=38
+export const sharesWords=(entry,cards)=>[orders.shares,...entryWords(entry),...listWords(cards)]
+// What each card brings to an average floor, alone and with each other card
+export function readShares(said,count){
+ if(!said.length)return null
+ let at=0
+ const next=()=>said[at++]
+ const n=next(),lanes=next(),parts=next()/COIN,floor=next()/lanes,bare=next()/lanes
+ const cards=Array.from({length:count},()=>({alone:0,brings:0,links:Array(count).fill(0)}))
+ const rows=Array.from({length:n},()=>({id:next(),alone:next()/lanes-bare,brings:floor-next()/lanes,links:Array.from({length:n},()=>(next()-next())/parts/lanes)}))
+ for(const {id,links,...sums} of rows){
+  Object.assign(cards[id],sums)
+  rows.forEach((other,k)=>cards[id].links[other.id]=links[k])
+ }
+ return {floor,bare,cards}
+}
+// What every wedge pays with a card and without it, on each spin that is left
+export function chart(entry,now,cards,at){
+ const said=ask(orders.chart,...entryWords(entry),...cells(moment,now),...listWords(cards),at)
+ if(!said.length)return null
+ let k=0
+ const next=()=>said[k++],list=()=>Array.from({length:16},next)
+ const sides=['after','before'].map(()=>Object.fromEntries(wheel.map(name=>[name,list()]))),turns=[]
+ while(k<said.length){
+  const spin={turn:next(),bank:next(),nudges:next(),skulls:[next(),next()]}
+  spin.cells=Array.from({length:96},()=>{
+   const flags=next(),pay=next()-next(),was=next()-next()
+   return {state:flags%3,old:Math.floor(flags/3)%3,hit:Math.floor(flags/9)%2>0,pay,was,nudge:next()-16,spin:next()-16,lasts:!!next()}
+  })
+  turns.push(spin)
+ }
+ return {after:sides[0],before:sides[1],turns}
+}
+// How one of those landings pays, step by step
+export function recipe(entry,now,cards,{turn,pick,wedge,nudged}){
+ const [first,...rest]=ask(orders.recipe,...entryWords(entry),...cells(moment,now),...listWords(cards),0,turn,pick,wedge,+nudged)
+ if(!rest.length)return null
+ const told={first,...tale(rest)}
+ // the landing before the nudge is paid by the card that keeps it
+ if(first)told.parts.push({by:cards.findIndex(c=>c.parts.some(p=>p.does===KEEPS)),does:KEEPS,amount:1})
+ return told
+}

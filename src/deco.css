@@ -1,5 +1,5 @@
 /* Each plate below was baked from the named object in Cabinet.blend. */
-:root{--panelArt:url('SKIN_fascia');--case:url('SKIN_surround');--meter:url('SKIN_scorecase');--key:url('SKIN_keycap');--gilt:url('SKIN_seal');--push:url('SKIN_button');--reverse:url('SKIN_back');--common:url('SKIN_foil0');--rare:url('SKIN_foil1');--epic:url('SKIN_foil2');--gold:url('SKIN_foil3');--ivory:#ffe6ad;--ink:#17202a}
+:root{--panelArt:url('SKIN_fascia');--glyphs:url('SKIN_glyphs');--case:url('SKIN_surround');--meter:url('SKIN_scorecase');--key:url('SKIN_keycap');--gilt:url('SKIN_seal');--push:url('SKIN_button');--reverse:url('SKIN_back');--common:url('SKIN_foil0');--rare:url('SKIN_foil1');--epic:url('SKIN_foil2');--gold:url('SKIN_foil3');--ivory:#ffe6ad;--ink:#17202a}
 #sky{background-size:100% 100%}
 #sky canvas{display:block;width:100%;height:100%}
 .rays{opacity:calc(.082 + var(--heat)*.24 + var(--beat)*.043)}
@@ -135,7 +135,8 @@
 #sheet .styles button[aria-pressed=true]{filter:drop-shadow(0 0 1.11em #ffb631)}
 #sheet .line{background:#041d22aa;border:0;border-left:.23em solid var(--foil,#cea55a);filter:none;padding:1.25em}
 .claimed{background:var(--panelArt) center /100% 100% no-repeat}
-.filters .filter{border-radius:0;border-width:.053em}
+.filters .filter{border-radius:.27em;border-width:.053em;background:#082327}
+.filters .filter[aria-pressed=true]{background:#ffe199;color:#192524;border-color:#ffe199;box-shadow:none}
 #sheet button:hover:enabled{filter:brightness(1.19)}
 .g0{--card:var(--common);--foil:#baf0d5}
 .g1{--card:var(--rare)}

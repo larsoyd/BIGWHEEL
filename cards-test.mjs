@@ -1,13 +1,15 @@
 // What a card and the window beside it say, for the cards that real seeds deal
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
-const {aboard,cleared,explain,known,face,pocket,chances,foremost,ledger,strongest,dealt,run,read,write,foresight,ask,names}=await bundled(`
+const {aboard,cleared,known,face,pocket,chances,effect,tray,bondOf,gauge,strongest,signed,dealt,run,read,write,foresight,ask,names,glyph,lines,lens}=await bundled(`
  export {aboard,cleared} from './perf/staged.mjs'
- export {explain} from './src/explain.js'
- export {face,pocket,chances} from './src/cards.js'
- export {foremost,ledger,strongest} from './src/synergy.js'
+ export {face,pocket,chances,effect,tray} from './src/cards.js'
+ export {bondOf,gauge,strongest} from './src/synergy.js'
+ export {signed} from './src/worth.js'
+ export {glyph} from './src/glyphs.js'
+ export {lines} from './src/words.js'
+ export * as lens from './src/lens.js'
  export * as dealt from './src/dealt.js'
  export {known} from './src/dealt.js'
  export * as run from './src/run.js'
@@ -56,42 +58,20 @@ assert.deepEqual(seen({now:500000,after:null}),['50% → ?','even'])
 assert.deepEqual(seen({now:620000,after:710000}),['62% → 71%','gain']);assert.deepEqual(seen({now:620000,after:610000}),['62% → 61%','cost'])
 assert.deepEqual(seen({now:620000,after:620400}),['62% → 62%','even'])
 
-// a long text makes its row taller, three equal rows would let it run over the edge
-const tables=[...readFileSync(new URL('src/cards.css',import.meta.url),'utf8').matchAll(/\.synergy ol\{[^}]*grid-template-rows:([^;}]+)/g)].map(m=>m[1])
-assert.deepEqual(tables,['repeat(3,minmax(auto,1fr))','repeat(3,minmax(17.6em,auto))'])
+// only what says how much stands out, never a number that names a wedge or a spin
+const bold=text=>[...effect({sign:1,icon:'',text}).matchAll(/<b>(.*?)<\/b>/g)].map(m=>m[1])
+for(const [text,...told] of [['Misses pay ×3','×3'],['Matches cost 100 chips','100'],['Spades add 1½ to the multiplier','1½'],['Nudged spins cost 10% of this floor’s chips','10%'],
+ ['Numbers up to 50 pay 75 more','75'],['Every second spin pays ×2','×2'],['Numbers from 100 up come up twice as often'],['All numbers move 12 wedges on, suits stay','12']])assert.deepEqual(bold(text),told,text)
 
-// the window names the three relics that matter most to a card, and marks every relic of the run
-const mind={seek:words=>ask(words)},eye=foresight(mind)
-// A wheel shift turns a miss into a match and activates the low-number bank bonus.
-{
- const s=dealt.deal(1),pack=dealt.pack(s,1)
- dealt.take(s,s.choices[0])
- const r=read(s.run),full=dealt.settle({...s},write({...r,build:[...r.build,...pack],entry:{...r.entry,site:3}}))
- const {ties}=eye.insight(full,full.style)
- const row=ledger(full,full.style,ties).rows.find(e=>e.value===200)
- const saved=JSON.stringify(full),why=strip(explain(full,full.style,row))
- for(const part of ['Frosted Impostor','10 wedges','Diamonds count as a match','Wheel 75 (miss)','Match ×2 → 100','Humble Cocktail','60% of 300','+175','275 − 75 = +200'])assert(why.includes(part),why)
- assert.equal(JSON.stringify(full),saved)
+// every number on the wheel fits its wedge and stays as large as it can be
+for(const [text,wide] of [['+5',.849],['−25',1.299],['+1,225',2.404],['+12.5k',2.397]]){
+ // the widths of the display face as the browser measures them
+ for(const room of [12,25,40]){const size=+lens.sized(text,room,20);assert(size<=20&&size*wide<=room+.2&&(size===20||size*wide>room-.4),text+' at '+size+' in '+room)}
 }
-// Every candidate occupies the next slot in its own projection, even in a four-card pack.
-{
- const s=cleared(aboard(1,3,dealt.pack(dealt.deal(1),1)))
- dealt.offer(s,dealt.pack(s))
- const saved=JSON.stringify(s)
- assert.equal(s.choices.length,4)
- for(const id of s.choices){
-  const {ties}=eye.insight(s,id)
-  const rows=ledger(s,id,ties).rows.filter(e=>e.landing)
-  assert(rows.length)
-  for(const row of rows){
-   const why=strip(explain(s,id,row))
-   assert(why.includes('Full build change')&&why.includes(row.big+' chips'),why)
-   assert(!/NaN|undefined/.test(why),why)
-  }
-  assert.equal(JSON.stringify(s),saved)
- }
-}
-let windows=0,rows=0,harms=0,idle=0,squeezed=0
+
+// the window and the cards show the same sums, and they add up
+const mind={seek:words=>ask(words)},eye=foresight(mind),number=text=>+text.replace('−','-').replace('+','').replaceAll(',','')
+let windows=0,mates=0,harms=0,bars=0
 for(let seed=3;seed<24;seed+=4){
  const s=dealt.deal(seed*31)
  dealt.take(s,s.choices[0])
@@ -99,36 +79,35 @@ for(let seed=3;seed<24;seed+=4){
  // five relics from later packs join by hand, which is all that the window needs to know of a run
  const more=[7,12,20,31,45].map(k=>ask(4,dealt.base(),seed*31,k)).filter(w=>w.length)
  const build=more.reduce((list,w)=>{const [k,rank,face,...rest]=w;return [...list,{k,rank,face,parts:[0,1,2,3].map(i=>({needs:rest[4*i],counts:rest[4*i+1],does:rest[4*i+2],size:rest[4*i+3]})).filter(p=>p.does)}]},r.build)
- const full=dealt.settle({...s},write({...r,build,entry:{...r.entry,site:5}}))
+ const full=dealt.settle({...s},write({...r,build,entry:{...r.entry,site:5}})),goal=run.sheet(full).goal
  for(const id of [...full.cards,dealt.file(seed*31,build[0].k===2?build[1]:{k:2,rank:0,face:2,parts:[{needs:1,counts:0,does:1,size:1}]})]){
-  const {ties}=eye.insight(full,id),{rows:list,marks}=ledger(full,id,ties),others=full.cards.filter(c=>c!==id)
-  // every other relic has its mark, in the order of the run
-  assert.deepEqual(marks.map(m=>m.id),others);assert(marks.every(m=>['gain','cost',''].includes(m.way)))
-  const good=marks.filter(m=>m.way==='gain'),bad=marks.filter(m=>m.way==='cost'),values=list.map(e=>e.value)
-  assert.equal(list.length,Math.min(3,good.length+bad.length));assert.deepEqual(values,values.toSorted((a,b)=>b-a),'best first')
-  for(const e of list){assert.equal(marks.find(m=>m.id===e.id).way,e.way);assert.equal(e.value>0,e.way==='gain');rows++}
-  // what hurts is never left out, and nothing is said twice
-  if(bad.length){assert.equal(list.at(-1).way,'cost');harms++;squeezed+=good.length+bad.length>3}
-  assert.equal(new Set(list.map(e=>e.id)).size,list.length)
-  idle+=marks.length-good.length-bad.length;windows++
-  // while nobody knows, no relic is judged
-  const early=ledger(full,id,undefined)
-  assert.equal(early.rows,null);assert.deepEqual(early.marks,others.map(id=>({id,way:''})))
+  const told=bondOf(full,id,eye.insight(full,id)),text=strip(tray(told)),shown=[...text.matchAll(/[+−][\d,]+|\b0\b/g)].map(m=>number(m[0]))
+  // the three that matter most, the strongest first, each once and never the card itself
+  assert.equal(shown[0],told.brings);assert.deepEqual(shown.slice(1),told.mates.slice(0,3).map(m=>m.value))
+  assert(told.mates.every((m,i,all)=>full.cards.includes(m.id)&&m.id!==id&&(!i||Math.abs(m.value)<=Math.abs(all[i-1].value))))
+  assert.equal(new Set(told.mates.map(m=>m.id)).size,told.mates.length)
+  assert(text.startsWith(told.text));assert.equal(tray(told).split('class="mate ').length-1,Math.min(3,told.mates.length))
+  // the bar never leaves its frame, and what it says adds up
+  const html=gauge(told,goal),said=strip(html),widths=[...html.matchAll(/width:([\d.]+)%/g)].map(m=>+m[1]),[all,alone,combos]=[...said.matchAll(/([+−]?[\d,]+) (?=chips a floor|on its own|with your relics)/g)].map(m=>number(m[1]))
+  assert.equal(all,told.brings);assert.equal(alone+combos,all,said);assert(widths.every(n=>n>=0)&&widths.reduce((a,b)=>a+b)<=100.2,html);bars++
+  const [before,after]=/Average floor ([\d,]+) → ([\d,]+)/.exec(said).slice(1).map(number);assert.equal(after-before,all)
+  mates+=told.mates.length;harms+=told.mates.filter(m=>m.value<0).length;windows++
+  assert(!/undefined|NaN/.test(html+tray(told)))
  }
- // a relic that silences the pick before it says so in both windows
- const last=known(full.cards.at(-1)),hush={k:33,rank:0,face:33,parts:[{needs:1,counts:0,does:1,size:4},{needs:2**29,counts:0,does:72,size:1}]}
- const quiet=dealt.settle({...s},write({...r,build:[...build,hush],entry:{...r.entry,site:5}})),[before,mute]=quiet.cards.slice(-2)
- // on its own with each other, so that no better relic takes the place
- const row=(id,other)=>{const {ties}=eye.insight(quiet,id);return ledger(quiet,id,ties.filter(t=>quiet.cards[t.i]===other)).rows[0]?.effect}
- assert.equal(last.k,known(before).k);assert.equal(row(mute,before),'Stops working');assert.equal(row(before,mute),'Keeps this card from working')
+ assert.match(tray(undefined),/Checking your relics/);assert.match(tray(null),/Nobody can tell/)
+ // every line of a card has a picture that is there
+ for(const id of full.cards)for(const l of lines(known(id).parts,known(id).k>99))assert(l.icon&&glyph(l.icon),l.text)
  // the strongest pairs of a run carry the models of the older pairs
- const top=strongest(full,id=>eye.insight(full,id).ties)
+ const top=strongest(full,id=>eye.ties(full,id,0))
  assert(top.length<=6&&top.every((p,i)=>p.gain>=5000&&(!i||p.gain<=top[i-1].gain)&&full.cards.includes(p.a)&&full.cards.includes(p.b)&&p.a!==p.b))
  assert.equal(new Set(top.map(p=>p.name)).size,top.length);assert.equal(new Set(top.map(p=>[p.a,p.b].sort().join())).size,top.length)
  assert(top.every(p=>names.includes(p.name)))
 }
-// of many relics the best and the worst are the ones to read, and what hurts keeps its place
-for(const [all,told] of [[[5,4,3,2],[5,4,3]],[[2,5,-1,4,3],[5,4,-1]],[[-9,5,-1,-2],[5,-2,-9]],[[-1,-9,-3,-2],[-2,-3,-9]],[[-1,2],[2,-1]],[[],[]]])
- assert.deepEqual(foremost(all.map(value=>({value}))).map(e=>e.value),told)
-assert(rows>60&&idle>0&&harms>8&&squeezed>0,'rows='+rows+' idle='+idle+' harms='+harms+' squeezed='+squeezed)
-console.log('[cards] ok cards='+cards+' windows='+windows+' rows='+rows+' harms='+harms+' idle='+idle)
+// in a pack each candidate takes the next place of its own build, also the fourth
+{
+ const s=cleared(aboard(1,3,dealt.pack(dealt.deal(1),1)))
+ dealt.offer(s,dealt.pack(s));assert.equal(s.choices.length,4)
+ for(const id of s.choices)assert(bondOf(s,id,eye.insight(s,id)).mates.every(m=>s.cards.includes(m.id)))
+}
+assert(mates>60&&harms>8,'mates='+mates+' harms='+harms)
+console.log('[cards] ok cards='+cards+' windows='+windows+' mates='+mates+' harms='+harms+' bars='+bars)

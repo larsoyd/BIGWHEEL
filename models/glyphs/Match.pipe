@@ -1,0 +1,3 @@
+board = cyl(1.0, 0.26, axis="y", segs=44) | bevel(all, 0.05) | ink(blue)
+white = cyl(0.7, 0.34, axis="y", segs=40) | bevel(all, 0.03) | ink(ivory)
+heart = cyl(0.38, 0.44, axis="y", segs=30) | bevel(all, 0.04) | ink(gold)

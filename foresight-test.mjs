@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {Worker as Thread} from 'node:worker_threads'
 import {ask} from './src/engine.js'
-import {entryWords,listWords,move,orders,read,readCards,readTies,tiesWords} from './src/wire.js'
-import {base,deal,known,offer,pack,sheet,take} from './src/dealt.js'
-import {change,grip,lines,pairing,percent} from './src/words.js'
+import {chart,entryWords,fields,listWords,move,orders,read,readCards,readShares,recipe,sharesWords} from './src/wire.js'
+import {base,deal,known,ladder,offer,pack,sheet,take} from './src/dealt.js'
+import {change,percent} from './src/words.js'
+import {bond,tidy} from './src/worth.js'
 import {script,solver} from './src/solver.js'
 import {foresight} from './src/foresight.js'
 import * as g from './src/run.js'
@@ -17,6 +18,8 @@ const dice=seed=>()=>{
 }
 // A worker of the page as a thread of its own, running the very text that the page sends
 const threads=[]
+// The last sum of the steps that lead from the number on the wheel to the chips
+const paid=t=>ladder(t,{who:by=>by,dead:false,first:t.first,from:t.bank}).at(-1)?.total??t.face
 function spawn(){
  const shim="const {parentPort}=require('worker_threads');let onmessage,postMessage=d=>parentPort.postMessage(d);parentPort.on('message',data=>onmessage({data}));"
  const thread=new Thread(shim+script,{eval:true}),worker={postMessage:d=>thread.postMessage(d),terminate:()=>thread.terminate()}
@@ -61,91 +64,53 @@ if(part===0){
  assert.deepEqual([499,-499,500,-61000,120400].map(change),['0%','0%','+0.1%','−6.1%','+12%'])
 }
 if(part===1){
- const rule=(needs,does,size=1)=>({needs,counts:0,does,size}),made=(k,...parts)=>({k,rank:0,face:k,parts}),opens=2**29
- // The bank after a landing with both, without the new card, the owned one or both
- const at=(after,more)=>({face:75,hit:0,pick:0,turn:0,before:0,nudged:0,bank:0,after,all:after.slice(0,2),gap:0,parts:[],...more})
- const helps=(after,gap,more)=>({gain:0,up:at(after,{gap,...more}),down:null}),harms=(after,gap,more)=>({gain:0,up:null,down:at(after,{gap,...more})})
- const plain=made(1,rule(1,1)),mine=made(2,rule(4,3,2),rule(2,22,4)),says=(tie,own=mine,card=plain,held)=>{
-  const e=pairing({i:0,...tie},own,card,held)
-  return e&&[e.way,e.effect,e.when,e.sum,e.big,e.small].join('|')
- }
- // a landing paid what the bank gained there, and the card is worth the difference
- assert.equal(says(helps([1200,600,0,0],600,{bank:500})),'gain|Misses pay ×3|Miss on 75|700 instead of 100|+600|chips')
- assert.equal(says(harms([400,1600,0,0],1200,{bank:500,hit:1})),'cost|Matches cost 100 chips|Heart on 75|−100 instead of 1,100|−1,200|chips')
- // the numbers count everything owned, the choice of a landing only the two
- assert.equal(says(helps([1200,600,0,0],600,{bank:500,all:[5000,1000]})),'gain|Misses pay ×3|Miss on 75|4,500 instead of 500|+4,000|chips')
- assert.equal(says({gain:0,up:at([900,300,0,0],{gap:600}),down:at([100,600,0,0],{gap:500,all:[100,9000]})}).split('|')[4],'+600')
- // of a good and a bad landing the bigger one is told
- const good=at([900,300,0,0],{gap:600}),bad=at([100,600,0,0],{gap:500})
- assert.equal(says({gain:0,up:good,down:bad}).split('|')[4],'+600');assert.equal(says({gain:0,up:at([700,300,0,0],{gap:400}),down:bad}).split('|')[4],'−500')
- // the bigger one is mostly the card's own work here, so it says little about the two
- assert.equal(says({gain:0,up:at([9000,300,0,0],{gap:600}),down:bad}).split('|')[4],'−500')
- assert.equal(says(helps([1000,0,0,0],225)),null);assert.equal(says(helps([1000,0,0,0],250)).split('|')[4],'+1,000')
- // the line that paid there is the one to read, whatever its sign
- assert.equal(says(helps([200,100,0,0],100,{hit:1,parts:[{by:0,does:22,amount:4}]})).split('|')[1],'Matches cost 100 chips')
- assert.equal(says(harms([100,200,0,0],100,{parts:[{by:0,does:3,amount:2}]})).split('|')[1],'Misses pay ×3')
- assert.equal(says(helps([200,100,0,0],100,{parts:[{by:1,does:22,amount:4}]})).split('|')[1],'Misses pay ×3','another card paid that')
- // where nothing of it paid, it may have moved the numbers
- assert.equal(says(helps([200,100,0,0],100),made(3,rule(2,3,1),rule(opens,82,2))).split('|')[1],'Skulls move 2 wedges with every spin')
- // of two lines that do the same, the one that can count there
- const twice=made(4,rule(2**12,4,1),rule(2,4,2),rule(4,4,3)),both=(more)=>says(helps([200,100,0,0],100,{parts:[{by:0,does:4,amount:2}],...more}),twice).split('|')[1]
- assert.equal(both({turn:0,hit:1}),'Your first spin gives 25 bonus chips');assert.equal(both({turn:1,hit:1}),'Matches give 50 bonus chips');assert.equal(both({turn:1}),'Misses give 75 bonus chips')
- const pushed=made(5,rule(2**17,3),rule(2**13,3,2));assert.equal(says(helps([200,100,0,0],100,{parts:[{by:0,does:3,amount:2}]}),pushed).split('|')[1],'Your last spin pays ×3')
- // what only helps or hurts from the next spin on is no reason for this one
- const slow=made(6,rule(2,7,2),rule(2**7,1,3),rule(2,30,1)),fired={hit:1,parts:[{by:0,does:7,amount:2},{by:0,does:30,amount:1},{by:0,does:1,amount:3}]}
- for(const all of [[200,100],[100,200]])assert.equal(says(helps([200,100,0,0],100,{...fired,all}),slow).split('|')[1],'Numbers up to 50 pay 75 more')
- assert.equal(says(helps([200,100,0,0],100,{hit:1,turn:1,before:1}),slow).split('|')[1],'Matches raise every number by 50 for this floor')
- // when it happens
- const when=(more,...facts)=>says(helps([200,100,0,0],100,more),mine,made(1,...facts.map(f=>rule(2**f,1)))).split('|')[2]
- assert.equal(when({hit:1,pick:1,face:1000}),'Diamond on 1,000');assert.equal(when({nudged:1}),'Miss on 75, nudged')
- assert.equal(when({turn:2}),'Miss on 75');assert.equal(when({turn:2},16),'Miss on 75, spin 3')
- assert.equal(when({turn:4,parts:[{by:1,does:1,amount:1}]},13),'Miss on 75, last spin');assert.equal(when({turn:3},13),'Miss on 75, spin 4')
- assert.equal(when({turn:1,before:1}),'Miss on 75, after a match');assert.equal(when({turn:1,before:2}),'Miss on 75, after a miss')
- assert.equal(when({turn:1},27),'Miss on 75, after a miss');assert.equal(when({turn:1,before:1},27),'Miss on 75, after a match')
- // a card that acts on another says what it does to it, with or without a landing that shows it
- const quiet={gain:-9e5,up:null,down:null}
- assert.equal(says(harms([100,600,0,0],500),mine,plain,72),'cost|Stops working|Miss on 75|100 instead of 600|−500|chips')
- assert.equal(says(quiet,mine,plain,72),'cost|Stops working|||Off|');assert.equal(says(quiet,mine,plain,55),'gain|Its gains count twice|||×2|gains')
- // nudges do nothing at a single landing, but a card that needs one is glad of another
- const giver=made(3,rule(opens,5)),taker=made(4,rule(2**17,3)),fewer=made(5,rule(opens,24))
- assert.equal(says(quiet,taker,giver),'gain|Nudged spins pay ×2|One more nudge to use it with||+1|nudge')
- assert.equal(says(quiet,giver,taker),'gain|One more nudge on every floor|This card can use it||+1|nudge')
- assert.equal(says(quiet,taker,fewer),'cost|Nudged spins pay ×2|One nudge less to use it with||−1|nudge')
- assert.equal(says(quiet,fewer,taker),'cost|One nudge less on every floor|This card needs nudges||−1|nudge')
- assert.equal(says(quiet,giver,giver),null);assert.equal(says(quiet),null)
- const other=made(7,rule(16,3,2),rule(2,1,6),rule(4,22,3)),blank=made(8),gains=other.parts.slice(0,2)
- const entry={...read(deal(7).run).entry,site:3,aim:78},chance=list=>ask([orders.odds,...entryWords(entry),...listWords(list)])[0]
- const twin={
-  72:(list,i)=>list.with(i,blank),56:(list,i)=>list.with(i,made(7,...gains)),
-  57:(list,i)=>list.with(i,made(7,...gains.map(p=>({...p,needs:1})),other.parts[2])),55:(list,i,by)=>list.with(by,made(9,...gains))
- }
- let near=0
- for(const does of [55,56,57,72])for(let i=0;i<5;i++)for(let by=0;by<5;by++)if(i!==by){
-  const list=Array(5).fill(blank).with(i,other).with(by,made(9,rule(opens,does,1))),acts=chance(list)===chance(twin[does](list,i,by))
-  assert.equal(grip(i,by,other,list[by]),acts?does:0,does+' at '+by+' and a card at '+i)
-  assert.equal(grip(by,i,list[by],other),acts?-does:0);near+=acts
- }
- assert.equal(near,4*5)
- // over real relics it is always one of the owned card's own lines, with the signs and sums that fit
- const seen={chips:0,nudge:0,nothing:0}
- for(let seed=1;seed<48;seed++){
+ // What each card brings, against floors worked out without it, for builds of real relics
+ const blank={k:0,rank:0,face:0,parts:[]},near=(a,b,what)=>assert(Math.abs(a-b)<1e-6*Math.max(1,Math.abs(b)),what+': '+a+' is not '+b)
+ const now=Object.fromEntries(fields.moment.map(name=>[name,0]))
+ let sums=0,landings=0,levels=new Set()
+ for(let seed=1;seed<13;seed++){
   const run=read(deal(seed*31).run),cards=[run.offers[0]]
   for(const k of [seed%36,(seed*7+3)%36,36+seed%36,(seed*5)%72]){const w=ask(orders.card,base(),seed*31,k);if(w.length)cards.push(readCards([1,...w])[0])}
   const entry={...run.entry,site:seed%12,aim:[52,80,60,97,120,140,160,180,200,220,240,260][seed%12]}
-  for(const tie of readTies(ask(tiesWords(entry,cards,cards.length-1)))){
-   const own=cards[tie.i],e=pairing(tie,own,cards.at(-1))
-   if(!e){seen.nothing++;continue}
-   assert(!/undefined|NaN/.test(Object.values(e).join()),JSON.stringify(e));assert(lines(own.parts,own.k>99).some(l=>l.text===e.effect))
-   assert.equal(e.big[0],e.way==='gain'?'+':'−')
-   seen[e.small]++
-   if(e.small!=='chips')continue
-   const [now,then]=e.sum.split(' instead of ').map(t=>+t.replace('−','-').replaceAll(',',''))
-   assert.equal(now-then,+e.big.replace('−','-').replaceAll(',',''))
-   assert([tie.up,tie.down].some(t=>t&&t.all[0]-t.bank===now&&t.all[1]-t.bank===then))
-  }
+  const worth=readShares(ask(sharesWords(entry,cards)),cards.length)
+  cards.forEach((card,at)=>{
+   const {alone,brings,links}=worth.cards[at]
+   near(alone+links.reduce((a,b)=>a+b,0),brings,'the parts of card '+at);near(links[at],0,'a card with itself')
+   links.forEach((n,i)=>near(n,worth.cards[i].links[at],'both sides of a combo'))
+   near(worth.floor-readShares(ask(sharesWords(entry,cards.with(at,blank))),cards.length).floor,brings,'card '+at+' against the floor without it')
+   // a card that moves no chips has no share, and is there whoever else is
+   const idle=i=>{const c=worth.cards[i];return !c.alone&&!c.brings&&!c.links.some(Boolean)}
+   if(!idle(at))near(readShares(ask(sharesWords(entry,cards.map((c,i)=>i===at||idle(i)?c:blank))),cards.length).floor-worth.bare,alone,'card '+at+' alone')
+   const told=bond(worth,at)
+   assert.equal(told.alone+told.combos,told.brings);assert.equal(told.mates.reduce((n,m)=>n+m.value,0),told.combos)
+   assert(Math.abs(told.brings-brings)<=5.001,'rounded by more than half a step')
+   assert(told.mates.every((m,i,all)=>m.i!==at&&m.value&&(!i||Math.abs(all[i-1].value)>=Math.abs(m.value))))
+   levels.add(told.text);sums++
+   // the wheel shows what the rules pay for the very same landings, with the card and without it
+   const seen=chart(entry,now,cards,at),bare=cards.with(at,blank)
+   for(const {turn,nudges,cells} of seen.turns.slice(0,3))for(let i=0;i<96;i+=5){
+    const pick=Math.floor(i/16)%3,nudged=i>=48,wedge=i%16
+    if(nudged&&!nudges)continue
+    const view={turn,pick,wedge,nudged},{state,old,pay,was}=cells[i],what=JSON.stringify([seed,at,view])
+    for(const [on,list,sum] of [[state,cards,pay],[old,bare,was]]){
+     const t=recipe(entry,now,list,view)
+     assert.equal(!!t,on===2,what)
+     if(t){assert(Math.abs(paid(t)-sum)<1,what+' steps to '+paid(t)+' and pays '+sum);landings++}
+    }
+   }
+  })
  }
- assert(seen.chips>60&&seen.nudge&&seen.nothing>10,JSON.stringify(seen))
- console.log('[foresight] pairs '+Object.entries(seen).map(([k,v])=>k+'='+v).join(' '))
+ assert(levels.size>=4,[...levels].join());assert(landings>400)
+ // the words follow the share of the combos in what the build earns without the card
+ const made=(alone,brings,rest=1000)=>({floor:rest+brings,bare:500,cards:[{alone,brings,links:[0,brings-alone]},{alone:0,brings:0,links:[brings-alone,0]}]})
+ const says=(...a)=>{const {way,links,text}=bond(made(...a),0);return [way,links,text].join('|')}
+ assert.equal(says(100,350),'gain|3|Superb combo');assert.equal(says(100,349),'gain|2|Great combo');assert.equal(says(100,200),'gain|2|Great combo')
+ assert.equal(says(100,199),'gain|1|Good combo');assert.equal(says(100,130),'gain|1|Good combo');assert.equal(says(100,129),'twist|0|Works on its own')
+ assert.equal(says(100,71),'twist|0|Works on its own');assert.equal(says(100,70),'twist|0|Overlaps');assert.equal(says(100,-11),'cost|0|Hurts this build')
+ assert.equal(says(-200,60),'gain|3|Superb combo');assert.equal(says(30,30),'twist|0|Works on its own');assert.equal(says(29,29),'twist|0|Little change');assert.equal(says(0,0),'twist|0|No chips, other perks')
+ // rounded parts add up, whatever is left over
+ assert.deepEqual(tidy([4,4,4]),[0,10,0]);assert.deepEqual(tidy([-14,3,16]),[-10,0,20],'five in all is shown as ten')
+ console.log('[foresight] sums='+sums+' landings='+landings+' levels='+[...levels].join(', '))
 }
 if(part===2){
  // What was asked ahead is what the real pack and the real odds come to
@@ -184,8 +149,11 @@ if(part===2){
      const own=s.cards.indexOf(id),all=own<0?[...r.build,known(id)]:r.build,at=own<0?r.build.length:own,blank={k:0,rank:0,face:0,parts:[]}
      const seen=eye.insight(s,id)
      assert.equal(seen.after,odds(all));assert.equal(seen.now,odds(all.with(at,blank)))
-     assert.deepEqual(seen.ties.map(t=>t.i),all.map((c,i)=>i).filter(i=>i!==at))
-     for(const {i,gain} of seen.ties){assert.equal(gain,seen.after-seen.now-odds(all.with(i,blank))+odds(all.with(i,blank).with(at,blank)));figures++}
+     assert.equal(seen.at,at);assert.deepEqual(seen.worth,readShares(ask(sharesWords(entry,all)),all.length));figures++
+     if(own<0)continue
+     const ties=eye.ties(s,id,0)
+     assert.deepEqual(ties.map(t=>t.i),all.map((c,i)=>i).filter(i=>i!==at))
+     for(const {i,gain} of ties){assert.equal(gain,seen.after-seen.now-odds(all.with(i,blank))+odds(all.with(i,blank).with(at,blank)));figures++}
     }
     if(!s.reroll)break
    }
@@ -199,7 +167,7 @@ if(part===2){
   eye.prepare(s);await until(()=>!mind.busy,'the playstyles')
   for(const id of s.choices){
    const seen=eye.insight(s,id),odds=cards=>ask(orders.odds,entryWords(third),listWords(cards))[0]
-   assert.deepEqual([seen.now,seen.after,seen.ties],[odds([{k:0,rank:0,face:0,parts:[]}]),odds([known(id)]),undefined]);figures+=2
+   assert.deepEqual([seen.now,seen.after,seen.worth],[odds([{k:0,rank:0,face:0,parts:[]}]),odds([known(id)]),undefined]);figures+=2
   }
  }
  assert(packs>12&&ahead>packs)
