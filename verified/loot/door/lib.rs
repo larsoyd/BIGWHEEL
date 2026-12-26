@@ -4,6 +4,8 @@ use std::cell::RefCell;
 
 // the question that asks for a line of a card and not for the rules
 const TELL: u64 = 40;
+// and the one for the recipe of its model
+const SHAPE: u64 = 41;
 
 struct Desk {
     words: Vec<f64>,
@@ -33,8 +35,11 @@ pub extern "C" fn ask() -> usize {
     DESK.with(|desk| {
         let desk = &mut *desk.borrow_mut();
         let words: Vec<u64> = desk.words.iter().map(|&n| whole(n)).collect();
-        let said = if words.first() == Some(&TELL) { tell::answer(&words[1..]) } else { answer(&mut desk.table, &words) };
-        desk.words = said.iter().map(|&n| n as f64).collect();
+        desk.words = match words.first() {
+            Some(&TELL) => tell::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&SHAPE) => form::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
+            _ => answer(&mut desk.table, &words).iter().map(|&n| n as f64).collect(),
+        };
         desk.words.len()
     })
 }

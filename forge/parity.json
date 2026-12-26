@@ -1,0 +1,108 @@
+{
+ "sources": "647d3606f48c816b",
+ "bob": "bob 1.3.1",
+ "cases": {
+  "twin bored": {
+   "digest": "a5888c53f2defde5d8fa0234",
+   "bob": 320
+  },
+  "twin plate": {
+   "digest": "076f0c892efdb55e93bf1d9c",
+   "bob": 60
+  },
+  "twin cup": {
+   "digest": "7bc0c80b2cf13ac10ea03b1c",
+   "bob": 240
+  },
+  "twin needle": {
+   "digest": "c7c62130cd1565fb4ca742b1",
+   "bob": 12
+  },
+  "twin tray": {
+   "digest": "009ac7aadb056ef42bb5a87b",
+   "bob": 28
+  },
+  "twin joined": {
+   "digest": "bbc4dc8005a252734f45cc00",
+   "bob": 242
+  },
+  "witness": {
+   "digest": "a11044868117e0aba80b450d"
+  },
+  "posed": {
+   "digest": "768a4fd1c4d2003384037542"
+  },
+  "step box": {
+   "digest": "2c83aee7f909003cacabfbfd"
+  },
+  "step lathe": {
+   "digest": "6e955480c381848a24504710"
+  },
+  "step slab": {
+   "digest": "452dc140d424e9436214a002"
+  },
+  "step ball": {
+   "digest": "532d4f0f56d3ae47e9642490"
+  },
+  "step ring": {
+   "digest": "ef9a3b06478451b3a0aa7f43"
+  },
+  "step tube": {
+   "digest": "f8b01cc1c10b9036a03f227d"
+  },
+  "step loop": {
+   "digest": "0430550f56bd677c0c155510"
+  },
+  "step gear": {
+   "digest": "b92eb7ca3b9675b17917c920"
+  },
+  "step star": {
+   "digest": "138f68acba7567bbed786ba3"
+  },
+  "step coil": {
+   "digest": "675eab3187b719703f4e6b01"
+  },
+  "step loft": {
+   "digest": "b7501745019d1f38494f880e"
+  },
+  "step pipe": {
+   "digest": "d8de7ab0a7e9c56cd6bdc22f"
+  },
+  "step text": {
+   "digest": "6a2f9393c72ab0e45f9a18b0"
+  },
+  "step cut": {
+   "digest": "74fab7d9b0e75f3e1884e2e3"
+  },
+  "step fuse": {
+   "digest": "d72502c6be06a0564736b46e"
+  },
+  "step meet": {
+   "digest": "86eaf75a4d468ebafa8ca397"
+  },
+  "step set": {
+   "digest": "d3b62ae7f992ed5c612bddc8"
+  },
+  "step flip": {
+   "digest": "5352102f5c73e7f92bf60743"
+  },
+  "step round": {
+   "digest": "358a2a0e54a04979322a96b0"
+  },
+  "step row": {
+   "digest": "3e584581adb77fb1c9792078"
+  },
+  "step touching": {
+   "digest": "577375447bc4e65056f34e80"
+  },
+  "step shell": {
+   "digest": "820304720775a49703a82ca2"
+  },
+  "step bevel": {
+   "digest": "60a6bec2bc66700e6530e69d"
+  },
+  "step group": {
+   "digest": "3c079fced933a4597e5e5964"
+  }
+ }
+}

@@ -1,0 +1,149 @@
+#![targets("x86_64-linux")]
+
+ghost { from std.List use Mem, Nodup };
+
+#[total]
+#[inline(always)]
+pub fn pack(a: u32, b: u32) -> u64
+    ensures { result ≡ specs.pack a b }
+{
+    (a as u64) * 4294967296 + (b as u64)
+}
+
+#[total]
+#[inline(always)]
+pub fn flip(edge: u64) -> u64
+    ensures { result ≡ specs.flip edge }
+{
+    (edge % 4294967296) * 4294967296 + edge / 4294967296
+}
+
+#[total]
+pub fn edges(tris: &[[u32; 3]]) -> Vec<u64>
+    ensures { result ≡ specs.edges tris.now }
+{
+    let mut out = Vec::new();
+    for t in tris {
+        out.push(pack(t[0], t[1]));
+        out.push(pack(t[1], t[2]));
+        out.push(pack(t[2], t[0]));
+    }
+    out
+}
+
+#[total]
+pub fn in_range(tris: &[[u32; 3]], vertex_count: u32) -> bool
+    ensures { result ≡ true ↔ specs.InRange vertex_count tris.now }
+{
+    for t in tris {
+        if t[0] >= vertex_count || t[1] >= vertex_count || t[2] >= vertex_count {
+            return false;
+        }
+    }
+    true
+}
+
+#[total]
+fn starts(sorted: &[u64], count: usize) -> Vec<usize> {
+    let mut out = vec![0; count];
+    let mut i = sorted.len();
+    while i > 0 {
+        i -= 1;
+        if let Some(at) = out.get_mut((sorted[i] / 4294967296) as usize) {
+            *at = i;
+        }
+    }
+    out
+}
+
+#[total]
+fn meets(sorted: &[u64], next: &mut Vec<usize>, key: u64) -> bool
+    ensures { result ≡ true → Mem key sorted.now }
+{
+    match next.get_mut((key / 4294967296) as usize) {
+        Some(at) => {
+            let i = *at;
+            if i >= sorted.len() {
+                return false;
+            }
+            *at = i + 1;
+            sorted[i] == key
+        }
+        None => false,
+    }
+}
+
+#[total]
+pub fn is_closed(tris: &[[u32; 3]], vertex_count: u32) -> bool
+    ensures { result ≡ true → specs.Closed vertex_count tris.now }
+{
+    if !in_range(tris, vertex_count) {
+        return false;
+    }
+    let mut keys = edges(tris);
+    keys.sort_unstable();
+    let mut i = 1;
+    while i < keys.len() {
+        if keys[i - 1] == keys[i] {
+            return false;
+        }
+        i += 1;
+    }
+    let mut next = starts(&keys, vertex_count as usize);
+    let mut j = 0;
+    while j < keys.len() {
+        let back = flip(keys[j]);
+        if back == keys[j] || !meets(&keys, &mut next, back) {
+            return false;
+        }
+        j += 1;
+    }
+    true
+}
+
+#[total]
+fn push_u32(out: &mut Vec<u8>, value: u32)
+    ensures { out.new ≡ out.old ++ specs.le32 value }
+{
+    out.extend_from_slice(&[(value % 256) as u8, (value / 256 % 256) as u8, (value / 65536 % 256) as u8, (value / 16777216) as u8]);
+}
+
+#[total]
+fn pad(bytes: &mut Vec<u8>, fill: u8)
+    ensures { bytes.new ≡ bytes.old ++ specs.padding (length bytes.old) fill }
+{
+    while bytes.len() % 4 != 0 {
+        bytes.push(fill);
+    }
+}
+
+#[total]
+pub fn glb(mut json: Vec<u8>, mut bin: Vec<u8>) -> Option<Vec<u8>>
+    ensures { result ≡ specs.glb json bin }
+{
+    if json.len() > 4000000000 || bin.len() > 4000000000 {
+        return None;
+    }
+    pad(&mut json, 32);
+    pad(&mut bin, 0);
+    let has_bin = bin.len() != 0;
+    let bin_bytes = if has_bin { 8 + bin.len() } else { 0 };
+    let total = 12 + 8 + json.len() + bin_bytes;
+    if total > 4294967295 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(total);
+    push_u32(&mut out, 0x46546C67);
+    push_u32(&mut out, 2);
+    push_u32(&mut out, total as u32);
+    push_u32(&mut out, json.len() as u32);
+    push_u32(&mut out, 0x4E4F534A);
+    out.extend_from_slice(&json);
+    if !has_bin {
+        return Some(out);
+    }
+    push_u32(&mut out, bin.len() as u32);
+    push_u32(&mut out, 0x004E4942);
+    out.extend_from_slice(&bin);
+    Some(out)
+}

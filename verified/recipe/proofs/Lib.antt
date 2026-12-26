@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, None, Some, false, inl, inr, true, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from std.Path use sym
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.recipe.crate.needs use
+    fit-returns-then-words-joint-goal, fit-returns-then-x-eq0-goal, step-returns-then-x-high-goal
+from Rattle.recipe.specs use every, fit, joint_fits, part_fits, range, rest, step, walk, within
+
+-- One number that is out of its range is enough
+pub every-false : (f : ℕ → Bool) (n i : ℕ) → i < n → f i ≡ false → every n f ≡ false
+every-false f zero i less wrong = absurd omega
+every-false f (suc n) i less wrong = grind (every-false f n i)
+
+pub step-no : (words : List ℕ) (at known i : ℕ) → i < get_or words (at + 1) 0
+    → within (range (get_or words at 0) i known) (get_or words (at + 2 + i) 0) ≡ false → step words at known ≡ None
+step-no words at known i less wrong =
+    let bad : every (get_or words (at + 1) 0) (λ i. within (range (get_or words at 0) i known) (get_or words (at + 2 + i) 0)) ≡ false
+        = every-false (λ i. within (range (get_or words at 0) i known) (get_or words (at + 2 + i) 0)) (get_or words (at + 1) 0) i less wrong
+    in grind_qf only (bad)
+
+pub rest-no-part : (words : List ℕ) (at i : ℕ) → i < 4 * get_or words 7 0 → part_fits words at i ≡ false → rest words at ≡ false
+rest-no-part words at i less wrong =
+    let bad : every (4 * get_or words 7 0) (part_fits words at) ≡ false = every-false (part_fits words at) (4 * get_or words 7 0) i less wrong
+    in grind_qf only (bad)
+
+pub rest-no-joint : (words : List ℕ) (at i : ℕ) → i < 8 * get_or words 8 0
+    → joint_fits words (at + 4 * get_or words 7 0) i ≡ false → rest words at ≡ false
+rest-no-joint words at i less wrong =
+    let bad : every (8 * get_or words 8 0) (joint_fits words (at + 4 * get_or words 7 0)) ≡ false
+        = every-false (joint_fits words (at + 4 * get_or words 7 0)) (8 * get_or words 8 0) i less wrong
+    in grind_qf only (bad)
+
+pub fit-no : (words : List ℕ) (at : ℕ) → walk words (get_or words 6 0) 0 9 ≡ Some at → rest words at ≡ false → fit words ≡ false
+fit-no words at end wrong = grind_qf only (end, wrong)
+
+pub ruleset default_tactic = (auto, with_elements, every-false)
+
+pub step-returns-then-x-high {𝓁} : step-returns-then-x-high-goal {𝓁}
+step-returns-then-x-high known =
+    let args = known.args in
+    sym (step-no args.words.now args.at args.known known.loop-i.i (grind default_tactic) (grind default_tactic))
+
+pub fit-returns-then-x-eq0 {𝓁} : fit-returns-then-x-eq0-goal {𝓁}
+fit-returns-then-x-eq0 known =
+    let words = known.args.words.now in
+    let at = known.loop-known.at in
+    sym (fit-no words at (grind default_tactic) (rest-no-part words at known.loop-i-2.i (grind default_tactic) (grind default_tactic)))
+
+pub fit-returns-then-words-joint {𝓁} : fit-returns-then-words-joint-goal {𝓁}
+fit-returns-then-words-joint known =
+    let words = known.args.words.now in
+    let at = known.loop-known.at in
+    sym (fit-no words at (grind default_tactic) (rest-no-joint words at known.loop-i-3.i (grind default_tactic) (grind default_tactic)))

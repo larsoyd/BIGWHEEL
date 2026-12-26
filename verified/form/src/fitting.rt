@@ -1,0 +1,480 @@
+use crate::body::{Body, Inks};
+use crate::kit::{At, Kit, HERE, ZERO};
+use crate::marks::{ARROW, BOLT, DIAMOND, FLAME, HEART, SPADE, STEM, WING};
+use crate::num::N;
+use crate::role::*;
+
+fn above(at: At, y: N) -> At {
+    (at.0, at.1 + y, at.2)
+}
+
+/// One of the four signs, standing out from a plate
+fn suit(kit: &mut Kit, k: u8, size: N, at: At) -> u32 {
+    let (back, front, soft) = (N(-40), N(46), N(16));
+    let mark = match k {
+        0 => kit.star(5, size.cent(46), size, back, front, soft),
+        1 => kit.sign(&HEART, size, back, front, soft),
+        2 => kit.sign(&DIAMOND, size, back, front, soft),
+        _ => {
+            let leaf = kit.sign(&SPADE, size, back, front, soft);
+            let stem = kit.sign(&STEM, size, back, front, soft);
+            kit.group(&[leaf, stem])
+        }
+    };
+    kit.put(mark, at)
+}
+
+fn suit_ink(k: u8, inks: &Inks) -> u32 {
+    match k {
+        0 => 1,
+        1 => 3,
+        2 => 5,
+        _ => if inks.face == 9 { 7 } else { 9 },
+    }
+}
+
+/// A plate with a raised rim, for signs that need a ground
+fn plate(kit: &mut Kit, inks: &Inks, r: N, at: At) -> At {
+    let ground = kit.button(r, N(-120), N(16), N(10), 36);
+    let ground = kit.put(ground, at);
+    kit.show(ground, inks.face, 30, 0);
+    let rim = kit.hoop(r, N(26), 36);
+    let rim = kit.put(rim, (at.0, at.1, at.2 + N(14)));
+    kit.show(rim, inks.trim, 60, 0);
+    (at.0, at.1, at.2 + N(20))
+}
+
+/// A scale with a needle that follows what the card has stored
+fn gauge(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let on = plate(kit, inks, r, at);
+    let tick = kit.block(r.cent(9), r.cent(22), N(30), ZERO);
+    let tick = kit.put(tick, (ZERO, r.cent(74), ZERO));
+    let marks = kit.some(5, 3);
+    let (mut rest, mut end) = (Vec::new(), Vec::new());
+    for k in 0..marks {
+        let tick = kit.set(tick, on, (ZERO, ZERO, N(1200 - 2400 * k / (marks - 1))));
+        // the last two are the ones to look out for
+        if k + 2 < marks { rest.push(tick) } else { end.push(tick) }
+    }
+    let (rest, end) = (kit.group(&rest), kit.group(&end));
+    kit.show(rest, if inks.face == 9 { 8 } else { 9 }, 30, 0);
+    kit.show(end, 3, 30, 0);
+    let pivot = kit.hinge(0, on, 2, N(1150), N(-1150));
+    let hand = kit.slab(&[(r.cent(-9), r.cent(-22)), (r.cent(9), r.cent(-22)), (r.cent(3), r.cent(66)), (r.cent(-3), r.cent(66))], N(8), N(44), ZERO);
+    let hand = kit.put(hand, on);
+    kit.show(hand, 3, 30, pivot);
+    let hub = kit.ball(r.cent(15), r.cent(15), N(60), 14);
+    let hub = kit.put(hub, on);
+    kit.show(hub, inks.trim, 60, 0);
+}
+
+/// Two hands of a clock on one axle
+fn clock(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let on = plate(kit, inks, r, at);
+    let ink = if inks.face == 9 { 8 } else { 9 };
+    let tick = kit.block(r.cent(10), r.cent(20), N(30), ZERO);
+    let tick = kit.put(tick, (ZERO, r.cent(76), ZERO));
+    let many = [4, 8, 12][kit.roll(3) as usize % 3];
+    let ticks = kit.round(tick, many, ZERO);
+    let ticks = kit.put(ticks, on);
+    kit.show(ticks, ink, 30, 0);
+    let hours = N(-300 * kit.some(1, 3));
+    let short = kit.block(r.cent(13), r.cent(50), N(34), N(6));
+    let short = kit.put(short, (ZERO, r.cent(20), N(20)));
+    let short = kit.set(short, on, (ZERO, ZERO, hours));
+    kit.show(short, ink, 30, 0);
+    let long = kit.block(r.cent(9), r.cent(74), N(30), N(6));
+    let long = kit.put(long, above(on, r.cent(30)));
+    let long = kit.put(long, (ZERO, ZERO, N(44)));
+    let sweep = kit.hinge(0, on, 2, ZERO, N(-3600));
+    kit.show(long, 3, 30, sweep);
+    let hub = kit.ball(r.cent(13), r.cent(13), N(76), 14);
+    let hub = kit.put(hub, on);
+    kit.show(hub, inks.trim, 60, 0);
+}
+
+fn skull(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let head = kit.ball(r.cent(82), r.cent(76), r.cent(52), 24);
+    let head = kit.put(head, above(at, r.cent(16)));
+    let jaw = kit.loft(&[(r.cent(-88), r.cent(66), r.cent(56), 500), (r.cent(-30), r.cent(92), r.cent(76), 500)]);
+    let jaw = kit.put(jaw, at);
+    let bone = kit.group(&[head, jaw]);
+    kit.show(bone, 8, 60, 0);
+    let front = at.2 + r.cent(40);
+    let eye = kit.ball(r.cent(23), r.cent(25), r.cent(20), 14);
+    let (a, b) = (kit.put(eye, (at.0 - r.cent(34), at.1 + r.cent(10), front)), kit.put(eye, (at.0 + r.cent(34), at.1 + r.cent(10), front)));
+    let nose = kit.star(3, r.cent(7), r.cent(14), N(-30), N(30), ZERO);
+    let nose = kit.put(nose, (at.0, at.1 - r.cent(22), front + r.cent(12)));
+    let gap = kit.block(r.cent(6), r.cent(34), N(30), ZERO);
+    let gap = kit.put(gap, (at.0 - r.cent(20), at.1 - r.cent(70), at.2 + r.cent(30)));
+    let gaps = kit.row(gap, 3, (r.cent(20), ZERO, ZERO));
+    let holes = kit.group(&[a, b, nose, gaps]);
+    kit.show(holes, inks.dark, 60, 0);
+}
+
+fn digits(kit: &mut Kit, inks: &Inks, n: u8, r: N, at: At) {
+    let wide = if n >= 100 { r * N(2) + r.cent(40) } else { r * N(2) };
+    let ground = kit.block(wide, r.cent(118), N(80), N(24));
+    let ground = kit.put(ground, at);
+    kit.show(ground, inks.face, 30, 0);
+    let edge = kit.block(wide + N(60), r.cent(118) + N(60), N(50), N(20));
+    let edge = kit.put(edge, (at.0, at.1, at.2 - N(8)));
+    kit.show(edge, inks.trim, 30, 0);
+    let mut letters = Vec::new();
+    if n >= 100 {
+        letters.push(26 + n as u32 / 100 % 10);
+    }
+    if n >= 10 {
+        letters.push(26 + n as u32 / 10 % 10);
+    }
+    letters.push(26 + n as u32 % 10);
+    let text = kit.text(r.cent(82), N(50), &letters);
+    let text = kit.put(text, (at.0, at.1, at.2 + N(40)));
+    kit.show(text, if inks.face == 9 { 1 } else { 3 }, 30, 0);
+}
+
+/// Two chips of one colour, one over the other
+fn twins(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let small = r.cent(68);
+    let mut discs = [0; 2];
+    let mut stars = [0; 2];
+    let mut edges = [0; 2];
+    for k in 0..2 {
+        let side = if k == 0 { N(-1) } else { N(1) };
+        let spot = (at.0 + side * r.cent(36), at.1 + side * r.cent(22), at.2 + N(10 + 50 * k as i64));
+        let disc = kit.button(small, N(-90), N(30), N(12), 32);
+        discs[k] = kit.put(disc, spot);
+        let star = kit.star(5, small.cent(24), small.cent(54), N(-20), N(52), N(10));
+        stars[k] = kit.put(star, spot);
+        let edge = kit.hoop(small - N(10), N(20), 32);
+        edges[k] = kit.put(edge, (spot.0, spot.1, spot.2 + N(26)));
+    }
+    let discs = kit.group(&discs);
+    kit.show(discs, inks.second, 30, 0);
+    let stars = kit.group(&stars);
+    kit.show(stars, inks.face, 30, 0);
+    let edges = kit.group(&edges);
+    kit.show(edges, inks.trim, 60, 0);
+}
+
+/// A wheel on a stem, the kind that opens a valve
+fn valve(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let stem = kit.disc(r.cent(16), N(-60), N(110), 16);
+    let stem = kit.put(stem, at);
+    kit.show(stem, inks.trim, 40, 0);
+    let on = (at.0, at.1, at.2 + N(110));
+    let rim = kit.hoop(r.cent(84), r.cent(13), 36);
+    let bar = kit.block(r.cent(168), r.cent(18), r.cent(16), ZERO);
+    let other = kit.set(bar, HERE, (ZERO, ZERO, N(900)));
+    let hub = kit.ball(r.cent(24), r.cent(24), r.cent(20), 16);
+    let wheel = kit.group(&[rim, bar, other, hub]);
+    let wheel = kit.put(wheel, on);
+    let turn = kit.hinge(0, on, 2, ZERO, N(-2700));
+    kit.show(wheel, 3, 50, turn);
+}
+
+fn arrows(kit: &mut Kit, inks: &Inks, r: N, at: At, both: bool) {
+    let on = plate(kit, inks, r, at);
+    let ink = if inks.face == 9 { 1 } else { 3 };
+    let one = kit.sign(&ARROW, r.cent(if both { 52 } else { 74 }), N(-20), N(44), N(12));
+    if both {
+        let up = kit.put(one, (on.0 - r.cent(34), on.1, on.2));
+        kit.show(up, ink, 30, 0);
+        let down = kit.set(one, (on.0 + r.cent(34), on.1, on.2), (ZERO, ZERO, N(1800)));
+        kit.show(down, 5, 30, 0);
+    } else {
+        let side = if kit.chance(50) { N(900) } else { N(-900) };
+        let one = kit.set(one, on, (ZERO, ZERO, side));
+        kit.show(one, ink, 30, 0);
+    }
+}
+
+fn target(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let on = plate(kit, inks, r, at);
+    let bar = kit.block(r.cent(150), r.cent(28), N(60), N(12));
+    let (a, b) = (kit.set(bar, on, (ZERO, ZERO, N(450))), kit.set(bar, on, (ZERO, ZERO, N(-450))));
+    let cross = kit.group(&[a, b]);
+    kit.show(cross, 3, 30, 0);
+}
+
+fn purse(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let coin = kit.button(r.cent(88), N(-100), N(24), N(14), 40);
+    let coin = kit.put(coin, at);
+    kit.show(coin, 0, 30, 0);
+    let rim = kit.hoop(r.cent(80), N(22), 40);
+    let rim = kit.put(rim, (at.0, at.1, at.2 + N(24)));
+    let star = kit.star(5, r.cent(27), r.cent(60), N(-20), N(60), N(14));
+    let star = kit.put(star, at);
+    let relief = kit.group(&[rim, star]);
+    kit.show(relief, if inks.trim == 1 { 0 } else { 1 }, 40, 0);
+}
+
+/// What sits in front says what the card waits for
+pub fn front(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
+    let (at, r) = (body.front, body.face);
+    if role.stores && kit.chance(70) {
+        return gauge(kit, inks, r, at);
+    }
+    match role.cue {
+        MATCH => twins(kit, inks, r, at),
+        MISS => target(kit, inks, r, at),
+        SKULL => skull(kit, inks, r, at),
+        SUIT => {
+            let on = plate(kit, inks, r, at);
+            let mark = suit(kit, role.suit, r.cent(if role.suit == 0 { 84 } else { 68 }), on);
+            kit.show(mark, suit_ink(role.suit, inks), 30, 0);
+        }
+        NUMBER => digits(kit, inks, if role.number == 0 { 7 } else { role.number }, r.cent(84), at),
+        CLOCK => clock(kit, inks, r, at),
+        NUDGE => arrows(kit, inks, r, at, false),
+        SWITCH => arrows(kit, inks, r, at, true),
+        PURSE => purse(kit, inks, r, at),
+        CARGO => valve(kit, inks, r, at),
+        _ => {
+            let on = plate(kit, inks, r.cent(74), at);
+            let gem = kit.lathe(8, &[(r.cent(56), N(-20)), (r.cent(56), N(20)), (r.cent(30), N(110))]);
+            let gem = kit.put(gem, on);
+            kit.show(gem, inks.glow, 1, 0);
+        }
+    }
+}
+
+fn coins(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let many = kit.some(3, 3);
+    let mut stack = Vec::new();
+    let mut edges = Vec::new();
+    for k in 0..many {
+        let spot = (at.0 + kit.between(-22, 22), at.1 + N(40 + 78 * k), at.2 + kit.between(-22, 22));
+        let coin = kit.turned(28, &[(r - N(12), N(-34)), (r, N(-22)), (r, N(22)), (r - N(12), N(34))]);
+        let coin = kit.put(coin, spot);
+        if k % 2 == 0 { stack.push(coin) } else { edges.push(coin) }
+    }
+    let stack = kit.group(&stack);
+    kit.show(stack, 0, 40, 0);
+    let edges = kit.group(&edges);
+    kit.show(edges, inks.glow, 40, 0);
+}
+
+fn jewel(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let segs = 6 + 2 * kit.some(0, 2);
+    let high = kit.between(240, 330);
+    let gem = kit.turned(segs, &[(N(6), ZERO), (r, high.cent(56)), (r.cent(94), high.cent(68)), (r.cent(56), high)]);
+    let gem = kit.put(gem, above(at, N(10)));
+    kit.show(gem, inks.glow, 1, 0);
+    let claw = kit.tube(N(26), N(16), 8, 1, &[(r.cent(20), ZERO, N(-10)), (r.cent(70), ZERO, high.cent(34)), (r.cent(99), ZERO, high.cent(62))]);
+    let claws = kit.round(claw, 4, N(450));
+    let claws = kit.set(claws, at, (N(-900), ZERO, ZERO));
+    kit.show(claws, inks.trim, 60, 0);
+}
+
+fn flame(kit: &mut Kit, r: N, at: At) {
+    let outer = kit.sign(&FLAME, r.cent(150), N(-50), N(50), N(24));
+    let outer = kit.put(outer, above(at, r.cent(140)));
+    kit.show(outer, 10, 40, 0);
+    let inner = kit.sign(&FLAME, r.cent(82), N(-74), N(74), N(20));
+    let inner = kit.put(inner, above(at, r.cent(96)));
+    kit.show(inner, 11, 40, 0);
+}
+
+/// A knob that a spring pushes up
+fn plunger(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let drop = N(-90);
+    let coil = kit.coil(r.cent(58), N(22), N(230), 4);
+    let coil = kit.set(coil, at, (N(-900), ZERO, ZERO));
+    kit.show(coil, 15, 60, 0);
+    let slide = kit.slider(0, 1, drop, ZERO);
+    let rod = kit.turned(14, &[(r.cent(26), N(120)), (r.cent(26), N(240))]);
+    let head = kit.vase(28, &[(r.cent(70), N(210)), (r, N(250)), (r, N(290)), (r.cent(64), N(350))]);
+    let head = kit.group(&[rod, head]);
+    let head = kit.put(head, at);
+    kit.show(head, inks.second, 50, slide);
+}
+
+/// A key that winds the works
+fn key(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let post = kit.turned(16, &[(r.cent(30), N(-30)), (r.cent(24), N(150))]);
+    let post = kit.put(post, at);
+    let ear = kit.hoop(r.cent(52), r.cent(20), 24);
+    let (a, b) = (kit.put(ear, (r.cent(-62), N(200), ZERO)), kit.put(ear, (r.cent(62), N(200), ZERO)));
+    let bow = kit.group(&[a, b]);
+    let bow = kit.put(bow, at);
+    let turn = kit.hinge(0, at, 1, ZERO, N(1800));
+    kit.show(bow, inks.second, 60, turn);
+    kit.show(post, inks.trim, 40, 0);
+}
+
+/// A small wheel of luck on a post
+fn wheel(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let big = r.cent(150);
+    let up = above(at, big + N(70));
+    let post = kit.turned(14, &[(r.cent(36), N(-20)), (r.cent(20), big + N(70))]);
+    let post = kit.put(post, (at.0, at.1, at.2 - N(50)));
+    let turn = kit.hinge(0, up, 2, ZERO, N(-3600));
+    let rim = kit.hoop(big, N(34), 36);
+    let spoke = kit.block(big.cent(200), N(34), N(40), ZERO);
+    let spokes = kit.round(spoke, 4, ZERO);
+    let ball = kit.ball(N(48), N(48), N(48), 12);
+    let ball = kit.put(ball, (big + N(24), ZERO, ZERO));
+    let balls = kit.round(ball, 8, ZERO);
+    let wheel = kit.group(&[rim, spokes]);
+    let wheel = kit.put(wheel, up);
+    kit.show(wheel, inks.trim, 50, turn);
+    let balls = kit.put(balls, up);
+    kit.show(balls, inks.second, 60, turn);
+    kit.show(post, inks.trim, 40, 0);
+}
+
+/// A lens on an arm that can look around
+fn lens(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let big = r.cent(130);
+    let up = above(at, big + N(80));
+    let turn = kit.hinge(0, at, 1, N(-350), N(350));
+    let rim = kit.hoop(big, N(40), 36);
+    let post = kit.turned(14, &[(r.cent(44), N(-20)), (r.cent(26), N(40)), (r.cent(26), N(100))]);
+    let post = kit.put(post, at);
+    let rim = kit.put(rim, up);
+    kit.show(rim, inks.trim, 60, turn);
+    kit.show(post, inks.trim, 50, 0);
+    let glass = kit.ball(big - N(10), big - N(10), N(56), 28);
+    let glass = kit.put(glass, up);
+    kit.show(glass, 6, 60, turn);
+}
+
+fn roof(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let wide = r.cent(210);
+    let dome = kit.vase(12, &[(wide, N(150)), (wide.cent(96), N(190)), (wide.cent(60), N(320)), (N(30), N(390))]);
+    let dome = kit.put(dome, at);
+    kit.show(dome, inks.second, 20, 0);
+    let post = kit.turned(14, &[(r.cent(34), N(-20)), (r.cent(26), N(230))]);
+    let knob = kit.ball(N(52), N(52), N(52), 14);
+    let knob = kit.put(knob, (ZERO, N(410), ZERO));
+    let rim = kit.band(wide - N(6), N(24), N(160));
+    let trims = kit.group(&[post, knob, rim]);
+    let trims = kit.put(trims, at);
+    kit.show(trims, inks.trim, 60, 0);
+}
+
+fn crown(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    let wide = r.cent(140);
+    let points = kit.some(5, 3);
+    let base = kit.turned(36, &[(wide.cent(92), N(-20)), (wide, N(90)), (wide - N(40), N(90)), (wide.cent(92) - N(40), N(-20))]);
+    let point = kit.slab(&[(N(-70), ZERO), (N(70), ZERO), (N(10), N(190)), (N(-10), N(190))], N(-22), N(22), N(8));
+    let point = kit.set(point, (wide - N(20), ZERO, N(70)), (N(900), ZERO, N(900)));
+    let ring = kit.round(point, points, N(900));
+    let ring = kit.set(ring, HERE, (N(-900), ZERO, ZERO));
+    let gold = kit.group(&[base, ring]);
+    let gold = kit.put(gold, at);
+    kit.show(gold, if inks.trim == 15 { 15 } else { 0 }, 30, 0);
+    let pearl = kit.ball(N(40), N(40), N(40), 12);
+    let pearl = kit.put(pearl, (wide - N(16), ZERO, N(278)));
+    let pearls = kit.round(pearl, points, N(900));
+    let pearls = kit.set(pearls, at, (N(-900), ZERO, ZERO));
+    kit.show(pearls, inks.glow, 60, 0);
+}
+
+/// What stands on top says what the card gives
+pub fn top(kit: &mut Kit, inks: &Inks, gain: u8, body: &Body) {
+    let at = body.top;
+    let r = if body.crown.0 < 110 { N(110) } else if body.crown.0 > 210 { N(210) } else { body.crown };
+    match gain {
+        CHIPS => coins(kit, inks, r, at),
+        RAISE => if kit.chance(50) { coins(kit, inks, r, at) } else { plunger(kit, inks, r, at) },
+        TIMES => if kit.chance(50) { jewel(kit, inks, r, at) } else { flame(kit, r, at) },
+        MOVES => if kit.chance(60) { key(kit, inks, r, at) } else { plunger(kit, inks, r, at) },
+        WHEEL => wheel(kit, inks, r, at),
+        SIGHT => lens(kit, inks, r, at),
+        SHELTER => roof(kit, inks, r, at),
+        _ => crown(kit, inks, r, at),
+    }
+}
+
+/// What hangs on a card that costs something
+pub fn burden(kit: &mut Kit, inks: &Inks, toll: u8, body: &Body) {
+    let (x, y, z) = body.side;
+    match toll {
+        WEIGHT => {
+            let swing = kit.hinge(0, (x + N(40), y, z), 2, N(-120), N(120));
+            let mut links = Vec::new();
+            for k in 0..4 {
+                let link = kit.hoop(N(44), N(17), 14);
+                let link = kit.stretch(link, N(760), N(1200), N(1000));
+                let tilt = if k % 2 == 0 { ZERO } else { N(900) };
+                links.push(kit.set(link, (x + N(40), y - N(30 + 76 * k), z + N(40)), (ZERO, tilt, ZERO)));
+            }
+            let chain = kit.group(&links);
+            kit.show(chain, 15, 60, swing);
+            let ball = kit.ball(N(150), N(150), N(150), 20);
+            let ball = kit.put(ball, (x + N(40), y - N(440), z + N(40)));
+            kit.show(ball, inks.dark, 60, swing);
+        }
+        LOCK => {
+            let at = (x - N(20), body.foot.1 + N(170), body.front.2.cent(80));
+            let case = kit.block(N(250), N(210), N(120), N(28));
+            let case = kit.put(case, at);
+            kit.show(case, 3, 30, 0);
+            let bow = kit.tube(N(32), N(32), 10, 5, &[(N(-74), N(80), ZERO), (N(-70), N(190), ZERO), (N(70), N(190), ZERO), (N(74), N(80), ZERO)]);
+            let bow = kit.put(bow, at);
+            kit.show(bow, 15, 60, 0);
+            let hole = kit.disc(N(32), N(40), N(72), 14);
+            let slot = kit.block(N(26), N(70), N(60), ZERO);
+            let slot = kit.put(slot, (ZERO, N(-34), N(40)));
+            let hole = kit.group(&[hole, slot]);
+            let hole = kit.put(hole, at);
+            kit.show(hole, inks.dark, 30, 0);
+        }
+        SPIKES => {
+            let r = body.stance + N(40);
+            let spike = kit.lathe(8, &[(N(64), ZERO), (N(4), N(200))]);
+            let spike = kit.set(spike, (r - N(30), ZERO, ZERO), (ZERO, N(900), ZERO));
+            let ring = kit.round(spike, 9, ZERO);
+            let ring = kit.set(ring, above(body.foot, N(70)), (N(-900), ZERO, ZERO));
+            kit.show(ring, 15, 20, 0);
+            let collar = kit.band(r, N(46), body.foot.1 + N(70));
+            kit.show(collar, inks.dark, 60, 0);
+        }
+        _ => {
+            let pipe = kit.tube(N(54), N(54), 12, 4, &[(x - N(70), y - N(60), z), (x + N(90), y - N(60), z), (x + N(150), y - N(110), z), (x + N(150), y - N(200), z)]);
+            kit.show(pipe, inks.trim, 60, 0);
+            let fall = kit.slider(0, 1, ZERO, N(-120));
+            let drop = kit.vase(16, &[(N(8), N(-270)), (N(62), N(-370)), (N(56), N(-420)), (N(8), N(-450))]);
+            let drop = kit.put(drop, (x + N(150), y, z));
+            kit.show(drop, 6, 60, fall);
+        }
+    }
+}
+
+/// Handles, wings or a bolt on both sides, for cards of a higher rank
+pub fn sides(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
+    let (x, y, z) = body.side;
+    let (one, ink, crease) = match kit.roll(4) {
+        0 | 1 => {
+            let out = kit.between(150, 230);
+            let low = kit.between(-260, -160);
+            (kit.tube(N(48), N(36), 12, 5, &[(x - N(60), y + N(150), z), (x + out, y + N(190), z), (x + out.cent(80), y + low.cent(40), z), (x - N(70), y + low, z)]), inks.trim, 60)
+        }
+        2 => {
+            let wing = kit.sign(&WING, N(230 + 40 * role.rank as i64), N(-30), N(30), N(14));
+            (kit.put(wing, (x - N(50), y + N(30), z)), if role.rank == 3 { inks.glow } else { inks.second }, 30)
+        }
+        _ => {
+            let bolt = kit.sign(&BOLT, N(210), N(-30), N(30), N(12));
+            (kit.set(bolt, (x + N(120), y + N(60), z), (ZERO, ZERO, N(-300))), 1, 30)
+        }
+    };
+    let other = kit.flip(one);
+    let both = kit.group(&[one, other]);
+    kit.show(both, ink, crease, 0);
+}
+
+/// Rays behind the rarest cards
+pub fn halo(kit: &mut Kit, inks: &Inks, body: &Body) {
+    let mid = (body.top.1 + body.foot.1).cent(50);
+    let points = 10 + 2 * kit.some(0, 4);
+    let rays = kit.star(points, N(420), N(760), N(-26), N(26), N(10));
+    let behind = if body.back.0 < -240 { N(-240) } else { body.back - N(16) };
+    let rays = kit.put(rays, (ZERO, mid, behind));
+    kit.show(rays, inks.trim, 30, 0);
+    let ring = kit.hoop(N(560), N(34), 48);
+    let ring = kit.put(ring, (ZERO, mid, behind + N(20)));
+    kit.show(ring, inks.glow, 60, 0);
+}

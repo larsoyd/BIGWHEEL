@@ -1,0 +1,294 @@
+use crate::num::{count, N};
+use loot::draw;
+use recipe::VERSION;
+
+/// A point, with x to the right, y up and z to the player
+pub type At = (N, N, N);
+
+pub const ZERO: N = N(0);
+pub const HERE: At = (N(0), N(0), N(0));
+
+/// A recipe while it is written. A solid and a joint are named by their number, counted from one
+#[derive(Drop)]
+pub struct Kit {
+    pub luck: u64,
+    steps: Vec<u32>,
+    parts: Vec<u32>,
+    joints: Vec<u32>,
+    solids: u32,
+    shown: u32,
+    moving: u32,
+}
+
+impl Kit {
+    pub fn new(luck: u64) -> Kit {
+        Kit { luck, steps: Vec::new(), parts: Vec::new(), joints: Vec::new(), solids: 0, shown: 0, moving: 0 }
+    }
+
+    pub fn roll(&mut self, n: u64) -> u64
+        ensures below { 0 < n → result < n }
+        ensures most { result ≤ n }
+    {
+        if n == 0 { 0 } else { draw(&mut self.luck, n) }
+    }
+
+    /// A small number of things: the fewest, or one of so many from there on
+    pub fn some(&mut self, least: u8, of: u8) -> i64
+        ensures { (pos least ≤ℤ result) × (result ≤ℤ pos (least + of)) }
+    {
+        least as i64 + self.roll(of as u64) as i64
+    }
+
+    /// A length between two others
+    pub fn between(&mut self, low: i64, high: i64) -> N {
+        if low >= high || low < -100000 || high > 100000 {
+            return N(low);
+        }
+        N(low + self.roll((high - low + 1) as u64) as i64)
+    }
+
+    pub fn chance(&mut self, percent: u64) -> bool {
+        self.roll(100) < percent
+    }
+
+    fn step(&mut self, op: u32, words: &[u32]) -> u32 {
+        self.steps.push(op);
+        self.steps.push((words.len() % 65536) as u32);
+        for &n in words {
+            self.steps.push(n);
+        }
+        self.solids = self.solids.wrapping_add(1);
+        self.solids
+    }
+
+    pub fn block(&mut self, x: N, y: N, z: N, soft: N) -> u32 {
+        self.step(0, &[x.long(), y.long(), z.long(), soft.soft()])
+    }
+
+    /// A profile of radius and height, turned round the z axis
+    pub fn lathe(&mut self, segs: i64, line: &[(N, N)]) -> u32 {
+        let mut words = Vec::new();
+        words.push(count(segs, 3, 96));
+        words.push(0);
+        for &(r, z) in line {
+            words.push(r.long());
+            words.push(z.place());
+        }
+        self.step(1, &words)
+    }
+
+    /// The same, standing upright
+    pub fn turned(&mut self, segs: i64, line: &[(N, N)]) -> u32 {
+        let flat = self.lathe(segs, line);
+        self.set(flat, HERE, (N(-900), ZERO, ZERO))
+    }
+
+    pub fn disc(&mut self, r: N, back: N, front: N, segs: i64) -> u32 {
+        self.lathe(segs, &[(r, back), (r, front)])
+    }
+
+    /// A disc whose front edge is broken
+    pub fn button(&mut self, r: N, back: N, front: N, soft: N, segs: i64) -> u32 {
+        self.lathe(segs, &[(r, back), (r, front - soft), (r - soft, front)])
+    }
+
+    /// A soft line through a few points, turned round an upright axis
+    pub fn vase(&mut self, segs: i64, line: &[(N, N)]) -> u32 {
+        let fine = curve(line);
+        self.turned(segs, &fine)
+    }
+
+    /// A ring that lies flat round an upright axis
+    pub fn band(&mut self, r: N, wire: N, y: N) -> u32 {
+        let ring = self.hoop(r, wire, 36);
+        self.set(ring, (ZERO, y, ZERO), (N(900), ZERO, ZERO))
+    }
+
+    /// An outline of about 100 in every direction, brought to a size
+    pub fn sign(&mut self, line: &[(i64, i64)], size: N, back: N, front: N, soft: N) -> u32 {
+        let mut out = Vec::new();
+        for &(x, y) in line {
+            out.push((size.cent(x), size.cent(y)));
+        }
+        self.slab(&out, back, front, soft)
+    }
+
+    pub fn slab(&mut self, line: &[(N, N)], back: N, front: N, soft: N) -> u32 {
+        let mut words = Vec::new();
+        words.push(back.place());
+        words.push(front.place());
+        words.push(soft.soft());
+        for &(x, y) in line {
+            words.push(x.place());
+            words.push(y.place());
+        }
+        self.step(2, &words)
+    }
+
+    pub fn ball(&mut self, x: N, y: N, z: N, segs: i64) -> u32 {
+        self.step(3, &[x.long(), y.long(), z.long(), count(segs, 6, 48)])
+    }
+
+    pub fn hoop(&mut self, r: N, wire: N, segs: i64) -> u32 {
+        self.step(4, &[r.long(), wire.long(), count(segs, 6, 72), 8])
+    }
+
+    pub fn tube(&mut self, wide: N, end: N, segs: i64, bends: i64, path: &[At]) -> u32 {
+        let mut words = Vec::new();
+        words.push(wide.long());
+        words.push(end.long());
+        words.push(count(segs, 3, 24));
+        words.push(count(bends, 1, 8));
+        words.push(0);
+        for &(x, y, z) in path {
+            words.push(x.place());
+            words.push(y.place());
+            words.push(z.place());
+        }
+        self.step(5, &words)
+    }
+
+    pub fn gear(&mut self, teeth: i64, root: N, tip: N, back: N, front: N, soft: N) -> u32 {
+        self.step(6, &[count(teeth, 3, 48), root.long(), tip.long(), 560, back.place(), front.place(), soft.soft()])
+    }
+
+    pub fn star(&mut self, points: i64, inner: N, outer: N, back: N, front: N, soft: N) -> u32 {
+        self.step(7, &[count(points, 2, 32), inner.long(), outer.long(), back.place(), front.place(), soft.soft()])
+    }
+
+    pub fn coil(&mut self, r: N, wire: N, high: N, turns: i64) -> u32 {
+        self.step(8, &[r.long(), wire.long(), high.long(), count(turns, 1, 14), 7])
+    }
+
+    /// Rounded outlines at rising heights: height, width, depth and how round, standing upright
+    pub fn loft(&mut self, rows: &[(N, N, N, u32)]) -> u32 {
+        let mut words = Vec::new();
+        for &(y, wide, deep, soft) in rows {
+            words.push(y.place());
+            words.push(wide.long());
+            words.push(deep.long());
+            words.push(if soft > 1000 { 1000 } else { soft });
+        }
+        let flat = self.step(9, &words);
+        self.set(flat, HERE, (N(-900), ZERO, ZERO))
+    }
+
+    pub fn text(&mut self, high: N, deep: N, letters: &[u32]) -> u32 {
+        let mut words = Vec::new();
+        words.push(high.long());
+        words.push(deep.long());
+        for &k in letters {
+            words.push(if k > 48 { 48 } else { k });
+        }
+        self.step(11, &words)
+    }
+
+    pub fn cut(&mut self, a: u32, b: u32) -> u32 {
+        self.step(12, &[a, b])
+    }
+
+    pub fn fuse(&mut self, a: u32, b: u32) -> u32 {
+        self.step(13, &[a, b])
+    }
+
+    /// Turned about x, y and z in tenths of a degree, then moved
+    pub fn set(&mut self, a: u32, (x, y, z): At, (rx, ry, rz): At) -> u32 {
+        self.step(15, &[a, x.place(), y.place(), z.place(), rx.angle(), ry.angle(), rz.angle()])
+    }
+
+    pub fn put(&mut self, a: u32, at: At) -> u32 {
+        self.set(a, at, HERE)
+    }
+
+    /// Mirrored from right to left
+    pub fn flip(&mut self, a: u32) -> u32 {
+        self.step(16, &[a, N(-1000).place(), 2000, 2000])
+    }
+
+    pub fn stretch(&mut self, a: u32, x: N, y: N, z: N) -> u32 {
+        self.step(16, &[a, x.long() * 2, y.long() * 2, z.long() * 2])
+    }
+
+    /// Copies round the z axis
+    pub fn round(&mut self, a: u32, many: i64, from: N) -> u32 {
+        self.step(17, &[a, count(many, 2, 40), from.angle()])
+    }
+
+    pub fn row(&mut self, a: u32, many: i64, (x, y, z): At) -> u32 {
+        self.step(18, &[a, count(many, 2, 24), x.place(), y.place(), z.place()])
+    }
+
+    pub fn group(&mut self, list: &[u32]) -> u32 {
+        self.step(21, list)
+    }
+
+    /// Shows a solid in an ink, smooth across edges up to an angle, hanging on a joint or on none
+    pub fn show(&mut self, solid: u32, ink: u32, crease: u32, joint: u32) {
+        self.parts.push(solid);
+        self.parts.push(ink);
+        self.parts.push(crease);
+        self.parts.push(joint);
+        self.shown = self.shown.wrapping_add(1);
+    }
+
+    fn joint(&mut self, parent: u32, slides: u32, (x, y, z): At, axis: u32, low: u32, high: u32) -> u32 {
+        for n in [parent, slides, x.place(), y.place(), z.place(), axis, low, high] {
+            self.joints.push(n);
+        }
+        self.moving = self.moving.wrapping_add(1);
+        self.moving
+    }
+
+    pub fn hinge(&mut self, parent: u32, at: At, axis: u32, low: N, high: N) -> u32 {
+        self.joint(parent, 0, at, axis, low.angle(), high.angle())
+    }
+
+    pub fn slider(&mut self, parent: u32, axis: u32, low: N, high: N) -> u32 {
+        self.joint(parent, 1, HERE, axis, low.place(), high.place())
+    }
+
+    /// The whole recipe, with the way that a card holds it
+    pub fn finish(&self, tilt: N, yaw: N, roll: N, sway: N) -> Vec<u32> {
+        let mut words = Vec::new();
+        for n in [VERSION, tilt.angle(), yaw.angle(), roll.angle(), sway.angle(), 25, self.solids, self.shown, self.moving] {
+            words.push(n);
+        }
+        for &n in &self.steps {
+            words.push(n);
+        }
+        for &n in &self.parts {
+            words.push(n);
+        }
+        for &n in &self.joints {
+            words.push(n);
+        }
+        words
+    }
+}
+
+/// Four points for each stretch of a line, on a curve through all that were given
+fn curve(line: &[(N, N)]) -> Vec<(N, N)> {
+    let mut out = Vec::new();
+    let last = line.len();
+    for i in 0..last {
+        if i + 1 == last {
+            out.push(line[i]);
+            break;
+        }
+        let (b, c) = (line[i], line[i + 1]);
+        let a = if i == 0 { b } else { line[i - 1] };
+        let d = if i + 2 < last { line[i + 2] } else { c };
+        for k in 0..4 {
+            out.push((bend(a.0, b.0, c.0, d.0, k), bend(a.1, b.1, c.1, d.1, k)));
+        }
+    }
+    out
+}
+
+/// A Catmull-Rom curve at k quarters between its two middle points
+fn bend(a: N, b: N, c: N, d: N, k: i64) -> N {
+    let t = N(k);
+    let sum = N(128) * b + N(16) * t * (c - a) + N(4) * t * t * (N(2) * a - N(5) * b + N(4) * c - d)
+        + t * t * t * (N(3) * b - a - N(3) * c + d);
+    N(sum.0 / 128)
+}

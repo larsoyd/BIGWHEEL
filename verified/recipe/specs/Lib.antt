@@ -1,0 +1,114 @@
+-- What a legal recipe is: the table of steps, and how a list is read by it
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌%◌, ◌/◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, length, ltb, not, true, ◌&&◌, ◌∷◌, ◌≡◌
+from native.List use get_or
+
+-- For each step its fixed numbers, then the size of the groups behind them, their fewest and most
+abbrev pub arities : List (ℕ × ℕ × ℕ × ℕ)
+arities =
+    (4, 1, 0, 0) ∷ (2, 2, 2, 64) ∷ (3, 2, 3, 64) ∷ (4, 1, 0, 0) ∷ (4, 1, 0, 0) ∷ (5, 3, 2, 64) ∷ (7, 1, 0, 0) ∷ (6, 1, 0, 0)
+      ∷ (5, 1, 0, 0) ∷ (0, 4, 2, 16) ∷ (4, 1, 0, 0) ∷ (2, 1, 1, 4) ∷ (2, 1, 0, 0) ∷ (2, 1, 0, 0) ∷ (2, 1, 0, 0) ∷ (7, 1, 0, 0)
+      ∷ (4, 1, 0, 0) ∷ (3, 1, 0, 0) ∷ (5, 1, 0, 0) ∷ (3, 1, 0, 0) ∷ (4, 1, 0, 0) ∷ (0, 1, 1, 24) ∷ []
+
+abbrev pub arity : ℕ → ℕ × ℕ × ℕ × ℕ
+arity op = get_or arities op (0, 1, 1, 0)
+
+abbrev pub long : ℕ × ℕ
+long = (1, 8000)
+
+abbrev pub place : ℕ × ℕ
+place = (0, 16000)
+
+abbrev pub turn : ℕ × ℕ
+turn = (0, 7200)
+
+abbrev pub soft : ℕ × ℕ
+soft = (0, 2000)
+
+-- What number i of each step may be, when so many solids came before it
+abbrev pub ranges : (i known : ℕ) → List (ℕ × ℕ)
+ranges i known =
+    cond (ltb i 3) long soft
+      ∷ cond (eqb i 0) (3, 96) (cond (eqb i 1) turn (cond (eqb (i % 2) 0) (0, 8000) place))
+      ∷ cond (eqb i 2) soft place
+      ∷ cond (ltb i 3) long (6, 48)
+      ∷ cond (ltb i 2) long (cond (eqb i 2) (6, 72) (4, 16))
+      ∷ cond (ltb i 2) long (cond (eqb i 2) (3, 24) (cond (eqb i 3) (1, 8) (cond (eqb i 4) (0, 1) place)))
+      ∷ cond (eqb i 0) (3, 48) (cond (ltb i 3) long (cond (eqb i 3) (100, 1000) (cond (ltb i 6) place soft)))
+      ∷ cond (eqb i 0) (2, 32) (cond (ltb i 3) long (cond (ltb i 5) place soft))
+      ∷ cond (ltb i 3) long (cond (eqb i 3) (1, 14) (3, 12))
+      ∷ cond (eqb (i % 4) 0) place (cond (eqb (i % 4) 3) (0, 1000) long)
+      ∷ cond (ltb i 3) long (6, 72)
+      ∷ cond (ltb i 2) long (0, 48)
+      ∷ (1, known)
+      ∷ (1, known)
+      ∷ (1, known)
+      ∷ cond (eqb i 0) (1, known) (cond (ltb i 4) place turn)
+      ∷ cond (eqb i 0) (1, known) (1, 16000)
+      ∷ cond (eqb i 0) (1, known) (cond (eqb i 1) (2, 40) turn)
+      ∷ cond (eqb i 0) (1, known) (cond (eqb i 1) (2, 24) place)
+      ∷ cond (eqb i 0) (1, known) (cond (eqb i 1) long (0, 1))
+      ∷ cond (eqb i 0) (1, known) (cond (eqb i 1) (0, 3) (cond (eqb i 2) long (1, 4)))
+      ∷ (1, known)
+      ∷ []
+
+abbrev pub range : (op i known : ℕ) → ℕ × ℕ
+range op i known = get_or (ranges i known) op (1, 0)
+
+abbrev pub within : ℕ × ℕ → ℕ → Bool
+within r x = leb r.0 x && leb x r.1
+
+abbrev pub every : ℕ → (ℕ → Bool) → Bool
+every zero _ = true
+every (suc n) f = every n f && f n
+
+abbrev pub whole : (op n : ℕ) → Bool
+whole op n = leb (arity op).0 n && eqb ((n - (arity op).0) % (arity op).1) 0
+    && leb (arity op).2 ((n - (arity op).0) / (arity op).1) && leb ((n - (arity op).0) / (arity op).1) (arity op).3
+
+-- A step is its name, how many numbers follow, and those numbers
+abbrev pub legal : List ℕ → (at known : ℕ) → Bool
+legal words at known = leb 2 (length words - at) && leb (get_or words (at + 1) 0) (length words - at - 2)
+    && whole (get_or words at 0) (get_or words (at + 1) 0)
+    && every (get_or words (at + 1) 0) (λ i. within (range (get_or words at 0) i known) (get_or words (at + 2 + i) 0))
+
+abbrev pub step : List ℕ → (at known : ℕ) → Option ℕ
+step words at known = cond (legal words at known) (Some (at + 2 + get_or words (at + 1) 0)) None
+
+-- Where so many steps end, each of which may use the solids before it
+abbrev pub walk : List ℕ → (left known at : ℕ) → Option ℕ
+walk words zero known at = Some at
+walk words (suc left) known at = elim (step words at known) [ None ↦ None | Some next ↦ walk words left (suc known) next ]
+
+abbrev pub head : ℕ → ℕ
+head i = cond (ltb i 4) 7200 200
+
+-- A part names its solid, its ink, how smooth it is and the joint that it hangs on, or 0
+abbrev pub part : (i solids joints : ℕ) → ℕ
+part i solids joints = cond (eqb i 0) solids (cond (eqb i 1) 16 (cond (eqb i 2) 180 joints))
+
+-- A joint names an earlier joint or 0, whether it slides, its point, its axis and its two ends
+abbrev pub joint : (i k : ℕ) → Bool → ℕ
+joint i k slides =
+    cond (eqb i 0) k (cond (eqb i 1) 1 (cond (ltb i 5) 16000 (cond (eqb i 5) 2 (cond slides 16000 7200))))
+
+abbrev pub part_fits : List ℕ → (at i : ℕ) → Bool
+part_fits words at i = leb (get_or words (at + i) 0) (part (i % 4) (get_or words 6 0) (get_or words 8 0))
+    && not (eqb (i % 4) 0 && eqb (get_or words (at + i) 0) 0)
+
+abbrev pub joint_fits : List ℕ → (at i : ℕ) → Bool
+joint_fits words at i =
+    leb (get_or words (at + i) 0) (joint (i % 8) (i / 8) (eqb (get_or words (at + (i - i % 8) + 1) 0) 1))
+
+-- Behind the steps stand four numbers for each part and eight for each joint, and nothing else
+abbrev pub rest : List ℕ → (at : ℕ) → Bool
+rest words at = eqb (length words - at) (4 * get_or words 7 0 + 8 * get_or words 8 0)
+    && every (4 * get_or words 7 0) (part_fits words at)
+    && every (8 * get_or words 8 0) (joint_fits words (at + 4 * get_or words 7 0))
+
+abbrev pub fit : List ℕ → Bool
+fit words = leb 9 (length words) && eqb (get_or words 0 0) 1 && every 5 (λ i. leb (get_or words (1 + i) 0) (head i))
+    && within (1, 160) (get_or words 6 0) && within (1, 24) (get_or words 7 0) && leb (get_or words 8 0) 24
+    && elim (walk words (get_or words 6 0) 0 9) [ None ↦ false | Some at ↦ rest words at ]

@@ -1,0 +1,48 @@
+#[inline(never)]
+pub fn value_noise(p: V3) -> (Real, V3) {
+    let xi = p.x.floor();
+    let yi = p.y.floor();
+    let zi = p.z.floor();
+    let (tx, ty, tz) = (p.x - xi, p.y - yi, p.z - zi);
+    let (fx, fy, fz) = (smooth_t(tx), smooth_t(ty), smooth_t(tz));
+    let [x, y, z] = spread(xi.to_i64_in() as i64, yi.to_i64_in() as i64, zi.to_i64_in() as i64);
+    let x1 = x.wrapping_add(SPREAD[0]);
+    let (y1, z1) = (y.wrapping_add(SPREAD[1]), z.wrapping_add(SPREAD[2]));
+    let (a, b, c, d) = (y ^ z, y1 ^ z, y ^ z1, y1 ^ z1);
+    let (c000, c100, c010, c110) = (mix(x ^ a), mix(x1 ^ a), mix(x ^ b), mix(x1 ^ b));
+    let (c001, c101, c011, c111) = (mix(x ^ c), mix(x1 ^ c), mix(x ^ d), mix(x1 ^ d));
+    let k1 = c100 - c000;
+    let k2 = c010 - c000;
+    let k3 = c001 - c000;
+    let k4 = c110 - c010 - k1;
+    let k5 = c011 - c001 - k2;
+    let k6 = c101 - c001 - k1;
+    let k7 = c111 - c011 - c101 + c001 - k4;
+    let v = c000 + k1 * fx + k2 * fy + k3 * fz + k4 * fx * fy + k5 * fy * fz + k6 * fz * fx + k7 * fx * fy * fz;
+    let g = v3(
+        6.0 * tx * (1.0 - tx) * (k1 + k4 * fy + k6 * fz + k7 * fy * fz),
+        6.0 * ty * (1.0 - ty) * (k2 + k4 * fx + k5 * fz + k7 * fx * fz),
+        6.0 * tz * (1.0 - tz) * (k3 + k5 * fy + k6 * fx + k7 * fx * fy),
+    );
+    (v, g)
+}
+
+fn smooth_t(t: Real) -> Real {
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn spread(x: i64, y: i64, z: i64) -> [i64; 3] {
+    [x.wrapping_mul(SPREAD[0]), y.wrapping_mul(SPREAD[1]), z.wrapping_mul(SPREAD[2])]
+}
+
+fn mix(h: i64) -> Real {
+    let mut h = h.cast_unsigned();
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xff51afd7ed558ccd);
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xc4ceb9fe1a85ec53);
+    h ^= h >> 33;
+    rl((h & 0xFFFFFF) as f64 / 16777216.0)
+}
+
+const SPREAD: [i64; 3] = [73856093, 19349663, 83492791];

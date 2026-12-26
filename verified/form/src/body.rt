@@ -1,0 +1,340 @@
+use crate::kit::{At, Kit, HERE, ZERO};
+use crate::marks::{DIAMOND, HEART, SPADE};
+use crate::num::N;
+use crate::role::*;
+
+/// The inks of a model, by the part that they play
+#[derive(Clone, Copy)]
+pub struct Inks {
+    pub main: u32,
+    pub second: u32,
+    pub trim: u32,
+    pub face: u32,
+    pub dark: u32,
+    pub glow: u32,
+}
+
+/// Where other parts find a hold on a body
+#[derive(Clone, Copy)]
+pub struct Body {
+    /// The middle of what the player sees first, and how large a part can be there
+    pub front: At,
+    pub face: N,
+    /// The middle of its top, and half its width there
+    pub top: At,
+    pub crown: N,
+    /// Its right side, halfway up
+    pub side: At,
+    /// Its lowest point, and half its width there
+    pub foot: At,
+    pub stance: N,
+    /// How far back it reaches
+    pub back: N,
+}
+
+/// A vessel turned on a lathe, with hoops where a cooper would put them
+fn vessel(kit: &mut Kit, inks: &Inks) -> Body {
+    let (low, high) = (kit.between(-520, -440), kit.between(300, 440));
+    let belly = kit.between(350, 470);
+    let neck = belly.cent(kit.some(35, 50));
+    let foot = belly.cent(kit.some(50, 40));
+    let lip = neck + kit.between(20, 90);
+    let mid = low + (high - low).cent(kit.some(30, 28));
+    let shoulder = mid + (high - mid).cent(kit.some(45, 30));
+    let line = [(foot, low), (belly.cent(90), low + (mid - low).cent(50)), (belly, mid), (belly.cent(86), shoulder), (neck, high - N(70)), (lip, high)];
+    let shell = kit.vase(40, &line);
+    kit.show(shell, inks.main, 50, 0);
+    let high_wire = kit.between(26, 40);
+    let (a, b) = (kit.band(lip, high_wire, high), kit.band(foot + N(14), high_wire + N(10), low + N(20)));
+    let hoops = if kit.chance(60) {
+        let c = kit.band(neck + N(12), high_wire, high - N(78));
+        kit.group(&[a, b, c])
+    } else {
+        kit.group(&[a, b])
+    };
+    kit.show(hoops, inks.trim, 60, 0);
+    if kit.chance(65) {
+        // a coloured belt that follows the belly
+        let wide = kit.between(70, 130);
+        let belt = kit.vase(40, &[(belly - N(30), mid - wide), (belly + N(16), mid - wide.cent(80)), (belly + N(22), mid), (belly + N(8), mid + wide.cent(80)), (belly - N(40), mid + wide)]);
+        kit.show(belt, inks.second, 50, 0);
+    }
+    Body {
+        front: (ZERO, mid, belly),
+        face: belly.cent(56),
+        top: (ZERO, high, ZERO),
+        crown: lip,
+        side: (belly.cent(92), mid + N(40), ZERO),
+        foot: (ZERO, low, ZERO),
+        stance: foot,
+        back: -belly,
+    }
+}
+
+/// A round instrument that faces the player
+fn dial(kit: &mut Kit, inks: &Inks) -> Body {
+    let r = kit.between(430, 500);
+    let d = kit.between(90, 150);
+    let case = kit.lathe(48, &[(r - N(70), -d), (r, -d.cent(40)), (r, d.cent(50)), (r - N(30), d)]);
+    kit.show(case, inks.main, 42, 0);
+    let wire = kit.between(34, 52);
+    let rim = kit.hoop(r - N(24), wire, 48);
+    let rim = kit.put(rim, (ZERO, ZERO, d));
+    let studs = if kit.chance(55) {
+        let stud = kit.ball(N(30), N(30), N(26), 10);
+        let stud = kit.put(stud, (r - N(20), ZERO, d + N(30)));
+        let many = [6, 8, 12][kit.roll(3) as usize % 3];
+        kit.round(stud, many, ZERO)
+    } else {
+        let inner = kit.hoop(r.cent(70), N(16), 40);
+        kit.put(inner, (ZERO, ZERO, d + N(6)))
+    };
+    let trims = kit.group(&[rim, studs]);
+    kit.show(trims, inks.trim, 60, 0);
+    let plate = kit.disc(r - N(30), ZERO, d + N(6), 48);
+    kit.show(plate, inks.face, 30, 0);
+    let feet = kit.chance(50);
+    if feet {
+        // feet for a shelf
+        let leg = kit.tube(N(56), N(40), 12, 1, &[(r.cent(56), -r.cent(70), ZERO), (r.cent(78), -r - N(90), N(30))]);
+        let other = kit.flip(leg);
+        let both = kit.group(&[leg, other]);
+        kit.show(both, inks.trim, 60, 0);
+    } else {
+        // a neck and a ring for a chain
+        let neck = kit.turned(20, &[(N(70), r - N(30)), (N(56), r + N(50)), (N(80), r + N(80)), (N(60), r + N(110))]);
+        kit.show(neck, inks.trim, 50, 0);
+    }
+    Body {
+        front: (ZERO, ZERO, d + N(6)),
+        face: r.cent(66),
+        top: (ZERO, if feet { r - N(16) } else { r + N(60) }, ZERO),
+        crown: N(120),
+        side: (r, ZERO, ZERO),
+        foot: (ZERO, -r - N(60), ZERO),
+        stance: r.cent(60),
+        back: -d,
+    }
+}
+
+/// A case that stands on a table
+fn housing(kit: &mut Kit, inks: &Inks) -> Body {
+    let (wide, deep) = (kit.between(620, 860), kit.between(440, 600));
+    let (low, high) = (N(-470), kit.between(240, 430));
+    let taper = kit.some(55, 60);
+    let soft = [120, 300, 700][kit.roll(3) as usize % 3];
+    let top = wide.cent(if taper > 105 { 105 } else { taper });
+    let arched = kit.chance(45);
+    let mid = (low + high).cent(50);
+    let body = if arched {
+        kit.loft(&[(low, wide, deep, soft), (mid, (wide + top).cent(52), deep.cent(98), soft), (high - N(130), top, deep.cent(94), soft),
+            (high - N(40), top.cent(82), deep.cent(86), soft), (high, top.cent(48), deep.cent(62), soft)])
+    } else {
+        kit.loft(&[(low, wide, deep, soft), (mid, (wide + top).cent(50), deep.cent(97), soft), (high, top, deep.cent(92), soft)])
+    };
+    kit.show(body, inks.main, 32, 0);
+    let plinth = kit.loft(&[(low - N(70), wide + N(110), deep + N(110), soft), (low - N(10), wide + N(110), deep + N(110), soft), (low + N(30), wide + N(40), deep + N(40), soft)]);
+    let trims = if arched {
+        let knob = kit.turned(20, &[(N(110), high - N(30)), (N(60), high + N(20)), (N(80), high + N(50)), (N(30), high + N(90))]);
+        kit.group(&[plinth, knob])
+    } else {
+        let lid = kit.loft(&[(high - N(20), top + N(70), deep + N(30), soft), (high + N(40), top + N(70), deep + N(30), soft), (high + N(74), top, deep - N(30), soft)]);
+        kit.group(&[plinth, lid])
+    };
+    kit.show(trims, inks.trim, 40, 0);
+    Body {
+        front: (ZERO, mid + N(10), deep.cent(49)),
+        face: (if top.0 < wide.0 { top } else { wide }).cent(38),
+        top: (ZERO, high + N(60), ZERO),
+        crown: top.cent(34),
+        side: ((wide + top).cent(25), mid, ZERO),
+        foot: (ZERO, low - N(70), ZERO),
+        stance: wide.cent(50),
+        back: -deep.cent(48),
+    }
+}
+
+/// A great pearl or lamp in a stand with claws
+fn orb(kit: &mut Kit, inks: &Inks) -> Body {
+    let r = kit.between(360, 430);
+    let squash = r.cent(kit.some(88, 16));
+    let core = kit.ball(r, squash, r, 36);
+    let core = kit.put(core, (ZERO, N(70), ZERO));
+    kit.show(core, inks.main, 60, 0);
+    let low = N(70) - squash;
+    let foot = kit.between(230, 330);
+    let stand = kit.vase(36, &[(foot, low - N(190)), (foot.cent(92), low - N(130)), (foot.cent(45), low - N(70)), (foot.cent(75), low + N(20)), (r.cent(62), low + N(90))]);
+    let claws = kit.some(3, 3);
+    let claw = kit.tube(N(44), N(20), 10, 4, &[(r.cent(50), ZERO, low + N(40)), (r.cent(95), ZERO, low + N(150)), (r + N(26), ZERO, N(110)), (r.cent(90), ZERO, N(270))]);
+    let cage = kit.round(claw, claws, N(900 / claws));
+    let cage = kit.set(cage, HERE, (N(-900), ZERO, ZERO));
+    let rim = kit.band(foot, N(30), low - N(180));
+    let trims = kit.group(&[stand, cage, rim]);
+    kit.show(trims, inks.trim, 60, 0);
+    if kit.chance(60) {
+        let lean = kit.between(-260, 260);
+        let ring = kit.hoop(r + N(70), N(24), 48);
+        let ring = kit.set(ring, (ZERO, N(70), ZERO), (N(900), ZERO, lean));
+        kit.show(ring, inks.second, 60, 0);
+    }
+    Body {
+        front: (ZERO, N(70), r - N(10)),
+        face: r.cent(54),
+        top: (ZERO, N(70) + squash, ZERO),
+        crown: r.cent(36),
+        side: (r, N(70), ZERO),
+        foot: (ZERO, low - N(190), ZERO),
+        stance: foot,
+        back: -r,
+    }
+}
+
+/// A frame from which the heart of the machine swings
+fn frame(kit: &mut Kit, inks: &Inks) -> Body {
+    let (half, high) = (kit.between(330, 430), kit.between(380, 480));
+    let post = kit.vase(20, &[(N(70), N(-400)), (N(44), N(-280)), (N(58), N(-60)), (N(40), N(160)), (N(66), high)]);
+    let post = kit.put(post, (half, ZERO, ZERO));
+    let other = kit.flip(post);
+    let base = kit.loft(&[(N(-520), half * N(2) + N(240), N(420), 500), (N(-440), half * N(2) + N(240), N(420), 500), (N(-390), half * N(2) + N(150), N(330), 500)]);
+    let posts = kit.group(&[post, other, base]);
+    kit.show(posts, inks.trim, 45, 0);
+    let beam = if kit.chance(50) {
+        kit.tube(N(56), N(56), 14, 5, &[(-half, high - N(20), ZERO), (-half.cent(50), high + N(150), ZERO), (half.cent(50), high + N(150), ZERO), (half, high - N(20), ZERO)])
+    } else {
+        let bar = kit.block(half * N(2) + N(190), N(120), N(160), N(40));
+        kit.put(bar, (ZERO, high + N(30), ZERO))
+    };
+    kit.show(beam, inks.main, 45, 0);
+    let swing = kit.hinge(0, (ZERO, high + N(20), ZERO), 2, N(-140), N(140));
+    let r = half.cent(66);
+    let middle = high - N(210) - r;
+    let rope = kit.tube(N(22), N(22), 8, 1, &[(ZERO, high + N(20), ZERO), (ZERO, middle + r.cent(70), ZERO)]);
+    kit.show(rope, inks.dark, 60, swing);
+    let heart = if kit.chance(50) {
+        kit.vase(32, &[(r, middle - r.cent(90)), (r.cent(94), middle - r.cent(60)), (r.cent(62), middle + r.cent(20)), (r.cent(40), middle + r.cent(80)), (r.cent(16), middle + r)])
+    } else {
+        let ball = kit.ball(r, r, r.cent(80), 28);
+        kit.put(ball, (ZERO, middle, ZERO))
+    };
+    kit.show(heart, inks.second, 60, swing);
+    Body {
+        front: (ZERO, middle, r.cent(78)),
+        face: r.cent(62),
+        top: (ZERO, high + N(90), ZERO),
+        crown: half.cent(40),
+        side: (half + N(50), ZERO, ZERO),
+        foot: (ZERO, N(-520), ZERO),
+        stance: half + N(120),
+        back: N(-150),
+    }
+}
+
+/// Wheels that drive each other. Their teeth and turns keep one ratio
+fn wheelwork(kit: &mut Kit, inks: &Inks) -> Body {
+    let (many, few) = (14 + 2 * kit.some(0, 4), kit.some(7, 4));
+    // both sizes go by the same tooth, or the wheels would not mesh
+    let reach = kit.between(760, 860);
+    let part = |n: i64| N((reach * N(n)).0 / (many + few));
+    let (unit, a, b) = (part(2), part(many), part(few));
+    // how the pair leans, with its cosine and sine in thousandths
+    let (lean, across, up) = [(250, 906, 423), (400, 766, 643), (1400, -766, 643), (1550, -906, 423)][kit.roll(4) as usize % 4];
+    let thick = kit.between(70, 110);
+    let middle = (ZERO, N(-40), ZERO);
+    let big = kit.gear(many, a - unit.cent(58), a + unit.cent(44), -thick, thick, N(12));
+    let hollow = kit.disc(a.cent(17), thick - N(300), thick + N(300), 20);
+    let hollow = kit.put(hollow, (a.cent(52), ZERO, ZERO));
+    let arms = kit.some(4, 3);
+    let holes = kit.round(hollow, arms, ZERO);
+    let big = kit.cut(big, holes);
+    let trip = if many < few { many } else { few };
+    let turn = kit.hinge(0, middle, 2, ZERO, N(3600 * trip / many));
+    let big = kit.set(big, middle, (ZERO, ZERO, N(lean)));
+    kit.show(big, inks.main, 30, turn);
+    let small = kit.gear(few, b - unit.cent(58), b + unit.cent(44), -thick, thick, N(12));
+    // a gap has to face the tooth of the large wheel
+    let phase = if few % 2 == 0 { 1800 / few } else { 0 };
+    let small = kit.set(small, HERE, (ZERO, ZERO, N(phase)));
+    let small = kit.put(small, (a + b, ZERO, ZERO));
+    let small = kit.set(small, middle, (ZERO, ZERO, N(lean)));
+    let axle = kit.disc(b.cent(36), -thick - N(90), thick + N(50), 20);
+    let axle = kit.put(axle, (a + b, ZERO, ZERO));
+    let axle = kit.set(axle, middle, (ZERO, ZERO, N(lean)));
+    let back = kit.disc(a.cent(42), -thick - N(90), thick + N(40), 28);
+    let back = kit.put(back, middle);
+    let bar = kit.block(a + b + N(160), N(150), N(50), N(20));
+    let bar = kit.put(bar, ((a + b).cent(50), ZERO, -thick - N(70)));
+    let bar = kit.set(bar, middle, (ZERO, ZERO, N(lean)));
+    let mount = kit.group(&[axle, back, bar]);
+    kit.show(mount, inks.trim, 40, 0);
+    let hub = (N((reach * N(across)).0 / 1000), N((reach * N(up)).0 / 1000 - 40), ZERO);
+    let counter = kit.hinge(0, hub, 2, ZERO, N(-3600 * trip / few));
+    kit.show(small, inks.second, 30, counter);
+    Body {
+        front: (ZERO, N(-40), thick + N(30)),
+        face: a.cent(48),
+        top: (ZERO, a - N(40), ZERO),
+        crown: a.cent(30),
+        side: (a, N(-40), ZERO),
+        foot: (ZERO, -a - N(60), ZERO),
+        stance: a.cent(50),
+        back: -thick - N(90),
+    }
+}
+
+fn emblem(kit: &mut Kit, sort: u64, points: i64, size: N, back: N, front: N) -> u32 {
+    let line = [(-80, 96), (0, 78), (80, 96), (92, 30), (74, -40), (0, -108), (-74, -40), (-92, 30)];
+    match sort {
+        0 => kit.star(5, size.cent(62), size.cent(112), back, front, N(26)),
+        1 => kit.sign(&HEART, size, back, front, N(26)),
+        2 => kit.sign(&DIAMOND, size.cent(112), back, front, N(26)),
+        3 => kit.sign(&SPADE, size, back, front, N(26)),
+        4 => kit.star(points, size.cent(78), size.cent(108), back, front, N(22)),
+        _ => kit.sign(&line, size, back, front, N(26)),
+    }
+}
+
+/// A badge in relief: a sign of the wheel, a star or a shield
+fn crest(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
+    let size = kit.between(470, 540);
+    let d = N(80);
+    let points = kit.some(5, 5);
+    let sort = if role.suit < 4 && kit.chance(70) { role.suit as u64 } else { 4 + kit.roll(2) };
+    let back = emblem(kit, sort, points, size, -d, d.cent(30));
+    let front = emblem(kit, sort, points, size.cent(83), -d, d);
+    kit.show(back, inks.trim, 30, 0);
+    kit.show(front, inks.main, 30, 0);
+    Body {
+        front: (ZERO, ZERO, d),
+        face: size.cent(42),
+        top: (ZERO, size.cent(86), ZERO),
+        crown: size.cent(28),
+        side: (size.cent(74), ZERO, ZERO),
+        foot: (ZERO, -size.cent(96), ZERO),
+        stance: size.cent(40),
+        back: -d,
+    }
+}
+
+/// Builds the body that suits what a card does. One in four is any of them
+pub fn body(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
+    let fitting: [u64; 3] = match role.gain {
+        RAISE => [0, 2, 3],
+        CHIPS => [0, 2, 0],
+        TIMES => [3, 5, 6],
+        MOVES => [5, 4, 1],
+        WHEEL => [1, 5, 1],
+        SIGHT => [3, 1, 2],
+        SHELTER => [6, 2, 4],
+        _ => [6, 0, 3],
+    };
+    let sort = if kit.chance(25) { kit.roll(7) } else { fitting[kit.roll(3) as usize % 3] };
+    match sort {
+        0 => vessel(kit, inks),
+        1 => dial(kit, inks),
+        2 => housing(kit, inks),
+        3 => orb(kit, inks),
+        4 => frame(kit, inks),
+        5 => wheelwork(kit, inks),
+        _ => crest(kit, inks, role),
+    }
+}

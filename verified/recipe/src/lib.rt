@@ -1,0 +1,194 @@
+//! What a recipe for a model may say. The modeler builds nothing that this has not let through.
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from Prim.Native.Nat use ◌≤◌ };
+
+/// The first number of every recipe
+pub const VERSION: u32 = 1;
+/// Version, five numbers for how it is held, then how many solids, parts and joints
+pub const HEAD: usize = 9;
+pub const SOLIDS: u32 = 160;
+pub const PARTS: u32 = 24;
+/// Numbers for each part and each joint
+pub const PART: usize = 4;
+pub const JOINT: usize = 8;
+
+/// Lengths are in thousandths, angles in tenths of a degree
+const LONG: u32 = 8000;
+const TURN: u32 = 3600;
+
+/// How many numbers a step takes: the fixed ones, then groups of so many, from the fewest to the most
+pub fn arity(op: u32) -> (u32, u32, u32, u32)
+    ensures { result ≡ specs.arity op }
+{
+    match op {
+        0 => (4, 1, 0, 0),
+        1 => (2, 2, 2, 64),
+        2 => (3, 2, 3, 64),
+        3 => (4, 1, 0, 0),
+        4 => (4, 1, 0, 0),
+        5 => (5, 3, 2, 64),
+        6 => (7, 1, 0, 0),
+        7 => (6, 1, 0, 0),
+        8 => (5, 1, 0, 0),
+        9 => (0, 4, 2, 16),
+        10 => (4, 1, 0, 0),
+        11 => (2, 1, 1, 4),
+        12 | 13 | 14 => (2, 1, 0, 0),
+        15 => (7, 1, 0, 0),
+        16 => (4, 1, 0, 0),
+        17 => (3, 1, 0, 0),
+        18 => (5, 1, 0, 0),
+        19 => (3, 1, 0, 0),
+        20 => (4, 1, 0, 0),
+        21 => (0, 1, 1, 24),
+        _ => (0, 1, 1, 0),
+    }
+}
+
+/// The smallest and largest value of number i of a step that comes behind so many solids
+pub fn range(op: u32, i: u32, known: u32) -> (u32, u32)
+    requires { known ≤ 160 }
+    ensures { result ≡ specs.range op i known }
+{
+    let long = (1, LONG);
+    let place = (0, 2 * LONG);
+    let turn = (0, 2 * TURN);
+    let soft = (0, 2000);
+    // a solid is named by its number, counted from one, so nothing can stand for a later one
+    let solid = (1, known);
+    match op {
+        0 => if i < 3 { long } else { soft },
+        1 => if i == 0 { (3, 96) } else if i == 1 { turn } else if i % 2 == 0 { (0, LONG) } else { place },
+        2 => if i == 2 { soft } else { place },
+        3 => if i < 3 { long } else { (6, 48) },
+        4 => if i < 2 { long } else if i == 2 { (6, 72) } else { (4, 16) },
+        5 => if i < 2 { long } else if i == 2 { (3, 24) } else if i == 3 { (1, 8) } else if i == 4 { (0, 1) } else { place },
+        6 => if i == 0 { (3, 48) } else if i < 3 { long } else if i == 3 { (100, 1000) } else if i < 6 { place } else { soft },
+        7 => if i == 0 { (2, 32) } else if i < 3 { long } else if i < 5 { place } else { soft },
+        8 => if i < 3 { long } else if i == 3 { (1, 14) } else { (3, 12) },
+        9 => if i % 4 == 0 { place } else if i % 4 == 3 { (0, 1000) } else { long },
+        10 => if i < 3 { long } else { (6, 72) },
+        11 => if i < 2 { long } else { (0, 48) },
+        12 | 13 | 14 | 21 => solid,
+        15 => if i == 0 { solid } else if i < 4 { place } else { turn },
+        16 => if i == 0 { solid } else { (1, 2 * LONG) },
+        17 => if i == 0 { solid } else if i == 1 { (2, 40) } else { turn },
+        18 => if i == 0 { solid } else if i == 1 { (2, 24) } else { place },
+        19 => if i == 0 { solid } else if i == 1 { long } else { (0, 1) },
+        20 => if i == 0 { solid } else if i == 1 { (0, 3) } else if i == 2 { long } else { (1, 4) },
+        _ => (1, 0),
+    }
+}
+
+/// Whether so many numbers are a whole step
+fn whole(op: u32, n: u32) -> bool
+    ensures { result ≡ specs.whole op n }
+{
+    let (fixed, group, least, most) = arity(op);
+    if n < fixed {
+        return false;
+    }
+    let rest = n - fixed;
+    (rest % group == 0) & (rest / group >= least) & (rest / group <= most)
+}
+
+/// The place behind the step that begins here, if every number of it is in its range
+fn step(words: &[u32], at: usize, known: u32) -> Option<usize>
+    requires room { at ≤ length words.now }
+    requires few { known ≤ 160 }
+    ensures { result ≡ specs.step words.now at known }
+{
+    if words.len() - at < 2 {
+        return None;
+    }
+    let (op, n) = (words[at], words[at + 1]);
+    if words.len() - at - 2 < n as usize || !whole(op, n) {
+        return None;
+    }
+    for i in 0..n {
+        let (low, high) = range(op, i, known);
+        let x = words[at + 2 + i as usize];
+        if x < low || x > high {
+            return None;
+        }
+    }
+    Some(at + 2 + n as usize)
+}
+
+/// The largest value of number i of the head, of a part and of a joint
+fn head(i: u32) -> u32
+    ensures { result ≡ specs.head i }
+{
+    if i < 4 { 2 * TURN } else { 200 }
+}
+
+fn part(i: u32, solids: u32, joints: u32) -> u32
+    ensures { result ≡ specs.part i solids joints }
+{
+    if i == 0 { solids } else if i == 1 { 16 } else if i == 2 { 180 } else { joints }
+}
+
+fn joint(i: u32, k: u32, slides: bool) -> u32
+    ensures { result ≡ specs.joint i k slides }
+{
+    if i == 0 {
+        k
+    } else if i == 1 {
+        1
+    } else if i < 5 {
+        2 * LONG
+    } else if i == 5 {
+        2
+    } else if slides {
+        2 * LONG
+    } else {
+        2 * TURN
+    }
+}
+
+/// Whether a list of numbers is a recipe
+pub fn fit(words: &[u32]) -> bool
+    ensures { result ≡ specs.fit words.now }
+{
+    if words.len() < HEAD || words[0] != VERSION {
+        return false;
+    }
+    for i in 0..5 {
+        if words[1 + i] > head(i as u32) {
+            return false;
+        }
+    }
+    let (solids, parts, joints) = (words[6], words[7], words[8]);
+    if solids == 0 || solids > SOLIDS || parts == 0 || parts > PARTS || joints > PARTS {
+        return false;
+    }
+    let mut at = HEAD;
+    for known in 0..solids {
+        match step(words, at, known) {
+            Some(next) => at = next,
+            None => return false,
+        }
+    }
+    let size = PART * parts as usize + JOINT * joints as usize;
+    if words.len() - at != size {
+        return false;
+    }
+    for i in 0..PART * parts as usize {
+        let k = (i % PART) as u32;
+        let x = words[at + i];
+        if x > part(k, solids, joints) || (k == 0 && x == 0) {
+            return false;
+        }
+    }
+    let at = at + PART * parts as usize;
+    for i in 0..JOINT * joints as usize {
+        let own = i - i % JOINT;
+        let slides = words[at + own + 1] == 1;
+        if words[at + i] > joint((i % JOINT) as u32, (i / JOINT) as u32, slides) {
+            return false;
+        }
+    }
+    true
+}

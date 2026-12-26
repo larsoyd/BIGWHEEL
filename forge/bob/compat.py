@@ -1,0 +1,93 @@
+"""Translate Bob's Rattle modules to Rust 2021 in a disposable build directory.
+
+This is specific to Bob. The Rust build keeps the runtime checks and does
+not run Rattle's prover. The original .rt files remain the source of truth.
+The builds for Metal, for graphics cards (../gpu) and for Windows and macOS (../native) start here.
+"""
+import re
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def translate(work: Path) -> None:
+    """Every module of Bob as Rust in `work`, with the functions of Rattle's library that Rust's differ from."""
+    modules = {p.stem: p for p in (ROOT / "src").glob("*.rt")}
+    modules["kernel"] = ROOT / "kernel/src/lib.rt"
+    modules["draw"] = ROOT / "src/render/draw.rt"
+    for name, path in modules.items():
+        (work / f"{name}.rs").write_text(convert(name, path.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+    shutil.copy(ROOT / "tools/native/elementary.rs", work)
+
+
+def convert(name: str, source: str) -> str:
+    """Adapt one module by stem, using 'kernel' for kernel/src/lib.rt."""
+    def edit(old: str, new: str, expected: int = 1) -> None:
+        nonlocal source
+        count = source.count(old)
+        if count != expected:
+            raise ValueError(f"{name}: expected {expected} occurrence(s) of {old!r}, found {count}")
+        source = source.replace(old, new)
+
+    source = re.sub(r"^#\[(?:total|unconfined|derive\(Drop\))\]$", "", source, flags=re.M)
+    source = re.sub(r"^#\[derive\(Drop, (\w+(?:, \w+)*)\)\]$", r"#[derive(\1)]", source, flags=re.M)
+    if name != "render":
+        source = source.replace(" + Unconditional)", ")")
+    source = re.sub(r"let _ = (\w+)\.push_within_capacity\(", r"\1.push(", source)
+    source = re.sub(r"^( *)(while .+) && (\w+)\.push_within_capacity\((\w+)\)\.is_ok\(\) \{$", r"\1\2 {\n\1    \3.push(\4);", source, flags=re.M)
+    if name in ("main", "kernel"):
+        edit('#![targets("x86_64-linux")]', "")
+    if name == "kernel":
+        edit("ghost { from std.List use Mem, Nodup };", "")
+        source = re.sub(r"^    ensures \{ [^{}\n]+ \}$(?=\n\{)", "", source, flags=re.M)
+    elif name == "main":
+        edit("mod at;", "mod kernel;\nmod elementary;\nmod at;")
+    elif name in ("mesh", "export"):
+        edit("kernel::", "crate::kernel::")
+    elif name == "cli":
+        edit("core::panicking::abort_at(", "write_failed(", 2)
+        edit("film.into_inner().2", 'film.into_inner().expect("a frame panicked").2')
+        source += '\nfn write_failed(msg: &str, _: &[u8]) -> ! { panic!("{msg}") }\n'
+    elif name == "lang":
+        edit("asked.span(", "asked.as_str().span(")
+    elif name == "render":
+        edit("mod draw;", '#[path = "draw.rs"]\nmod draw;')
+        edit("use std::simd::cmp::SimdPartialOrd;", "mod lanes;")
+        edit("use std::simd::{f32x8, f64x2, f64x4, simd_swizzle, Select};", "use lanes::{f32x8, f64x2, f64x4};")
+        source = re.sub(r"simd_swizzle!\((\w+), ", r"lanes::swizzle(\1, ", source)
+        edit("use std::simd::num::SimdFloat;", "")
+        edit("use std::simd::StdFloat;", "")
+        edit("(dyn Fn(std::time::Instant) -> Real + Unconditional)", "dyn Fn(std::time::Instant) -> Real")
+        edit("(dyn Fn() + Sync + Unconditional)", "(dyn Fn() + Sync)")
+        edit("use std::sync::Mutex;", "use lanes::Mutex;")
+        edit("scope.spawn_with_stack(1 << 23, move || f());", 'std::thread::Builder::new().stack_size(1 << 24).spawn_scoped(scope, move || f()).expect("cannot start a thread");')
+    elif name == "draw":
+        edit("use std::simd::f32x4;", "use lanes::f32x4;")
+    elif name == "text":
+        edit("use std::simd::cmp::SimdPartialEq;", '#[path = "render/lanes.rs"]\nmod wide;')
+        edit("use std::simd::u8x32;", "use wide::u8x32;")
+    elif name == "math":
+        edit("use std::simd::u32x8;", '#[path = "render/lanes.rs"]\nmod lanes;\nuse lanes::u32x8;')
+        source = re.sub(r"<T: (Default)?(?: \+ )?Drop>", lambda m: f"<T: {m[1]}>" if m[1] else "<T>", source)
+        edit("    ghost with_last: { Self → T → Self };\n\n", "")
+        edit("    ghost with_last = { λ old x. old ++ [ x ] };\n\n", "")
+        edit("x: T)\n        ensures { self.new ≡ with_last self.old x };", "x: T);")
+    elif name == "real":
+        edit("use std::num::MaybeNan;", "")
+        edit("fn wide(x: f64) -> MaybeNan<f64>", "fn wide(x: f64) -> f64")
+        edit("MaybeNan::new(x)", "x")
+        edit("fn narrow(x: MaybeNan<f64>)", "fn narrow(x: f64)")
+        edit("std::num::casts::FloatCast::cast(x)", "x as i64")
+        edit("pub fn to_usize_in(self) -> usize {\n        std::num::casts::FloatCast::cast(self.0)",
+             "pub fn to_usize_in(self) -> usize {\n        self.0 as usize")
+        edit("pub fn to_f32(self) -> f32 {\n        std::num::casts::FloatCast::cast(self.0)",
+             "pub fn to_f32(self) -> f32 {\n        self.0 as f32")
+        for f in ("sin", "cos", "tan", "asin", "acos", "atan", "exp", "ln"):
+            edit(f"self.0.{f}()", f"crate::elementary::{f}(self.0)")
+        for f, e in (("atan2", "x.0"), ("powf", "e.0"), ("powi", "e")):
+            edit(f"self.0.{f}({e})", f"crate::elementary::{f}(self.0, {e})")
+
+    if name != "main":
+        source = "#![allow(unused_parens, unused_imports, unused_assignments, unused_comparisons, dead_code)]\n" + source
+    return source

@@ -1,0 +1,41 @@
+pub fn point_tri_dist(p: V3, a: V3, b: V3, c: V3) -> Real {
+    let ab = b.sub(a);
+    let ac = c.sub(a);
+    let ap = p.sub(a);
+    let d1 = ab.dot(ap);
+    let d2 = ac.dot(ap);
+    if d1 <= rl(0.0) && d2 <= rl(0.0) {
+        return ap.len();
+    }
+    let bp = p.sub(b);
+    let d3 = ab.dot(bp);
+    let d4 = ac.dot(bp);
+    if d3 >= rl(0.0) && d4 <= d3 {
+        return bp.len();
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= rl(0.0) && d1 >= rl(0.0) && d3 <= rl(0.0) {
+        let v = d1 / (d1 - d3);
+        return p.sub(a.add(ab.mul(v))).len();
+    }
+    let cp = p.sub(c);
+    let d5 = ab.dot(cp);
+    let d6 = ac.dot(cp);
+    if d6 >= rl(0.0) && d5 <= d6 {
+        return cp.len();
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= rl(0.0) && d2 >= rl(0.0) && d6 <= rl(0.0) {
+        let w = d2 / (d2 - d6);
+        return p.sub(a.add(ac.mul(w))).len();
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= rl(0.0) && (d4 - d3) >= rl(0.0) && (d5 - d6) >= rl(0.0) {
+        let w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        return p.sub(b.add(c.sub(b).mul(w))).len();
+    }
+    let denom = 1.0 / (va + vb + vc);
+    let v = vb * denom;
+    let w = vc * denom;
+    p.sub(a.add(ab.mul(v)).add(ac.mul(w))).len()
+}

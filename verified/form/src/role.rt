@@ -1,0 +1,131 @@
+use loot::{costs, has, Rule};
+
+/// What a card waits for
+pub const ALWAYS: u8 = 0;
+pub const MATCH: u8 = 1;
+pub const MISS: u8 = 2;
+pub const SKULL: u8 = 3;
+pub const SUIT: u8 = 4;
+pub const NUMBER: u8 = 5;
+pub const CLOCK: u8 = 6;
+pub const NUDGE: u8 = 7;
+pub const SWITCH: u8 = 8;
+pub const PURSE: u8 = 9;
+pub const CARGO: u8 = 10;
+
+/// What it gives
+pub const RAISE: u8 = 1;
+pub const CHIPS: u8 = 2;
+pub const TIMES: u8 = 3;
+pub const MOVES: u8 = 4;
+pub const WHEEL: u8 = 5;
+pub const SIGHT: u8 = 6;
+pub const SHELTER: u8 = 7;
+pub const FORTUNE: u8 = 8;
+
+/// What it costs
+pub const WEIGHT: u8 = 1;
+pub const LOCK: u8 = 2;
+pub const SPIKES: u8 = 3;
+pub const DRAIN: u8 = 4;
+
+/// The meaning of a card, as far as its shape goes by it
+#[derive(Clone, Copy)]
+pub struct Role {
+    pub cue: u8,
+    /// Gold, hearts, diamonds or spades, and 4 for none
+    pub suit: u8,
+    /// The number that it asks for, or 0
+    pub number: u8,
+    pub gain: u8,
+    pub also: u8,
+    pub toll: u8,
+    /// Whether something in it adds up from spin to spin
+    pub stores: bool,
+    pub rank: u8,
+    pub sea: bool,
+    pub style: bool,
+}
+
+fn cue(fact: u8) -> u8 {
+    match fact {
+        1 | 18 | 35 | 42 => MATCH,
+        2 | 27 => MISS,
+        23 | 37 | 43 => SKULL,
+        3 | 4 | 5 | 6 | 21 | 31 => SUIT,
+        7 | 8 | 9 | 26 | 30 | 40 => NUMBER,
+        12 | 13 | 14 | 15 | 16 | 32 | 38 | 39 | 41 => CLOCK,
+        17 | 24 => NUDGE,
+        10 | 11 | 19 | 20 | 36 => SWITCH,
+        22 | 25 | 33 | 34 => PURSE,
+        28 => CARGO,
+        _ => ALWAYS,
+    }
+}
+
+fn gain(does: u8) -> u8 {
+    match does {
+        1 | 7 | 14 | 15 | 40 | 42 => RAISE,
+        2 | 3 | 8 | 9 | 11 => TIMES,
+        5 | 6 | 19 | 36 | 37 | 38 | 39 => MOVES,
+        12 | 16 | 41 | 43 | 44 | 45 | 80 | 81 | 82 => WHEEL,
+        46 => SIGHT,
+        10 | 33 | 34 | 35 | 54 | 56 => SHELTER,
+        17 | 18 | 32 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 55 | 57 => FORTUNE,
+        _ => CHIPS,
+    }
+}
+
+fn toll(does: u8) -> u8 {
+    match does {
+        28 | 29 | 67 | 69 | 70 | 71 | 72 => LOCK,
+        26 | 27 | 65 => SPIKES,
+        24 | 25 | 66 => DRAIN,
+        _ => WEIGHT,
+    }
+}
+
+/// Reads the rules of a card. The fact that says most comes from the first line that has one
+pub fn role(parts: &[Rule], rank: u8, sea: bool, style: bool) -> Role {
+    let mut out = Role { cue: ALWAYS, suit: 4, number: 0, gain: 0, also: 0, toll: 0, stores: false, rank, sea, style };
+    for rule in parts {
+        if rule.does == 0 {
+            continue;
+        }
+        if costs(rule.does) {
+            out.toll = toll(rule.does);
+            continue;
+        }
+        if out.gain == 0 {
+            out.gain = gain(rule.does);
+        } else if out.also == 0 {
+            out.also = gain(rule.does);
+        }
+        let taken = (rule.counts == 4) | (rule.counts == 5) | (rule.counts == 12) | (rule.counts == 14);
+        if (rule.counts > 0 && !taken) || (rule.does >= 7 && rule.does <= 9) || rule.does == 13 {
+            out.stores = true;
+        }
+        for k in 1..44u8 {
+            if !has(rule.needs, k) || cue(k) == ALWAYS {
+                continue;
+            }
+            if (k >= 3) & (k <= 6) {
+                out.suit = k - 3;
+            }
+            if (k == 21) | (k == 31) {
+                out.suit = 0;
+            }
+            if out.cue == ALWAYS || (out.cue == MATCH && cue(k) != MATCH) {
+                out.cue = cue(k);
+                out.number = match k {
+                    8 => 75,
+                    9 => 100,
+                    30 => 25,
+                    40 | 7 => 50,
+                    _ => 0,
+                };
+            }
+        }
+    }
+    out
+}

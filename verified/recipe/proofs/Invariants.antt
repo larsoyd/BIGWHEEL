@@ -1,0 +1,22 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌%◌, ◌/◌, ◌≤◌
+from RattleGenerated.Prelude use List, leb, length, true, ◌≡◌
+from native.List use get_or
+from Rattle.recipe.crate.given use fit-given, step-given
+from Rattle.recipe.specs use every, head, joint_fits, part_fits, range, walk, within
+
+abbrev pub step {𝓁} : step-given {𝓁, _}
+step = record {
+  loop-i = λ now. every now.i (λ i. within (range now.op i now.known) (get_or now.words.now (now.at + 2 + i) 0)) ≡ true;
+}
+
+abbrev pub fit {𝓁} : fit-given {𝓁, _}
+fit = record {
+  loop-i = λ now. every now.i (λ i. leb (get_or now.words.now (1 + i) 0) (head i)) ≡ true;
+  loop-known = λ now. (now.at ≤ length now.words.now)
+      × (walk now.words.now (now.solids - now.known) now.known now.at ≡ walk now.words.now now.solids 0 9);
+  loop-i-2 = λ now. every now.i (part_fits now.words.now now.at) ≡ true;
+  loop-i-3 = λ now. every now.i (joint_fits now.words.now now.at) ≡ true;
+}

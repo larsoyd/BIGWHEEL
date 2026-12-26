@@ -1,0 +1,100 @@
+//! Gives a card its shape. What it does decides which parts it has, and its seed how they turn out
+#![targets("x86_64-linux")]
+#![total]
+
+mod body;
+mod fitting;
+mod kit;
+mod marks;
+mod num;
+mod role;
+
+pub use crate::role::{role, Role};
+
+use crate::body::{body, Inks};
+use crate::kit::{Kit, ZERO};
+use crate::num::N;
+use loot::{stream, Rule};
+use recipe::fit;
+
+ghost { from Rattle.recipe.specs use fit as legal };
+
+/// Main ink, second ink and trim, for the city and for the sea
+const CITY: [(u32, u32, u32); 10] =
+    [(7, 4, 0), (3, 8, 0), (5, 6, 0), (4, 7, 0), (9, 3, 0), (13, 8, 0), (8, 3, 0), (2, 3, 0), (7, 6, 15), (3, 9, 15)];
+const SEA: [(u32, u32, u32); 10] =
+    [(14, 8, 0), (5, 8, 2), (2, 14, 0), (3, 8, 2), (9, 14, 0), (8, 5, 2), (13, 2, 0), (5, 14, 15), (14, 12, 2), (7, 14, 0)];
+
+fn inks(kit: &mut Kit, sea: bool) -> Inks {
+    let k = kit.roll(10) as usize % 10;
+    let (main, second, trim) = if sea { SEA[k] } else { CITY[k] };
+    // the ground of a sign stands out from the body behind it
+    let face = if main == 9 || (main != 8 && kit.chance(70)) { 8 } else { 9 };
+    let glows = if sea { [6, 14, 11] } else { [4, 6, 11] };
+    let mut glow = glows[kit.roll(3) as usize % 3];
+    if glow == main || glow == second {
+        glow = if main == 13 { 3 } else { 13 };
+    }
+    Inks { main, second, trim, face, dark: if main == 9 { 16 } else { 9 }, glow }
+}
+
+/// The recipe of a plain coin, for a card whose own recipe is not legal
+const COIN: [u32; 23] = [1, 300, 0, 0, 400, 25, 1, 1, 0, 1, 8, 48, 0, 500, 119, 500, 80, 480, 120, 1, 0, 30, 0];
+
+fn coin() -> Vec<u32>
+    ensures { result ≡ types.COIN }
+{
+    let mut words = Vec::new();
+    for &n in &COIN {
+        words.push(n);
+    }
+    words
+}
+
+/// The recipe for the model of a card, from what it does and a number of its own
+pub fn shape(role: &Role, luck: u64) -> Vec<u32>
+    ensures { legal result ≡ true }
+{
+    let mut kit = Kit::new(luck | 1);
+    let kit = &mut kit;
+    let inks = inks(kit, role.sea);
+    let body = body(kit, &inks, role);
+    fitting::front(kit, &inks, role, &body);
+    fitting::top(kit, &inks, role.gain, &body);
+    if role.toll > 0 {
+        fitting::burden(kit, &inks, role.toll, &body);
+    }
+    if role.rank >= 1 && (role.toll == 0 || role.rank >= 2) && kit.chance(40 + 20 * role.rank as u64) {
+        fitting::sides(kit, &inks, role, &body);
+    }
+    if role.rank == 3 {
+        fitting::halo(kit, &inks, &body);
+    }
+    let yaw = if kit.chance(50) { kit.between(-260, -120) } else { kit.between(120, 260) };
+    let (tilt, roll) = (kit.between(90, 170), kit.between(-60, 60));
+    let words = kit.finish(tilt, yaw, roll, N(150));
+    if fit(&words) { words } else { coin() }
+}
+
+/// Where the streams for shapes begin, behind all that a deal draws from
+const SHAPES: u64 = 4000000;
+
+/// The recipe for a card that the page names by its run, its place, its rank, its stage and its rules
+pub fn answer(words: &[u64]) -> Vec<u32>
+    ensures { legal result ≡ true ⊎ result ≡ [] }
+{
+    if words.len() != 21 || words[1] >= 4096 || words[2] > 3 {
+        return Vec::new();
+    }
+    let mut parts = Vec::new();
+    for k in 0..4 {
+        let at = 5 + 4 * k;
+        let (counts, does, size) = (words[at + 1], words[at + 2], words[at + 3]);
+        if counts >= 64 || does >= 128 || size >= 65536 {
+            return Vec::new();
+        }
+        parts.push(Rule { needs: words[at], counts: counts as u8, does: does as u8, size: size as u16, by: 0 });
+    }
+    let meaning = role(&parts, words[2] as u8, words[3] == 1, words[4] == 1);
+    shape(&meaning, stream(words[0], SHAPES + words[1]))
+}
