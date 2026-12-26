@@ -11,7 +11,7 @@ export const dealtRelic=(seed,k)=>readCards([1,...ask(orders.card,base(),seed,k)
 // Opens a floor, counted from 1 up to 11, with these relics on board
 export function aboard(seed,site,relics,more={}){
  const blank=read(deal(seed).run),run=write({...blank,stage:2,build:[blank.offers[0],...relics.slice(0,-1)],offers:relics.slice(-1),picks:1,entry:{...blank.entry,site:site-1},...more})
- const s=recover({state:{rules:3,run,met:[],boost:0,best:0,wins:0}})
+ const s=recover({state:{rules:4,run,met:[],boost:0,best:0,wins:0}})
  if(s.phase!=='draft')throw Error('The rules refuse this run: seed '+seed+' floor '+site)
  pick(s,s.choices[0])
  return s

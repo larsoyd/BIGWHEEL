@@ -1,0 +1,282 @@
+ghost { from native.List use get_elem?, get_or };
+
+use crate::board::*;
+use crate::field::*;
+use crate::odds::same;
+use crate::play::*;
+use crate::rule::*;
+
+/// The worth of what is certain. Everything else is a share of it
+pub const ONE: u64 = 1099511627776;
+
+/// What the end of a floor is worth: by the marks of the bank, with a found reroll and without
+#[derive(Clone, Copy)]
+pub struct Prize {
+    pub marks: [u64; 2],
+    pub plain: [u64; 3],
+    pub found: [u64; 3],
+    /// A lost floor, for a run with a life left
+    pub lost: u64,
+    /// For each chip in the bank, up to 1,048,576 of them
+    pub chip: u64,
+    ghost small: { (i : ℕ) → get_or plain i 0 ≤ 1099511627776 × get_or found i 0 ≤ 1099511627776 },
+    ghost cheap: { chip ≤ 1048576 × lost ≤ 1099511627776 },
+}
+
+/// A moment before a spin, and what the best play from there is worth
+#[derive(Clone, Copy)]
+pub struct Page {
+    pub now: Moment,
+    pub found: u8,
+    pub worth: u64,
+}
+
+/// What is known of one floor so far
+#[derive(Drop)]
+pub struct Book {
+    pub pages: Vec<Page>,
+    pub slots: Vec<u32>,
+    pub room: usize,
+    ghost sizes: { length slots ≡ 65536 × length pages ≤ room × room ≤ 16777216 },
+}
+
+pub fn book(room: usize) -> Book
+    requires { room ≤ 16777216 }
+    ensures { result.pages ≡ [] }
+{
+    Book { pages: Vec::new(), slots: vec![0; 65536], room }
+}
+
+fn mixed(h: u64, n: u64) -> u64
+    ensures small { result < 9007199254740992 }
+{
+    ((h ^ n) % 4294967296 * 2654435761 + h / 65536) % 9007199254740992
+}
+
+fn place(m: &Moment, found: u8, size: usize) -> usize
+    requires { 0 < size }
+    ensures small { result < size }
+{
+    let small = m.left as u64 + 16 * m.turn as u64 + 256 * m.nudges as u64 + 2048 * m.last as u64
+        + 8192 * m.hit as u64 + 16384 * m.heat as u64 + 524288 * m.seen as u64 + 16777216 * m.lamps as u64;
+    let rest = m.landed as u64 + 16 * m.charge + 256 * m.lull as u64 + 512 * m.alert as u64 + 2048 * m.keep as u64
+        + 65536 * m.ward as u64 + 524288 * m.beat as u64 + 8388608 * found as u64;
+    let gauges = m.steam as u64 + 8 * m.hold as u64 + 64 * m.quest as u64 + 512 * m.purse as u64 + 8192 * m.tell as u64;
+    let h = mixed(mixed(mixed(mixed(mixed(mixed(7, m.bank % 4294967296), m.grow), m.rust), small), rest), gauges);
+    (h / 1024 % size as u64) as usize
+}
+
+/// What is written of a moment, if anything is
+fn written(b: &Book, m: &Moment, found: u8) -> Option<u64>
+    ensures {
+        (n : ℕ) → result ≡ Some n
+        → (i : ℕ) × (e : types.fare-Page) × (get_elem? b.now.pages i ≡ Some e) × (e.worth ≡ n)
+            × (specs.rests e.now e.found ≡ specs.rests m.now found)
+    }
+{
+    let size = b.slots.len();
+    let at = place(m, found, size);
+    for k in 0..32 {
+        let n = b.slots[(at + k) % size] as usize;
+        if n == 0 {
+            return None;
+        }
+        if n <= b.pages.len() {
+            let e = &b.pages[n - 1];
+            if (e.now.bank == m.bank) & (e.found == found) && same(&e.now, m) {
+                return Some(e.worth);
+            }
+        }
+    }
+    None
+}
+
+fn write(b: &mut Book, now: &Moment, found: u8, worth: u64)
+    requires { length b.old.pages < b.old.room }
+    ensures { b.new.pages ≡ b.old.pages ++ [ record { now = now.now; found = found; worth = worth } ] }
+{
+    let size = b.slots.len();
+    let at = place(now, found, size);
+    let mut k = 0;
+    while (k < 31) && b.slots[(at + k) % size] != 0 {
+        k += 1;
+    }
+    b.pages.push(Page { now: *now, found, worth });
+    b.slots[(at + k) % size] = b.pages.len() as u32;
+}
+
+/// A landing that stays as it is, with nothing left to nudge
+pub fn rests(now: &Moment, found: u8) -> Play
+    requires { found ≤ 3 }
+    ensures { result ≡ specs.rests now.now found }
+{
+    Play {
+        now: *now,
+        before: *now,
+        pick: 0,
+        fell: 0,
+        wedge: 0,
+        origin: 0,
+        stood: 0,
+        rest: 0,
+        phase: READY,
+        pushed: 0,
+        right: false,
+        shut: 0,
+        first: 0,
+        fate: 0,
+        found,
+        found_turn: 0,
+    }
+}
+
+/// Of a found bonus only a reroll still counts once its turn is over
+fn still(found: u8) -> u8
+    ensures { result ≡ specs.still found }
+    ensures small { result ≤ 3 }
+{
+    if found == 0 { 0 } else if found == 3 { 3 } else { 1 }
+}
+
+fn prize(z: &Prize, bank: u64, found: u8) -> u64
+    ensures { result ≡ specs.prize z.now bank found }
+    ensures small { result ≤ 2199023255552 }
+{
+    let tier = if bank >= z.marks[1] { 2 } else if bank >= z.marks[0] { 1 } else { 0 };
+    let worth = if found == 3 { z.found[tier] } else { z.plain[tier] };
+    worth + z.chip * capped(bank, MOST)
+}
+
+/// What it is worth to stop here
+fn stops(f: &Floor, p: &Play, rules: &[Rule], z: &Prize) -> u64
+    ensures { result ≡ specs.stops f.now rules.now z.now p.now }
+    ensures small { result ≤ 2199023255552 }
+{
+    if (p.phase >= CLEAR) & (p.phase <= WON) || cash(f, p).is_some() {
+        prize(z, p.now.bank, p.found)
+    } else if p.phase == LOST {
+        z.lost
+    } else {
+        0
+    }
+}
+
+fn rounded(sum: u64, parts: u64, up: bool) -> u64
+    requires { 0 < parts × sum + parts ≤ 18446744073709551615 }
+    ensures { result ≡ specs.rounded up sum parts }
+{
+    if up { (sum + (parts - 1)) / parts } else { sum / parts }
+}
+
+/// Faces of the die that find the same, by one of them: nothing, a nudge, a spin or a reroll
+const FACES: [u8; 4] = [255, 0, 18, 26];
+
+/// How many of 256 faces go with each of these
+fn faces(hidden: bool, wide: u64) -> [u64; 4]
+    ensures { result ≡ specs.faces hidden wide }
+{
+    if !hidden {
+        return [256, 0, 0, 0];
+    }
+    let times = 1 + capped(wide, 3);
+    [256 - 32 * times, 18 * times, 8 * times, 6 * times]
+}
+
+/// The worth of one landing over all faces of the die, summed
+fn faced(b: &mut Book, f: &Floor, p: &Play, rules: &[Rule], z: &Prize, up: bool, pick: u8, roll: u64, again: u64) -> Option<u64>
+    requires { pick < 6 × p.now.rest ≡ 0 × p.now.now.turn < 12 }
+    requires book { specs.Written f.now rules.now z.now up b.old.pages }
+    ensures book { specs.Written f.now rules.now z.now up b.new.pages }
+    ensures {
+        (n : ℕ) → result ≡ Some n
+        → n ≡ specs.faced f.now rules.now z.now up p.now pick roll again 4 × n ≤ 2251799813685248
+    }
+{
+    let many = faces(p.found == 0, asked(rules, FIND));
+    let mut sum = 0;
+    for k in 0..4 {
+        if many[k] > 0 {
+            if let Some(q) = spin(f, p, rules, pick, &Throw { roll, again, die: FACES[k] }) {
+                sum += many[k] * fare(b, f, &q, rules, z, up)?;
+            }
+        }
+    }
+    Some(sum)
+}
+
+/// The worth of a pick over all rolls
+fn spun(b: &mut Book, f: &Floor, p: &Play, rules: &[Rule], z: &Prize, up: bool, pick: u8) -> Option<u64>
+    requires { pick < 6 × p.now.rest ≡ 0 × p.now.now.turn < 12 }
+    requires book { specs.Written f.now rules.now z.now up b.old.pages }
+    ensures book { specs.Written f.now rules.now z.now up b.new.pages }
+    ensures { (n : ℕ) → result ≡ Some n → n ≡ specs.move_worth f.now rules.now z.now up p.now pick }
+{
+    let first = if p.fate > 0 { 1 } else { f.parts };
+    let second = if (p.fate > 0) | !f.twice | (p.now.turn > 0) { 1 } else { f.parts };
+    let mut sum = 0;
+    for again in 0..second {
+        for roll in 0..first {
+            sum += faced(b, f, p, rules, z, up, pick, roll, again)?;
+        }
+    }
+    Some(rounded(sum, 256 * (first * second), up))
+}
+
+/// The worth of a look at where the next spin will stop
+fn ahead(b: &mut Book, f: &Floor, p: &Play, rules: &[Rule], z: &Prize, up: bool) -> Option<u64>
+    requires { p.now.rest ≡ 0 × p.now.fate ≡ 0 × specs.Calm f.now rules.now z.now p.now }
+    requires book { specs.Written f.now rules.now z.now up b.old.pages }
+    ensures book { specs.Written f.now rules.now z.now up b.new.pages }
+    ensures { (n : ℕ) → result ≡ Some n → n ≡ specs.move_worth f.now rules.now z.now up p.now 6 }
+{
+    let mut sum = 0;
+    for roll in 0..f.parts {
+        if let Some(q) = look(f, p, rules, roll) {
+            sum += fare(b, f, &q, rules, z, up)?;
+        }
+    }
+    Some(rounded(sum, f.parts, up))
+}
+
+/// What the best play of a floor is worth from here on, or nothing if the book is full
+pub fn fare(b: &mut Book, f: &Floor, p: &Play, rules: &[Rule], z: &Prize, up: bool) -> Option<u64>
+    requires { specs.Calm f.now rules.now z.now p.now }
+    requires book { specs.Written f.now rules.now z.now up b.old.pages }
+    ensures book { specs.Written f.now rules.now z.now up b.new.pages }
+    ensures { (n : ℕ) → result ≡ Some n → n ≡ specs.fare f.now rules.now z.now up p.now }
+    ensures small { (n : ℕ) → result ≡ Some n → n ≤ 2199023255552 }
+{
+    let mut top = stops(f, p, rules, z);
+    if p.rest > 0 {
+        if p.phase == READY {
+            top = larger(top, fare(b, f, &rests(&p.now, still(p.found)), rules, z, up)?);
+        }
+        for k in 0..4 {
+            if let Some(q) = nudge(f, p, rules, k % 2 == 1, k / 2 + 1) {
+                top = larger(top, fare(b, f, &q, rules, z, up)?);
+            }
+        }
+        return Some(top);
+    }
+    if (p.phase != READY) | (p.now.left == 0) | (p.now.turn >= TURNS) {
+        return Some(top);
+    }
+    if p.fate == 0 {
+        if let Some(n) = written(b, &p.now, p.found) {
+            return Some(n);
+        }
+        if veiled(f, p, rules) {
+            top = larger(top, ahead(b, f, p, rules, z, up)?);
+        }
+    }
+    for pick in 0..6 {
+        top = larger(top, spun(b, f, p, rules, z, up, pick)?);
+    }
+    if p.fate == 0 {
+        if b.pages.len() >= b.room {
+            return None;
+        }
+        write(b, &p.now, p.found, top);
+    }
+    Some(top)
+}

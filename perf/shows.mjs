@@ -6,7 +6,8 @@ import {newRun} from '../src/run.js'
 import {aboard,cleared,dealtRelic,lost,relic,rule} from './staged.mjs'
 import {inject,launch} from './transport.mjs'
 const [build,...flags]=process.argv.slice(2),software=flags.includes('--software'),alone=flags.includes('--alone')
-if(!build)throw Error('Usage: node perf/shows.mjs SITE_FOLDER [SCENE...] [--alone] [--software]')
+if(!build)throw Error('Usage: node perf/shows.mjs SITE_FOLDER [SCENE...] [--alone] [--software] [--size=1920x1080]')
+const [width,height]=(flags.find(f=>f.startsWith('--size='))?.slice(7)??'3440x1440').split('x').map(Number)
 const run=state=>({...newRun(),rules:2,...state})
 const resume=['[data-door=resume]',900],rest='#spin:enabled',begin={begin:true}
 const spin=(wedge,die)=>[{stop:[wedge,die]},['#spin',400],{until:rest},{wait:300}]
@@ -74,7 +75,7 @@ async function show(name){
  try{
   await cp(build,site,{recursive:true})
   await inject(site,probe(save))
-  b=await launch('chromium',tmp,site,{width:3440,height:1440,software})
+  b=await launch('chromium',tmp,site,{width,height,software})
   const until=(test,ms)=>b.evaluate(`(async()=>{const end=performance.now()+${ms};while(performance.now()<end){if(${test})return true;await new Promise(r=>setTimeout(r,16))}return false})()`)
   const early=steps[0].early,prepared=()=>until("performance.getEntriesByName('ready').length",software?60000:9000)
   let ready=early||await prepared()

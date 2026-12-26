@@ -5,7 +5,7 @@ from RattleGenerated.Prelude use
     Bool, List, Some, cond, eqb, false, leb, length, ltb, max, min, not, true, ◌&&◌, ◌||◌, ◌≡◌
 from native.List use get_elem?, get_or
 from Rattle.loot.specs.Field use foreseen, may_pick, skulls
-from Rattle.loot.specs.Odds use best_pick, summed, value, ways
+from Rattle.loot.specs.Odds use best_pick, packs, summed, unit, value_by, ways
 from Rattle.loot.specs.Pay use banked, land, leave, limit
 from Rattle.loot.specs.Play use beside, dead, struck
 from Rattle.loot.specs.Rule use has
@@ -20,14 +20,18 @@ unbanked m = record m { bank = 0 }
 abbrev pub Row : List Moment → Moment → (row : ℕ) → Type 0
 Row shapes m row = (s : Moment) × (get_elem? shapes (row - 1) ≡ Some s) × (unbanked s ≡ unbanked m) × (row ≤ length shapes)
 
+-- The cell of a row that a bank belongs to
+abbrev pub place : Table → (goal row bank : ℕ) → ℕ
+place t goal row bank = (row - 1) * packs t.grain goal + bank / unit t.grain
+
 abbrev pub lands : Way → (bank : ℕ) → ℕ
 lands w bank = banked bank w.points w.gain w.fine w.tithe
 
 -- What the table says of a landing, for one bank before it
-abbrev pub arrives : (cells : List ℕ) → (goal all : ℕ) → Way → (bank : ℕ) → ℕ
-arrives cells goal all w bank =
+abbrev pub arrives : Table → (goal all : ℕ) → Way → (bank : ℕ) → ℕ
+arrives t goal all w bank =
     cond w.live
-      (cond (leb goal (lands w bank)) all (cond (eqb w.row 0) 0 (get_or cells ((w.row - 1) * goal + lands w bank) 0))) 0
+      (cond (leb goal (lands w bank)) all (cond (eqb w.row 0) 0 (get_or t.cells (place t goal w.row (lands w bank)) 0))) 0
 
 abbrev pub raised_to : (list : List ℕ) → (h : ℕ → ℕ) → ℕ → ℕ
 raised_to list h i = max (get_or list i 0) (h i)
@@ -51,10 +55,10 @@ Best goal allowed value many top =
     × ((bank : ℕ) → bank < goal → get_or top bank 0 ≡ best_pick allowed (λ pick. value pick bank) many)
 
 -- A way whose row is in the table, with no more ways in it than there are
-abbrev pub Bound : (cells : List ℕ) → (goal all : ℕ) → Way → Type 0
-Bound cells goal all w =
-    (w.row * goal ≤ length cells)
-    × ((bank : ℕ) → bank < goal → 0 < w.row → get_or cells ((w.row - 1) * goal + bank) 0 ≤ all)
+abbrev pub Bound : Table → (goal all : ℕ) → Way → Type 0
+Bound t goal all w =
+    (w.row * packs t.grain goal ≤ length t.cells)
+    × ((bank : ℕ) → bank < goal → 0 < w.row → get_or t.cells (place t goal w.row bank) 0 ≤ all)
 
 abbrev pub shut_way : Way
 shut_way = record { points = 0; gain = 0; fine = 0; tithe = 0; row = 0; live = false }
@@ -62,22 +66,22 @@ shut_way = record { points = 0; gain = 0; fine = 0; tithe = 0; row = 0; live = f
 abbrev pub shut_spot : Spot
 shut_spot = record { way = shut_way; at = 0; shut = 0 }
 
-abbrev pub Sound : (cells : List ℕ) → (goal all : ℕ) → Board → Type 0
-Sound cells goal all b =
-    ((x : ℕ) → Bound cells goal all (get_or b.stay x shut_spot).way)
-    × ((x : ℕ) → Bound cells goal all (get_or b.moved x shut_way))
-    × ((x : ℕ) → Bound cells goal all (get_or b.fled x shut_way))
+abbrev pub Sound : Table → (goal all : ℕ) → Board → Type 0
+Sound t goal all b =
+    ((x : ℕ) → Bound t goal all (get_or b.stay x shut_spot).way)
+    × ((x : ℕ) → Bound t goal all (get_or b.moved x shut_way))
+    × ((x : ℕ) → Bound t goal all (get_or b.fled x shut_way))
 
 abbrev pub shove_way : Floor → Board → (x to : ℕ) → Way
 shove_way f b x to =
     let w = get_or (cond (has b.skulls (x % 16)) b.fled b.moved) (x / 16 * 16 + to) shut_way in
     cond f.both (record w { points = min (w.points + (get_or b.stay x shut_spot).way.points) limit }) w
 
-mod _ (cells : List ℕ) (f : Floor) (all : ℕ) (b : Board) where
+mod _ (t : Table) (f : Floor) (all : ℕ) (b : Board) where
   abbrev pub push_in : (x to bank : ℕ) → ℕ
   push_in x to bank =
       cond (eqb f.round 100 && leb (lands (shove_way f b x to) bank) (lands (get_or b.stay x shut_spot).way bank)) 0
-        (arrives cells f.goal all (shove_way f b x to) bank)
+        (arrives t f.goal all (shove_way f b x to) bank)
 
   abbrev pub side_in : (x : ℕ) → (right : Bool) → (bank : ℕ) → ℕ
   side_in x right bank =
@@ -88,7 +92,7 @@ mod _ (cells : List ℕ) (f : Floor) (all : ℕ) (b : Board) where
 
   abbrev pub climbed : (x bank : ℕ) → ℕ
   climbed x bank =
-      max (arrives cells f.goal all (get_or b.stay x shut_spot).way bank)
+      max (arrives t f.goal all (get_or b.stay x shut_spot).way bank)
         (cond b.nudges (max (side_in x true bank) (side_in x false bank)) 0)
 
 abbrev pub pays_of : Board → (pick wedge : ℕ) → ℕ
@@ -97,41 +101,44 @@ pays_of b pick wedge = cond (has b.skulls wedge) 0 (1 + (get_or b.stay (16 * pic
 abbrev pub better_of : Board → (pick one two : ℕ) → ℕ
 better_of b pick one two = cond (ltb (pays_of b pick one) (pays_of b pick two)) two one
 
-mod _ (cells : List ℕ) (f : Floor) (m : Moment) (all : ℕ) (b : Board) where
+mod _ (t : Table) (f : Floor) (m : Moment) (all : ℕ) (b : Board) where
   -- A first spin that lands twice counts by the better landing
   abbrev pub tried_by : (pick bank : ℕ) → ℕ
   tried_by pick bank =
       cond (f.twice && eqb m.turn 0)
         (summed 16 λ i.
-          summed 16 λ j. get_or f.odds i 0 * get_or f.odds j 0 * climbed cells f all b (16 * pick + better_of b pick i j) bank)
-        (summed 16 λ i. get_or f.odds i 0 * climbed cells f all b (16 * pick + i) bank)
+          summed 16 λ j. get_or f.odds i 0 * get_or f.odds j 0 * climbed t f all b (16 * pick + better_of b pick i j) bank)
+        (summed 16 λ i. get_or f.odds i 0 * climbed t f all b (16 * pick + i) bank)
 
   abbrev pub chosen_by : (wedge bank : ℕ) → ℕ
-  chosen_by wedge bank = best_pick (may_pick f m) (λ pick. climbed cells f all b (16 * pick + wedge) bank) 3
+  chosen_by wedge bank = best_pick (may_pick f m) (λ pick. climbed t f all b (16 * pick + wedge) bank) 6
 
   abbrev pub judged : (bank : ℕ) → ℕ
   judged bank =
       cond b.peek (summed 16 λ i. get_or f.odds i 0 * chosen_by i bank)
-        (best_pick (may_pick f m) (λ pick. tried_by pick bank) 3)
+        (best_pick (may_pick f m) (λ pick. tried_by pick bank) 6)
 
-abbrev pub Kept : (old new : List ℕ) → Type 0
-Kept old new = (length old ≤ length new) × ((i : ℕ) → i < length old → get_or new i 0 ≡ get_or old i 0)
+abbrev pub Kept : (old new : Table) → Type 0
+Kept old new =
+    (new.grain ≡ old.grain) × (length old.cells ≤ length new.cells)
+    × ((i : ℕ) → i < length old.cells → get_or new.cells i 0 ≡ get_or old.cells i 0)
 
 mod _ (f : Floor) (rules : List Rule) where
   -- A row, by one more than its place, that has the ways of a moment for every bank below the target
-  abbrev pub Solved : (cells : List ℕ) → Moment → (row : ℕ) → Type 0
-  Solved cells m row =
-      (0 < row) × (row * f.goal ≤ length cells)
-      × ((bank : ℕ) → bank < f.goal → get_or cells ((row - 1) * f.goal + bank) 0 ≡ value f rules (record m { bank = bank }))
+  abbrev pub Solved : Table → Moment → (row : ℕ) → Type 0
+  Solved t m row =
+      (0 < row) × (row * packs t.grain f.goal ≤ length t.cells)
+      × ((bank : ℕ) → bank < f.goal
+        → get_or t.cells (place t f.goal row bank) 0 ≡ value_by f rules t.grain (record m { bank = bank }))
 
   abbrev pub Filled : Table → Type 0
   Filled t =
-      (length t.cells ≡ length t.shapes * f.goal)
-      × ((row : ℕ) (s : Moment) → get_elem? t.shapes row ≡ Some s → Solved t.cells s (suc row))
+      (length t.cells ≡ length t.shapes * packs t.grain f.goal)
+      × ((row : ℕ) (s : Moment) → get_elem? t.shapes row ≡ Some s → Solved t s (suc row))
 
   -- A way that stands for all that an outcome does and for the moment that it leads to
-  abbrev pub Leads : (cells : List ℕ) → Outcome → (next : Moment) → Way → Type 0
-  Leads cells o next w =
+  abbrev pub Leads : Table → Outcome → (next : Moment) → Way → Type 0
+  Leads t o next w =
       ( w
       ≡ record {
           points = o.points;
@@ -141,14 +148,14 @@ mod _ (f : Floor) (rules : List Rule) where
           row = w.row;
           live = true;
         })
-      × cond (eqb next.left 0 || leb f.goal next.bank) (w.row ≡ 0) (Solved cells next w.row)
+      × cond (eqb next.left 0 || leb f.goal next.bank) (w.row ≡ 0) (Solved t next w.row)
 
-  abbrev pub Told : (cells : List ℕ) → Moment → Landing → Spot → Type 0
-  Told cells m l s =
+  abbrev pub Told : Table → Moment → Landing → Spot → Type 0
+  Told t m l s =
       cond (dead l && eqb m.ward 0) (s ≡ record { way = shut_way; at = l.wedge; shut = l.skulls })
         (let o = struck f m rules l in
           let next = leave f (cond (dead l) (record m { ward = m.ward - 1 }) m) l o in
-          Leads cells o next s.way × (s.at ≡ o.wedge) × (s.shut ≡ cond (dead l) l.skulls (skulls f next)))
+          Leads t o next s.way × (s.at ≡ o.wedge) × (s.shut ≡ cond (dead l) l.skulls (skulls f next)))
 
   abbrev pub seen_as : Moment → (view x : ℕ) → (nudged fled : Bool) → Landing
   seen_as m view x nudged fled = record {
@@ -161,20 +168,20 @@ mod _ (f : Floor) (rules : List Rule) where
     }
 
   -- A nudged landing pays from a moment with one nudge less
-  abbrev pub Moved : (cells : List ℕ) → Moment → (view x : ℕ) → (fled : Bool) → Way → Type 0
-  Moved cells m view x fled w =
+  abbrev pub Moved : Table → Moment → (view x : ℕ) → (fled : Bool) → Way → Type 0
+  Moved t m view x fled w =
       let from = record m { nudges = m.nudges - 1 } in
       let o = land f from rules (seen_as m view x true fled) in
-      Leads cells o (leave f from (seen_as m view x true fled) o) w
+      Leads t o (leave f from (seen_as m view x true fled) o) w
 
-  -- What is known of the landings of a spin up to a place
-  abbrev pub Laid : (cells : List ℕ) → Moment → (view many : ℕ) → Board → Type 0
-  Laid cells m view many b =
-      Sound cells f.goal (ways f (m.turn + 1)) b
-      × ((x : ℕ) → x < many → Told cells m (seen_as m view x false false) (get_or b.stay x shut_spot))
-      × (0 < m.nudges → (x : ℕ) → x < many
-        → Moved cells m view x false (get_or b.moved x shut_way) × Moved cells m view x true (get_or b.fled x shut_way))
+  -- What is known of the landings of a spin up to a place, for the picks that are allowed
+  abbrev pub Laid : Table → Moment → (view many : ℕ) → Board → Type 0
+  Laid t m view many b =
+      Sound t f.goal (ways f (m.turn + 1)) b
+      × ((x : ℕ) → x < many → may_pick f m (x / 16) ≡ true → Told t m (seen_as m view x false false) (get_or b.stay x shut_spot))
+      × (0 < m.nudges → (x : ℕ) → x < many → may_pick f m (x / 16) ≡ true
+        → Moved t m view x false (get_or b.moved x shut_way) × Moved t m view x true (get_or b.fled x shut_way))
 
-  abbrev pub Surveyed : (cells : List ℕ) → Moment → (view : ℕ) → Board → Type 0
-  Surveyed cells m view b =
-      (b.skulls ≡ skulls f m) × (b.nudges ≡ ltb 0 m.nudges) × (b.peek ≡ foreseen f m view rules) × Laid cells m view 48 b
+  abbrev pub Surveyed : Table → Moment → (view : ℕ) → Board → Type 0
+  Surveyed t m view b =
+      (b.skulls ≡ skulls f m) × (b.nudges ≡ ltb 0 m.nudges) × (b.peek ≡ foreseen f m view rules) × Laid t m view 96 b

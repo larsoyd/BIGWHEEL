@@ -11,7 +11,7 @@ from Rattle.loot.crate.proofs.Banks use leave_left, leave_turn
 from Rattle.loot.crate.proofs.Sums use summed_front, summed_same, summed_scaled, total_summed
 from Rattle.loot.crate.proofs.Worth use side_low, worth_low, worth_met, worth_over, worth_spun
 from Rattle.loot.specs use
-    bank_first, begin, beside, best_nudge, best_pick, best_third, blanked, due, fall, fall_from, fallen, finished,
+    bank_first, begin, beside, best_nudge, best_pick, best_spin, blanked, due, fall, fall_from, fallen, finished,
     first, foreseen, gifted, has, helped, is_some, land, landed, leave, led_to, limit, lost, look, may_pick, nudge,
     nudge_landing, nudge_moment, nudge_outcome, nudge_play, nudge_start, of_two, on_reef, outcome, paid_first, picked,
     played, pushed, reachable, rested, same_side, saved, settle, shove, shut_first, side, skulls, spin, spin_found,
@@ -21,7 +21,7 @@ from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, play-Play as Play,
     play-Throw as Throw, rule-Rule as Rule
 
-summed_split : (n m : ℕ) (h : ℕ → ℕ) → summed (n + m) h ≡ summed n h + summed m (λ i. h (n + i))
+pub summed_split : (n m : ℕ) (h : ℕ → ℕ) → summed (n + m) h ≡ summed n h + summed m (λ i. h (n + i))
 summed_split n zero h = grind
 summed_split n (suc m) h =
     let next : n + suc m ≡ suc (n + m) = omega in
@@ -649,11 +649,11 @@ summed_if : (n : ℕ) (c : Bool) (h : ℕ → ℕ) → summed n (λ a. cond c (h
 summed_if n true h = refl
 summed_if n false h = summed_flat n 0 ∙ omega
 
-best_if : (allowed : ℕ → Bool) (h : ℕ → ℕ) → best_third (λ pick. cond (allowed pick) (h pick) 0) ≡ best_pick allowed h 3
+best_if : (allowed : ℕ → Bool) (h : ℕ → ℕ) → best_spin (λ pick. cond (allowed pick) (h pick) 0) ≡ best_pick allowed h 6
 best_if allowed h = grind_qf
 
-pub third_same : (g h : ℕ → ℕ) → ((pick : ℕ) → g pick ≡ h pick) → best_third g ≡ best_third h
-third_same g h same = rw (same 0, same 1, same 2) refl
+pub picks_same : (g h : ℕ → ℕ) → ((pick : ℕ) → g pick ≡ h pick) → best_spin g ≡ best_spin h
+picks_same g h same = rw (same 0, same 1, same 2, same 3, same 4, same 5) refl
 
 -- A play between two spins is over once its target is met
 finished_is : (f : Floor) (rules : List Rule) (p : Play) → Ready f p → finished f rules p ≡ leb f.goal p.now.bank
@@ -681,7 +681,7 @@ mod _ (f : Floor) (rules : List Rule) where
         (summed f.parts λ a. led_to count (spin f p rules pick (thrown a 0)))
 
   nothing_spun :
-      (count : Play → ℕ) (p : Play) → (eqb p.phase 0 && ltb 0 p.now.left) ≡ false → best_third (blind count p) ≡ 0
+      (count : Play → ℕ) (p : Play) → (eqb p.phase 0 && ltb 0 p.now.left) ≡ false → best_spin (blind count p) ≡ 0
   nothing_spun count p none =
       let zero_at : (pick : ℕ) → blind count p pick ≡ 0 =
         λ pick.
@@ -698,15 +698,15 @@ mod _ (f : Floor) (rules : List Rule) where
                 ∙ summed_flat f.parts 0 ∙ omega)
             ∙ summed_flat f.parts 0 ∙ omega in
           grind_qf only (once 0, twice) in
-      third_same (blind count p) (λ _. 0) zero_at
+      picks_same (blind count p) (λ _. 0) zero_at
 
   -- One turn of the count
   abbrev pub played_turn : (Play → ℕ) → Play → ℕ
   played_turn count p =
       cond (veiled f p rules)
         (summed f.parts
-            (λ a. best_third λ pick. led_to (λ seen. led_to count (spin f seen rules pick (thrown 0 0))) (look f p rules a)))
-        (best_third (blind count p))
+            (λ a. best_spin λ pick. led_to (λ seen. led_to count (spin f seen rules pick (thrown 0 0))) (look f p rules a)))
+        (best_spin (blind count p))
 
   pub played_over : (n : ℕ) (p : Play) → finished f rules p ≡ true → played f rules n p ≡ ways f p.now.turn
   unfolding played
@@ -727,9 +727,9 @@ mod _ (f : Floor) (rules : List Rule) where
         (λ c.
           cond c
             (summed f.parts
-              (λ a. best_third λ pick. led_to (λ seen. led_to count (spin f seen rules pick (thrown 0 0)))
+              (λ a. best_spin λ pick. led_to (λ seen. led_to count (spin f seen rules pick (thrown 0 0)))
                   (look f p rules a)))
-            (best_third (blind count p))) bare
+            (best_spin (blind count p))) bare
       ∙ nothing_spun count p shut
 
   played_closed : (n : ℕ) (q : Play) → (q.phase ≡ 1) ⊎ ((q.phase ≡ 2) ⊎ (q.phase ≡ 6)) → played f rules n q ≡ 0
@@ -918,11 +918,11 @@ mod _ (f : Floor) (rules : List Rule) where
       ahead_is :
           veiled f p rules ≡ true
           → summed f.parts
-              (λ a. best_third λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0)))
+              (λ a. best_spin λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0)))
                   (look f p rules a))
-            ≡ summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f p.now) (λ pick. lands_at pick i) 3)
+            ≡ summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f p.now) (λ pick. lands_at pick i) 6)
       ahead_is ahead =
-          let best : ℕ → ℕ = λ i. best_pick (may_pick f p.now) (λ pick. lands_at pick i) 3 in
+          let best : ℕ → ℕ = λ i. best_pick (may_pick f p.now) (λ pick. lands_at pick i) 6 in
           let each : (pick a : ℕ)
               → led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a)
                 ≡ cond (may_pick f p.now pick) (lands_at pick (fall f a)) 0 =
@@ -930,14 +930,14 @@ mod _ (f : Floor) (rules : List Rule) where
               ap (led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0)))) (shown_to a ahead)
                   ∙ seen_counts pick a in
           let here : (a : ℕ)
-              → best_third (λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+              → best_spin (λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a))
                   ≡ best (fall f a) =
             λ a.
-              third_same (λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+              picks_same (λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a))
                 (λ pick. cond (may_pick f p.now pick) (lands_at pick (fall f a)) 0) (λ pick. each pick a)
               ∙ best_if (may_pick f p.now) (λ pick. lands_at pick (fall f a)) in
           summed_same f.parts
-            (λ a. best_third λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+            (λ a. best_spin λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0))) (look f p rules a))
             (λ a. best (fall f a)) (λ a _. here a)
           ∙ over_wedges f size sum best
 
@@ -947,26 +947,26 @@ mod _ (f : Floor) (rules : List Rule) where
       abbrev ahead_sum : ℕ
       ahead_sum =
           summed f.parts
-              (λ a. best_third λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0)))
+              (λ a. best_spin λ pick. led_to (λ seen. led_to counts (spin f seen rules pick (thrown 0 0)))
               (look f p rules a))
 
       -- One turn of the plain count is one turn of the odds
-      turn_is : cond (veiled f p rules) ahead_sum (best_third (blind counts p)) ≡ spun f rules (worth f rules n) p.now
+      turn_is : cond (veiled f p rules) ahead_sum (best_spin (blind counts p)) ≡ spun f rules (worth f rules n) p.now
       turn_is = by_sight (veiled f p rules) refl
         where
           ahead : ℕ
-          ahead = summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f p.now) (λ pick. lands_at pick i) 3)
+          ahead = summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f p.now) (λ pick. lands_at pick i) 6)
           bare : ℕ
-          bare = best_pick (may_pick f p.now) (picked f rules (worth f rules n) p.now) 3
+          bare = best_pick (may_pick f p.now) (picked f rules (worth f rules n) p.now) 6
           by_sight : (seen : Bool) → veiled f p rules ≡ seen
-              → cond (veiled f p rules) ahead_sum (best_third (blind counts p))
+              → cond (veiled f p rules) ahead_sum (best_spin (blind counts p))
                   ≡ cond (foreseen f p.now (view f p.now.bank) rules) ahead bare
           by_sight true is =
-              ap (λ c. cond c ahead_sum (best_third (blind counts p))) is ∙ ahead_is is
+              ap (λ c. cond c ahead_sum (best_spin (blind counts p))) is ∙ ahead_is is
               ∙ sym (ap (λ c. cond c ahead bare) (sym veiled_is ∙ is))
           by_sight false is =
-              ap (λ c. cond c ahead_sum (best_third (blind counts p))) is
-              ∙ third_same (blind counts p)
+              ap (λ c. cond c ahead_sum (best_spin (blind counts p))) is
+              ∙ picks_same (blind counts p)
                   (λ pick. cond (may_pick f p.now pick) (picked f rules (worth f rules n) p.now pick) 0)
                   (λ pick. blind_is n same p early room found some ready unknown pick is)
               ∙ best_if (may_pick f p.now) (picked f rules (worth f rules n) p.now)

@@ -1,0 +1,139 @@
+-- Rows that keep neighbouring banks in one cell: where a bank lies in them and what its cell says
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, cond, false, inl, inr, max, min, refl, true, ◌≡◌, ◌⊎◌
+from native.Nat use div-eq_of_lt-le, div-mul-le_self, div-lt_iff_lt-mul, div-one, lt-div-mul-add, one-le-pow
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.specs use among, near, packs, place, unit
+from Rattle.loot.types use odds-Grain as Grain, odds-Table as Table
+
+pub unit_some : (g : Grain) → 0 < unit g
+unit_some g = one-le-pow g.shift 2 omega
+
+pub unit_one : (g : Grain) → g.shift ≡ 0 → unit g ≡ 1
+unit_one g flat = ap (λ n. 2 ^ n) flat
+
+-- Each bank below the target has a cell in the row
+pub bank_in : (g : Grain) (goal bank : ℕ) → bank < goal → bank / unit g < packs g goal
+bank_in g goal bank low =
+    (div-lt_iff_lt-mul (unit_some g)).1 (omega (low, lt-div-mul-add {a = goal + unit g - 1} (unit_some g), unit_some g))
+
+pub some_packs : (g : Grain) (goal : ℕ) → 0 < goal → 0 < packs g goal
+some_packs g goal some = omega (bank_in g goal 0 some)
+
+pub packs_one : (g : Grain) (goal : ℕ) → g.shift ≡ 0 → packs g goal ≡ goal
+packs_one g goal flat = ap (λ u. (goal + u - 1) / u) (unit_one g flat) ∙ div-one (goal + 1 - 1) ∙ omega
+
+pub place_one :
+    (t : Table) (goal row bank : ℕ) → t.grain.shift ≡ 0 → place t goal row bank ≡ (row - 1) * goal + bank
+place_one t goal row bank flat =
+    ap (λ n. (row - 1) * n + bank / unit t.grain) (packs_one t.grain goal flat)
+    ∙ ap (λ n. (row - 1) * goal + n) (ap (λ u. bank / u) (unit_one t.grain flat) ∙ div-one bank)
+
+among_low : (h : ℕ → ℕ) (from more i : ℕ) → i ≤ more → among false h from more ≤ h (from + i)
+among_low h from zero i low = subst (λ k. h from ≤ h (from + k)) {x = 0} omega (subst (λ k. h from ≤ h k) {x = from} omega omega)
+among_low h from (suc n) i low = split (among_low h from n) omega
+  where
+    split :
+        ((i : ℕ) → i ≤ n → among false h from n ≤ h (from + i)) → (i ≤ n) ⊎ (i ≡ suc n)
+        → among false h from (suc n) ≤ h (from + i)
+    split before (inl less) = omega (before i less)
+    split before (inr last) = subst (λ k. among false h from (suc n) ≤ h (from + k)) (sym last) omega
+
+among_high : (h : ℕ → ℕ) (from more i : ℕ) → i ≤ more → h (from + i) ≤ among true h from more
+among_high h from zero i low = subst (λ k. h (from + k) ≤ h from) {x = 0} omega (subst (λ k. h k ≤ h from) {x = from} omega omega)
+among_high h from (suc n) i low = split (among_high h from n) omega
+  where
+    split :
+        ((i : ℕ) → i ≤ n → h (from + i) ≤ among true h from n) → (i ≤ n) ⊎ (i ≡ suc n)
+        → h (from + i) ≤ among true h from (suc n)
+    split before (inl less) = omega (before i less)
+    split before (inr last) = subst (λ k. h (from + k) ≤ among true h from (suc n)) (sym last) omega
+
+-- What a cell says is what one of its banks says
+among_met : (up : Bool) (h : ℕ → ℕ) (from more : ℕ) → (i : ℕ) × (i ≤ more) × (among up h from more ≡ h (from + i))
+among_met up h from zero = (0, omega, ap h omega)
+among_met up h from (suc n) = pick (among_met up h from n) up omega
+  where
+    pick :
+        (i : ℕ) × (i ≤ n) × (among up h from n ≡ h (from + i)) → (way : Bool)
+        → (among up h from n ≤ h (from + suc n)) ⊎ (h (from + suc n) ≤ among up h from n)
+        → (i : ℕ) × (i ≤ suc n)
+          × (cond way (max (among up h from n) (h (from + suc n))) (min (among up h from n) (h (from + suc n))) ≡ h (from + i))
+    pick (i, low, is) true (inl more) = (suc n, omega, omega more)
+    pick (i, low, is) true (inr less) = (i, omega low, omega (is, less))
+    pick (i, low, is) false (inl more) = (i, omega low, omega (is, more))
+    pick (i, low, is) false (inr less) = (suc n, omega, omega less)
+
+among_same :
+    (up : Bool) (g h : ℕ → ℕ) (from more : ℕ) → ((i : ℕ) → i ≤ more → g (from + i) ≡ h (from + i))
+    → among up g from more ≡ among up h from more
+among_same up g h from zero same = ap g omega ∙ same 0 omega ∙ ap h omega
+among_same up g h from (suc n) same =
+    ap (λ k. cond up (max k (g (from + suc n))) (min k (g (from + suc n)))) (among_same up g h from n (λ i low. same i (omega low)))
+    ∙ ap (λ k. cond up (max (among up h from n) k) (min (among up h from n) k)) (same (suc n) omega)
+
+mod _ (g : Grain) (goal bank : ℕ) (below : bank < goal) where
+  start : ℕ
+  start = bank / unit g * unit g
+
+  more : ℕ
+  more = min (unit g - 1) (goal - 1 - bank / unit g * unit g)
+
+  start_low : bank / unit g * unit g ≤ bank
+  start_low = div-mul-le_self bank (unit g)
+
+  -- The banks of one cell
+  inside : (k : ℕ) → k < goal → k / unit g ≡ bank / unit g → (i : ℕ) × (i ≤ more) × (bank / unit g * unit g + i ≡ k)
+  unfolding more
+  inside k low same =
+      let from : bank / unit g * unit g ≤ k = subst (λ n. n * unit g ≤ k) same (div-mul-le_self k (unit g)) in
+      let to : k < bank / unit g * unit g + unit g = subst (λ n. k < n * unit g + unit g) same (lt-div-mul-add (unit_some g)) in
+      (k - bank / unit g * unit g, omega (low, from, to), omega from)
+
+  outside : (i : ℕ) → i ≤ more → (bank / unit g * unit g + i < goal) × ((bank / unit g * unit g + i) / unit g ≡ bank / unit g)
+  unfolding more
+  outside i low =
+      ( omega (low, below, start_low)
+      , div-eq_of_lt-le (unit g) omega (omega (low, unit_some g, step (bank / unit g) (unit g))))
+    where
+      step : (n u : ℕ) → (n + 1) * u ≡ n * u + u
+      step n u = omega
+
+  pub near_low : (h : ℕ → ℕ) → g.up ≡ false → (k : ℕ) → k < goal → k / unit g ≡ bank / unit g → near g goal h bank ≤ h k
+  unfolding more
+  near_low h down k low same =
+      let (i, small, is) = inside k low same in
+      subst (λ up. among up h (bank / unit g * unit g) (min (unit g - 1) (goal - 1 - bank / unit g * unit g)) ≤ h k) (sym down)
+        (subst (λ k. among false h (bank / unit g * unit g) (min (unit g - 1) (goal - 1 - bank / unit g * unit g)) ≤ h k) is
+          (among_low h (bank / unit g * unit g) (min (unit g - 1) (goal - 1 - bank / unit g * unit g)) i small))
+
+  pub near_high : (h : ℕ → ℕ) → g.up ≡ true → (k : ℕ) → k < goal → k / unit g ≡ bank / unit g → h k ≤ near g goal h bank
+  unfolding more
+  near_high h up k low same =
+      let (i, small, is) = inside k low same in
+      subst (λ up. h k ≤ among up h (bank / unit g * unit g) (min (unit g - 1) (goal - 1 - bank / unit g * unit g))) (sym up)
+        (subst (λ k. h k ≤ among true h (bank / unit g * unit g) (min (unit g - 1) (goal - 1 - bank / unit g * unit g))) is
+          (among_high h (bank / unit g * unit g) (min (unit g - 1) (goal - 1 - bank / unit g * unit g)) i small))
+
+  pub near_met : (h : ℕ → ℕ) → (k : ℕ) × (k < goal) × (k / unit g ≡ bank / unit g) × (near g goal h bank ≡ h k)
+  unfolding more
+  near_met h =
+      let (i, small, is) = among_met g.up h (bank / unit g * unit g) (min (unit g - 1) (goal - 1 - bank / unit g * unit g)) in
+      let there = outside i small in
+      (bank / unit g * unit g + i, there.0, there.1, is)
+
+  pub near_same : (h h' : ℕ → ℕ) → ((k : ℕ) → k < goal → h k ≡ h' k) → near g goal h bank ≡ near g goal h' bank
+  unfolding more
+  near_same h h' same =
+      among_same g.up h h' (bank / unit g * unit g) (min (unit g - 1) (goal - 1 - bank / unit g * unit g))
+        (λ i low. same (bank / unit g * unit g + i) (outside i low).0)
+
+  pub near_most : (h : ℕ → ℕ) (most : ℕ) → ((k : ℕ) → k < goal → h k ≤ most) → near g goal h bank ≤ most
+  near_most h most low = let (k, small, _, is) = near_met h in subst (λ n. n ≤ most) (sym is) (low k small)
+
+  pub near_one : (h : ℕ → ℕ) → g.shift ≡ 0 → near g goal h bank ≡ h bank
+  near_one h flat =
+      let (k, _, same, is) = near_met h in
+      let one = unit_one g flat in
+      is ∙ ap h (sym (div-one k) ∙ ap (λ u. k / u) (sym one) ∙ same ∙ ap (λ u. bank / u) one ∙ div-one bank)

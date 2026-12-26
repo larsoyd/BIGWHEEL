@@ -11,7 +11,7 @@ assert.equal(isActive(saved,true),true)
 earn(saved,0)
 assert.equal(isActive(saved),true)
 // all that a finished or abandoned run could leave behind
-const fresh = {rules:3,stage:1,floor:0,total:0,turn:0,heat:0,spins:0,last:-1,rel:[],choices:[],met:[],prev:null,hit:false,phase:'ready'}
+const fresh = {rules:4,stage:1,floor:0,total:0,turn:0,heat:0,spins:0,last:-1,rel:[],choices:[],met:[],prev:null,hit:false,phase:'ready'}
 const prior = {...saved,rel:['hot'],reroll:0,heat:2,windfall:{kind:'nudge',turn:1}},original = structuredClone(prior)
 let started = 0
 for (const phase of ['ready','won','lost']) assert.equal(isActive({...prior,phase},true),phase==='ready')

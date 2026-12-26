@@ -14,6 +14,12 @@ export function stance({meshes,rig},shares,view=still){
  for(const [k,joint] of rig.entries())at.push(at[joint.parent].clone().multiply(turned(joint,shares[k]??0,new Matrix4())))
  return meshes.map(mesh=>at[mesh.joint])
 }
+// Where a joint stands at a share of the loop. A whole turn goes on and on, all else swings back
+export function swing({slides,low,high},at){
+ const a=at*Math.PI*2
+ if(!slides&&Math.abs(high-low)>Math.PI*2-.001)return at
+ return low*high<0?.5+.5*Math.sin(a):.5-.5*Math.cos(a)
+}
 const signed=n=>n%2?-(n+1)/2:n/2
 // How a card holds a model, from the head of its recipe
 export function held(words){

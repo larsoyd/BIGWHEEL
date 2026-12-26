@@ -1,9 +1,11 @@
 import {treasures,marksAtSea} from './blacktide.js'
 import {card,gifts,fusions,newRun,evaluate} from './run.js'
+import {FIRST} from './foundry.js'
 export const treasureBase=gifts.length+3+fusions.length
 // The place of a card's model among all models. The hidden bonuses and pairs lie between the relics
 export function piece(id){
- const {face}=card(id),i=treasures.findIndex(r=>r[0]===id)
+ const {face,model}=card(id),i=treasures.findIndex(r=>r[0]===id)
+ if(model>=FIRST)return model
  if(face!==undefined)return face<gifts.length?face:face+treasureBase-gifts.length
  return i<0?gifts.findIndex(r=>r[0]===id):treasureBase+i
 }

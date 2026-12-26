@@ -57,23 +57,19 @@ ways_plain f turn low =
     let last : 12 - turn ≡ suc (11 - turn) = omega in
     ap (λ n. f.parts * n) (ways_after f turn) ∙ sym (pow-succ' f.parts (11 - turn)) ∙ ap (λ n. f.parts ^ n) (sym last)
 
--- At most a factor more when a first spin lands twice
-at_most_twice : (twice : Bool) (n rest : ℕ) → 1 ≤ n → cond twice n 1 * rest ≤ n * rest
-at_most_twice true n rest some = omega
-at_most_twice false zero rest some = absurd (omega some)
-at_most_twice false (suc n) rest some = omega
-
 pub ways_fit :
-    (f : Floor) (turn : ℕ) → 1 ≤ f.parts → f.parts ≤ 31 → (f.twice ≡ true → f.parts ≤ 30) → ways f turn < 18446744073709551616
-ways_fit f turn some many few = split f.twice refl
+    (f : Floor) (turn : ℕ) → 1 ≤ f.parts → f.parts ≤ 31 → (turn ≡ 0 → f.twice ≡ true → f.parts ≤ 30)
+    → ways f turn < 18446744073709551616
+ways_fit f turn some many few = split (f.twice && eqb turn 0) refl
   where
-    split : (twice : Bool) → f.twice ≡ twice → ways f turn < 18446744073709551616
+    split : (double : Bool) → (f.twice && eqb turn 0) ≡ double → ways f turn < 18446744073709551616
     split true is =
+        let first : (f.twice ≡ true) × (turn ≡ 0) = grind is in
         let more : f.parts * f.parts ^ (12 - turn) ≤ 30 ^ 13 =
           omega
-            ( pow-succ' f.parts (12 - turn), pow-le-pow_left (few is) (suc (12 - turn))
+            ( pow-succ' f.parts (12 - turn), pow-le-pow_left (few first.1 first.0) (suc (12 - turn))
             , pow-le-pow_right {n = 30} omega {i = suc (12 - turn)} {j = 13} omega) in
-        grind_qf (more, at_most_twice (f.twice && eqb turn 0) f.parts (f.parts ^ (12 - turn)) some)
+        grind_qf (more, is)
     split false is =
         let more : f.parts ^ (12 - turn) ≤ 31 ^ 12 =
           omega (pow-le-pow_left many (12 - turn), pow-le-pow_right {n = 31} omega {i = 12 - turn} {j = 12} omega) in
@@ -151,6 +147,15 @@ pairs_fit f some few =
       ap (λ n. f.parts * (f.parts * n)) (ways_after f 0)
       ∙ ap (λ n. f.parts * n) (sym (pow-succ' f.parts 11)) ∙ sym (pow-succ' f.parts 12) in
     let low : f.parts ^ 13 ≤ 30 ^ 13 = pow-le-pow_left few 13 in
+    omega (power, low, mul_assoc f.parts f.parts (ways f 1))
+
+-- 31 parts are too many for 64 bits once a first spin lands twice, and far from too many for 128
+pub pairs_wide : (f : Floor) → f.parts ≤ 31 → f.parts * f.parts * ways f 1 ≤ 340282366920938463463374607431768211455
+pairs_wide f few =
+    let power : f.parts * (f.parts * ways f 1) ≡ f.parts ^ 13 =
+      ap (λ n. f.parts * (f.parts * n)) (ways_after f 0)
+      ∙ ap (λ n. f.parts * n) (sym (pow-succ' f.parts 11)) ∙ sym (pow-succ' f.parts 12) in
+    let low : f.parts ^ 13 ≤ 31 ^ 13 = pow-le-pow_left few 13 in
     omega (power, low, mul_assoc f.parts f.parts (ways f 1))
 
 pub summed_parts : (f : Floor) → length f.odds ≡ 16 → total f.odds ≡ f.parts → summed 16 (λ i. get_or f.odds i 0) ≡ f.parts

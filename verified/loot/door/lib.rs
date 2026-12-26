@@ -6,6 +6,17 @@ use std::cell::RefCell;
 const TELL: u64 = 40;
 // and the one for the recipe of its model
 const SHAPE: u64 = 41;
+// and the one for its name
+const CALL: u64 = 42;
+// and the one for what the model shows
+const SEEN: u64 = 43;
+// those for fair numbers and for the seed of a run
+const DRAW: u64 = 50;
+const SEED: u64 = 51;
+// who still waits for an answer
+const WAIT: u64 = 52;
+// whether a save is whole, and what to write next
+const SAVE: u64 = 53;
 
 struct Desk {
     words: Vec<f64>,
@@ -38,7 +49,13 @@ pub extern "C" fn ask() -> usize {
         desk.words = match words.first() {
             Some(&TELL) => tell::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             Some(&SHAPE) => form::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
-            _ => answer(&mut desk.table, &words).iter().map(|&n| n as f64).collect(),
+            Some(&CALL) => call::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&SEEN) => form::seen(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&DRAW) => draws::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&SEED) => draws::sown(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&WAIT) => desk::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&SAVE) => vault::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
+            _ => draws::seal(&words, answer(&mut desk.table, &draws::hide(&words))).iter().map(|&n| n as f64).collect(),
         };
         desk.words.len()
     })

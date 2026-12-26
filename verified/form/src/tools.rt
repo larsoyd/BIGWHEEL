@@ -1,0 +1,916 @@
+use crate::body::{Body, Inks};
+use crate::fitting::{skull, suit};
+use crate::kit::{At, Kit, HERE, ZERO};
+use crate::marks::FLAME;
+use crate::num::N;
+use crate::role::Role;
+use crate::sight::*;
+
+const FLAT: At = (ZERO, ZERO, ZERO);
+
+/// Fire of two colours, standing on a point
+pub fn fire(kit: &mut Kit, r: N, (x, y, z): At) {
+    let outer = kit.sign(&FLAME, r, N(-46), N(46), N(22));
+    let outer = kit.put(outer, (x, y + r.cent(88), z));
+    kit.show(outer, 10, 40, 0);
+    let inner = kit.sign(&FLAME, r.cent(55), N(-66), N(66), N(16));
+    let inner = kit.put(inner, (x, y + r.cent(60), z));
+    kit.show(inner, 11, 40, 0);
+    kit.see(FLAME_SEEN);
+}
+
+const FLAME_SEEN: u64 = crate::sight::FLAME;
+
+/// A long handle with something at its end, held aslant
+pub fn haft(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
+    let sort = kit.roll(10);
+    // a sword is held close to its blade
+    let high = if sort == 2 { N(-250) } else { kit.between(140, 260) };
+    let low = N(-640);
+    let thick = kit.between(46, 64);
+    let shaft = kit.turned(18, &[(thick, low), (thick.cent(78), low.cent(30)), (thick.cent(90), high + N(40))]);
+    kit.show(shaft, inks.second, 50, 0);
+    let wrap = kit.band(thick + N(6), N(22), low + N(70));
+    let wraps = kit.row(wrap, 4, (ZERO, N(64), ZERO));
+    let knob = kit.ball(thick.cent(150), thick.cent(130), thick.cent(150), 18);
+    let knob = kit.put(knob, (ZERO, low, ZERO));
+    let collar = kit.band(thick + N(16), N(34), high);
+    let trims = kit.group(&[wraps, knob, collar]);
+    kit.show(trims, inks.trim, 60, 0);
+    let (mut up, mut face, mut crown, mut out) = (high + N(300), N(150), N(110), N(100));
+    match sort {
+        0 => {
+            // a mallet, wider than it is thick
+            let (r, long) = (kit.between(170, 230), kit.between(300, 390));
+            let sides = kit.roll(2);
+            let barrel = kit.lathe([8, 28][sides as usize % 2], &[(r.cent(88), -long), (r, -long + N(40)), (r, long - N(40)), (r.cent(88), long)]);
+            let barrel = kit.set(barrel, (ZERO, high + r.cent(80), ZERO), (ZERO, N(900), ZERO));
+            kit.show(barrel, inks.main, 32, 0);
+            let hoop = kit.hoop(r + N(4), N(30), 32);
+            let (a, b) = (kit.set(hoop, (long - N(80), high + r.cent(80), ZERO), (ZERO, N(900), ZERO)), kit.set(hoop, (N(80) - long, high + r.cent(80), ZERO), (ZERO, N(900), ZERO)));
+            let hoops = kit.group(&[a, b]);
+            kit.show(hoops, inks.trim, 60, 0);
+            up = high + r.cent(170);
+            face = r.cent(62);
+            out = r - N(4);
+            crown = N(120);
+            kit.see(HAMMER);
+        }
+        1 => {
+            // an axe with one edge or two
+            let size = kit.between(230, 300);
+            let line = [(ZERO, size.cent(-34)), (size.cent(70), size.cent(-80)), (size.cent(118), size.cent(-96)), (size.cent(140), ZERO), (size.cent(118), size.cent(96)), (size.cent(70), size.cent(80)), (ZERO, size.cent(34))];
+            let edge = kit.slab(&line, N(-44), N(44), N(30));
+            let edge = kit.put(edge, (ZERO, high + N(110), ZERO));
+            let head = if kit.chance(50) {
+                let other = kit.flip(edge);
+                kit.group(&[edge, other])
+            } else {
+                let nose = kit.block(N(230), N(130), N(110), N(20));
+                let nose = kit.put(nose, (N(-90), high + N(110), ZERO));
+                kit.group(&[edge, nose])
+            };
+            kit.show(head, inks.main, 30, 0);
+            up = high + N(210);
+            face = ZERO;
+            kit.see(AXE | BLADE);
+        }
+        2 => {
+            // a blade with a guard
+            let (long, wide) = (kit.between(820, 980), kit.between(84, 130));
+            let bend = if kit.chance(50) { kit.between(60, 150) } else { ZERO };
+            let line = [(-wide, ZERO), (wide, ZERO), (wide + bend.cent(30), long.cent(40)), (wide.cent(80) + bend, long.cent(80)), (bend.cent(150), long), (bend.cent(80) - wide.cent(60), long.cent(80)), (-wide, long.cent(40))];
+            let blade = kit.slab(&line, N(-34), N(34), N(26));
+            let blade = kit.put(blade, (ZERO, high, ZERO));
+            kit.show(blade, 15, 30, 0);
+            let guard = kit.tube(N(44), N(30), 12, 4, &[(-wide - N(150), high + N(70), ZERO), (ZERO, high, ZERO), (wide + N(150), high + N(70), ZERO)]);
+            kit.show(guard, inks.main, 60, 0);
+            let gem = kit.ball(N(74), N(74), N(80), 18);
+            let gem = kit.put(gem, (ZERO, high + N(6), N(24)));
+            kit.show(gem, inks.glow, 60, 0);
+            up = high + long;
+            face = ZERO;
+            crown = ZERO;
+            kit.see(BLADE);
+        }
+        3 => {
+            // the bit of a key below, a bow of rings above
+            let ring = kit.hoop(N(120), N(44), 32);
+            let petals = kit.some(1, 4);
+            let bow = if petals == 1 {
+                kit.stretch(ring, N(1500), N(1500), N(1000))
+            } else {
+                let ring = kit.put(ring, (N(130), ZERO, ZERO));
+                kit.round(ring, petals, N(900))
+            };
+            let bow = kit.put(bow, (ZERO, high + N(190), ZERO));
+            kit.show(bow, inks.main, 60, 0);
+            let mut teeth = Vec::new();
+            for k in 0..kit.some(2, 3) {
+                let long = kit.between(130, 260);
+                let tooth = kit.block(long, N(70), N(70), N(10));
+                teeth.push(kit.put(tooth, (long.cent(50), low + N(80 + 100 * k), ZERO)));
+            }
+            let teeth = kit.group(&teeth);
+            kit.show(teeth, inks.main, 30, 0);
+            up = high + N(330);
+            face = ZERO;
+            crown = N(110);
+            kit.see(KEY);
+        }
+        4 => {
+            // a glass to look through
+            let r = kit.between(260, 330);
+            let rim = kit.hoop(r, N(52), 44);
+            let rim = kit.put(rim, (ZERO, high + r, ZERO));
+            kit.show(rim, inks.main, 60, 0);
+            let glass = kit.ball(r - N(16), r - N(16), N(60), 32);
+            let glass = kit.put(glass, (ZERO, high + r, ZERO));
+            kit.show(glass, 6, 60, 0);
+            let shine = kit.tube(N(24), N(14), 8, 4, &[(r.cent(-55), high + r.cent(120), N(56)), (r.cent(-30), high + r.cent(150), N(56)), (ZERO, high + r.cent(160), N(50))]);
+            kit.show(shine, 8, 60, 0);
+            up = high + r * N(2) + N(30);
+            face = ZERO;
+            crown = N(110);
+            kit.see(LENS);
+        }
+        5 => {
+            // prongs on a crossbar
+            let (wide, long) = (kit.between(170, 250), kit.between(300, 420));
+            let bar = kit.tube(N(46), N(46), 12, 4, &[(-wide, high + N(150), ZERO), (wide.cent(-80), high + N(40), ZERO), (wide.cent(80), high + N(40), ZERO), (wide, high + N(150), ZERO)]);
+            let prong = kit.turned(12, &[(N(40), ZERO), (N(34), long.cent(60)), (N(78), long.cent(62)), (N(6), long)]);
+            let (a, b, c) = (kit.put(prong, (-wide, high + N(130), ZERO)), kit.put(prong, (ZERO, high + N(60), ZERO)), kit.put(prong, (wide, high + N(130), ZERO)));
+            let head = kit.group(&[bar, a, b, c]);
+            kit.show(head, inks.main, 40, 0);
+            up = high + long + N(60);
+            face = ZERO;
+            crown = ZERO;
+            kit.see(FORK);
+        }
+        6 => {
+            // a torch
+            let cup = kit.vase(24, &[(N(60), high - N(60)), (N(150), high + N(80)), (N(200), high + N(180)), (N(170), high + N(210))]);
+            kit.show(cup, inks.main, 50, 0);
+            let big = kit.between(230, 290);
+            fire(kit, big, (ZERO, high + N(170), ZERO));
+            up = high + N(600);
+            face = ZERO;
+            crown = ZERO;
+        }
+        7 => {
+            // a paddle with a stripe
+            let wide = kit.between(150, 200);
+            let line = [(N(-50), ZERO), (N(50), ZERO), (wide.cent(80), N(180)), (wide, N(420)), (wide, N(680)), (wide.cent(70), N(760)), (wide.cent(-70), N(760)), (-wide, N(680)), (-wide, N(420)), (wide.cent(-80), N(180))];
+            let paddle = kit.slab(&line, N(-26), N(26), N(18));
+            let paddle = kit.put(paddle, (ZERO, high - N(40), ZERO));
+            kit.show(paddle, inks.main, 40, 0);
+            let stripe = kit.block(wide * N(2) + N(8), N(110), N(64), N(10));
+            let stripe = kit.put(stripe, (ZERO, high + N(500), ZERO));
+            kit.show(stripe, 8, 30, 0);
+            up = high + N(710);
+            face = ZERO;
+            kit.see(OAR);
+        }
+        8 => {
+            // a hook
+            let r = kit.between(170, 230);
+            let curve = kit.tube(N(64), N(20), 14, 6, &[(ZERO, high, ZERO), (r.cent(20), high + r, ZERO), (r, high + r.cent(180), ZERO), (r.cent(190), high + r, ZERO), (r.cent(170), high + r.cent(20), ZERO)]);
+            kit.show(curve, inks.main, 60, 0);
+            up = high + r.cent(170);
+            face = ZERO;
+            crown = ZERO;
+            kit.see(HOOK);
+        }
+        _ => {
+            // a sceptre with a sign or a skull
+            kit.see(SCEPTRE);
+            if kit.chance(30) {
+                skull(kit, 8, inks.dark, N(300), (ZERO, high + N(250), ZERO));
+                up = high + N(500);
+            } else {
+                let size = kit.between(230, 290);
+                let sort = if role.suit < 4 { role.suit } else { kit.roll(4) as u8 % 4 };
+                let sign = suit(kit, sort, size, (ZERO, high + size, ZERO));
+                kit.show(sign, inks.main, 30, 0);
+                let ring = kit.hoop(size + N(60), N(34), 40);
+                let ring = kit.put(ring, (ZERO, high + size, ZERO));
+                kit.show(ring, inks.trim, 60, 0);
+                up = high + size.cent(190) + N(60);
+            }
+            face = ZERO;
+        }
+    }
+    Body {
+        front: (ZERO, high + N(150), out),
+        face,
+        top: (ZERO, up, ZERO),
+        crown,
+        side: (N(130), high - N(120), ZERO),
+        wide: false,
+        foot: (ZERO, low, ZERO),
+        stance: ZERO,
+        back: N(-90),
+        lean: if kit.chance(50) { kit.between(-420, -260) } else { kit.between(260, 420) },
+    }
+}
+
+/// A horn with a wide mouth, straight or on a loop
+pub fn horn(kit: &mut Kit, inks: &Inks) -> Body {
+    let (mouth, long) = (kit.between(300, 400), kit.between(520, 640));
+    let line = [(mouth.cent(92), long), (mouth, long), (mouth.cent(62), long - N(110)), (mouth.cent(36), long - N(260)), (N(74), ZERO), (N(56), -long)];
+    let cone = kit.lathe(40, &[line[5], line[4], line[3], line[2], line[1], line[0], (mouth.cent(50), long - N(140))]);
+    let cone = kit.set(cone, FLAT, (ZERO, N(720), ZERO));
+    kit.show(cone, inks.main, 50, 0);
+    // the bore is dark, or the mouth looks like a plate
+    let bore = kit.disc(mouth.cent(49), long - N(160), long - N(134), 36);
+    let bore = kit.set(bore, FLAT, (ZERO, N(720), ZERO));
+    kit.show(bore, inks.dark, 30, 0);
+    let lip = kit.hoop(mouth, N(36), 44);
+    let lip = kit.put(lip, (ZERO, ZERO, long));
+    let end = kit.ball(N(90), N(90), N(60), 18);
+    let end = kit.put(end, (ZERO, ZERO, -long));
+    let trims = kit.group(&[lip, end]);
+    let trims = kit.set(trims, FLAT, (ZERO, N(720), ZERO));
+    kit.show(trims, inks.trim, 60, 0);
+    let looped = kit.chance(50);
+    if looped {
+        let loops = kit.hoop(N(210), N(46), 36);
+        let loops = kit.stretch(loops, N(1500), N(1000), N(1000));
+        let loops = kit.put(loops, (N(-120), N(-190), ZERO));
+        kit.show(loops, inks.second, 60, 0);
+    } else {
+        let foot = kit.turned(24, &[(N(230), N(-420)), (N(220), N(-370)), (N(60), N(-330)), (N(50), N(-20))]);
+        kit.show(foot, inks.second, 40, 0);
+    }
+    let press = kit.slider(0, 1, N(-50), ZERO);
+    let piston = kit.turned(14, &[(N(36), N(-60)), (N(36), N(190)), (N(62), N(192)), (N(62), N(226))]);
+    let piston = kit.put(piston, (N(-300), ZERO, ZERO));
+    let pistons = kit.row(piston, 3, (N(130), ZERO, ZERO));
+    kit.show(pistons, inks.glow, 40, press);
+    kit.see(HORN);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (N(160), N(130), ZERO),
+        crown: ZERO,
+        side: (N(300), ZERO, ZERO),
+        wide: false,
+        foot: (N(-60), if looped { N(-400) } else { N(-420) }, ZERO),
+        stance: N(200),
+        back: N(-200),
+        lean: kit.between(60, 220),
+    }
+}
+
+/// A hat with a brim and a ribbon, from a bowler to a wizard's
+pub fn hat(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, high) = (kit.between(290, 360), kit.between(330, 700));
+    let brim = r + kit.between(170, 270);
+    let top = r.cent(kit.some(12, 105));
+    let dome = kit.chance(40);
+    let crown = if dome {
+        kit.vase(40, &[(r, N(-330)), (r.cent(102), N(-330) + high.cent(40)), (r.cent(84), N(-330) + high.cent(80)), (N(20), N(-330) + high)])
+    } else {
+        kit.vase(40, &[(r, N(-330)), ((r + top).cent(47), N(-330) + high.cent(50)), (top, N(-340) + high), (top.cent(90), N(-330) + high), (N(10), N(-336) + high)])
+    };
+    let rise = kit.between(20, 130);
+    let edge = kit.turned(44, &[(r.cent(90), N(-340)), (brim, N(-370) + rise), (brim + N(16), N(-346) + rise), (brim, N(-322) + rise), (r.cent(90), N(-290))]);
+    let felt = kit.group(&[crown, edge]);
+    kit.show(felt, inks.main, 50, 0);
+    let belt = kit.vase(40, &[(r + N(4), N(-306)), (r + N(24), N(-250)), (r + N(14), N(-190)), (r - N(20), N(-170))]);
+    kit.show(belt, inks.second, 50, 0);
+    let rim = kit.band(brim + N(10), N(20), N(-346) + rise);
+    kit.show(rim, inks.trim, 60, 0);
+    if kit.chance(50) {
+        // a feather that nods
+        let nod = kit.hinge(0, (r.cent(70), N(-230), ZERO), 2, N(-90), N(60));
+        let line = [(0, -100), (22, -60), (40, 0), (34, 60), (6, 100), (-14, 60), (-18, 0)];
+        let plume = kit.sign(&line, N(330), N(-22), N(22), N(12));
+        let plume = kit.set(plume, (r + N(120), N(20), N(40)), (ZERO, ZERO, N(-240)));
+        kit.show(plume, inks.glow, 40, nod);
+        kit.see(WINGS);
+    }
+    kit.see(HAT);
+    Body {
+        front: (ZERO, N(-230), r + N(10)),
+        face: N(120),
+        top: (ZERO, N(-336) + high, ZERO),
+        crown: if top > N(150) || dome { N(120) } else { ZERO },
+        side: (r, N(-100), ZERO),
+        wide: true,
+        foot: (ZERO, N(-350), ZERO),
+        stance: r,
+        back: -r,
+        lean: kit.between(-120, 120),
+    }
+}
+
+/// A die, or two of them, with its spots
+pub fn die(kit: &mut Kit, inks: &Inks) -> Body {
+    let pair = kit.chance(45);
+    let half = if pair { kit.between(250, 290) } else { kit.between(350, 400) };
+    let dark = if inks.main == 8 { inks.dark } else { 8 };
+    let low = if pair { N(-260) } else { ZERO };
+    let one = (kit.some(1, 6), kit.some(1, 6), kit.some(1, 6));
+    cube(kit, inks.main, dark, half, one, (ZERO, low, ZERO), N(0));
+    if pair {
+        let two = (kit.some(1, 6), kit.some(1, 6), kit.some(1, 6));
+        let turn = kit.between(200, 700);
+        cube(kit, inks.second, if inks.second == 8 { inks.dark } else { 8 }, half.cent(92), two, (N(30), low + half.cent(188), ZERO), turn);
+    }
+    kit.see(DIE);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (N(20), low + half.cent(if pair { 280 } else { 96 }), ZERO),
+        crown: half.cent(44),
+        side: (half, low, ZERO),
+        wide: true,
+        foot: (ZERO, low - half, ZERO),
+        stance: half.cent(80),
+        back: -half,
+        lean: kit.between(-90, 90),
+    }
+}
+
+fn cube(kit: &mut Kit, ink: u32, spots: u32, half: N, (a, b, c): (i64, i64, i64), at: At, turn: N) {
+    let block = kit.block(half * N(2), half * N(2), half * N(2), half.cent(26));
+    let block = kit.set(block, at, (ZERO, turn, ZERO));
+    kit.show(block, ink, 40, 0);
+    let front = pips(kit, a, half);
+    let side = pips(kit, b, half);
+    let side = kit.set(side, HERE, (ZERO, N(900), ZERO));
+    let far = pips(kit, (N(7) - N(b)).0, half);
+    let far = kit.set(far, HERE, (ZERO, N(-900), ZERO));
+    let top = pips(kit, c, half);
+    let top = kit.set(top, HERE, (N(-900), ZERO, ZERO));
+    let all = kit.group(&[front, side, far, top]);
+    let all = kit.set(all, at, (ZERO, turn, ZERO));
+    kit.show(all, spots, 60, 0);
+}
+
+fn pips(kit: &mut Kit, n: i64, half: N) -> u32 {
+    let pip = kit.ball(half.cent(20), half.cent(20), half.cent(9), 14);
+    let s = half.cent(50);
+    let mut all = Vec::new();
+    if n % 2 == 1 {
+        all.push(kit.put(pip, (ZERO, ZERO, half)));
+    }
+    if n >= 2 {
+        all.push(kit.put(pip, (-s, s, half)));
+        all.push(kit.put(pip, (s, -s, half)));
+    }
+    if n >= 4 {
+        all.push(kit.put(pip, (s, s, half)));
+        all.push(kit.put(pip, (-s, -s, half)));
+    }
+    if n >= 6 {
+        all.push(kit.put(pip, (-s, ZERO, half)));
+        all.push(kit.put(pip, (s, ZERO, half)));
+    }
+    kit.group(&all)
+}
+
+/// A mask with cut out eyes
+pub fn mask(kit: &mut Kit, inks: &Inks) -> Body {
+    let (wide, high) = (kit.between(400, 500), kit.between(330, 560));
+    let face = kit.ball(wide, high, N(150), 40);
+    let eye = kit.ball(wide.cent(27), high.cent(16) + N(20), N(400), 20);
+    let slant = kit.between(-250, 250);
+    let eye = kit.set(eye, (wide.cent(40), high.cent(16), ZERO), (ZERO, ZERO, slant));
+    let other = kit.flip(eye);
+    let eyes = kit.group(&[eye, other]);
+    let shell = kit.cut(face, eyes);
+    let half = kit.chance(55);
+    let shell = if half {
+        // one for a ball, that leaves the mouth free
+        let chin = kit.ball(wide.cent(86), high, N(400), 32);
+        let chin = kit.put(chin, (ZERO, high.cent(-112), ZERO));
+        kit.cut(shell, chin)
+    } else {
+        shell
+    };
+    kit.show(shell, inks.main, 40, 0);
+    let ring = kit.hoop(N(100), N(16), 28);
+    let ring = kit.stretch(ring, N(10) * N((wide.cent(30)).0), N(10) * (high.cent(18) + N(20)), N(1000));
+    let ring = kit.set(ring, (wide.cent(40), high.cent(16), N(132)), (ZERO, N(180), slant));
+    let other = kit.flip(ring);
+    let rings = kit.group(&[ring, other]);
+    kit.show(rings, inks.trim, 60, 0);
+    if half || kit.chance(45) {
+        // a beak, long or short
+        let long = kit.between(200, 520);
+        let beak = kit.lathe(20, &[(wide.cent(24), N(100)), (wide.cent(18), N(100) + long.cent(50)), (N(16), N(120) + long)]);
+        let beak = kit.set(beak, (ZERO, high.cent(-8), ZERO), (N(260), ZERO, ZERO));
+        kit.show(beak, inks.second, 50, 0);
+    } else {
+        let mouth = kit.tube(N(30), N(18), 10, 5, &[(wide.cent(-40), high.cent(-42), N(112)), (ZERO, high.cent(-58), N(118)), (wide.cent(40), high.cent(-42), N(112))]);
+        kit.show(mouth, 3, 60, 0);
+    }
+    let line = [(0, -100), (26, -50), (36, 10), (24, 70), (0, 100), (-24, 70), (-36, 10), (-26, -50)];
+    let tall = kit.between(200, 300);
+    let plume = kit.sign(&line, tall, N(-22), N(22), N(12));
+    let plume = kit.put(plume, (ZERO, high.cent(80) + tall.cent(80), N(-30)));
+    let many = kit.some(1, 3);
+    let (mut odd, mut even) = (vec![plume], Vec::new());
+    for k in 1..many + 1 {
+        for side in [-1, 1] {
+            let one = kit.set(plume, HERE, (ZERO, ZERO, N(170) * N(k) * N(side)));
+            if k % 2 == 0 { odd.push(one) } else { even.push(one) }
+        }
+    }
+    let odd = kit.group(&odd);
+    kit.show(odd, inks.glow, 40, 0);
+    let even = kit.group(&even);
+    kit.show(even, inks.second, 40, 0);
+    kit.see(MASK);
+    Body {
+        front: (ZERO, high.cent(56), N(126)),
+        face: high.cent(18),
+        top: (ZERO, high.cent(96), ZERO),
+        crown: ZERO,
+        side: (wide.cent(90), ZERO, ZERO),
+        wide: true,
+        foot: (ZERO, high.cent(if half { -14 } else { -94 }), ZERO),
+        stance: ZERO,
+        back: N(-190),
+        lean: kit.between(-160, 160),
+    }
+}
+
+/// A stand with arms and candles
+pub fn candles(kit: &mut Kit, inks: &Inks) -> Body {
+    let base = kit.vase(32, &[(N(280), N(-560)), (N(260), N(-500)), (N(80), N(-450)), (N(60), N(-300)), (N(100), N(-230)), (N(50), N(-160)), (N(46), N(60))]);
+    let mut metal = vec![base];
+    let mut wax = Vec::new();
+    let mut tips = Vec::new();
+    let arms = kit.some(1, 2);
+    let gap = kit.between(210, 260);
+    for k in 0..arms + 1 {
+        for side in [-1, 1] {
+            if k == 0 && side == 1 {
+                continue;
+            }
+            let x = gap * N(k) * N(side);
+            let y = N(100 - 70 * k * k);
+            if k > 0 {
+                metal.push(kit.tube(N(36), N(30), 10, 5, &[(ZERO, N(-200), ZERO), (x.cent(60), N(-260 + 40 * k), ZERO), (x, y - N(90), ZERO), (x, y, ZERO)]));
+            }
+            let cup = kit.turned(20, &[(N(40), y - N(30)), (N(96), y + N(20)), (N(88), y + N(44))]);
+            metal.push(kit.put(cup, (x, ZERO, ZERO)));
+            let tall = kit.between(150, 270);
+            let stick = kit.turned(16, &[(N(56), y + N(20)), (N(56), y + tall), (N(40), y + tall + N(14))]);
+            wax.push(kit.put(stick, (x, ZERO, ZERO)));
+            tips.push((x, y + tall - N(10), ZERO));
+        }
+    }
+    let metal = kit.group(&metal);
+    kit.show(metal, inks.main, 50, 0);
+    let wax = kit.group(&wax);
+    kit.show(wax, if inks.main == 8 { inks.second } else { 8 }, 40, 0);
+    let ring = kit.band(N(104), N(26), N(-230));
+    let foot = kit.band(N(276), N(28), N(-540));
+    let rings = kit.group(&[ring, foot]);
+    kit.show(rings, inks.trim, 60, 0);
+    let (mut outer, mut inner) = (Vec::new(), Vec::new());
+    for at in tips {
+        let big = kit.sign(&FLAME, N(104), N(-30), N(30), N(14));
+        outer.push(kit.put(big, (at.0, at.1 + N(90), at.2)));
+        let small = kit.sign(&FLAME, N(58), N(-46), N(46), N(12));
+        inner.push(kit.put(small, (at.0, at.1 + N(62), at.2)));
+    }
+    let outer = kit.group(&outer);
+    kit.show(outer, 10, 40, 0);
+    let inner = kit.group(&inner);
+    kit.show(inner, 11, 40, 0);
+    kit.see(CANDLES | FLAME_SEEN);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (ZERO, N(300), ZERO),
+        crown: ZERO,
+        side: (N(200), N(-300), ZERO),
+        wide: false,
+        foot: (ZERO, N(-560), ZERO),
+        stance: N(270),
+        back: N(-100),
+        lean: kit.between(-60, 60),
+    }
+}
+
+/// An anchor on its ring
+pub fn anchor(kit: &mut Kit, inks: &Inks) -> Body {
+    let (wide, low) = (kit.between(380, 480), N(-430));
+    let shank = kit.turned(16, &[(N(74), low), (N(50), N(100)), (N(60), N(440))]);
+    let arms = kit.tube(N(80), N(44), 14, 5, &[(-wide, low + N(300), ZERO), (wide.cent(-70), low + N(60), ZERO), (ZERO, low - N(30), ZERO), (wide.cent(70), low + N(60), ZERO), (wide, low + N(300), ZERO)]);
+    let fluke = kit.slab(&[(N(-130), N(-60)), (N(60), N(-90)), (N(20), N(190))], N(-34), N(34), N(20));
+    let fluke = kit.set(fluke, (wide, low + N(300), ZERO), (ZERO, ZERO, N(-120)));
+    let other = kit.flip(fluke);
+    let iron = kit.group(&[shank, arms, fluke, other]);
+    kit.show(iron, inks.main, 40, 0);
+    let bar = kit.tube(N(48), N(48), 12, 1, &[(N(-240), N(300), ZERO), (N(240), N(300), ZERO)]);
+    let (a, b) = (kit.ball(N(76), N(76), N(76), 16), kit.ball(N(76), N(76), N(76), 16));
+    let (a, b) = (kit.put(a, (N(-250), N(300), ZERO)), kit.put(b, (N(250), N(300), ZERO)));
+    let stock = kit.group(&[bar, a, b]);
+    kit.show(stock, inks.trim, 60, 0);
+    let sway = kit.hinge(0, (ZERO, N(430), ZERO), 2, N(-160), N(160));
+    let ring = kit.hoop(N(104), N(36), 30);
+    let ring = kit.put(ring, (ZERO, N(530), ZERO));
+    kit.show(ring, inks.second, 60, sway);
+    if kit.chance(60) {
+        let rope = kit.tube(N(44), N(44), 10, 6, &[(N(90), N(560), N(20)), (N(220), N(330), N(110)), (N(-110), N(80), N(110)), (N(130), N(-160), N(110)), (N(-60), N(-330), N(100))]);
+        kit.show(rope, 8, 60, 0);
+    }
+    kit.see(ANCHOR);
+    Body {
+        front: (ZERO, low + N(20), N(70)),
+        face: N(150),
+        top: (ZERO, N(640), ZERO),
+        crown: ZERO,
+        side: (N(260), N(60), ZERO),
+        wide: false,
+        foot: (ZERO, low - N(110), ZERO),
+        stance: N(120),
+        back: N(-90),
+        lean: kit.between(-260, 260),
+    }
+}
+
+/// A bell with its clapper
+pub fn bell(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, high) = (kit.between(400, 480), kit.between(260, 400));
+    let waist = r.cent(kit.some(54, 20));
+    let shell = kit.vase(44, &[(r.cent(90), N(-400)), (r, N(-380)), (r.cent(84), N(-270)), (waist, N(-20)), (waist.cent(86), high.cent(70)), (waist.cent(40), high)]);
+    kit.show(shell, inks.main, 50, 0);
+    let (a, b) = (kit.band(r, N(34), N(-370)), kit.band(waist + N(22), N(22), N(-30)));
+    let loops = kit.hoop(N(86), N(34), 26);
+    let loops = kit.put(loops, (ZERO, high + N(70), ZERO));
+    let trims = kit.group(&[a, b, loops]);
+    kit.show(trims, inks.trim, 60, 0);
+    let swing = kit.hinge(0, (ZERO, N(-200), ZERO), 2, N(-200), N(200));
+    let rod = kit.turned(12, &[(N(26), N(-440)), (N(26), N(-200))]);
+    let ball = kit.ball(N(96), N(96), N(96), 20);
+    let ball = kit.put(ball, (ZERO, N(-470), ZERO));
+    let clapper = kit.group(&[rod, ball]);
+    kit.show(clapper, inks.second, 60, swing);
+    kit.see(BELL);
+    Body {
+        front: (ZERO, N(-150), r.cent(74)),
+        face: waist.cent(52),
+        top: (ZERO, high + N(150), ZERO),
+        crown: ZERO,
+        side: (waist, N(60), ZERO),
+        wide: true,
+        foot: (ZERO, N(-400), ZERO),
+        stance: r.cent(70),
+        back: -r,
+        lean: kit.between(-200, 200),
+    }
+}
+
+/// A light behind bars, small to carry or on a tower
+pub fn lantern(kit: &mut Kit, inks: &Inks) -> Body {
+    let tower = kit.chance(40);
+    let r = if tower { N(190) } else { kit.between(270, 330) };
+    let (low, high) = if tower { (N(60), N(330)) } else { (N(-360), kit.between(130, 260)) };
+    if tower {
+        let foot = kit.between(300, 380);
+        let shaft = kit.turned(32, &[(foot, N(-600)), (foot.cent(86), N(-540)), (foot.cent(62), low - N(20))]);
+        kit.show(shaft, inks.main, 40, 0);
+        let mut bands = Vec::new();
+        for k in 0..2 {
+            let (a, b) = (N(-420 + 250 * k), N(-300 + 250 * k));
+            let at = |y: N| foot.cent(88) - (y + N(600)).cent(4) - N(30 * k);
+            bands.push(kit.turned(32, &[(at(a), a), (at(a) + N(14), a + N(10)), (at(b) + N(8), b - N(10)), (at(b) - N(8), b)]));
+        }
+        let bands = kit.group(&bands);
+        kit.show(bands, if inks.second == inks.main { 8 } else { inks.second }, 40, 0);
+    }
+    let sides = [4, 6, 8][kit.roll(3) as usize % 3];
+    let floor = kit.turned(if tower { 32 } else { sides * 4 }, &[(r + N(70), low - N(60)), (r + N(80), low - N(20)), (r + N(20), low + N(20))]);
+    let post = kit.turned(10, &[(N(22), low), (N(22), high)]);
+    let post = kit.set(post, HERE, (N(900), ZERO, ZERO));
+    let post = kit.put(post, (r, ZERO, ZERO));
+    let posts = kit.round(post, sides, ZERO);
+    let posts = kit.set(posts, HERE, (N(-900), ZERO, ZERO));
+    let frame = kit.group(&[floor, posts]);
+    kit.show(frame, inks.trim, 40, 0);
+    let roof = kit.turned(if tower { 32 } else { sides * 4 }, &[(r + N(90), high - N(10)), (r + N(80), high + N(30)), (N(60), high + N(210)), (N(30), high + N(260))]);
+    kit.show(roof, if tower { inks.second } else { inks.main }, 30, 0);
+    let mid = (low + high).cent(50);
+    if !tower && kit.chance(50) {
+        fire(kit, r.cent(80), (ZERO, low + N(10), ZERO));
+        let candle = kit.turned(16, &[(N(90), low), (N(80), low + N(70))]);
+        kit.show(candle, 8, 40, 0);
+    } else {
+        let core = kit.ball(r.cent(74), (high - low).cent(46), r.cent(74), 28);
+        let core = kit.put(core, (ZERO, mid, ZERO));
+        kit.show(core, 11, 60, 0);
+    }
+    if !tower {
+        let hang = kit.hinge(0, (ZERO, high + N(240), ZERO), 2, N(-140), N(140));
+        let ring = kit.hoop(N(110), N(28), 30);
+        let ring = kit.put(ring, (ZERO, high + N(350), ZERO));
+        kit.show(ring, inks.trim, 60, hang);
+    }
+    kit.see(LANTERN);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (ZERO, high + N(240), ZERO),
+        crown: ZERO,
+        side: (r, mid, ZERO),
+        wide: true,
+        foot: (ZERO, if tower { N(-600) } else { low - N(60) }, ZERO),
+        stance: if tower { N(280) } else { r },
+        back: -r,
+        lean: kit.between(-90, 90),
+    }
+}
+
+/// Sand that runs from one bulb to the other
+pub fn hourglass(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, high) = (kit.between(250, 320), kit.between(420, 500));
+    let glass = kit.vase(36, &[(r.cent(70), -high), (r, high.cent(-66)), (r.cent(70), high.cent(-26)), (N(50), ZERO), (r.cent(70), high.cent(26)), (r, high.cent(66)), (r.cent(70), high)]);
+    kit.show(glass, 6, 60, 0);
+    let heap = kit.vase(32, &[(r.cent(74), -high + N(6)), (r + N(8), high.cent(-70)), (r.cent(94), high.cent(-46)), (r.cent(40), high.cent(-30))]);
+    kit.show(heap, inks.glow, 50, 0);
+    let plate = r + N(90);
+    let sort = [6, 28][kit.roll(2) as usize % 2];
+    let cap = kit.turned(sort, &[(plate, high - N(10)), (plate + N(20), high + N(30)), (plate, high + N(80))]);
+    let base = kit.turned(sort, &[(plate, -high - N(80)), (plate + N(20), -high - N(30)), (plate, -high + N(10))]);
+    let ends = kit.group(&[cap, base]);
+    kit.show(ends, inks.main, 30, 0);
+    let post = kit.vase(14, &[(N(44), -high), (N(26), high.cent(-50)), (N(48), ZERO), (N(26), high.cent(50)), (N(44), high)]);
+    let post = kit.set(post, HERE, (N(900), ZERO, ZERO));
+    let post = kit.put(post, (r + N(56), ZERO, ZERO));
+    let many = kit.some(3, 3);
+    let posts = kit.round(post, many, N(300));
+    let posts = kit.set(posts, HERE, (N(-900), ZERO, ZERO));
+    kit.show(posts, inks.trim, 50, 0);
+    let fall = kit.slider(0, 1, ZERO, N(-60));
+    let grain = kit.turned(8, &[(N(16), high.cent(-50)), (N(30), N(40))]);
+    kit.show(grain, inks.glow, 40, fall);
+    kit.see(HOURGLASS);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (ZERO, high + N(76), ZERO),
+        crown: r.cent(66),
+        side: (r + N(90), ZERO, ZERO),
+        wide: true,
+        foot: (ZERO, -high - N(80), ZERO),
+        stance: plate,
+        back: -r,
+        lean: kit.between(-220, 220),
+    }
+}
+
+/// Two pans on a beam
+pub fn scales(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
+    let (half, high) = (kit.between(400, 460), kit.between(340, 430));
+    let base = kit.vase(32, &[(N(300), N(-560)), (N(280), N(-490)), (N(80), N(-430)), (N(56), N(-200)), (N(90), N(-120)), (N(50), N(-40)), (N(44), high)]);
+    kit.show(base, inks.main, 50, 0);
+    let tilt = kit.between(70, 130);
+    let beam = kit.hinge(0, (ZERO, high, ZERO), 2, -tilt, tilt);
+    let arm = kit.tube(N(40), N(40), 12, 5, &[(-half, high, ZERO), (half.cent(-50), high + N(60), ZERO), (ZERO, high + N(10), ZERO), (half.cent(50), high + N(60), ZERO), (half, high, ZERO)]);
+    let hub = kit.ball(N(90), N(90), N(90), 20);
+    let hub = kit.put(hub, (ZERO, high + N(20), ZERO));
+    let arm = kit.group(&[arm, hub]);
+    kit.show(arm, inks.trim, 60, beam);
+    for side in [-1, 1] {
+        let x = half * N(side);
+        let hang = kit.hinge(beam, (x, high, ZERO), 2, tilt, -tilt);
+        let drop = high - kit.between(400, 470);
+        let line = kit.tube(N(16), N(16), 6, 1, &[(x, high, ZERO), (x + N(180), drop, ZERO)]);
+        let other = kit.tube(N(16), N(16), 6, 1, &[(x, high, ZERO), (x - N(180), drop, ZERO)]);
+        let lines = kit.group(&[line, other]);
+        kit.show(lines, inks.dark, 60, hang);
+        let pan = kit.vase(28, &[(N(30), drop - N(90)), (N(150), drop - N(60)), (N(200), drop), (N(190), drop + N(14))]);
+        let pan = kit.put(pan, (x, ZERO, ZERO));
+        kit.show(pan, inks.second, 50, hang);
+        if side < 0 {
+            let coin = kit.turned(24, &[(N(120), N(-20)), (N(128), ZERO), (N(120), N(20))]);
+            let coin = kit.put(coin, (x, drop + N(10), ZERO));
+            let pile = kit.row(coin, 3, (N(8), N(44), ZERO));
+            kit.show(pile, 0, 40, hang);
+        } else {
+            let sort = if role.suit < 4 { role.suit } else { kit.roll(4) as u8 % 4 };
+            let sign = suit(kit, sort, N(130), (x, drop + N(110), ZERO));
+            kit.show(sign, 3, 30, hang);
+        }
+    }
+    kit.see(SCALES | COIN);
+    Body {
+        front: (ZERO, N(-120), N(70)),
+        face: ZERO,
+        top: (ZERO, high + N(90), ZERO),
+        crown: N(110),
+        side: (N(90), N(-300), ZERO),
+        wide: false,
+        foot: (ZERO, N(-560), ZERO),
+        stance: N(290),
+        back: N(-100),
+        lean: ZERO,
+    }
+}
+
+/// A drum with its laces and two sticks
+pub fn drum(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, high) = (kit.between(380, 480), kit.between(180, 320));
+    let shell = kit.turned(44, &[(r, -high), (r, high)]);
+    kit.show(shell, inks.main, 40, 0);
+    let (skin, under) = (kit.turned(44, &[(r + N(10), high - N(10)), (r - N(10), high + N(24))]), kit.turned(44, &[(r - N(10), -high - N(24)), (r + N(10), -high + N(10))]));
+    let skins = kit.group(&[skin, under]);
+    kit.show(skins, 8, 40, 0);
+    let (a, b) = (kit.band(r + N(20), N(40), high - N(30)), kit.band(r + N(20), N(40), N(30) - high));
+    let hoops = kit.group(&[a, b]);
+    kit.show(hoops, inks.trim, 60, 0);
+    let many = kit.some(6, 5);
+    let lean = N(1800 / many);
+    let lace = kit.block(N(24), high.cent(190), N(24), ZERO);
+    let (a, b) = (kit.set(lace, (ZERO, ZERO, r + N(8)), (ZERO, ZERO, lean)), kit.set(lace, (ZERO, ZERO, r + N(8)), (ZERO, ZERO, -lean)));
+    let cross = kit.group(&[a, b]);
+    let cross = kit.set(cross, HERE, (N(900), ZERO, ZERO));
+    let laces = kit.round(cross, many, ZERO);
+    let laces = kit.set(laces, HERE, (N(-900), ZERO, ZERO));
+    kit.show(laces, inks.second, 30, 0);
+    let beat = kit.hinge(0, (r.cent(70), high + N(60), ZERO), 2, ZERO, N(260));
+    let stick = kit.tube(N(34), N(26), 10, 1, &[(r.cent(96), high + N(330), N(60)), (r.cent(-30), high + N(60), N(60))]);
+    let tip = kit.ball(N(60), N(50), N(50), 14);
+    let tip = kit.put(tip, (r.cent(-34), high + N(56), N(60)));
+    let one = kit.group(&[stick, tip]);
+    let two = kit.flip(one);
+    let two = kit.put(two, (ZERO, ZERO, N(-120)));
+    kit.show(two, inks.glow, 50, 0);
+    kit.show(one, inks.glow, 50, beat);
+    kit.see(DRUM);
+    Body {
+        front: (ZERO, ZERO, r + N(10)),
+        face: high.cent(80),
+        top: (ZERO, high + N(20), ZERO),
+        crown: ZERO,
+        side: (r, ZERO, ZERO),
+        wide: true,
+        foot: (ZERO, -high - N(24), ZERO),
+        stance: r.cent(80),
+        back: -r,
+        lean: kit.between(-160, 160),
+    }
+}
+
+/// Towers of chips
+pub fn stack(kit: &mut Kit, inks: &Inks) -> Body {
+    let many = kit.some(1, 2);
+    let r = if many == 1 { kit.between(360, 420) } else { kit.between(230, 270) };
+    let thick = kit.between(140, 176);
+    let chip = kit.turned(28, &[(r - N(16), thick.cent(-46)), (r, thick.cent(-32)), (r, thick.cent(32)), (r - N(16), thick.cent(46))]);
+    let notch = kit.block(N(70), thick.cent(64), r.cent(36), ZERO);
+    let notch = kit.set(notch, (r - N(28), ZERO, ZERO), (N(900), ZERO, ZERO));
+    let notches = kit.round(notch, 6, ZERO);
+    let notches = kit.set(notches, HERE, (N(-900), ZERO, ZERO));
+    let mut tallest = N(-500);
+    let (mut faces, mut edges, mut marks) = (Vec::new(), Vec::new(), Vec::new());
+    for tower in 0..many {
+        let x = if many == 1 { ZERO } else { r.cent(208) * N(tower) - r.cent(104) * N(many - 1) };
+        let z = if tower == 1 { N(150) } else { ZERO };
+        let chips = kit.some(3, 3);
+        for k in 0..chips {
+            let at = (x + kit.between(-26, 26), N(-440) + thick * N(k), z + kit.between(-26, 26));
+            let turn = kit.between(0, 600);
+            let one = kit.put(chip, at);
+            if k % 2 == 0 { faces.push(one) } else { edges.push(one) }
+            marks.push(kit.set(notches, at, (ZERO, turn, ZERO)));
+            if at.1 > tallest {
+                tallest = at.1;
+            }
+        }
+    }
+    let faces = kit.group(&faces);
+    kit.show(faces, inks.main, 40, 0);
+    let edges = kit.group(&edges);
+    kit.show(edges, inks.second, 40, 0);
+    let marks = kit.group(&marks);
+    kit.show(marks, 8, 30, 0);
+    kit.see(STACK | COIN);
+    Body {
+        front: (ZERO, N(-300), r),
+        face: ZERO,
+        top: (ZERO, tallest + thick.cent(44), ZERO),
+        crown: if many == 1 { r.cent(50) } else { ZERO },
+        side: (if many == 1 { r } else { r.cent(204) }, N(-220), ZERO),
+        wide: many == 1,
+        foot: (ZERO, N(-440) - thick.cent(46), ZERO),
+        stance: if many == 1 { r.cent(80) } else { ZERO },
+        back: -r,
+        lean: kit.between(-50, 50),
+    }
+}
+
+/// A book with a clasp, a hand of cards or a sealed letter
+pub fn pages(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
+    match kit.roll(3) {
+        0 => {
+            let (wide, high, deep) = (kit.between(560, 700), kit.between(740, 900), kit.between(150, 260));
+            let cover = kit.block(wide, high, N(56), N(24));
+            let (a, b) = (kit.put(cover, (ZERO, ZERO, deep.cent(50))), kit.put(cover, (ZERO, ZERO, deep.cent(-50))));
+            let spine = kit.turned(20, &[(deep.cent(50) + N(28), high.cent(-50)), (deep.cent(50) + N(28), high.cent(50))]);
+            let spine = kit.put(spine, (wide.cent(-48), ZERO, ZERO));
+            let skin = kit.group(&[a, b, spine]);
+            kit.show(skin, inks.main, 35, 0);
+            let paper = kit.block(wide - N(50), high - N(70), deep - N(40), N(10));
+            kit.show(paper, 8, 30, 0);
+            let mut metal = Vec::new();
+            for (x, y) in [(1, 1), (1, -1)] {
+                let corner = kit.block(N(130), N(130), deep + N(84), N(20));
+                metal.push(kit.put(corner, ((wide.cent(50) - N(56)) * N(x), (high.cent(50) - N(56)) * N(y), ZERO)));
+            }
+            let rib = kit.band(deep.cent(50) + N(34), N(24), high.cent(-30));
+            let rib = kit.put(rib, (wide.cent(-48), ZERO, ZERO));
+            metal.push(kit.row(rib, 3, (ZERO, high.cent(30), ZERO)));
+            let metal = kit.group(&metal);
+            kit.show(metal, inks.trim, 35, 0);
+            let mark = kit.slab(&[(N(-44), N(-190)), (ZERO, N(-140)), (N(44), N(-190)), (N(44), N(60)), (N(-44), N(60))], N(-12), N(12), ZERO);
+            let sway = kit.hinge(0, (wide.cent(20), high.cent(-46), ZERO), 2, N(-120), N(120));
+            let mark = kit.put(mark, (wide.cent(20), high.cent(-50), ZERO));
+            kit.show(mark, 3, 30, sway);
+            kit.see(BOOK);
+            Body {
+                front: (wide.cent(4), N(30), deep.cent(50) + N(26)),
+                face: wide.cent(28),
+                top: (ZERO, high.cent(50), ZERO),
+                crown: ZERO,
+                side: (wide.cent(50), ZERO, ZERO),
+                wide: false,
+                foot: (ZERO, high.cent(-50), ZERO),
+                stance: wide.cent(40),
+                back: -deep,
+                lean: kit.between(-160, 160),
+            }
+        }
+        1 => {
+            let many = kit.some(3, 3);
+            let mut fan = Vec::new();
+            for k in 0..many {
+                let turn = N((many - 1) * 90 - 180 * k);
+                let card = kit.block(N(420), N(640), N(30), N(12));
+                let card = kit.put(card, (ZERO, N(420), N(36 * k)));
+                fan.push(kit.set(card, (ZERO, N(-420), ZERO), (ZERO, ZERO, turn)));
+                let sort = if k == many - 1 && role.suit < 4 { role.suit } else { kit.roll(4) as u8 % 4 };
+                let sign = suit(kit, sort, N(130), (N(-60), N(520), N(36 * k)));
+                let sign = kit.set(sign, (ZERO, N(-420), ZERO), (ZERO, ZERO, turn));
+                kit.show(sign, if sort == 0 { 1 } else if sort < 3 { 3 } else { 9 }, 30, 0);
+            }
+            let fan = kit.group(&fan);
+            kit.show(fan, 8, 30, 0);
+            let clip = kit.disc(N(110), N(-60), N(230), 24);
+            let clip = kit.put(clip, (ZERO, N(-330), ZERO));
+            kit.show(clip, inks.main, 40, 0);
+            let rim = kit.hoop(N(104), N(26), 28);
+            let rim = kit.put(rim, (ZERO, N(-330), N(230)));
+            kit.show(rim, inks.trim, 60, 0);
+            kit.see(CARDS);
+            Body {
+                front: (ZERO, N(-330), N(236)),
+                face: ZERO,
+                top: (ZERO, N(300), ZERO),
+                crown: ZERO,
+                side: (N(300), N(-100), ZERO),
+                wide: false,
+                foot: (ZERO, N(-430), ZERO),
+                stance: N(110),
+                back: N(-60),
+                lean: kit.between(-100, 100),
+            }
+        }
+        _ => {
+            let (wide, high) = (kit.between(880, 1020), kit.between(560, 680));
+            let paper = kit.block(wide, high, N(110), N(20));
+            kit.show(paper, 8, 30, 0);
+            let (x, y) = (wide.cent(50), high.cent(50));
+            let flap = kit.slab(&[(-x, y), (N(-40), N(-60)), (N(40), N(-60)), (x, y)], N(50), N(84), N(8));
+            let trim = kit.slab(&[(-x, y - N(10)), (N(-60), N(-120)), (N(60), N(-120)), (x, y - N(10))], N(40), N(66), N(8));
+            kit.show(flap, if inks.main == 8 { inks.second } else { inks.main }, 30, 0);
+            kit.show(trim, inks.trim, 30, 0);
+            let seal = kit.button(N(170), N(40), N(130), N(30), 14);
+            let seal = kit.put(seal, (ZERO, N(-60), ZERO));
+            kit.show(seal, 3, 40, 0);
+            let sort = if role.suit < 4 { role.suit } else { kit.roll(4) as u8 % 4 };
+            let sign = suit(kit, sort, N(96), (ZERO, N(-60), N(130)));
+            kit.show(sign, 1, 30, 0);
+            kit.see(LETTER);
+            Body {
+                front: HERE,
+                face: ZERO,
+                top: (ZERO, y, ZERO),
+                crown: ZERO,
+                side: (x, ZERO, ZERO),
+                wide: true,
+                foot: (ZERO, -y, ZERO),
+                stance: x.cent(60),
+                back: N(-60),
+                lean: kit.between(-200, 200),
+            }
+        }
+    }
+}

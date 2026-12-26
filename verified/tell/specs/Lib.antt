@@ -36,4 +36,4 @@ heard line = (weight line.facts, line.counts, line.does, strength line.does line
 
 -- Green helps, red costs, and blue is for what can do both
 abbrev pub way : ℕ → ℕ
-way does = cond (costs does) 2 (cond (leb 80 does) 0 1)
+way does = cond (costs does) 2 (cond (leb 80 does && ltb does 96) 0 1)

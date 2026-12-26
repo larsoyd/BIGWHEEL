@@ -1,0 +1,374 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Priced ⦃this_target : ThisTarget⦄ where
+
+-- The code finds what the best play of a floor is worth
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, max, min, not, refl, true, ◌&&◌,
+    ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_elem?, get_or
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_front
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.needs use
+    fare-ahead-fare-requires-clause-unnamed-1-goal, fare-ahead-fare-smaller-goal, fare-ahead-loop-roll-preserved-goal,
+    fare-ahead-returns-clause-unnamed-2-goal, fare-faced-fare-requires-clause-unnamed-1-goal, fare-faced-fare-smaller-goal,
+    fare-fare-fare-in-Some-smaller-goal, fare-fare-loop-k-init-goal, fare-fare-loop-k-preserved-goal,
+    fare-fare-loop-pick-init-goal, fare-fare-loop-pick-preserved-goal, fare-fare-returns-clause-book-goal,
+    fare-fare-returns-clause-small-goal, fare-fare-returns-clause-unnamed-2-goal,
+    fare-fare-returns-in-Some-clause-small-goal, fare-fare-returns-then-phase-turn-clause-unnamed-2-goal,
+    fare-fare-returns-then-rest-gt0-clause-small-goal, fare-fare-returns-then-rest-gt0-clause-unnamed-2-goal,
+    fare-spun-returns-clause-unnamed-2-goal
+from Rattle.loot.crate.proofs.Fares use
+    fare_is, fare_low, fated_share, floor_falls, keep_worth, look_calm, look_falls, look_worth, no_look, nudge_falls,
+    nudge_worth, over_worth, pick_worth, rested_worth, single_share, spin_falls, spin_rests
+from Rattle.loot.specs use Calm, Written, best_move, fare, led, look, move_worth, nudge, rests, rounded, spins_at, still, stops,
+    summed, veiled
+from Rattle.loot.types use
+    board-Floor as Floor, fare-Book as Book, fare-Page as Page, fare-Prize as Prize, play-Play as Play, play-Throw as Throw, rule-Rule as Rule
+
+pub fare-faced-fare-requires-clause-unnamed-1 {𝓁} : fare-faced-fare-requires-clause-unnamed-1-goal {𝓁}
+fare-faced-fare-requires-clause-unnamed-1 known none =
+    let q = known.in-Some.field-0 in
+    let rest : 0 < q.rest =
+      spin_rests known.args.f.now known.args.rules.now known.args.z.now known.args.p.now known.args.pick
+        (record { roll = known.args.roll; again = known.args.again; die = known.element-value.value }) q
+        (sym known.spin.ensures.value ∙ known.in-Some.is) in
+    absurd (omega (rest, none))
+
+pub fare-faced-fare-smaller {𝓁} : fare-faced-fare-smaller-goal {𝓁}
+fare-faced-fare-smaller known _ =
+    let less =
+      spin_falls known.args.f.now known.args.rules.now known.args.z.now known.args.p.now known.args.pick
+        (record { roll = known.args.roll; again = known.args.again; die = known.element-value.value })
+        known.in-Some.field-0 known.requires.unnamed-1.1 known.requires.unnamed-1.2
+        (sym known.spin.ensures.value ∙ known.in-Some.is) in
+    omega (less)
+
+pub fare-ahead-fare-requires-clause-unnamed-1 {𝓁} : fare-ahead-fare-requires-clause-unnamed-1-goal {𝓁}
+fare-ahead-fare-requires-clause-unnamed-1 known =
+    look_calm known.args.f.now known.args.rules.now known.args.z.now known.args.p.now known.loop-roll.roll
+      known.in-Some.field-0 known.requires.unnamed-1.2 known.requires.unnamed-1.0
+      (sym known.look.ensures.value ∙ known.in-Some.is)
+
+pub fare-ahead-fare-smaller {𝓁} : fare-ahead-fare-smaller-goal {𝓁}
+fare-ahead-fare-smaller known _ =
+    let less =
+      look_falls known.args.f.now known.args.rules.now known.args.z.now known.args.p.now known.loop-roll.roll
+        known.in-Some.field-0 known.requires.unnamed-1.0 (sym known.look.ensures.value ∙ known.in-Some.is) in
+    omega (less)
+
+pub fare-fare-fare-in-Some-smaller {𝓁} : fare-fare-fare-in-Some-smaller-goal {𝓁}
+fare-fare-fare-in-Some-smaller known _ =
+    let turned : known.args.p.now.now.turn ≡ known.args.p.now.before.turn + 1 =
+      (known.ranges.p-invariant.spun known.if-rest-gt0.is).1 in
+    let less =
+      nudge_falls known.args.f.now known.args.rules.now known.args.z.now known.args.p.now (eqb (known.loop-k.k % 2) 1)
+        (known.loop-k.k / 2 + 1) known.in-Some.field-0 known.if-rest-gt0.is turned
+        (sym known.nudge.ensures.value ∙ known.in-Some.is) omega in
+    omega (less)
+
+-- A sum over the parts that count is the whole share
+picked :
+    (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) (some : 0 < f.parts) (p : Play) (pick first second : ℕ) → pick < 6
+    → p.rest ≡ 0 → p.now.turn < 12 → ((0 < p.fate) × (first ≡ 1)) ⊎ ((p.fate ≤ 0) × (first ≡ f.parts))
+    → (((ltb 0 p.fate || not f.twice) || ltb 0 p.now.turn ≡ true) × (second ≡ 1))
+      ⊎ (((ltb 0 p.fate || not f.twice) || ltb 0 p.now.turn ≡ false) × (second ≡ f.parts))
+    → rounded up (spins_at f rules z up p pick first second) (256 * (first * second)) ≡ move_worth f rules z up p pick
+picked f rules z up some p pick first second low rest early one two =
+    by_first one two ∙ sym (pick_worth f rules z up some p pick low rest early)
+  where
+    share : ℕ → ℕ → ℕ
+    share first second = rounded up (spins_at f rules z up p pick first second) (256 * (first * second))
+    by_first : ((0 < p.fate) × (first ≡ 1)) ⊎ ((p.fate ≤ 0) × (first ≡ f.parts))
+        → (((ltb 0 p.fate || not f.twice) || ltb 0 p.now.turn ≡ true) × (second ≡ 1))
+          ⊎ (((ltb 0 p.fate || not f.twice) || ltb 0 p.now.turn ≡ false) × (second ≡ f.parts))
+        → share first second ≡ share f.parts f.parts
+    by_first (inl (fated, one)) (inl (_, two)) =
+        ap (λ n. share n second) one ∙ ap (share 1) two ∙ fated_share f rules z up some p pick fated
+    by_first (inl (fated, one)) (inr (free, two)) = absurd (grind_qf only (fated, free))
+    by_first (inr (free, one)) (inl (once, two)) =
+        ap (λ n. share n second) one ∙ ap (share f.parts) two
+        ∙ single_share f rules z up some p pick (grind_qf only (free, once))
+    by_first (inr (free, one)) (inr (_, two)) = ap (λ n. share n second) one ∙ ap (share f.parts) two
+
+only_some : {a b : ℕ} → Some a ≡ Some b → a ≡ b
+only_some is = grind_qf only (is)
+
+pub fare-spun-returns-clause-unnamed-2 {𝓁} : fare-spun-returns-clause-unnamed-2-goal {𝓁}
+fare-spun-returns-clause-unnamed-2 known n is =
+    let f = known.args.f.now in
+    let p = known.args.p.now in
+    let first = known.if-fate-gt0.first in
+    let second = known.if-fate-turn.second in
+    let all : known.loop-again.again ≡ second = omega (known.loop-again.is-between, known.loop-again-test.is) in
+    let sum : known.loop-again.sum ≡ spins_at f known.args.rules.now known.args.z.now known.args.up p known.args.pick first second =
+      known.loop-again.invariant.1
+      ∙ ap (spins_at f known.args.rules.now known.args.z.now known.args.up p known.args.pick first) all in
+    sym (only_some is) ∙ known.rounded.ensures.value ∙ ap (λ s. rounded known.args.up s (256 * (first * second))) sum
+    ∙ picked f known.args.rules.now known.args.z.now known.args.up (omega (known.ranges.f-invariant.shares)) p known.args.pick
+        first second known.requires.unnamed-1.0 known.requires.unnamed-1.1 known.requires.unnamed-1.2
+        (elim known.if-fate-gt0.branch
+          [ inl way ↦ inl (way.if-fate-gt0.is, way.first-is) | inr way ↦ inr (way.if-fate-gt0.is, way.first-is) ])
+        (elim known.if-fate-turn.branch
+          [ inl way ↦ inl (way.if-fate-turn.is, way.second-is) | inr way ↦ inr (way.if-fate-turn.is, way.second-is) ])
+
+pub fare-ahead-returns-clause-unnamed-2 {𝓁} : fare-ahead-returns-clause-unnamed-2-goal {𝓁}
+fare-ahead-returns-clause-unnamed-2 known n is =
+    let f = known.args.f.now in
+    let g : ℕ → ℕ =
+      λ a. led (fare f known.args.rules.now known.args.z.now known.args.up) (look f known.args.p.now known.args.rules.now a) in
+    let all : known.loop-roll.roll ≡ f.parts = omega (known.loop-roll.is-between, known.loop-roll-test.is) in
+    sym (only_some is) ∙ known.rounded.ensures.value
+    ∙ ap (λ s. rounded known.args.up s f.parts) (known.loop-roll.invariant.1 ∙ ap (λ n. summed n g) all)
+    ∙ sym
+        (look_worth f known.args.rules.now known.args.z.now known.args.up (omega (known.ranges.f-invariant.shares))
+          known.args.p.now known.requires.unnamed-1.0)
+
+-- One more roll joins the sum
+one_more : (g : ℕ → ℕ) (k next sum more one : ℕ) → next ≡ suc k → sum ≡ summed k g → more ≡ sum + one → one ≡ g k
+    → more ≡ summed next g
+one_more g k next sum more one up is adds gives =
+    adds ∙ ap (λ n. n + one) is ∙ ap (λ n. summed k g + n) gives ∙ ap (λ n. summed n g) (sym up)
+
+pub fare-ahead-loop-roll-preserved {𝓁} : fare-ahead-loop-roll-preserved-goal {𝓁}
+fare-ahead-loop-roll-preserved known =
+    let f = known.args.f.now in
+    let worth = fare f known.args.rules.now known.args.z.now known.args.up in
+    let seen : ℕ → Option Play = look f known.args.p.now known.args.rules.now in
+    let k = known.loop-roll.roll in
+    let next : (k + 1) % 18446744073709551616 ≡ suc k = grind_qf only (known.loop-roll-test.is, known.ranges.f-invariant.shares) in
+    let before = known.loop-roll.invariant in
+    let on = one_more (λ a. led worth (seen a)) k ((k + 1) % 18446744073709551616) known.loop-roll.sum in
+    elim known.after-match-look.branch
+      [ inl way ↦
+          let found = way.in_ok-fare.field-0 in
+          let is : seen k ≡ Some way.in-Some.field-0 = sym known.look.ensures.value ∙ way.in-Some.is in
+          let low : found ≤ 2199023255552 = way.fare.ensures.small found way.in_ok-fare.is in
+          ( subst (λ b. Written f known.args.rules.now known.args.z.now known.args.up b.pages) (sym way.b-is) way.fare.ensures.book
+          , on known.after-match-look.sum found next before.1 (way.sum-is ∙ way.sum.is)
+              (way.fare.ensures.unnamed-2 found way.in_ok-fare.is ∙ sym (ap (led worth) is))
+          , omega (before.2, next, way.sum-is, way.sum.is, low))
+      | inr way ↦
+          let is : seen k ≡ None = sym known.look.ensures.value ∙ way.in-None.is in
+          ( subst (λ b. Written f known.args.rules.now known.args.z.now known.args.up b.pages) (sym way.b-is) before.0
+          , on known.after-match-look.sum 0 next before.1 (omega (way.sum-is)) (sym (ap (led worth) is))
+          , omega (before.2, next, way.sum-is)) ]
+
+-- What the loops over nudges and over picks keep
+mod _ (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) (p : Play) where
+  abbrev gets : ℕ → ℕ
+  gets = move_worth f rules z up p
+
+  one_better : (start k next top more one : ℕ) (g : ℕ → ℕ) → next ≡ suc k → top ≡ max start (best_move k g) → more ≡ max top one
+      → one ≡ g k → more ≡ max start (best_move next g)
+  one_better start k next top more one g on is adds gives =
+      adds ∙ omega (is, gives) ∙ ap (λ n. max start (best_move n g)) (sym on)
+
+pub fare-fare-loop-k-init {𝓁} : fare-fare-loop-k-init-goal {𝓁}
+fare-fare-loop-k-init known =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let z = known.args.z.now in
+    let up = known.args.up in
+    let p = known.args.p.now in
+    let kept = keep_worth f rules z up (omega (known.ranges.f-invariant.shares)) p known.if-rest-gt0.is in
+    elim known.if-phase-eq0.branch
+      [ inl way ↦
+          let found = way.in_ok-fare.field-0 in
+          let on : eqb p.phase 0 ≡ true = grind_qf only (way.if-phase-eq0.is) in
+          let is : found ≡ fare f rules z up (rests p.now (still p.found)) =
+            way.fare.ensures.unnamed-2 found way.in_ok-fare.is
+            ∙ ap (fare f rules z up) (way.rests.ensures.value ∙ ap (rests p.now) way.still.ensures.value) in
+          let kept_best : best_move 8 (move_worth f rules z up p) ≡ found =
+            kept ∙ ap (λ c. cond c (fare f rules z up (rests p.now (still p.found))) 0) on ∙ sym is in
+          ( subst (λ b. Written f rules z up b.pages) (sym way.b-is) way.fare.ensures.book
+          , way.top-is ∙ way.larger-top.ensures.value ∙ ap (λ n. max n found) known.stops-top.ensures.value
+            ∙ ap (max (stops f rules z p)) (sym kept_best))
+      | inr way ↦
+          let off : eqb p.phase 0 ≡ false = grind_qf only (way.if-phase-eq0.is) in
+          let kept_best : best_move 8 (move_worth f rules z up p) ≡ 0 =
+            kept ∙ ap (λ c. cond c (fare f rules z up (rests p.now (still p.found))) 0) off in
+          ( subst (λ b. Written f rules z up b.pages) (sym way.b-is) known.requires.book
+          , way.top-is ∙ known.stops-top.ensures.value ∙ omega ∙ ap (max (stops f rules z p)) (sym kept_best)) ]
+
+pub fare-fare-loop-k-preserved {𝓁} : fare-fare-loop-k-preserved-goal {𝓁}
+fare-fare-loop-k-preserved known =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let z = known.args.z.now in
+    let up = known.args.up in
+    let p = known.args.p.now in
+    let k = known.loop-k.k in
+    let next : 8 + (k + 1) % 256 ≡ suc (8 + k) = grind_qf only (known.loop-k-test.is) in
+    let moved : Option Play = nudge f p rules (eqb (k % 2) 1) (k / 2 + 1) in
+    let worth : move_worth f rules z up p (8 + k) ≡ led (fare f rules z up) moved =
+      nudge_worth f rules z up (omega (known.ranges.f-invariant.shares)) p known.if-rest-gt0.is
+        (known.ranges.p-invariant.spun known.if-rest-gt0.is).1 k in
+    let before = known.loop-k.invariant in
+    let on =
+      one_better f rules z up p (stops f rules z p) (8 + k) (8 + (k + 1) % 256) known.loop-k.top known.after-match-nudge.top in
+    elim known.after-match-nudge.branch
+      [ inl way ↦
+          let found = way.in_ok-fare-2.field-0 in
+          let is : moved ≡ Some way.in-Some.field-0 = sym known.nudge.ensures.value ∙ way.in-Some.is in
+          ( subst (λ b. Written f rules z up b.pages) (sym way.b-is) way.fare-in-Some.ensures.book
+          , on found (move_worth f rules z up p) next before.1 (way.top-is ∙ way.larger-top-in-Some.ensures.value)
+              (way.fare-in-Some.ensures.unnamed-2 found way.in_ok-fare-2.is ∙ sym (worth ∙ ap (led (fare f rules z up)) is)))
+      | inr way ↦
+          let is : moved ≡ None = sym known.nudge.ensures.value ∙ way.in-None.is in
+          ( subst (λ b. Written f rules z up b.pages) (sym way.b-is) before.0
+          , on 0 (move_worth f rules z up p) next before.1 (way.top-is ∙ omega)
+              (sym (worth ∙ ap (led (fare f rules z up)) is))) ]
+
+pub fare-fare-returns-then-rest-gt0-clause-unnamed-2 {𝓁} : fare-fare-returns-then-rest-gt0-clause-unnamed-2-goal {𝓁}
+fare-fare-returns-then-rest-gt0-clause-unnamed-2 known n is =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let z = known.args.z.now in
+    let up = known.args.up in
+    let p = known.args.p.now in
+    let all : 8 + known.loop-k.k ≡ 12 = omega (known.loop-k.is-between, known.loop-k-test.is) in
+    sym (only_some is) ∙ known.loop-k.invariant.1
+    ∙ ap (λ n. max (stops f rules z p) (best_move n (move_worth f rules z up p))) all
+    ∙ sym (fare_is f rules z up (omega (known.ranges.f-invariant.shares)) p)
+
+pub fare-fare-returns-then-rest-gt0-clause-small {𝓁} : fare-fare-returns-then-rest-gt0-clause-small-goal {𝓁}
+fare-fare-returns-then-rest-gt0-clause-small known n is =
+    let low =
+      fare_low known.args.f.now known.args.rules.now known.args.z.now known.args.up
+        (omega (known.ranges.f-invariant.shares)) known.ranges.z-invariant.small known.ranges.z-invariant.cheap
+        known.args.p.now in
+    let same = fare-fare-returns-then-rest-gt0-clause-unnamed-2 known n is in
+    omega (low, same)
+
+pub fare-fare-returns-then-phase-turn-clause-unnamed-2 {𝓁} : fare-fare-returns-then-phase-turn-clause-unnamed-2-goal {𝓁}
+fare-fare-returns-then-phase-turn-clause-unnamed-2 known n is =
+    sym (only_some is) ∙ known.stops-top.ensures.value
+    ∙ sym
+        (over_worth known.args.f.now known.args.rules.now known.args.z.now known.args.up
+          (omega (known.ranges.f-invariant.shares)) known.args.p.now (omega (known.if-rest-gt0.is)) known.if-phase-turn.is
+          known.ranges.p-now-invariant.time.0)
+
+still_there :
+    (f : Floor) (rules : List Rule) (z : Prize) (p : Play) → Calm f rules z p → p.rest ≡ 0 → p.fate ≡ 0
+    → p ≡ rests p.now p.found
+still_there f rules z p calm rest fate = calm rest ∙ ap (λ n. record (rests p.now p.found) { fate = n }) fate
+
+-- What the book says of a moment is what the moment is worth
+told :
+    (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) (pages : List Page) (p : Play) (n : ℕ) → Written f rules z up pages
+    → Calm f rules z p → p.rest ≡ 0 → p.fate ≡ 0
+    → (i : ℕ) × (e : Page) × (get_elem? pages i ≡ Some e) × (e.worth ≡ n) × (rests e.now e.found ≡ rests p.now p.found)
+    → n ≡ fare f rules z up p
+told f rules z up pages p n holds calm rest fate (i, e, at, worth, same) =
+    sym worth ∙ holds i e at ∙ ap (fare f rules z up) (same ∙ sym (still_there f rules z p calm rest fate))
+
+pub fare-fare-returns-in-Some-clause-small {𝓁} : fare-fare-returns-in-Some-clause-small-goal {𝓁}
+fare-fare-returns-in-Some-clause-small known n is =
+    let same =
+      told known.args.f.now known.args.rules.now known.args.z.now known.args.up known.args.b.old.pages known.args.p.now
+        known.in-Some-written.field-0 known.requires.book known.requires.unnamed-1 (omega (known.if-rest-gt0.is))
+        known.if-fate-eq0.is (known.written.ensures.value known.in-Some-written.field-0 known.in-Some-written.is) in
+    let low =
+      fare_low known.args.f.now known.args.rules.now known.args.z.now known.args.up
+        (omega (known.ranges.f-invariant.shares)) known.ranges.z-invariant.small known.ranges.z-invariant.cheap
+        known.args.p.now in
+    omega (low, same, only_some is)
+
+pub fare-fare-loop-pick-init {𝓁} : fare-fare-loop-pick-init-goal {𝓁}
+fare-fare-loop-pick-init known =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let z = known.args.z.now in
+    let up = known.args.up in
+    let p = known.args.p.now in
+    let some : 0 < f.parts = omega (known.ranges.f-invariant.shares) in
+    let Holds : Book → ℕ → Type 0 =
+      λ b top. Written f rules z up b.pages × (top ≡ max (max (stops f rules z p) (move_worth f rules z up p 6)) 0) in
+    let plain : veiled f p rules ≡ false → (top : ℕ) → top ≡ known.stops-top.result
+        → top ≡ max (max (stops f rules z p) (move_worth f rules z up p 6)) 0 =
+      λ shut_ top is. omega (is, known.stops-top.ensures.value, no_look f rules z up some p shut_) in
+    elim known.if-fate-eq0.branch
+      [ inl way ↦
+          elim way.if-veiled.branch
+            [ inl on ↦
+                let seen = on.in_ok-ahead.field-0 in
+                ( subst (λ b. Written f rules z up b.pages) (sym (way.b-is ∙ on.b-is)) on.ahead.ensures.book
+                , way.top-is ∙ on.top-is ∙ on.larger-top-then-veiled.ensures.value
+                  ∙ omega (known.stops-top.ensures.value, on.ahead.ensures.unnamed-2 seen on.in_ok-ahead.is))
+            | inr off ↦
+                ( subst (λ b. Written f rules z up b.pages) (sym (way.b-is ∙ off.b-is)) known.requires.book
+                , plain (sym way.veiled.ensures.value ∙ off.if-veiled.is) known.if-fate-eq0.top (way.top-is ∙ off.top-is)) ]
+      | inr way ↦
+          ( subst (λ b. Written f rules z up b.pages) (sym way.b-is) known.requires.book
+          , plain (grind_qf only (way.if-fate-eq0.is)) known.if-fate-eq0.top way.top-is) ]
+
+pub fare-fare-loop-pick-preserved {𝓁} : fare-fare-loop-pick-preserved-goal {𝓁}
+fare-fare-loop-pick-preserved known =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let z = known.args.z.now in
+    let up = known.args.up in
+    let p = known.args.p.now in
+    let k = known.loop-pick.pick in
+    let next : (k + 1) % 256 ≡ suc k = grind_qf only (known.loop-pick-test.is) in
+    ( known.spun.ensures.book
+    , one_better f rules z up p (max (stops f rules z p) (move_worth f rules z up p 6)) k ((k + 1) % 256) known.loop-pick.top
+        known.larger-top-2.result known.in_ok-spun.field-0 (move_worth f rules z up p) next known.loop-pick.invariant.1
+        known.larger-top-2.ensures.value (known.spun.ensures.unnamed-2 known.in_ok-spun.field-0 known.in_ok-spun.is))
+
+pub fare-fare-returns-clause-unnamed-2 {𝓁} : fare-fare-returns-clause-unnamed-2-goal {𝓁}
+fare-fare-returns-clause-unnamed-2 known n is =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let z = known.args.z.now in
+    let up = known.args.up in
+    let p = known.args.p.now in
+    let all : known.loop-pick.pick ≡ 6 = omega (known.loop-pick.is-between, known.loop-pick-test.is) in
+    sym (only_some is) ∙ known.loop-pick.invariant.1
+    ∙ ap (λ n. max (max (stops f rules z p) (move_worth f rules z up p 6)) (best_move n (move_worth f rules z up p))) all
+    ∙ sym (rested_worth f rules z up (omega (known.ranges.f-invariant.shares)) p (omega (known.if-rest-gt0.is)))
+
+pub fare-fare-returns-clause-small {𝓁} : fare-fare-returns-clause-small-goal {𝓁}
+fare-fare-returns-clause-small known n is =
+    let low =
+      fare_low known.args.f.now known.args.rules.now known.args.z.now known.args.up
+        (omega (known.ranges.f-invariant.shares)) known.ranges.z-invariant.small known.ranges.z-invariant.cheap
+        known.args.p.now in
+    let same = fare-fare-returns-clause-unnamed-2 known n is in
+    omega (low, same)
+
+-- One more page keeps a book right if the page is right
+one_page :
+    (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) (pages : List Page) (new : Page) → Written f rules z up pages
+    → new.worth ≡ fare f rules z up (rests new.now new.found) → Written f rules z up (pages ++ [ new ])
+one_page f rules z up pages new holds right i e at = by_place omega
+  where
+    by_place : (i < length pages) ⊎ (length pages ≤ i) → e.worth ≡ fare f rules z up (rests e.now e.found)
+    by_place (inl before) = holds i e (sym (at_front pages [ new ] i before) ∙ at)
+    by_place (inr past) =
+        let within : i - length pages < 1 =
+          at_bound [ new ] (i - length pages) (sym (at_back pages [ new ] i (i - length pages) (omega past)) ∙ at) in
+        let last : i ≡ length pages + 0 = omega (past, within) in
+        let same : new ≡ e = grind_qf only (sym (at_back pages [ new ] i 0 last) ∙ at) in
+        subst (λ e. e.worth ≡ fare f rules z up (rests e.now e.found)) same right
+
+pub fare-fare-returns-clause-book {𝓁} : fare-fare-returns-clause-book-goal {𝓁}
+fare-fare-returns-clause-book known =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let z = known.args.z.now in
+    let up = known.args.up in
+    let p = known.args.p.now in
+    elim known.if-fate-eq0-2.branch
+      [ inl way ↦
+          let new : Page = record { now = p.now; found = p.found; worth = known.loop-pick.top } in
+          let worth : known.loop-pick.top ≡ fare f rules z up p =
+            fare-fare-returns-clause-unnamed-2 known known.loop-pick.top refl in
+          subst (Written f rules z up) (sym way.write.ensures.value)
+            (one_page f rules z up known.loop-pick.b.pages new known.loop-pick.invariant.0
+              (worth
+                ∙ ap (fare f rules z up)
+                    (still_there f rules z p known.requires.unnamed-1 (omega (known.if-rest-gt0.is)) way.if-fate-eq0-2.is)))
+      | inr way ↦ subst (λ b. Written f rules z up b.pages) (sym way.end-b) known.loop-pick.invariant.0 ]

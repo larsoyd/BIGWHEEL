@@ -1,0 +1,15 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use ◌++◌, ◌≡◌
+from Rattle.desk.crate.given use answer-given, holds-given
+from Rattle.desk.specs use answer as answered, holds as held, without
+
+abbrev pub holds {𝓁} : holds-given {𝓁, _}
+holds = record { loop-t = λ now. held now.ticket now.t-iterator ≡ held now.ticket now.open.now; }
+
+abbrev pub answer {𝓁} : answer-given {𝓁, _}
+answer = record {
+  loop-t = λ now. now.out ++ now.t-iterator ≡ answered now.said.now;
+  loop-t-2 = λ now. now.out ++ without now.ticket now.t-iterator ≡ answered now.said.now;
+}

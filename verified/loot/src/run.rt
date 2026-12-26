@@ -4,27 +4,32 @@ use crate::board::*;
 use crate::classic::CLASSIC;
 use crate::deal::*;
 use crate::field::*;
+use crate::invent::*;
 use crate::odds::*;
 use crate::pay::*;
 use crate::play::*;
+use crate::route::*;
 use crate::rule::*;
 
-/// A relic or playstyle of a run
+/// A relic or playstyle of a run, or one of the rules that a floor brings along
 #[derive(Clone, Copy)]
 pub struct Card {
-    /// Its place among the run's 72 relics, or 100 and up for a playstyle
+    /// Its place among the run's 72 relics, 100 and up for a playstyle, 112 and up for a floor
     pub k: u8,
     pub rank: u8,
     /// The model that it shows: its own as a relic, one by its first gain as a playstyle
     pub face: u8,
     pub relic: Relic,
-    ghost terms: { k ≤ 111 × rank ≤ 3 × face ≤ 116 },
+    ghost terms: { k ≤ 127 × rank ≤ 3 × face ≤ 116 },
 }
 
-/// What the player is asked to do: choose a playstyle, play a floor, or take a card
+/// What the player is asked to do: choose a playstyle, play a floor, take a card or pick a route
 pub const STYLE: u8 = 0;
 pub const FLOOR: u8 = 1;
 pub const PACK: u8 = 2;
+pub const ROUTE: u8 = 3;
+/// The first number of the cards of floors, four to a route
+pub const HOUSE: u8 = 112;
 
 #[derive(Drop)]
 pub struct Run {
@@ -35,6 +40,8 @@ pub struct Run {
     /// The playstyle, then every relic in the order that it was picked
     pub build: Vec<Card>,
     pub offers: Vec<Card>,
+    /// The rules of this floor alone
+    pub house: Vec<Card>,
     /// Cards that may still be taken from this pack, and what the next one gives on top
     pub picks: u8,
     pub extra: u8,
@@ -49,10 +56,12 @@ pub struct Run {
     pub escapes: u64,
     pub nudged: u64,
     pub matches: u64,
+    /// 1 for runs whose floors have rules of their own
+    pub age: u8,
     pub play: Play,
-    ghost terms: { seed ≤ 9007199254740991 × stage ≤ 2 × picks ≤ 3 × extra ≤ 2 },
+    ghost terms: { seed ≤ 9007199254740991 × stage ≤ 3 × picks ≤ 3 × extra ≤ 2 × age ≤ 1 },
     ghost hands: { rerolls ≤ 24 × rolled ≤ 40 × lives ≤ 3 },
-    ghost cards: { length build ≤ 24 × length offers ≤ 24 },
+    ghost cards: { length build ≤ 24 × length offers ≤ 24 × length house ≤ 4 },
     ghost sums: { cond (eqb entry.coin 1) total (25 * total) ≤ 9007199254740991 × spins ≤ 9007199254740991 },
     ghost past: { golds ≤ 1000000000000 × escapes ≤ 1000000000000 × nudged ≤ 1000000000000 × matches ≤ 1000000000000 },
 }
@@ -92,9 +101,23 @@ pub fn rules(build: &[Card], coin: u64) -> Vec<Rule>
     prepare(&relics)
 }
 
+/// All cards that count on this floor: those of the player, then those of the floor
+fn hand(run: &Run) -> Vec<Card>
+    ensures small { length result ≤ 28 }
+{
+    let mut out = Vec::new();
+    for card in &run.build {
+        out.push(*card);
+    }
+    for card in &run.house {
+        out.push(*card);
+    }
+    out
+}
+
 /// The rules and the wheel of the floor in play. Older runs keep what their saves know
 pub fn terms(run: &Run) -> (Vec<Rule>, Floor) {
-    let rules = rules(&run.build, run.entry.coin);
+    let rules = rules(&hand(run), run.entry.coin);
     let mut f = floor(&run.entry, &rules);
     if run.entry.coin == 1 {
         f.reads = f.reads | (1 << LAST) | (1 << STREAK) | (1 << WARMTH) | (1 << SEEN) | (1 << ECHO);
@@ -108,7 +131,7 @@ pub fn owned(build: &[Card]) -> u8
 {
     let mut n = 0;
     for i in 1..build.len() {
-        if (build[i].relic.parts[0].does > 0) & (n < 24) {
+        if (build[i].relic.parts[0].does > 0) & (build[i].k < HOUSE) & (n < 24) {
             n += 1;
         }
     }
@@ -135,7 +158,7 @@ pub fn scars(build: &[Card]) -> u8
 {
     let mut n = 0;
     for card in build {
-        if scarred(card) & (n < 24) {
+        if scarred(card) & (card.k < HOUSE) & (n < 24) {
             n += 1;
         }
     }
@@ -209,8 +232,15 @@ fn rarity(r: &mut u64, weights: &[u64; 4], left: &[u64; 4], least: u8) -> u8
     4
 }
 
-/// One relic or playstyle of a run, if its seed leads to one
-pub fn card(t: &mut Table, seed: u64, k: u8, base: &[u64; 2]) -> Option<Card>
+/// How rare a relic or a playstyle of a run is
+fn grade(seed: u64, k: u8) -> u8
+    ensures small { result ≤ 3 }
+{
+    if k < 72 { ranks(seed, 25)[k as usize] } else { rarity(&mut stream(seed, 1900 + k as u64), &WEIGHTS, &[1; 4], 0) }
+}
+
+/// One relic or playstyle of a run, if its seed leads to one. Newer runs invent theirs
+pub fn card(t: &mut Table, seed: u64, k: u8, base: &[u64; 2], age: u8, tries: &mut Tries) -> Option<Card>
     requires { k ≤ 111 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
     ensures legal { (c : types.run-Card) → result ≡ Some c → c.k ≡ k × specs.Legal c.rank c.relic }
     ensures fair {
@@ -218,18 +248,20 @@ pub fn card(t: &mut Table, seed: u64, k: u8, base: &[u64; 2]) -> Option<Card>
         → specs.Fair (specs.deep k) (leb 100 k) c.rank (get_or base.now (cond (specs.deep k) 1 0) 0) c.relic
     }
 {
-    let rank = if k < 72 {
-        ranks(seed, 25)[k as usize]
-    } else {
-        rarity(&mut stream(seed, 1900 + k as u64), &WEIGHTS, &[1; 4], 0)
-    };
-    let (relic, face) = relic(t, seed, k, rank, base[if deep(k) { 1 } else { 0 }])?;
+    let rank = grade(seed, k);
+    let even = base[if deep(k) { 1 } else { 0 }];
+    if age > 0 {
+        let relic = invent(t, seed, k, rank, even, tries)?;
+        return Some(Card { k, rank, face: 0, relic });
+    }
+    let (relic, face) = relic(t, seed, k, rank, even)?;
     Some(Card { k, rank, face, relic })
 }
 
-fn shows(cards: &[Card], face: u8) -> bool {
-    for card in cards {
-        if card.face == face {
+/// Whether a card is of the same kind as one of these. Newer ones are told apart by their first gain
+fn shows(cards: &[Card], card: &Card) -> bool {
+    for other in cards {
+        if (other.face == card.face) & ((card.face > 0) | (other.relic.parts[0].does == card.relic.parts[0].does)) {
             return true;
         }
     }
@@ -237,15 +269,15 @@ fn shows(cards: &[Card], face: u8) -> bool {
 }
 
 /// The three playstyles that a new run can choose from, no two of the same kind
-pub fn styles(t: &mut Table, seed: u64, base: &[u64; 2]) -> Vec<Card>
+pub fn styles(t: &mut Table, seed: u64, base: &[u64; 2], age: u8) -> Vec<Card>
     requires { (i : ℕ) → get_or base.now i 0 ≤ 3000000 }
     ensures small { length result ≤ 3 }
 {
     let mut out = Vec::new();
     for j in 0..12 {
         if out.len() < 3 {
-            if let Some(card) = card(t, seed, 100 + j, base) {
-                if !shows(&out, card.face) {
+            if let Some(card) = card(t, seed, 100 + j, base, age, &mut [0; 6]) {
+                if !shows(&out, &card) {
                     out.push(card);
                 }
             }
@@ -254,8 +286,8 @@ pub fn styles(t: &mut Table, seed: u64, base: &[u64; 2]) -> Vec<Card>
     out
 }
 
-pub fn start(seed: u64, offers: Vec<Card>) -> Run
-    requires { seed ≤ 9007199254740991 × length offers ≤ 24 }
+pub fn start(seed: u64, offers: Vec<Card>, age: u8) -> Run
+    requires { seed ≤ 9007199254740991 × length offers ≤ 24 × age ≤ 1 }
 {
     let entry = Entry {
         site: 0,
@@ -272,6 +304,7 @@ pub fn start(seed: u64, offers: Vec<Card>) -> Run
         escapes: 0,
         nudged: 0,
         matches: 0,
+        hold: 0,
     };
     let play = begin(&floor(&entry, &[]), &[], 0);
     Run {
@@ -280,6 +313,7 @@ pub fn start(seed: u64, offers: Vec<Card>) -> Run
         entry,
         build: Vec::new(),
         offers,
+        house: Vec::new(),
         picks: 1,
         extra: 0,
         rerolls: 1,
@@ -291,6 +325,7 @@ pub fn start(seed: u64, offers: Vec<Card>) -> Run
         escapes: 0,
         nudged: 0,
         matches: 0,
+        age,
         play,
     }
 }
@@ -336,7 +371,7 @@ fn settle(run: &mut Run, f: &Floor, rules: &[Rule]) {
 
 /// Spins the wheel. Says no when that is not possible now
 pub fn turn(run: &mut Run, pick: u8, throw: &Throw) -> bool
-    requires { pick < 3 }
+    requires { pick < 6 }
 {
     if run.stage != FLOOR {
         return false;
@@ -467,13 +502,14 @@ pub fn ahead(run: &Run, cards: u8, scars: u8) -> Entry
         escapes: run.entry.escapes,
         nudged: run.entry.nudged,
         matches: run.entry.matches,
+        hold: run.play.now.hold,
     }
 }
 
-/// The entry of the next floor, exact once a pack lies open and as known so far before that
+/// The entry of the next floor, exact once this one is over and as known so far before that
 pub fn coming(run: &Run) -> Entry {
     let mut e = ahead(run, owned(&run.build), scars(&run.build));
-    if run.stage == PACK {
+    if run.stage >= PACK {
         e.rerolls = capped(run.rerolls as u64, 9) as u8;
         e.surplus = run.entry.surplus;
         e.nudges = run.play.now.nudges;
@@ -500,6 +536,22 @@ pub fn prospect(t: &mut Table, e: &Entry, build: &[Card]) -> Option<u64>
     chance(t, &f, &m, &rules)
 }
 
+/// The same as whole counts, from the start of the floor or from a later moment of it
+pub fn appraise(t: &mut Table, e: &Entry, build: &[Card], now: Option<Moment>, shift: u32) -> Option<Worth>
+    requires { length build.now ≤ 32 × shift ≤ 14 }
+{
+    let rules = rules(build, e.coin);
+    let mut e = *e;
+    e.held = owned(build);
+    e.scars = scars(build);
+    let f = floor(&e, &rules);
+    let m = match now {
+        Some(m) => m,
+        None => first(&f, &rules),
+    };
+    weigh(t, &f, &m, &rules, shift)
+}
+
 fn with(build: &[Card], card: &Card) -> Vec<Card>
     ensures { result ≡ build.now ++ [ card.now ] }
 {
@@ -511,13 +563,19 @@ fn with(build: &[Card], card: &Card) -> Vec<Card>
     out
 }
 
-fn forged(t: &mut Table, seed: u64, coin: u64, k: u8, base: &[u64; 2]) -> Option<Card>
+/// Relic k of a run. One that was made before need not be made again
+fn forged(t: &mut Table, seed: u64, age: u8, coin: u64, k: u8, base: &[u64; 2], known: &[Option<Card>]) -> Option<Card>
     requires { k ≤ 111 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
 {
     if coin == 1 {
         return Some(older(k % 45));
     }
-    card(t, seed, k, base)
+    if (k as usize) < known.len() {
+        if let Some(card) = known[k as usize] {
+            return Some(card);
+        }
+    }
+    card(t, seed, k, base, age, &mut [0; 6])
 }
 
 /// Whether relic k belongs to a set: 0 first floors, 1 high floors, 2 sea and harbor, 3 the deep
@@ -633,7 +691,16 @@ fn lot(r: &mut u64, d: &Deck, least: u8) -> Option<u8>
 }
 
 /// One card of a pack: the first under the cap, or else the one that goes past it the least
-fn dealt(t: &mut Table, run: &Run, d: &mut Deck, r: &mut u64, base: &[u64; 2], now: Option<u64>, least: u8) -> Option<Card>
+fn dealt(
+    t: &mut Table,
+    run: &Run,
+    d: &mut Deck,
+    r: &mut u64,
+    base: &[u64; 2],
+    now: Option<u64>,
+    least: u8,
+    known: &[Option<Card>],
+) -> Option<Card>
     requires { least ≤ 3 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
     requires small { (p : ℕ) → now ≡ Some p → p ≤ 1000000 }
 {
@@ -645,7 +712,7 @@ fn dealt(t: &mut Table, run: &Run, d: &mut Deck, r: &mut u64, base: &[u64; 2], n
             return best;
         };
         remove(d, k);
-        if let Some(card) = forged(t, run.seed, d.coin, k, base) {
+        if let Some(card) = forged(t, run.seed, run.age, d.coin, k, base, known) {
             let past = match now {
                 None => 0,
                 Some(p) => match prospect(t, &e, &with(&run.build, &card)) {
@@ -665,12 +732,20 @@ fn dealt(t: &mut Table, run: &Run, d: &mut Deck, r: &mut u64, base: &[u64; 2], n
     best
 }
 
-/// Draws the cards of a pack
-pub fn pack(t: &mut Table, run: &Run, base: &[u64; 2], least: u8, rolled: u8, shown: &[u8]) -> Option<Vec<Card>>
+/// Draws the cards of a pack. Relics of the run that were made before are taken as they are
+pub fn pack(
+    t: &mut Table,
+    run: &Run,
+    base: &[u64; 2],
+    least: u8,
+    rolled: u8,
+    shown: &[u8],
+    known: &[Option<Card>],
+) -> Option<Vec<Card>>
     requires { least ≤ 3 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
     ensures small { (cards : List types.run-Card) → result ≡ Some cards → 2 ≤ length cards × length cards ≤ 4 }
 {
-    let rules = rules(&run.build, run.entry.coin);
+    let rules = rules(&hand(run), run.entry.coin);
     let mut d = deck(run, &rules, shown);
     let now = if d.coin == 1 { None } else { prospect(t, &ahead(run, 0, 0), &run.build) };
     let n = width(&rules);
@@ -678,10 +753,10 @@ pub fn pack(t: &mut Table, run: &Run, base: &[u64; 2], least: u8, rolled: u8, sh
     let mut cards = Vec::new();
     // the last card holds the guarantee, and the others don't depend on it
     for j in 1..n {
-        cards.push(dealt(t, run, &mut d, &mut stream(run.seed, at + j as u64), base, now, 0)?);
+        cards.push(dealt(t, run, &mut d, &mut stream(run.seed, at + j as u64), base, now, 0, known)?);
     }
     let mut r = stream(run.seed, at + 4 + 4 * least as u64);
-    cards.push(dealt(t, run, &mut d, &mut r, base, now, least)?);
+    cards.push(dealt(t, run, &mut d, &mut r, base, now, least, known)?);
     let from = draw(&mut stream(run.seed, at + 19), n as u64) as usize;
     let mut out = Vec::new();
     for k in 0..n as usize {
@@ -690,10 +765,55 @@ pub fn pack(t: &mut Table, run: &Run, base: &[u64; 2], least: u8, rolled: u8, sh
     Some(out)
 }
 
-/// Lays a pack on the table, the first for a cleared floor and any further one for a reroll
+fn bare(relic: &Relic) -> bool {
+    let [a, b, c, d] = &relic.parts;
+    (a.does == 0) & (b.does == 0) & (c.does == 0) & (d.does == 0)
+}
+
+/// The routes to a floor: a steady one and a bold one, or the dealer who waits at the end of a stage.
+/// Each has four numbers for its cards, and the first one is always there
+pub fn routes(t: &mut Table, seed: u64, site: u8, tries: &mut Odds) -> Vec<Card>
+    requires { site < 12 }
+{
+    let last = (site == 5) | (site == 11);
+    let mut out = Vec::new();
+    for lane in 0..3 {
+        if (lane == 2) == last {
+            let made = course(t, seed, site, lane, tries);
+            let rank = if lane == 2 { 3 } else { 2 * lane };
+            match made {
+                Some(c) => for i in 0..4 {
+                    if !bare(&c[i]) {
+                        out.push(Card { k: HOUSE + 4 * lane + i as u8, rank, face: 0, relic: c[i] });
+                    }
+                },
+                None => if lane != 1 {
+                    out.push(Card { k: HOUSE + 4 * lane, rank, face: 0, relic: BLANK });
+                },
+            }
+        }
+    }
+    out
+}
+
+fn housed(cards: &[Card]) -> bool {
+    for card in cards {
+        if card.k < HOUSE {
+            return false;
+        }
+    }
+    true
+}
+
+/// Lays a pack on the table, the first for a cleared floor and any further one for a reroll.
+/// After it come the routes to the next floor, once
 pub fn offer(run: &mut Run, cards: Vec<Card>) -> bool
     requires { length cards ≤ 24 }
 {
+    if (run.stage == ROUTE) & (run.offers.len() == 0) & (cards.len() > 0) && housed(&cards) {
+        run.offers = cards;
+        return true;
+    }
     let cleared = (run.stage == FLOOR) & ((run.play.phase == CLEAR) | (run.play.phase == PASSAGE));
     let again = (run.stage == PACK) & (run.rerolls > 0);
     if !cleared & !again | (cards.len() == 0) {
@@ -715,12 +835,30 @@ pub fn offer(run: &mut Run, cards: Vec<Card>) -> bool
     true
 }
 
-/// Takes one card. After the last pick the next floor opens
+/// The cards of one route. Four numbers in a row belong together
+fn group(cards: &[Card], k: u8) -> Vec<Card>
+    ensures small { length result ≤ 4 }
+{
+    let mut out = Vec::new();
+    for card in cards {
+        if (card.k / 4 == k / 4) & (out.len() < 4) {
+            out.push(*card);
+        }
+    }
+    out
+}
+
+/// Takes one card, or a route with all its rules. After the last pick the next floor opens
 pub fn take(run: &mut Run, slot: usize) -> bool {
     if (run.stage == FLOOR) | (run.picks == 0) | (slot >= run.offers.len()) | (run.build.len() >= 24) {
         return false;
     }
     let card = run.offers[slot];
+    if run.stage == ROUTE {
+        run.house = group(&run.offers, card.k);
+        open_floor(run);
+        return true;
+    }
     let mut rest = Vec::new();
     for i in 0..run.offers.len() {
         if i != slot {
@@ -737,20 +875,27 @@ pub fn take(run: &mut Run, slot: usize) -> bool {
     if (run.picks > 0) & (run.offers.len() > 0) {
         return true;
     }
+    if (run.age > 0) & (run.stage == PACK) {
+        run.offers = Vec::new();
+        run.picks = 1;
+        run.stage = ROUTE;
+        return true;
+    }
     open_floor(run);
     true
 }
 
 /// The next floor starts with what the last one left over
 fn open_floor(run: &mut Run) {
-    let started = run.stage == PACK;
-    let rules = rules(&run.build, run.entry.coin);
+    let started = run.stage >= PACK;
+    let rules = rules(&hand(run), run.entry.coin);
     if started {
         let end = run.play.now;
         run.total = capped(run.total + end.bank, FORTUNE / larger(run.entry.coin, 1));
         run.entry.site = if run.entry.site < 11 { run.entry.site + 1 } else { 11 };
         run.entry.nudges = end.nudges;
         run.entry.spins = end.left;
+        run.entry.hold = end.hold;
     }
     run.entry.aim = goal(run.entry.site, run.entry.coin);
     run.entry.mild = false;
@@ -810,6 +955,9 @@ pub fn sane(run: &Run) -> bool {
         if (i > 0) & (run.build[i].k >= 72) {
             return false;
         }
+    }
+    if !housed(&run.house) | (run.age == 0) & ((run.house.len() > 0) | (run.stage == ROUTE)) {
+        return false;
     }
     if run.stage != FLOOR {
         return true;

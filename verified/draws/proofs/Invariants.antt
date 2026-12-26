@@ -1,0 +1,24 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌≤◌
+from RattleGenerated.Prelude use drop, length, ◌++◌, ◌≡◌
+from Rattle.draws.crate.given use answer-given, draw-given, veil-hide-given
+from Rattle.draws.specs use drawn, some_empty
+
+abbrev pub draw {𝓁} : draw-given {𝓁, _}
+draw = record {
+  loop-word = λ now.
+      (now.out ++ drawn 4294967296 (drop (length now.out) now.sizes.now) now.word-iterator ≡ drawn 4294967296 now.sizes.now now.words.now)
+      × (length now.out ≤ length now.sizes.now);
+}
+
+abbrev pub answer {𝓁} : answer-given {𝓁, _}
+answer = record {
+  loop-n = λ now. some_empty now.n-iterator ≡ some_empty now.sizes.now;
+}
+
+abbrev pub veil-hide {𝓁} : veil-hide-given {𝓁, _}
+veil-hide = record {
+  loop-word = λ now. now.out ++ now.word-iterator ≡ now.words.now;
+}

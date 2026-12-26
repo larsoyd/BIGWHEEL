@@ -1,0 +1,30 @@
+-- Who may bear a name: only its letters count, and every name has one owner among the cards of a run
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌%◌, ◌/◌, ◌^◌
+from RattleGenerated.Prelude use
+    Bool, List, [], bit_xor, cond, eqb, leb, refl, ◌&&◌, ◌∷◌, ◌≡◌, ◌≢◌
+from std.Path use ap, sym, ◌∙◌
+
+-- A letter in its small form, or 0
+abbrev pub plain : ℕ → ℕ
+plain c = cond (leb 65 c && leb c 90) (c + 32) (cond (leb 97 c && leb c 122) c 0)
+
+-- What a player reads: the letters without case, spaces and signs
+abbrev pub letters : List ℕ → List ℕ
+letters [] = []
+letters (c ∷ rest) = cond (eqb (plain c) 0) (letters rest) (plain c ∷ letters rest)
+
+abbrev pub stir : ℕ → List ℕ → ℕ
+stir sum [] = sum
+stir sum (c ∷ rest) = stir (bit_xor sum c * 1099511628211 % 2 ^ 64) rest
+
+abbrev pub share : ℕ → ℕ
+share sum = bit_xor sum (sum / 2 ^ 29) * 11400714819323198485 % 2 ^ 64 / 2 ^ 57
+
+abbrev pub owner : (seed : ℕ) → List ℕ → ℕ
+owner seed name = share (stir (bit_xor seed 14695981039346656037) (letters name))
+
+-- Two cards of a run have names that also read differently
+pub apart : (seed i j : ℕ) (a b : List ℕ) → owner seed a ≡ i → owner seed b ≡ j → i ≢ j → letters a ≢ letters b
+apart seed i j a b mine theirs differ same =
+    differ (sym mine ∙ ap (λ text. share (stir (bit_xor seed 14695981039346656037) text)) same ∙ theirs)

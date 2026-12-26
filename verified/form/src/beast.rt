@@ -1,0 +1,515 @@
+use crate::body::{Body, Inks};
+use crate::fitting;
+use crate::kit::{At, Kit, HERE, ZERO};
+use crate::marks::{BOLT, HEART, WING};
+use crate::num::N;
+use crate::role::Role;
+use crate::sight::*;
+
+/// An eye that looks at the player
+fn eye(kit: &mut Kit, inks: &Inks, r: N, (x, y, z): At) {
+    let white = kit.ball(r, r, r.cent(70), 20);
+    let white = kit.put(white, (x, y, z));
+    kit.show(white, 8, 60, 0);
+    let dot = kit.ball(r.cent(54), r.cent(58), r.cent(40), 16);
+    let dot = kit.put(dot, (x + r.cent(10), y, z + r.cent(46)));
+    kit.show(dot, if inks.dark == 16 { 16 } else { 9 }, 60, 0);
+}
+
+/// Two eyes side by side
+fn eyes(kit: &mut Kit, inks: &Inks, r: N, gap: N, (x, y, z): At) {
+    eye(kit, inks, r, (x - gap, y, z));
+    eye(kit, inks, r, (x + gap, y, z));
+}
+
+/// A great skull, with horns or a crown of its own at times
+pub fn head(kit: &mut Kit, inks: &Inks) -> Body {
+    let r = kit.between(520, 600);
+    let bone = if kit.chance(50) { 8 } else { inks.main };
+    fitting::skull(kit, bone, if bone == 9 { inks.glow } else { inks.dark }, r, HERE);
+    if kit.chance(40) {
+        let (out, up) = (kit.between(180, 330), kit.between(180, 380));
+        let one = kit.tube(N(100), N(20), 14, 5, &[(r.cent(50), r.cent(50), ZERO), (r.cent(70) + out, r.cent(56), ZERO), (r.cent(70) + out, r.cent(60) + up, ZERO)]);
+        let other = kit.flip(one);
+        let both = kit.group(&[one, other]);
+        kit.show(both, inks.trim, 60, 0);
+    } else {
+        // lights deep in the eyes
+        let spark = kit.ball(r.cent(9), r.cent(9), r.cent(9), 14);
+        let (a, b) = (kit.put(spark, (r.cent(-34), r.cent(10), r.cent(60))), kit.put(spark, (r.cent(34), r.cent(10), r.cent(60))));
+        let sparks = kit.group(&[a, b]);
+        kit.show(sparks, if inks.glow == bone { 3 } else { inks.glow }, 60, 0);
+    }
+    kit.see(SKULL);
+    Body {
+        front: (ZERO, r.cent(54), r.cent(52)),
+        face: r.cent(22),
+        top: (ZERO, r.cent(90), ZERO),
+        crown: r.cent(34),
+        side: (r.cent(78), r.cent(16), ZERO),
+        wide: true,
+        foot: (ZERO, r.cent(-88), ZERO),
+        stance: r.cent(40),
+        back: r.cent(-50),
+        lean: kit.between(-160, 160),
+    }
+}
+
+/// A fish or a whale, by its length, its fins and its tail
+pub fn fish(kit: &mut Kit, inks: &Inks) -> Body {
+    let (long, tall) = (kit.between(420, 540), kit.between(200, 340));
+    let flat = kit.between(50, 90);
+    let shape = [(N(40), -long), (tall.cent(46), long.cent(-60)), (tall.cent(94), long.cent(-10)), (tall, long.cent(30)), (tall.cent(74), long.cent(70)), (tall.cent(20), long)];
+    let round = kit.vase(36, &shape);
+    // it swims to the right, and is thinner than it is tall
+    let trunk = kit.set(round, HERE, (ZERO, ZERO, N(-900)));
+    let trunk = kit.stretch(trunk, N(1000), N(1000), N(10) * flat);
+    kit.show(trunk, inks.main, 60, 0);
+    let deep = tall.cent(flat.0);
+    let wag = kit.hinge(0, (long.cent(-90), ZERO, ZERO), 1, N(-260), N(260));
+    let fork = kit.between(150, 280);
+    let line = [(N(60), N(40)), (N(-150), fork + N(70)), (N(-250), fork + N(50)), (N(-130), ZERO), (N(-250), -fork - N(50)), (N(-150), -fork - N(70)), (N(60), N(-40))];
+    let tail = kit.slab(&line, N(-30), N(30), N(16));
+    let tail = kit.put(tail, (long.cent(-94), ZERO, ZERO));
+    kit.show(tail, inks.second, 40, wag);
+    let rise = kit.between(110, 330);
+    let fin = kit.slab(&[(N(-150), N(-60)), (N(170), N(-60)), (N(-40), rise), (N(-120), rise.cent(90))], N(-26), N(26), N(14));
+    let fin = kit.put(fin, (long.cent(10), tall.cent(96), ZERO));
+    let low = kit.slab(&[(N(-60), N(40)), (N(110), N(40)), (N(-40), N(-170))], N(-24), N(24), N(12));
+    let low = kit.put(low, (long.cent(20), tall.cent(-90), ZERO));
+    let fins = kit.group(&[fin, low]);
+    kit.show(fins, inks.second, 40, 0);
+    let mut bands = Vec::new();
+    for k in 0..kit.some(1, 3) {
+        let x = -20 - 26 * k;
+        let r = tall.cent(98 - 15 * k);
+        let ring = kit.hoop(r.cent(98), N(30), 36);
+        let ring = kit.set(ring, HERE, (ZERO, N(900), ZERO));
+        let ring = kit.stretch(ring, N(1400), N(1000), N(10) * flat);
+        bands.push(kit.put(ring, (long.cent(x), ZERO, ZERO)));
+    }
+    let bands = kit.group(&bands);
+    kit.show(bands, inks.trim, 60, 0);
+    let look = (long.cent(62), tall.cent(26), deep.cent(68));
+    eye(kit, inks, N(84), look);
+    if kit.chance(35) {
+        // the sword of a swordfish or the horn of a narwhal
+        let sword = kit.lathe(12, &[(N(50), ZERO), (N(8), N(380))]);
+        let sword = kit.set(sword, (long.cent(92), ZERO, ZERO), (ZERO, N(900), ZERO));
+        kit.show(sword, inks.trim, 60, 0);
+    }
+    kit.see(FISH);
+    Body {
+        front: (long.cent(16), tall.cent(-14), deep.cent(94)),
+        face: tall.cent(42),
+        top: (long.cent(36), tall.cent(96), ZERO),
+        crown: ZERO,
+        side: (long.cent(30), ZERO, deep),
+        wide: false,
+        foot: (ZERO, -tall, ZERO),
+        stance: long.cent(40),
+        back: -deep,
+        lean: kit.between(-60, 260),
+    }
+}
+
+/// A bird, from a wren to an owl
+pub fn bird(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, tall) = (kit.between(270, 350), kit.between(300, 430));
+    let trunk = kit.ball(r, tall, r, 34);
+    let trunk = kit.put(trunk, (ZERO, N(-120), ZERO));
+    let neck = kit.between(0, 160);
+    let skull = r.cent(kit.some(66, 34));
+    let up = tall - N(120) + neck + skull.cent(50);
+    let crown = kit.ball(skull, skull.cent(94), skull, 30);
+    let crown = kit.put(crown, (ZERO, up, N(20)));
+    let throat = kit.turned(24, &[(skull.cent(80), N(-60)), (skull.cent(66), up)]);
+    let all = kit.group(&[trunk, crown, throat]);
+    kit.show(all, inks.main, 60, 0);
+    let chest = kit.ball(r.cent(76), tall.cent(76), r.cent(60), 28);
+    let chest = kit.put(chest, (ZERO, N(-170), r.cent(48)));
+    kit.show(chest, if inks.main == 8 { inks.second } else { 8 }, 60, 0);
+    let big = kit.chance(50);
+    let look = if big { skull.cent(42) } else { skull.cent(26) };
+    eyes(kit, inks, look, skull.cent(44), (ZERO, up + skull.cent(16), N(20) + skull.cent(72)));
+    let long = kit.between(130, 330);
+    let beak = kit.lathe(if big { 4 } else { 14 }, &[(skull.cent(30), ZERO), (skull.cent(22), long.cent(50)), (N(10), long)]);
+    let beak = kit.set(beak, (ZERO, up - skull.cent(16), N(10) + skull.cent(86)), (N(180), ZERO, ZERO));
+    kit.show(beak, if inks.main == 0 || inks.main == 1 { 10 } else { 0 }, 40, 0);
+    let size = kit.between(210, 320);
+    let beat = kit.hinge(0, (r.cent(84), N(40), ZERO), 2, N(-300), N(300));
+    let away = kit.hinge(0, (r.cent(-84), N(40), ZERO), 2, N(300), N(-300));
+    let wing = kit.sign(&WING, size, N(-34), N(34), N(16));
+    let wing = kit.put(wing, (r.cent(74), N(20), ZERO));
+    let other = kit.flip(wing);
+    kit.show(wing, inks.second, 40, beat);
+    kit.show(other, inks.second, 40, away);
+    if big {
+        // tufts over the eyes
+        let tuft = kit.turned(8, &[(skull.cent(30), ZERO), (N(8), skull.cent(80))]);
+        let tuft = kit.set(tuft, (skull.cent(56), up + skull.cent(56), ZERO), (ZERO, ZERO, N(-280)));
+        let other = kit.flip(tuft);
+        let tufts = kit.group(&[tuft, other]);
+        kit.show(tufts, inks.second, 40, 0);
+    }
+    let foot = kit.ball(N(110), N(44), N(140), 16);
+    let foot = kit.put(foot, (r.cent(44), N(-120) - tall.cent(96), N(60)));
+    let other = kit.flip(foot);
+    let feet = kit.group(&[foot, other]);
+    kit.show(feet, if inks.main == 0 || inks.main == 1 { 10 } else { 0 }, 60, 0);
+    kit.see(BIRD | WINGS);
+    Body {
+        front: (ZERO, N(-170), r.cent(106)),
+        face: r.cent(42),
+        top: (ZERO, up + skull.cent(88), N(20)),
+        crown: skull.cent(56),
+        side: (r, N(-120), ZERO),
+        wide: false,
+        foot: (ZERO, N(-120) - tall.cent(96), ZERO),
+        stance: r.cent(60),
+        back: -r,
+        lean: kit.between(-120, 120),
+    }
+}
+
+/// A shell on four feet, for a tortoise, a crab or a beetle
+pub fn turtle(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, high) = (kit.between(400, 490), kit.between(280, 460));
+    let low = N(-240);
+    let shell = kit.vase(40, &[(r, low), (r.cent(98), low + high.cent(30)), (r.cent(74), low + high.cent(74)), (N(30), low + high)]);
+    kit.show(shell, inks.main, 60, 0);
+    let rim = kit.band(r, N(52), low + N(20));
+    kit.show(rim, inks.trim, 60, 0);
+    let many = kit.some(5, 3);
+    let plate = kit.lathe(6, &[(N(130), N(-60)), (N(120), N(26)), (N(80), N(40))]);
+    let plate = kit.set(plate, (r.cent(80), ZERO, low + high.cent(66)), (ZERO, N(420), ZERO));
+    let plates = kit.round(plate, many, N(200));
+    let crown = kit.lathe(6, &[(N(140), high + low - N(70)), (N(130), high + low + N(20)), (N(90), high + low + N(34))]);
+    let plates = kit.group(&[plates, crown]);
+    let plates = kit.set(plates, HERE, (N(-900), ZERO, ZERO));
+    kit.show(plates, inks.second, 30, 0);
+    let skin = if inks.main == 13 { 1 } else { 13 };
+    let foot = kit.ball(N(110), N(120), N(130), 16);
+    let mut feet = Vec::new();
+    for (x, z) in [(70, 62), (-70, 62), (70, -62), (-70, -62)] {
+        feet.push(kit.put(foot, (r.cent(x), low - N(70), r.cent(z))));
+    }
+    let feet = kit.group(&feet);
+    kit.show(feet, skin, 60, 0);
+    let nod = kit.hinge(0, (ZERO, low + N(60), r), 1, N(-160), N(160));
+    let up = low + kit.between(90, 220);
+    let neck = kit.tube(N(100), N(100), 14, 4, &[(ZERO, low + N(40), r.cent(80)), (ZERO, low + N(60), r + N(90)), (ZERO, up, r + N(160))]);
+    let face = kit.ball(N(170), N(150), N(170), 24);
+    let face = kit.put(face, (ZERO, up + N(60), r + N(180)));
+    let face = kit.group(&[neck, face]);
+    kit.show(face, skin, 60, nod);
+    let white = kit.ball(N(56), N(62), N(46), 16);
+    let (a, b) = (kit.put(white, (N(-76), up + N(100), r + N(310))), kit.put(white, (N(76), up + N(100), r + N(310))));
+    let whites = kit.group(&[a, b]);
+    kit.show(whites, 8, 60, nod);
+    let dot = kit.ball(N(30), N(36), N(30), 14);
+    let (a, b) = (kit.put(dot, (N(-72), up + N(100), r + N(344))), kit.put(dot, (N(80), up + N(100), r + N(344))));
+    let dots = kit.group(&[a, b]);
+    kit.show(dots, 9, 60, nod);
+    kit.see(TURTLE | SHELL);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (ZERO, low + high + N(20), ZERO),
+        crown: N(130),
+        side: (r, low + high.cent(40), ZERO),
+        wide: true,
+        foot: (ZERO, low - N(180), ZERO),
+        stance: r.cent(70),
+        back: -r,
+        lean: ZERO,
+    }
+}
+
+/// A shell in a spiral, with a snail in it at times
+pub fn snail(kit: &mut Kit, inks: &Inks) -> Body {
+    let r = kit.between(330, 400);
+    let wire = r.cent(56);
+    // one and three quarter turns towards the middle, by eighths
+    let spots = [(100, 0), (68, -68), (0, -94), (-64, -64), (-88, 0), (-60, 60), (0, 82), (54, 54), (74, 0), (48, -48), (0, -62), (-36, -36), (-44, 0), (-18, 18), (0, 10)];
+    let mut path = Vec::new();
+    let mut z = ZERO;
+    for (x, y) in spots {
+        path.push((r.cent(x), r.cent(y) + N(60), z));
+        z = z + N(12);
+    }
+    let coil = kit.tube(wire, N(60), 18, 3, &path);
+    kit.show(coil, inks.main, 60, 0);
+    let bead = kit.ball(r.cent(26), r.cent(26), r.cent(26), 20);
+    let bead = kit.put(bead, (ZERO, N(80), r.cent(48)));
+    kit.show(bead, inks.glow, 60, 0);
+    let lip = kit.hoop(wire.cent(96), N(40), 30);
+    let lip = kit.set(lip, (r, N(70), ZERO), (N(900), ZERO, ZERO));
+    kit.show(lip, inks.trim, 60, 0);
+    let skin = if inks.main == 11 || inks.main == 1 { inks.second } else { 1 };
+    let foot = kit.tube(N(120), N(40), 16, 5, &[(r + N(230), N(-250), ZERO), (r.cent(60), N(-370), ZERO), (r.cent(-60), N(-380), ZERO), (-r - N(90), N(-410), ZERO)]);
+    let nod = kit.hinge(0, (r, N(-280), ZERO), 2, N(-60), N(100));
+    kit.show(foot, skin, 60, 0);
+    let neck = kit.tube(N(110), N(100), 14, 4, &[(r.cent(70), N(-330), ZERO), (r + N(200), N(-230), ZERO), (r + N(240), N(-30), ZERO)]);
+    let stalk = kit.tube(N(30), N(26), 8, 1, &[(r + N(240), N(-20), N(50)), (r + N(290), N(160), N(110))]);
+    let other = kit.tube(N(30), N(26), 8, 1, &[(r + N(240), N(-20), N(-50)), (r + N(230), N(170), N(-60))]);
+    let neck = kit.group(&[neck, stalk, other]);
+    kit.show(neck, skin, 60, nod);
+    let ball = kit.ball(N(60), N(60), N(60), 16);
+    let (a, b) = (kit.put(ball, (r + N(294), N(180), N(114))), kit.put(ball, (r + N(230), N(190), N(-62))));
+    let balls = kit.group(&[a, b]);
+    kit.show(balls, 9, 60, nod);
+    kit.see(SHELL);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (ZERO, N(40) + r.cent(112), N(60)),
+        crown: N(120),
+        side: (r, N(60), ZERO),
+        wide: false,
+        foot: (ZERO, N(-440), ZERO),
+        stance: r.cent(80),
+        back: -wire,
+        lean: ZERO,
+    }
+}
+
+/// A head with arms that curl
+pub fn octopus(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, high) = (kit.between(300, 380), kit.between(330, 460));
+    let dome = kit.vase(38, &[(r.cent(70), N(-160)), (r, N(60)), (r.cent(92), high.cent(70)), (N(40), high + N(40))]);
+    kit.show(dome, inks.main, 60, 0);
+    let many = kit.some(6, 3);
+    let out = kit.between(420, 560);
+    let arm = kit.tube(N(110), N(30), 10, 4, &[(r.cent(40), ZERO, N(-70)), (r.cent(110), ZERO, N(-260)), (out, ZERO, N(-420)), (out + N(130), ZERO, N(-330)), (out + N(70), ZERO, N(-230))]);
+    let arms = kit.round(arm, many, N(300));
+    let arms = kit.set(arms, HERE, (N(-900), ZERO, ZERO));
+    let sway = kit.hinge(0, HERE, 1, N(-120), N(120));
+    kit.show(arms, inks.main, 60, sway);
+    let cup = kit.ball(N(50), N(50), N(50), 8);
+    let (a, b) = (kit.put(cup, (out.cent(76), ZERO, N(-420))), kit.put(cup, (out + N(40), ZERO, N(-460))));
+    let cups = kit.group(&[a, b]);
+    let cups = kit.round(cups, many, N(300));
+    let cups = kit.set(cups, HERE, (N(-900), ZERO, ZERO));
+    kit.show(cups, inks.second, 60, sway);
+    eyes(kit, inks, N(104), r.cent(42), (ZERO, N(60), r.cent(88)));
+    let spot = kit.ball(N(70), N(70), N(30), 14);
+    let mut spots = Vec::new();
+    for (x, y) in [(-34, 74), (22, 84), (52, 56)] {
+        spots.push(kit.put(spot, (r.cent(x), high.cent(y), r.cent(74 - y / 5))));
+    }
+    let spots = kit.group(&spots);
+    kit.show(spots, inks.second, 60, 0);
+    kit.see(TENTACLE);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (ZERO, high + N(20), ZERO),
+        crown: r.cent(40),
+        side: (r, N(100), ZERO),
+        wide: true,
+        foot: (ZERO, N(-430), ZERO),
+        stance: out,
+        back: -r,
+        lean: kit.between(-140, 140),
+    }
+}
+
+/// A flower, a clover or a mushroom
+pub fn plant(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
+    let up = kit.between(120, 260);
+    let bend = kit.between(-90, 90);
+    let stem = kit.tube(N(62), N(48), 12, 5, &[(ZERO, N(-560), ZERO), (bend, N(-250), ZERO), (ZERO, up, ZERO)]);
+    let size = kit.between(130, 220);
+    let leaf = kit.sign(&[(0, -100), (44, -50), (52, 10), (28, 64), (0, 100), (-28, 64), (-52, 10), (-44, -50)], size, N(-20), N(20), N(12));
+    let one = kit.set(leaf, (N(190), N(-260), ZERO), (ZERO, N(-200), N(-560)));
+    let two = kit.set(leaf, (N(-190), N(-330), ZERO), (ZERO, N(200), N(560)));
+    let green = kit.group(&[stem, one, two]);
+    kit.show(green, 13, 50, 0);
+    let bloom = if inks.main == 13 { inks.second } else { inks.main };
+    let sway = kit.hinge(0, (ZERO, up - N(60), ZERO), 2, N(-90), N(90));
+    let mut crown = up + N(330);
+    match if role.suit == 1 { 1 } else { kit.roll(3) } {
+        0 => {
+            let many = kit.some(5, 6);
+            let long = kit.between(170, 250);
+            let round = kit.some(44, 26);
+            let petal = kit.ball(long, long.cent(round), N(60), 20);
+            let petal = kit.set(petal, (long.cent(110), ZERO, ZERO), (ZERO, N(-160), ZERO));
+            let petals = kit.round(petal, many, ZERO);
+            let petals = kit.put(petals, (ZERO, up + N(20), N(30)));
+            kit.show(petals, bloom, 60, sway);
+            let heart = kit.ball(N(150), N(150), N(110), 26);
+            let heart = kit.put(heart, (ZERO, up + N(20), N(50)));
+            kit.show(heart, 1, 60, sway);
+            crown = up + long.cent(210);
+        }
+        1 => {
+            let many = kit.some(3, 2);
+            let leaf = kit.sign(&HEART, N(200), N(-40), N(40), N(26));
+            let leaf = kit.set(leaf, (N(206), ZERO, ZERO), (ZERO, N(-120), N(-900)));
+            let leaves = kit.round(leaf, many, N(900));
+            let leaves = kit.put(leaves, (ZERO, up + N(20), N(20)));
+            kit.show(leaves, bloom, 40, sway);
+            let bead = kit.ball(N(70), N(70), N(80), 18);
+            let bead = kit.put(bead, (ZERO, up + N(20), N(30)));
+            kit.show(bead, inks.trim, 60, sway);
+            crown = up + N(400);
+            kit.see(HEART_SEEN);
+        }
+        _ => {
+            let r = kit.between(330, 430);
+            let cap = kit.vase(40, &[(N(90), up - N(40)), (r.cent(94), up - N(60)), (r, up + N(20)), (r.cent(80), up + N(190)), (N(30), up + N(290))]);
+            kit.show(cap, bloom, 60, sway);
+            let dot = kit.ball(N(86), N(86), N(40), 16);
+            let dot = kit.set(dot, (r.cent(82), ZERO, up + N(140)), (ZERO, N(580), ZERO));
+            let dots = kit.round(dot, 6, N(300));
+            let dots = kit.set(dots, HERE, (N(-900), ZERO, ZERO));
+            kit.show(dots, 8, 60, sway);
+            crown = up + N(280);
+        }
+    }
+    let pot = kit.vase(28, &[(N(170), N(-740)), (N(210), N(-620)), (N(250), N(-520)), (N(240), N(-500))]);
+    kit.show(pot, inks.trim, 50, 0);
+    kit.see(PLANT);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (ZERO, crown, ZERO),
+        crown: ZERO,
+        side: (N(240), N(-600), ZERO),
+        wide: false,
+        foot: (ZERO, N(-740), ZERO),
+        stance: N(180),
+        back: N(-80),
+        lean: kit.between(-80, 80),
+    }
+}
+
+const HEART_SEEN: u64 = crate::sight::HEART;
+
+/// A moon, a sun, a ringed world or a cloud
+pub fn sky(kit: &mut Kit, inks: &Inks) -> Body {
+    let (mut face, mut at, mut crown) = (ZERO, HERE, ZERO);
+    let (mut side, mut wide, mut stance) = (N(400), true, N(200));
+    match kit.roll(4) {
+        0 => {
+            let r = kit.between(440, 520);
+            let whole = kit.button(r, N(-90), N(90), N(40), 48);
+            let share = kit.some(74, 14);
+            let bite = kit.disc(r.cent(share), N(-200), N(200), 44);
+            let bite = kit.put(bite, (r.cent(48), r.cent(16), ZERO));
+            let moon = kit.cut(whole, bite);
+            kit.show(moon, inks.main, 40, 0);
+            let swing = kit.hinge(0, (r.cent(20), r.cent(86), ZERO), 2, N(-160), N(160));
+            let line = kit.tube(N(16), N(16), 6, 1, &[(r.cent(20), r.cent(90), ZERO), (r.cent(20), r.cent(10), ZERO)]);
+            kit.show(line, inks.trim, 60, swing);
+            let star = kit.star(5, N(74), N(160), N(-40), N(40), N(16));
+            let star = kit.put(star, (r.cent(20), N(-40), ZERO));
+            kit.show(star, 1, 30, swing);
+            let crater = kit.ball(N(64), N(64), N(24), 16);
+            let (a, b, c) = (kit.put(crater, (r.cent(-70), N(60), N(88))), kit.put(crater, (r.cent(-52), N(-170), N(88))), kit.put(crater, (r.cent(-20), N(-310), N(88))));
+            let craters = kit.group(&[a, b, c]);
+            kit.show(craters, inks.second, 60, 0);
+            let lid = kit.hoop(N(60), N(24), 20);
+            let lid = kit.put(lid, (r.cent(-30), r.cent(96), ZERO));
+            kit.show(lid, inks.trim, 60, 0);
+            side = r.cent(80);
+            wide = false;
+            stance = r.cent(30);
+            kit.see(MOON | STAR);
+        }
+        1 => {
+            let r = kit.between(270, 330);
+            let many = 8 + 2 * kit.some(0, 5);
+            let turn = kit.hinge(0, HERE, 2, ZERO, N(3600 * 2 / many));
+            let reach = kit.between(200, 300);
+            let rays = kit.star(many, r.cent(104), r + reach, N(-50), N(30), N(14));
+            kit.show(rays, inks.second, 30, turn);
+            let (short, spin) = (kit.star(many, r, r + N(130), N(-30), N(60), N(14)), N(1800 / many));
+            let short = kit.set(short, HERE, (ZERO, ZERO, spin));
+            kit.show(short, inks.trim, 30, turn);
+            let disc = kit.ball(r, r, N(150), 36);
+            let warm = kit.chance(65);
+            kit.show(disc, if warm { 1 } else { inks.main }, 60, 0);
+            eyes(kit, inks, N(58), N(96), (ZERO, N(60), N(134)));
+            let mouth = kit.tube(N(24), N(16), 8, 5, &[(N(-110), N(-70), N(136)), (ZERO, N(-140), N(134)), (N(110), N(-70), N(136))]);
+            kit.show(mouth, 3, 60, 0);
+            crown = N(110);
+            side = r;
+            kit.see(SUN | STAR);
+        }
+        2 => {
+            let r = kit.between(330, 400);
+            let ball = kit.ball(r, r, r, 38);
+            kit.show(ball, inks.main, 60, 0);
+            let mut belts = Vec::new();
+            for (y, wide) in [(-44, 92), (6, 101), (50, 88)] {
+                belts.push(kit.band(r.cent(wide), N(30), r.cent(y)));
+            }
+            let belts = kit.group(&belts);
+            kit.show(belts, inks.second, 60, 0);
+            let lean = kit.between(120, 320);
+            let ring = kit.turned(48, &[(r.cent(130), N(-20)), (r.cent(172), N(-10)), (r.cent(172), N(10)), (r.cent(130), N(20))]);
+            let hole = kit.turned(44, &[(r.cent(124), N(-90)), (r.cent(124), N(90))]);
+            let ring = kit.cut(ring, hole);
+            let ring = kit.set(ring, HERE, (N(200), ZERO, lean));
+            kit.show(ring, inks.trim, 30, 0);
+            let pin = kit.tube(N(20), N(20), 8, 1, &[(r.cent(-140), r.cent(-140).cent(lean.0 / 6), ZERO), (r.cent(140), r.cent(140).cent(lean.0 / 6), ZERO)]);
+            kit.show(pin, inks.trim, 60, 0);
+            let orbit = kit.hinge(0, HERE, 2, ZERO, N(3600));
+            let arm = kit.tube(N(18), N(18), 8, 1, &[(ZERO, r.cent(90), ZERO), (ZERO, r.cent(160), ZERO)]);
+            kit.show(arm, inks.trim, 60, orbit);
+            let small = kit.ball(N(96), N(96), N(96), 20);
+            let small = kit.put(small, (ZERO, r.cent(164), ZERO));
+            kit.show(small, inks.glow, 60, orbit);
+            side = r;
+            stance = r.cent(50);
+            kit.see(PLANET | ORB);
+        }
+        _ => {
+            let puff = kit.between(220, 280);
+            let mut balls = Vec::new();
+            for (x, y, s) in [(-120, 0, 84), (-50, 44, 108), (44, 56, 118), (124, 0, 88), (0, -10, 110)] {
+                let r = puff.cent(s) + puff.cent(kit.some(0, 14));
+                let ball = kit.ball(r, r, r.cent(80), 26);
+                balls.push(kit.put(ball, (puff.cent(x), puff.cent(y) + N(160), ZERO)));
+            }
+            let cloud = kit.group(&balls);
+            // no cloud is red, green or brown
+            kit.show(cloud, if [5, 7, 8, 9].contains(&inks.main) { inks.main } else { 8 }, 60, 0);
+            let flash = kit.hinge(0, (ZERO, N(60), ZERO), 2, N(-70), N(70));
+            let size = kit.between(270, 350);
+            let bolt = kit.sign(&BOLT, size, N(-44), N(44), N(18));
+            let bolt = kit.put(bolt, (ZERO, N(-250), N(40)));
+            kit.show(bolt, 1, 30, flash);
+            let fall = kit.slider(0, 1, N(-70), N(30));
+            let drop = kit.vase(14, &[(N(10), N(-330)), (N(62), N(-240)), (N(50), N(-170)), (N(16), N(-10))]);
+            let (a, b) = (kit.put(drop, (puff.cent(-104), N(60), ZERO)), kit.put(drop, (puff.cent(104), N(60), ZERO)));
+            let drops = kit.group(&[a, b]);
+            kit.show(drops, 6, 60, fall);
+            let lining = kit.ball(puff.cent(150), puff.cent(40), puff.cent(70), 28);
+            let lining = kit.put(lining, (ZERO, puff.cent(-46) + N(160), ZERO));
+            kit.show(lining, if inks.main == 8 { 15 } else { 6 }, 60, 0);
+            face = puff.cent(46);
+            at = (puff.cent(20), N(210), puff.cent(108));
+            side = puff.cent(180);
+            stance = ZERO;
+            kit.see(CLOUD | BOLT_SEEN);
+        }
+    }
+    Body {
+        front: at,
+        face,
+        top: (ZERO, N(420), ZERO),
+        crown,
+        side: (side, ZERO, ZERO),
+        wide,
+        foot: (ZERO, N(-430), ZERO),
+        stance,
+        back: N(-120),
+        lean: kit.between(-140, 140),
+    }
+}
+
+const BOLT_SEEN: u64 = crate::sight::BOLT;

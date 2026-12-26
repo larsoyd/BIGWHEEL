@@ -1,0 +1,119 @@
+-- All that can happen on a floor: each pick, look, nudge, hidden bonus and stop
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, length, ltb, max, min, true, ◌&&◌, ◌∷◌, ◌≡◌
+from native.List use get_elem?, get_or
+from Rattle.loot.specs.Count use finished
+from Rattle.loot.specs.Game use best_worth, led, near_worth, rounded
+from Rattle.loot.specs.Odds use summed
+from Rattle.loot.specs.Play use look, nudge, spin
+from Rattle.loot.specs.Rule use asked
+from Rattle.loot.types use
+    board-Floor as Floor, fare-Page as Page, fare-Prize as Prize, field-Moment as Moment, play-Play as Play,
+    play-Throw as Throw, rule-Rule as Rule
+
+-- What a cleared floor is worth: by the marks of the bank, a found reroll, and for each chip
+abbrev pub tier : Prize → (bank : ℕ) → ℕ
+tier z bank = cond (leb (get_or z.marks 1 0) bank) 2 (cond (leb (get_or z.marks 0 0) bank) 1 0)
+
+abbrev pub prize : Prize → (bank found : ℕ) → ℕ
+prize z bank found = get_or (cond (eqb found 3) z.found z.plain) (tier z bank) 0 + z.chip * min bank 1048576
+
+-- A landing that stays as it is. What was found on the way counts by what it still changes
+abbrev pub rests : (now : Moment) → (found : ℕ) → Play
+rests now found = record {
+    now = now;
+    before = now;
+    pick = 0;
+    fell = 0;
+    wedge = 0;
+    origin = 0;
+    stood = 0;
+    rest = 0;
+    phase = 0;
+    pushed = 0;
+    right = false;
+    shut = 0;
+    first = 0;
+    fate = 0;
+    found = found;
+    found_turn = 0;
+  }
+
+abbrev pub still : (found : ℕ) → ℕ
+still found = cond (eqb found 0) 0 (cond (eqb found 3) 3 1)
+
+-- One roll is a die with 256 faces and two parts of the wheel
+abbrev pub chances : Floor → ℕ
+chances f = 256 * (f.parts * f.parts)
+
+abbrev pub dice : Floor → (roll : ℕ) → Throw
+dice f roll = record { roll = roll / 256 % f.parts; again = roll / 256 / f.parts; die = roll % 256 }
+
+-- Faces of the die that find the same, by one of each kind, and how many of 256 there are
+abbrev pub face_of : (kind : ℕ) → ℕ
+face_of kind = get_or [ 255, 0, 18, 26 ] kind 0
+
+abbrev pub faces : (hidden : Bool) → (wide : ℕ) → List ℕ
+faces hidden wide =
+    let times = 1 + min wide 3 in
+    cond hidden [ 256 - 32 * times, 18 * times, 8 * times, 6 * times ] [ 256, 0, 0, 0 ]
+
+abbrev pub only_if : Bool → Option Play → Option Play
+only_if c o = cond c o None
+
+mod _ (f : Floor) (rules : List Rule) where
+  -- The moves: six picks, then a look ahead, keeping a landing, and four nudges
+  abbrev pub resting : Play → (move : ℕ) → Throw → Option Play
+  resting p zero throw = only_if (eqb p.rest 0) (look f p rules throw.roll)
+  resting p (suc zero) throw = only_if (ltb 0 p.rest && eqb p.phase 0) (Some (rests p.now (still p.found)))
+  resting p (suc (suc k)) throw =
+      only_if (ltb 0 p.rest && eqb p.now.turn (p.before.turn + 1)) (nudge f p rules (eqb (k % 2) 1) (k / 2 + 1))
+
+  abbrev pub turned : Play → (move : ℕ) → Throw → Option Play
+  turned p move throw =
+      cond (ltb move 6) (only_if (eqb p.rest 0 && ltb p.now.turn 12) (spin f p rules move throw)) (resting p (move - 6) throw)
+
+  abbrev pub any_move : Play → (move roll : ℕ) → Option Play
+  any_move p move roll = turned p move (dice f roll)
+
+  mod _ (z : Prize) where
+    abbrev pub stops : Play → ℕ
+    stops p = cond (finished f rules p) (prize z p.now.bank p.found) (cond (eqb p.phase 6) z.lost 0)
+
+    -- How long a floor can still go on
+    abbrev pub to_come : Play → ℕ
+    to_come p =
+        10 * (12 - p.now.turn) + cond (eqb p.rest 0) 0 (2 * (3 - p.pushed) + 2) + cond (eqb p.fate 0) 1 0
+
+    -- What the best play of a floor is worth, summed over all rolls, each as likely as the next
+    unfoldable pub fare_of : (turns : ℕ) → Play → ℕ
+    fare_of = best_worth (chances f) 12 any_move stops
+
+    -- The same as a share, where each move rounds to one side
+    unfoldable pub fare : (up : Bool) → Play → ℕ
+    fare up p = near_worth (chances f) 12 any_move stops up (to_come p) p
+
+    -- What one move is worth if the best play follows
+    abbrev pub move_worth : (up : Bool) → Play → (move : ℕ) → ℕ
+    move_worth up p move = rounded up (summed (chances f) λ roll. led (fare up) (any_move p move roll)) (chances f)
+
+    -- The same for one spin, by the kinds of faces and with the parts of the wheel that can matter
+    abbrev pub faced : (up : Bool) → Play → (pick roll again many : ℕ) → ℕ
+    faced up p pick roll again many =
+        summed many λ kind.
+          get_or (faces (eqb p.found 0) (asked rules 52 0)) kind 0
+          * led (fare up) (spin f p rules pick (record { roll = roll; again = again; die = face_of kind }))
+
+    abbrev pub spins_at : (up : Bool) → Play → (pick first second : ℕ) → ℕ
+    spins_at up p pick first second = summed second λ again. summed first λ roll. faced up p pick roll again 4
+
+    -- Before a spin nothing is left to nudge
+    abbrev pub Calm : Play → Type 0
+    Calm p = p.rest ≡ 0 → p ≡ record (rests p.now p.found) { fate = p.fate }
+
+    -- Pages that a book has filled, each with what a moment is worth
+    abbrev pub Written : (up : Bool) → List Page → Type 0
+    Written up pages =
+        (i : ℕ) (e : Page) → get_elem? pages i ≡ Some e → e.worth ≡ fare up (rests e.now e.found)

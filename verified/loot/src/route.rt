@@ -1,0 +1,670 @@
+ghost { from native.List use get_or };
+
+use crate::board::*;
+use crate::deal::*;
+use crate::field::*;
+use crate::invent::*;
+use crate::odds::*;
+use crate::pay::*;
+use crate::rule::*;
+
+/// The rules that one floor has for itself, on up to four cards
+pub type Course = [Relic; 4];
+
+pub const BLANK: Relic = Relic { parts: [NOTHING; 4] };
+/// A floor without rules of its own
+pub const CALM: Course = [BLANK; 4];
+
+/// Plain help that makes each floor an even match. One crew gets an add and a multiplier,
+/// the other one a multiplier for matches
+const CREWS: [[u8; 3]; 12] = [
+    [1, 0, 1], [1, 0, 1], [1, 1, 6], [1, 2, 9], [2, 3, 15], [6, 2, 23],
+    [6, 2, 16], [4, 3, 8], [9, 3, 24], [10, 4, 17], [14, 4, 22], [16, 5, 23],
+];
+
+/// The chance that a crew clears a floor under a course, in millionths
+pub fn passage(t: &mut Table, site: u8, crew: usize, course: &Course) -> Option<u64>
+    requires { site < 12 }
+    ensures { (n : ℕ) → result ≡ Some n → n ≡ specs.passage site crew course.now }
+    ensures small { (n : ℕ) → result ≡ Some n → n ≤ 1000000 }
+{
+    let [add, plus, hit] = CREWS[site as usize];
+    let [add, plus, hit] = if crew == 0 { [add, plus, 0] } else { [0, 0, hit] };
+    let help = Relic {
+        parts: [
+            Rule { needs: 1, counts: 0, does: ADD, size: add as u16, by: 0 },
+            Rule { needs: 1, counts: 0, does: PLUS, size: plus as u16, by: 0 },
+            Rule { needs: 2, counts: 0, does: PLUS, size: hit as u16, by: 0 },
+            NOTHING,
+        ],
+    };
+    let [a, b, c, d] = *course;
+    let rules = prepare(&[help, BLANK, a, b, c, d]);
+    let f = floor(&even(site), &rules);
+    let m = first(&f, &rules);
+    chance(t, &f, &m, &rules)
+}
+
+/// The chances of both crews on a floor without rules of its own
+pub fn plain(t: &mut Table, site: u8) -> Option<[u64; 2]>
+    requires { site < 12 }
+    ensures {
+        (two : List ℕ) → result ≡ Some two → two ≡ [ specs.passage site 0 specs.calm, specs.passage site 1 specs.calm ]
+    }
+    ensures small { (two : List ℕ) → result ≡ Some two → (i : ℕ) → get_or two i 0 ≤ 1000000 }
+{
+    let one = passage(t, site, 0, &CALM)?;
+    let two = passage(t, site, 1, &CALM)?;
+    Some([one, two])
+}
+
+/// How far a course may move the chances of both crews together, and how much one of them may lose
+#[derive(Clone, Copy)]
+pub struct Lane {
+    pub low: u64,
+    pub toll: u64,
+    pub gain: u64,
+    pub worst: u64,
+    ghost terms: { low ≤ 2000000 × toll ≤ 2000000 × gain ≤ 2000000 × worst ≤ 2000000 },
+}
+
+/// The steady lane 0 costs nobody much. The bold lane 1 and the dealer cost something
+pub fn bounds(lane: u8) -> Lane
+    ensures { result ≡ specs.lane_of lane }
+{
+    if lane == 0 {
+        Lane { low: 40000, toll: 0, gain: 200000, worst: 60000 }
+    } else {
+        Lane { low: 440000, toll: if lane == 1 { 100000 } else { 60000 }, gain: 0, worst: 260000 }
+    }
+}
+
+/// Whether a course keeps to its lane
+pub fn passable(t: &mut Table, site: u8, course: &Course, free: &[u64; 2], lane: &Lane) -> bool
+    requires { site < 12 × free.now ≡ [ specs.passage site 0 specs.calm, specs.passage site 1 specs.calm ] }
+    requires small { (i : ℕ) → get_or free.now i 0 ≤ 1000000 }
+    ensures { result ≡ true → specs.Passable site lane.now course.now }
+{
+    let (Some(a), Some(b)) = (passage(t, site, 0, course), passage(t, site, 1, course)) else {
+        return false;
+    };
+    let [one, two] = *free;
+    (one <= a + lane.worst) & (two <= b + lane.worst) & (one + two <= a + b + lane.low)
+        & (a + b + lane.toll <= one + two + lane.gain)
+}
+
+// what a floor can be about: the wheel, pressure, a hold that empties, a contract
+const WATERS: u8 = 0;
+const DANGER: u8 = 1;
+const CARGO: u8 = 2;
+const CONTRACT: u8 = 3;
+
+/// What a floor wants from a player: the landing that helps, one that hurts, and when it pays
+const WISHES: [[u8; 3]; 12] = [
+    [2, 1, 2],
+    [1, 2, 1],
+    [10, 11, 1],
+    [11, 10, 1],
+    [17, 24, 39],
+    [9, 7, 9],
+    [7, 9, 1],
+    [31, 2, 31],
+    [23, 2, 39],
+    [15, 2, 39],
+    [18, 2, 18],
+    [42, 1, 39],
+];
+
+/// One route to a floor, as the voyage plans it before anything of it is made
+#[derive(Clone, Copy)]
+pub struct Leg {
+    pub family: u8,
+    /// A second family that hangs on the first, or the same one for none
+    pub second: u8,
+    pub wish: [u8; 3],
+}
+
+fn mixed<const N: usize>(r: &mut u64) -> [u8; N]
+    requires { N ≤ 200 }
+{
+    let mut out = [0; N];
+    for i in 0..N {
+        out[i] = i as u8;
+    }
+    for i in 0..N {
+        let j = draw(r, N as u64) as usize;
+        let kept = out[i];
+        out[i] = out[j];
+        out[j] = kept;
+    }
+    out
+}
+
+/// The plan of the voyage: which rules wait on which route. Both routes to a floor differ in kind,
+/// each stage has every kind, and it is all settled by the seed before the first spin
+pub fn plan(seed: u64, site: u8, lane: u8) -> Leg {
+    let mut r = stream(seed, 3000);
+    let families = mixed::<4>(&mut r);
+    let wishes = mixed::<12>(&mut r);
+    let j = site as usize % 12;
+    let family = families[(j + if lane > 0 { 1 + j / 4 } else { 0 }) % 4] % 4;
+    let mut own = stream(seed, 3010 + 2 * j as u64 + (lane % 2) as u64);
+    let joined = (lane > 0) & (j > 2) && draw(&mut own, 10) < 6;
+    let second = if joined { 1 + (family + draw(&mut own, 2) as u8) % 3 } else { family };
+    let wish = wishes[(2 * j + (lane % 2) as usize) % 12];
+    Leg { family, second, wish: WISHES[wish as usize % 12] }
+}
+
+/// A rule of a floor. Its sums grow with the target, so they may be larger than those of a relic
+fn law(needs: u64, counts: u8, does: u8, size: u64) -> Rule
+    ensures { specs.Line result }
+{
+    Rule {
+        needs: capped(needs, 9007199254740991),
+        counts: capped(counts as u64, 28) as u8,
+        does: capped(does as u64, 103) as u8,
+        size: capped(size, 400) as u16,
+        by: 0,
+    }
+}
+
+/// A part of the target in hundredths, as a sum that is easy to read
+fn share_of(site: u8, hundredths: u64) -> u64
+    requires { site < 12 × hundredths ≤ 1000 }
+{
+    let n = goal(site, 25) * hundredths / 100;
+    let by = if n < 8 { 1 } else if n < 24 { 2 } else if n < 80 { 4 } else { 20 };
+    larger((n + by / 2) / by * by, 1)
+}
+
+/// How much a payment or a price comes to at step n of 12
+fn scale(site: u8, does: u8, counts: u8, n: u64) -> u64
+    requires { site < 12 × n ≤ 12 }
+{
+    let each = counts > 0;
+    if does == EXTRA {
+        share_of(site, n * if each { 2 } else { 5 })
+    } else if does == ADD {
+        n * (1 + site as u64 / 3)
+    } else if does == TIMES {
+        1 + n / 5
+    } else if does == YIELD {
+        1 + 2 * n / 3
+    } else if does == FINE {
+        share_of(site, 3 * n)
+    } else if does == LOSE {
+        n * (1 + site as u64 / 3)
+    } else if does == TITHE {
+        1 + n / 3
+    } else if does == RAISE {
+        5 * ((2 * n + 2) / 3)
+    } else {
+        n
+    }
+}
+
+/// Effects of a floor that come in steps
+fn pays(does: u8) -> bool {
+    (does == PLUS) | (does == EXTRA) | (does == ADD) | (does == TIMES) | (does == YIELD)
+}
+
+fn charges(does: u8) -> bool {
+    (does == FINE) | (does == LOSE) | (does == TITHE) | (does == RAISE)
+}
+
+/// What a floor pays, for a condition and something to count or 0. The solver finds its size later
+fn bounty(r: &mut u64, site: u8, needs: u64, counts: u8) -> Rule
+    requires { site < 12 }
+    ensures { specs.Line result }
+{
+    let does = if counts > 0 { [PLUS, PLUS, EXTRA, EXTRA, ADD] } else { [PLUS, EXTRA, EXTRA, TIMES, YIELD] }[draw(r, 5) as usize];
+    law(needs, counts, does, scale(site, does, counts, 2 + draw(r, 6)))
+}
+
+const HARMS: [u8; 8] = [LOSE, HALVE, FINE, FINE, TITHE, TITHE, SNAG, ALERT];
+
+/// What a floor takes
+fn harm(site: u8, needs: u64, does: u8) -> Rule
+    requires { site < 12 }
+    ensures { specs.Line result }
+{
+    law(needs, 0, does, if charges(does) { scale(site, does, 0, 1) } else { 1 })
+}
+
+fn some_harm(r: &mut u64, site: u8, needs: u64) -> Rule
+    requires { site < 12 }
+    ensures { specs.Line result }
+{
+    let does = any(r, &HARMS);
+    harm(site, needs, does)
+}
+
+/// Pressure that rises on one landing, pays when the valve opens and does harm once it is full.
+/// Only a valve that needs a match, too, makes a player wait long enough to be in danger
+fn danger(r: &mut u64, site: u8, w: &[u8; 3]) -> [Rule; 4]
+    requires { site < 12 }
+    ensures { specs.Lines result }
+{
+    let from = if draw(r, 6) == 0 { 0 } else { w[0] };
+    let with = if w[2] == 18 { 18 } else { 1 };
+    let does = [EXTRA, EXTRA, EXTRA, EXTRA, PLUS, ADD][draw(r, 6) as usize];
+    let last = if draw(r, 3) == 0 { law(bit(w[1]), 0, LEAK, 1 + draw(r, 2)) } else { NOTHING };
+    [
+        law(bit(from), 0, FILL, if draw(r, 4) == 0 { 2 } else { 3 }),
+        law(bit(44) | bit(with), 27, does, scale(site, does, 27, 2 + draw(r, 6))),
+        some_harm(r, site, bit(45)),
+        last,
+    ]
+}
+
+/// Crates that a floor starts with, loses one by one and pays for
+fn cargo(r: &mut u64, site: u8, w: &[u8; 3]) -> [Rule; 4]
+    requires { site < 12 }
+    ensures { specs.Lines result }
+{
+    let when = if draw(r, 2) == 0 { bit(w[2]) } else { bit(39) };
+    let way = draw(r, 3);
+    let last = if way == 0 {
+        some_harm(r, site, bit(48))
+    } else if way == 1 {
+        law(bit(w[0]), 0, STOCK, 1)
+    } else {
+        NOTHING
+    };
+    // crates that hang on another gauge are earned, all others are there from the start
+    let first = if w[0] >= 44 { law(bit(w[0]), 0, STOCK, 1 + draw(r, 2)) } else { law(OPENS, 0, STOCK, 2 + draw(r, 4)) };
+    [first, law(bit(w[1]), 0, SPILL, 1), bounty(r, site, when, 28), last]
+}
+
+/// Steps that a landing takes and another one takes back, with a payment for the last one
+fn contract(r: &mut u64, site: u8, w: &[u8; 3]) -> [Rule; 4]
+    requires { site < 12 }
+    ensures { specs.Lines result }
+{
+    let last = if draw(r, 3) > 0 { law(bit(w[1]), 0, BALK, 1) } else { some_harm(r, site, bit(w[1])) };
+    [
+        law(OPENS, 0, STEPS, 2 + draw(r, 3)),
+        law(bit(w[0]), 0, STRIDE, 1),
+        bounty(r, site, bit(46) | bit(w[0]), 0),
+        last,
+    ]
+}
+
+/// Facts that are printed on a wedge
+const WEDGES: [u8; 8] = [4, 5, 6, 7, 9, 21, 31, 40];
+
+/// A burden for the whole floor, a change of the wheel, and something that pays
+fn waters(r: &mut u64, site: u8, w: &[u8; 3]) -> [Rule; 4]
+    requires { site < 12 }
+    ensures { specs.Lines result }
+{
+    let burdens = [REEF, BAR, DRIFT, DRIFT, PACE];
+    let burden = any(r, &burdens);
+    let size = if burden == DRIFT { 1 + draw(r, 7) } else { 1 };
+    let face = any(r, &WEDGES);
+    let shapes = [LOAD, SHUN, MINT, STOW, CLIP];
+    let shape = any(r, &shapes);
+    let much = if shape == MINT { 4 + draw(r, 5) } else if shape == STOW { 1 + draw(r, 3) } else { 1 };
+    let hook = if (shape != SHUN) & (draw(r, 2) == 0) { bit(face) } else { bit(w[0]) };
+    let last = if draw(r, 2) == 0 { some_harm(r, site, bit(w[1])) } else { NOTHING };
+    [law(OPENS, 0, burden, size), law(bit(face), 0, shape, much), bounty(r, site, hook, 0), last]
+}
+
+fn family(r: &mut u64, site: u8, kind: u8, w: &[u8; 3]) -> [Rule; 4]
+    requires { site < 12 }
+    ensures { specs.Lines result }
+{
+    if kind == WATERS {
+        waters(r, site, w)
+    } else if kind == DANGER {
+        danger(r, site, w)
+    } else if kind == CARGO {
+        cargo(r, site, w)
+    } else {
+        contract(r, site, w)
+    }
+}
+
+/// The wish of a second family, which listens to the gauge of the first one
+fn hung(r: &mut u64, leg: &Leg) -> [u8; 3] {
+    let [a, b, c] = leg.wish;
+    let turned = draw(r, 2) == 0;
+    if leg.family == DANGER {
+        if turned { [44, if leg.second == CARGO { 45 } else { b }, c] } else { [a, 45, c] }
+    } else if leg.family == CARGO {
+        if leg.second == DANGER { [47, b, c] } else if turned { [47, b, c] } else { [a, 48, c] }
+    } else if leg.family == CONTRACT {
+        [46, b, c]
+    } else {
+        [a, b, c]
+    }
+}
+
+/// What lasts beyond the floor: better, more or rarer cards in the next pack
+const LASTING: [u8; 5] = [LUCK, CARDS, CARDS, LURE, FAVOR];
+
+/// Puts a route together. A bold one has a second card with what it is all for
+fn route(r: &mut u64, site: u8, leg: &Leg, bold: bool) -> Course
+    requires { site < 12 }
+{
+    let one = family(r, site, leg.family, &leg.wish);
+    if !bold {
+        return [Relic { parts: one }, BLANK, BLANK, BLANK];
+    }
+    let boon = law(OPENS, 0, any(r, &LASTING), 1);
+    let two = if leg.second != leg.family {
+        let w = hung(r, leg);
+        let [a, b, c, _] = family(r, site, leg.second, &w);
+        [a, b, c, boon]
+    } else if (leg.family == WATERS) | (draw(r, 2) == 0) {
+        [some_harm(r, site, bit(leg.wish[1])), boon, NOTHING, NOTHING]
+    } else {
+        [law(OPENS, 0, RAISE, 5), boon, NOTHING, NOTHING]
+    };
+    [Relic { parts: one }, Relic { parts: two }, BLANK, BLANK]
+}
+
+/// The plainest route: one payment, or a higher target for something that lasts
+fn plainest(r: &mut u64, site: u8, leg: &Leg, bold: bool) -> Course
+    requires { site < 12 }
+{
+    let steep = law(OPENS, 0, RAISE, 5);
+    let one = if bold {
+        [steep, law(OPENS, 0, any(r, &LASTING), 1), NOTHING, NOTHING]
+    } else {
+        [law(bit(leg.wish[0]), 0, EXTRA, scale(site, EXTRA, 0, 1)), NOTHING, NOTHING, steep]
+    };
+    [Relic { parts: one }, BLANK, BLANK, BLANK]
+}
+
+/// Landings that a dealer can turn against a player. The first five are on the wheel
+const SNARES: [u8; 10] = [4, 5, 6, 7, 9, 2, 2, 10, 11, 23];
+
+/// A dealer with a purse, two or three moves that all can see, and ways to make him spend
+fn dealer(r: &mut u64, site: u8, leg: &Leg) -> Course
+    requires { site < 12 }
+{
+    let last = site > 5;
+    let harms = mixed::<8>(r);
+    let at = draw(r, 5) as usize;
+    let first = SNARES[at];
+    let next = SNARES[5 + draw(r, 5) as usize];
+    let third = SNARES[(at + 1 + draw(r, 4) as usize) % 5];
+    let cheap = 1 + draw(r, 2);
+    let dear = cheap + 1 + draw(r, 2);
+    let one = harm(site, bit(49) | bit(first), HARMS[harms[0] as usize % 8]);
+    let two = harm(site, bit(50) | bit(next), HARMS[harms[1] as usize % 8]);
+    let three = harm(site, bit(51) | bit(third), HARMS[harms[2] as usize % 8]);
+    let purse = law(OPENS, 0, STAKE, if last { 6 + draw(r, 4) } else { 4 + draw(r, 4) });
+    let temper = law(OPENS, 0, TEMPER, 1 + draw(r, 3));
+    let drain = law(bit(leg.wish[0]), 0, DRAIN, 1 + draw(r, 2));
+    let also = if draw(r, 2) == 0 { bit(1) } else { 0 };
+    let prize = bounty(r, site, bit(52) | also, 0);
+    let a = [purse, temper, law(OPENS, 0, COST, cheap), one];
+    if last {
+        [
+            Relic { parts: a },
+            Relic { parts: [law(OPENS, 0, COST + 1, dear), two, law(OPENS, 0, COST + 2, dear + 1 + draw(r, 2)), three] },
+            Relic { parts: [drain, law(bit(leg.wish[1]), 0, FUND, 1), prize, NOTHING] },
+            BLANK,
+        ]
+    } else {
+        [Relic { parts: a }, Relic { parts: [law(OPENS, 0, COST + 1, dear), two, drain, prize] }, BLANK, BLANK]
+    }
+}
+
+/// Whether a line does its work outside the floor, or only says how the dealer thinks
+fn apart(does: u8) -> bool {
+    (does == LUCK) | (does == CARDS) | (does == LURE) | (does == FAVOR) | (does == TEMPER)
+}
+
+/// Whether a line waits for wedges that never come, or two lines say the same
+fn absurd(c: &Course) -> bool {
+    for card in c {
+        for one in card.parts {
+            let mut alike = 0;
+            for other in c {
+                for two in other.parts {
+                    if (one.does > 0) & (one.does == two.does) & (one.needs == two.needs) & (alike < 2) {
+                        alike += 1;
+                    }
+                    if (one.does == SHUN) & (two.does != SHUN) & (one.needs & two.needs == one.needs) {
+                        return true;
+                    }
+                }
+            }
+            if alike > 1 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// A card with another line in one place
+fn swapped(card: &Relic, part: usize, line: Rule) -> Relic
+    requires { part < 4 × specs.Line line }
+{
+    let mut rest = *card;
+    rest.parts[part] = line;
+    rest
+}
+
+/// What both crews together come to
+fn sum(t: &mut Table, site: u8, c: &Course) -> Option<u64>
+    requires { site < 12 }
+    ensures small { (n : ℕ) → result ≡ Some n → n ≤ 2000000 }
+{
+    let one = passage(t, site, 0, c)?;
+    let two = passage(t, site, 1, c)?;
+    Some(one + two)
+}
+
+// why an idea for a route was refused
+/// It contradicts itself
+const BLIND: u8 = 1;
+/// No payment makes up for it, or it helps too much even with the smallest
+const HARSH: u8 = 2;
+const LAX: u8 = 3;
+/// It ruins one kind of build, or a line of it does nothing
+const LOPSIDED: u8 = 4;
+const VAIN: u8 = 5;
+/// The solver has no room for it
+const LOST: u8 = 6;
+
+fn resized(site: u8, line: &Rule, up: u64, down: u64) -> Rule
+    requires { site < 12 × up ≤ 12 × down ≤ 12 × specs.Line line.now }
+    ensures { specs.Line result }
+{
+    if pays(line.does) {
+        law(line.needs, line.counts, line.does, scale(site, line.does, line.counts, up))
+    } else if charges(line.does) {
+        law(line.needs, line.counts, line.does, scale(site, line.does, line.counts, down))
+    } else {
+        *line
+    }
+}
+
+fn regraded(site: u8, card: &Relic, up: u64, down: u64) -> Relic
+    requires { site < 12 × up ≤ 12 × down ≤ 12 }
+{
+    let [a, b, c, d] = &card.parts;
+    Relic { parts: [resized(site, a, up, down), resized(site, b, up, down), resized(site, c, up, down), resized(site, d, up, down)] }
+}
+
+/// The same course with all payments at one step and all prices at another
+fn stepped(site: u8, c: &Course, up: u64, down: u64) -> Course
+    requires { site < 12 × up ≤ 12 × down ≤ 12 }
+{
+    let [a, b, d, e] = c;
+    [regraded(site, a, up, down), regraded(site, b, up, down), regraded(site, d, up, down), regraded(site, e, up, down)]
+}
+
+/// Brings both crews between two sums, by better payments or by higher prices
+fn settled(t: &mut Table, site: u8, c: &Course, up: u64, down: u64, least: u64, most: u64) -> Result<Course, u8>
+    requires { site < 12 × 1 ≤ up × up ≤ 12 × 1 ≤ down × down ≤ 12 }
+{
+    let Some(now) = sum(t, site, &stepped(site, c, up, down)) else {
+        return Err(LOST);
+    };
+    if (now >= least) & (now <= most) {
+        return Ok(stepped(site, c, up, down));
+    }
+    let poor = now < least;
+    let mut low = if poor { up } else { down };
+    let mut high = 12;
+    let Some(end) = sum(t, site, &if poor { stepped(site, c, 12, down) } else { stepped(site, c, up, 12) }) else {
+        return Err(LOST);
+    };
+    if poor & (end < least) {
+        return Err(HARSH);
+    }
+    if !poor & (end > most) {
+        return Err(LAX);
+    }
+    // the first step that gets across the line
+    while low < high {
+        let mid = (low + high) / 2;
+        let Some(there) = sum(t, site, &if poor { stepped(site, c, mid, down) } else { stepped(site, c, up, mid) }) else {
+            return Err(LOST);
+        };
+        if if poor { there >= least } else { there <= most } { high = mid } else { low = mid + 1 }
+    }
+    Ok(if poor { stepped(site, c, high, down) } else { stepped(site, c, up, high) })
+}
+
+/// The same course under a higher target, which takes the place of the last burden
+fn steeper(site: u8, lane: u8, c: &Course) -> Course {
+    let (card, part) = if lane < 2 { (0, 3) } else if site > 5 { (2, 3) } else { (2, 0) };
+    let mut out = *c;
+    out[card] = swapped(&c[card], part, law(OPENS, 0, RAISE, 5));
+    out
+}
+
+fn raised(c: &Course) -> bool {
+    for card in c {
+        for line in card.parts {
+            if line.does == RAISE {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Two chances that a player can tell apart: at least 0.8 points
+fn far(a: u64, b: u64) -> bool {
+    less(a, b) + less(b, a) >= 8000
+}
+
+/// The three moves of a dealer, as facts
+const MOVES: u64 = 3940649673949184;
+
+/// Whether a course makes no sense without a line, like a gain or a move of the dealer
+/// A change of the wheel and any other burden may go
+fn vital(line: &Rule, card: usize, part: usize) -> bool {
+    let wheel = (line.does >= DYE) & (line.does <= PEEK);
+    if costs(line.does) {
+        (line.needs & MOVES > 0) | (card == 0) & has(line.needs, 45)
+    } else {
+        (part < 3) & !wheel
+    }
+}
+
+/// A course where every line can be felt by a crew. A burden that nobody feels is left out,
+/// and without a gain that anybody feels there is no course
+fn trimmed(t: &mut Table, site: u8, course: &Course) -> Result<Course, u8>
+    requires { site < 12 }
+{
+    let mut out = *course;
+    let (Some(mut a), Some(mut b)) = (passage(t, site, 0, &out), passage(t, site, 1, &out)) else {
+        return Err(LOST);
+    };
+    for i in 0..4 {
+        for part in 0..4 {
+            let line = out[i].parts[part];
+            if (line.does > 0) & !apart(line.does) {
+                let mut other = out;
+                other[i] = swapped(&out[i], part, NOTHING);
+                let Some(one) = passage(t, site, 0, &other) else {
+                    return Err(LOST);
+                };
+                if !far(one, a) {
+                    let Some(two) = passage(t, site, 1, &other) else {
+                        return Err(LOST);
+                    };
+                    if !far(two, b) {
+                        if vital(&line, i, part) {
+                            return Err(VAIN);
+                        }
+                        out = other;
+                        a = one;
+                        b = two;
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// How many ideas a route needed, by what became of them. At 0 are those that were taken
+pub type Odds = [u64; 7];
+
+/// A route to a floor. Lane 0 is steady, lane 1 bold and lane 2 the dealer's.
+/// A steady one that finds no rules of its own is a floor without any, so no floor is ever cut off
+pub fn course(t: &mut Table, seed: u64, site: u8, lane: u8, tries: &mut Odds) -> Option<Course>
+    requires { site < 12 × lane < 3 }
+    ensures {
+        (c : List types.deal-Relic) → result ≡ Some c
+        → specs.Passable site (specs.lane_of lane) c
+    }
+{
+    let free = plain(t, site)?;
+    let mut leg = plan(seed, site, lane);
+    let bounds = bounds(lane);
+    let both = capped(free[0], 1000000) + capped(free[1], 1000000);
+    let top = less(both + bounds.gain, bounds.toll);
+    let floor = less(both, bounds.low);
+    let mut r = stream(seed, 3100 + 16 * site as u64 + lane as u64);
+    for n in 0..48 {
+        // a wish that this floor can't fulfill gives way to another one, and the last ideas are plain
+        if (n > 0) & ((n % 8 == 0) | (n > 40)) {
+            leg.wish = WISHES[draw(&mut r, 12) as usize % 12];
+        }
+        let idea = if lane == 2 {
+            dealer(&mut r, site, &leg)
+        } else if n < 40 {
+            route(&mut r, site, &leg, lane == 1)
+        } else {
+            plainest(&mut r, site, &leg, lane == 1)
+        };
+        let (up, down) = (4 + draw(&mut r, 8), 1 + draw(&mut r, 5));
+        let mut made = if absurd(&idea) { Err(BLIND) } else { settled(t, site, &idea, up, down, floor, top) };
+        // too generous: first the target goes up, then the payments go down
+        let steep = if raised(&idea) { idea } else { steeper(site, lane, &idea) };
+        if let Err(LAX) = made {
+            made = settled(t, site, &steep, up, 1, floor, top);
+        }
+        if let Err(LAX) = made {
+            made = settled(t, site, &steep, 1 + up / 3, 1, floor, top);
+        }
+        if let Ok(c) = made {
+            made = trimmed(t, site, &c);
+        }
+        let why = match &made {
+            Err(why) => *why,
+            Ok(c) => if passable(t, site, c, &free, &bounds) { 0 } else { LOPSIDED },
+        };
+        let at = why as usize % 7;
+        if tries[at] < MOST {
+            tries[at] += 1;
+        }
+        if let Ok(c) = made {
+            if why == 0 {
+                return Some(c);
+            }
+        }
+    }
+    None
+}

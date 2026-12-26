@@ -1,6 +1,6 @@
 -- One line of a relic, and what all lines together come to for a landing.
 
-from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌
 from RattleGenerated.Prelude use
     Bool, List, [], bit_and, bit_or, cond, eqb, false, leb, ltb, max, min, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌
 from native.List use get_or, replicate, set
@@ -25,13 +25,13 @@ wanted [] k = false
 wanted (r ∷ rest) k = has r.needs k || wanted rest k
 
 abbrev pub costs : ℕ → Bool
-costs does = (leb 20 does && ltb does 32) || (leb 64 does && ltb does 80)
+costs does = (leb 20 does && ltb does 32) || (leb 64 does && ltb does 80) || (leb 100 does && ltb does 104)
 
 -- Wedges to hop by and sizes to round to are kept as sets
 abbrev pub gathers : ℕ → Bool
 gathers does = eqb does 12 || eqb does 16 || eqb does 15
 
--- A total once one more rule of its kind has fired
+-- A total once one more rule of its kind has fired, by the place of the total
 abbrev pub grown : (old does amount : ℕ) → ℕ
 grown old does amount =
     cond (eqb does 3) (min (old * (1 + amount)) most)
@@ -40,8 +40,15 @@ grown old does amount =
           (cond (eqb does 28 && ltb 0 old) (min amount old)
             (min (old + amount) most))))
 
+-- What a landing does has a total of its own: the first 32 effects, and the eight for the gauges
+abbrev pub lands_on : (does : ℕ) → Bool
+lands_on does = ltb does 32 || (leb 96 does && ltb does 104)
+
+abbrev pub slot_of : (does : ℕ) → ℕ
+slot_of does = cond (ltb does 32) does (does - 64)
+
 abbrev pub heard : Rule → ℕ → Bool
-heard r facts = ltb r.does 32 && ltb r.counts 27 && fires r facts
+heard r facts = lands_on r.does && ltb r.counts 30 && fires r facts
 
 abbrev pub amount : Rule → List ℕ → ℕ
 amount r counts = min (r.size * get_or counts r.counts 0) most
@@ -50,11 +57,12 @@ abbrev pub tallied : List Rule → (facts : ℕ) → (counts totals : List ℕ) 
 tallied [] facts counts totals = totals
 tallied (r ∷ rest) facts counts totals =
     tallied rest facts counts
-      (cond (heard r facts) (set totals r.does (grown (get_or totals r.does 0) r.does (amount r counts))) totals)
+      (cond (heard r facts)
+        (set totals (slot_of r.does) (grown (get_or totals (slot_of r.does) 0) (slot_of r.does) (amount r counts))) totals)
 
 -- One total for each kind. The multiplier starts at one and all others at nothing.
 abbrev pub tally : List Rule → (facts : ℕ) → (counts : List ℕ) → List ℕ
-tally rules facts counts = tallied rules facts counts (set (replicate 32 0) 3 1)
+tally rules facts counts = tallied rules facts counts (set (replicate 40 0) 3 1)
 
 abbrev pub asked : List Rule → (does : ℕ) → ℕ → ℕ
 asked [] does sum = sum

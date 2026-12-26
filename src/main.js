@@ -31,11 +31,15 @@ import {tier} from './surge.js'
 import {tally,readout} from './tally.js'
 import {bonus} from './bonus.js'
 import {animatePrizes,names,prize} from './prizes.js'
+import {fortune} from './chance.js'
+import {errand} from './desk.js'
+import {store} from './store.js'
 import {begin,deal,offer,pack as draw} from './dealt.js'
 import {canNudge,card,cashOut,draft,glimpse,goals,guarantee,isDealt,launch,newRun,pick,rarity,readyStyle,recover,revive,secured,setStyle,sheet,shove,skulls,styles,suits,symbol,targetFor,threatened,tiers} from './run.js'
 import {about,danger,isOver,moves,onWheel,outlooks,perk,pips,rises,status,steering} from './hud.js'
 import {looks,mount,pages} from './pages.js'
 import {scout} from './scout.js'
+import {want} from './foundry.js'
 import {lean,signed,toned} from './signs.js'
 import {dialOf} from './dial.js'
 import {suit} from './suits.js'
@@ -59,6 +63,7 @@ import {ahead,painted} from './ready.js'
 import urls,{hold,still,strip} from './sheets.js'
 import {piece,plates,chainPlan,example,grants,activeSteps,scoreLight,treasureBase,unit,exitDuration} from './chain.js'
 const relic=id=>prize(card(id).model)
+const models=ids=>want(ids.map(id=>card(id).model))
 const styleIcons=[9,11,17,0]
 // Dealt playstyles share the four sets of colours that the effects have
 const flair=s=>isDealt(s)?card(s.style||s.choices[0]).face%4:s.style
@@ -81,16 +86,17 @@ function playAward(cue,delay){
  medal.show(cue,delay,state.floor+1,soft)
 
 }
-const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(cabinetWave),storeKey='BigWheel.Neon.3'
+const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(cabinetWave),desktop=location.protocol==='game:'
+// The desktop version keeps what is saved in memory for a while unless it is told to write it down
+const records=store(()=>localStorage,()=>{if(desktop)fetch('./keep',{method:'POST'}).catch(()=>{})})
 let started=false,screenName='home'
 // The next run is dealt ahead. The same three playstyles wait until it starts
 let next={seed:0,seen:false},deck=null,choice=''
 // The game can ask for less motion than the system does, and never for more
 const system=matchMedia('(prefers-reduced-motion: reduce)')
-let choir=true,state=newRun(),asked=false,soft=system.matches,fast=false,stored=null
+let choir=true,state=newRun(),asked=false,soft=system.matches,fast=false
 try{
- stored=localStorage.getItem(storeKey)
- const data=JSON.parse(stored)
+ const data=records.load()
  if(data?.state){
   state=recover(data);started=isActive(state,data.started);choir=data.choir??true;asked=!!data.soft;soft=asked||system.matches;fast=!!data.fast
   audioBus.config.enabled=data.config?.enabled!==false;audioBus.config.music=data.config?.music!==false
@@ -99,20 +105,17 @@ try{
 }catch{}
 let parked=null
 function save(){
- try{
-  const snapshot=JSON.stringify({started:parked?.started??started,state:parked?.state??spin?.outcome??state,choir,fast,soft:asked,next,config:audioBus.config})
-  if(snapshot===stored)return
-  if(localStorage.getItem(storeKey)!==stored){location.reload();return}
-  localStorage.setItem(storeKey,snapshot);stored=snapshot
- }catch{}
+ if(!records.save({started:parked?.started??started,state:parked?.state??spin?.outcome??state,choir,fast,soft:asked,next,config:audioBus.config}))location.reload()
 }
+// Without a save the run is gone with the page, so the browser asks first
+if(!desktop)addEventListener('beforeunload',e=>{if(!records.safe&&isActive(state,started)&&!parked)e.preventDefault()})
 let render=display($('wheel'),!soft),ang=state.idx*step,lastTime=0,spin=null,settle=-3,dialog='',lastWin=0,anim=null
 flow.calm(soft)
 const accent=(...args)=>{if(!soft&&!document.hidden)render.cue?.(...args)}
 document.addEventListener('visibilitychange',()=>{flow.seen(!document.hidden);render.reset?.()})
 // The skulls on the wheel, and those that the next spin has to miss
 let pack=null,hazards=null,awake=[],bustAt=0
-const guide=scout()
+const guide=scout(),nextPack=errand(),nextRun=errand()
 const coast=waterfront($('sky'))
 const react=reactions(audioBus,()=>soft)
 const sound=audioBus.ui
@@ -123,15 +126,14 @@ function quiet(){
 system.addEventListener('change',()=>{quiet();if(dialog==='settings')show('settings')})
 const stage=entrance($('wheel'),react.place),carry=carrier($('carry'),prizeFrame.lift)
 function shuffle(){
- const [a,b]=crypto.getRandomValues(new Uint32Array(2)),{best,wins}=state
- if(!next.seed)next={seed:1+a*2**18+(b>>>14),seen:false}
+ const {best,wins}=state
+ if(!next.seed)next={seed:fortune(),seen:false}
  const {seed}=next
- guide.deal(seed).then(words=>{
-  if(seed!==next.seed)return
-  deck=words.length?begin(words,best,wins):deal(seed,best,wins)
-  guide.watch(state,deck)
+ nextRun.run({work:()=>Promise.race([guide.deal(seed),patience()]),done(words){
+  deck=words?.length?begin(words,best,wins):deal(seed,best,wins)
+  guide.watch(state,deck);models(deck.choices)
   if(screenName==='choose'&&!dialog)audition()
- })
+ }})
 }
 function leaveFloor(){
  if(screenName||dialog||busy()||!secured(state)){sound('reject',.2);return}
@@ -604,12 +606,9 @@ const context=()=>({s:state,config:audioBus.config,choir,fast,soft,filter,looked
  menu:!!screenName,system:system.matches,older:!isDealt(state)&&isActive(state,started),get pairs(){return isDealt(state)?guide.pairs(state):[]}})
 // Puts the next pack on the table. Mostly it was drawn and worked out while the floor was played,
 // otherwise the cards stay face down until the first one knows its figures
-const PATIENCE=1500
-const SWEEP=.34
-let dealing=null
+const PATIENCE=1500,SWEEP=.34,patience=()=>new Promise(done=>setTimeout(done,PATIENCE))
 function dealPack(covered=false){
- const s=state,from=s.run,gone=()=>state!==s||s.run!==from
- if(dealing===s)return
+ const s=state,from=s.run,fits=()=>state===s&&s.run===from
  // the hand that is given back leaves the table before the next one comes
  const old=[...$('sheet').querySelectorAll('.leaf:not(.past) .pocket')],swept=dialog==='draft'&&!!pack?.ready
  if(swept){
@@ -618,24 +617,27 @@ function dealPack(covered=false){
   old.forEach((node,i)=>{node.inert=true;flow.move(node,{x:-.3*innerWidth,y:-.12*innerHeight,turn:-16,seen:0},{span:SWEEP-.03*i,delay:.03*i,slow:true})})
  }
  const cleared=swept&&!soft?new Promise(done=>flow.timeline(flow.after(flow.wait(SWEEP),flow.cue(done)))):null
- if(!isDealt(s)){draft(s);Promise.resolve(cleared).then(()=>{if(!gone()&&s.phase==='draft')show('draft',{swept})});return}
- dealing=s
- // behind the tide nobody waits at an empty table
- const late=covered||swept?()=>{}:flow.later(.08,()=>{shuffling=true;show('draft')})
- return guide.pack(s).then(async cards=>{
-  if(!cards.length)cards=draw(s,sheet(s).rank)
-  if(!gone()){
+ if(!isDealt(s)){draft(s);Promise.resolve(cleared).then(()=>{if(fits()&&s.phase==='draft')show('draft',{swept})});return}
+ return nextPack.run({
+  fits,
+  // behind the tide nobody waits at an empty table
+  late:covered||swept?null:()=>{shuffling=true;show('draft')},wait:80,
+  async work(wanted){
+   let cards=await Promise.race([guide.pack(s),patience()])
+   if(!wanted())return
+   if(!cards?.length)cards=draw(s,sheet(s).rank)
    const next={...s,met:[]}
    offer(next,cards)
-   await Promise.race([guide.figures(next),new Promise(done=>setTimeout(done,PATIENCE))])
+   await Promise.race([Promise.all([guide.figures(next),models(next.choices)]),patience()])
+   await cleared
+   return cards
+  },
+  done(cards){
+   const placed=shuffling&&dialog==='draft'
+   shuffling=false
+   offer(s,cards);show('draft',{placed:placed||covered,wait:covered,swept})
   }
-  await cleared
-  late();dealing=null
-  const placed=shuffling
-  shuffling=false
-  if(gone())return
-  offer(s,cards);show('draft',{placed:placed||covered,wait:covered,swept})
- }).finally(()=>{dealing=null})
+ })
 }
 const page=glider($('sheet')),curtain=veil($('modal'),$('sheet'))
 // What has to be there before the tide goes out
@@ -744,6 +746,7 @@ function take(id){
  const hand=()=>[...$('sheet').querySelectorAll('.leaf:not(.past) .hand .pocket')],key=node=>node.querySelector('.face').dataset.action
  const art=$('sheet').querySelector('.leaf:not(.past) [data-action="take-'+id+'"] .medal .art')
  const spots=new Map(hand().map(node=>[key(node),flow.spot(node)])),own=hand().find(node=>key(node)==='take-'+id),flight=art&&!soft?carry.take(art):null
+ nextPack.cancel()
  medal.clear();pick(state,id);again=state.phase==='draft';if(!again)hazards=null
  react.relic(id);sound('advance',.37)
  // the picture is on its way there, or comes up where it belongs
@@ -818,7 +821,7 @@ function refreshSound(){
  if(key){key.innerHTML=icon(audioBus.config.enabled?'sound':'muted');key.setAttribute('aria-pressed',String(audioBus.config.enabled))}
 }
 function lobby(name,from=''){
- render.reset?.()
+ nextPack.cancel();render.reset?.()
  keys.stop();medal.clear();hush();settlePlate()
  if(pack){pack.cancel();pack=null}
  parade?.skip()
@@ -831,7 +834,7 @@ function lobby(name,from=''){
 }
 // Brings in a page of the foyer, or the cabinet when it has no name
 function visit(name){
- const active=isActive(state,started),bring=stage.go(name,!name?'':name==='choose'?picker(deck?.choices??[],active):front(state,active,icon('sound')))
+ const active=isActive(state,started),bring=stage.go(name,!name?'':name==='choose'?picker(deck?.choices??[],active):front(state,active,icon('sound'),records.note))
  refreshSound();focusLayer();fitLabels()
  if(name==='choose'&&deck)audition()
  bring()
@@ -897,6 +900,7 @@ function selectCard(id,focus=false){
  react.relic(id)
 }
 function practice(floor){
+ nextPack.cancel()
  if(dialog)close(false)
  parked??={state,started}
  state=practiceRun(floor);started=true;heading.face(()=>{ang=0})
@@ -923,7 +927,7 @@ function door(action){
   else lobby('home','choose')
  }else if(action==='start'||action==='resume')enterGame(action==='start')
  else if(action==='sound')mute()
- else if(action==='quit'&&location.protocol==='game:')window.close()
+ else if(action==='quit'&&desktop)window.close()
  else if(action==='settings'||action==='help')show(action)
 }
 function mute(){
@@ -1099,6 +1103,7 @@ addEventListener('keydown',e=>{
  if(k==='d'||k==='arrowright')roll(1)
  if(k==='escape')show('settings')
 })
+if(isDealt(state))models([...state.cards,...state.choices])
 // The title opens once the wheel and its letters are there, and waits outside until then
 let opened=false
 update();shuffle()

@@ -1,6 +1,7 @@
 // Runs whose relics are dealt from a seed. The numbers in run are the truth, named fields show them
 import {ask} from './engine.js'
-import {cardWords,move,orders,phases,read,readCards,report,story} from './wire.js'
+import {cardWords,move,nameWords,orders,phases,read,readCards,renew,report,story} from './wire.js'
+import {claim} from './foundry.js'
 import {legible,lines,title} from './words.js'
 import {models} from './casts.js'
 
@@ -13,9 +14,13 @@ export const base=()=>plain??=ask(orders.base)
 
 const shelf=new Map()
 export const known=id=>shelf.get(id)
-export function file(seed,card){
- const id=card.k.toString(36)+'_'+seed.toString(36)
- if(!shelf.has(id))shelf.set(id,{...card,id,name:title(card),model:models[card.face],lines:lines(card.parts,card.k>=100)})
+// Since ruleset 4 a run makes the names and models of its cards itself
+export function file(seed,card,rules=4){
+ const id=card.k.toString(36)+'_'+seed.toString(36)+(rules>3?'_'+rules:'')
+ if(!shelf.has(id)){
+  const own=rules>3,name=own&&String.fromCharCode(...ask(nameWords(seed,card)))
+  shelf.set(id,{...card,id,name:name||title(card),model:own?claim(id,seed,card):models[card.face],lines:lines(card.parts,card.k>=100)})
+ }
  return id
 }
 const sheets=new WeakMap()
@@ -105,8 +110,8 @@ export function settle(s,list){
  s.run=list
  s.stage=r.entry.site<6?1:2;s.floor=r.entry.site%6
  s.phase=['style',phases[p.phase],'draft'][r.stage]
- s.cards=r.build.map(c=>file(r.seed,c));s.rel=s.cards.slice(1);s.style=s.cards[0]??''
- s.choices=r.offers.map(c=>file(r.seed,c))
+ s.cards=r.build.map(c=>file(r.seed,c,s.rules));s.rel=s.cards.slice(1);s.style=s.cards[0]??''
+ s.choices=r.offers.map(c=>file(r.seed,c,s.rules))
  s.bank=coin*m.bank;s.total=coin*r.total;s.spins=r.spins
  for(const k of ['left','turn','nudges','heat'])s[k]=m[k]
  s.last=m.last===3?-1:m.last;s.idx=p.wedge;s.reroll=sheet(s).rerolls;s.lives=r.lives;s.picks=r.picks
@@ -120,7 +125,7 @@ export function settle(s,list){
  return s
 }
 // A run from the list that a deal came up with, which may have been worked out ahead
-export const begin=(words,best=0,wins=0)=>settle({rules:3,best,wins,boost:0,met:[]},words)
+export const begin=(words,best=0,wins=0)=>settle({rules:4,best,wins,boost:0,met:[]},words)
 export const deal=(seed,best,wins)=>begin(ask(orders.deal,seed,base()),best,wins)
 // Puts a move to the rules and takes over what comes of it
 export function play(s,name,order,refusal){
@@ -157,15 +162,15 @@ export function targetWith(s,id){
 // Every relic that this run has offered, in the order in which they came up
 export const offered=s=>{
  const {seed}=read(s.run)
- return s.met.map(words=>file(seed,readCards([1,...words])[0]))
+ return s.met.map(words=>file(seed,readCards([1,...words])[0],s.rules))
 }
 export function recover(input){
  const whole=n=>Number.isSafeInteger(n)&&n>=0
  const {run,met=[],boost=0,best=0,wins=0}=input
  if(![run,met].every(Array.isArray)||![0,1,2].includes(boost)||!whole(best)||!whole(wins))return null
- const shown=readCards(ask(orders.cards,met.length,...met.flat())),checked=move('sane',run)
+ const shown=readCards(ask(orders.cards,met.length,...met.flat())),checked=move('sane',renew(run))
  if(shown.length!==met.length||!checked.length)return null
  const {build,offers}=read(checked)
  if(![...build,...offers,...shown].every(card=>card.parts.length&&card.parts.every(legible)))return null
- return settle({rules:3,best,wins,boost,met:shown.map(cardWords)},checked)
+ return settle({rules:input.rules,best,wins,boost,met:shown.map(cardWords)},checked)
 }

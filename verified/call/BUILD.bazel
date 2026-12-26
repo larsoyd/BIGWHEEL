@@ -1,0 +1,12 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "call",
+    const_eval = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        "//form",
+        "//loot",
+        "@rattle//library/std",
+    ],
+)

@@ -1,12 +1,13 @@
 import {ask} from './engine.js'
 import {move,orders,report} from './wire.js'
+import {chance,fraction} from './chance.js'
 import {atSea,chartOf,charts,crossing,finalFloor,seaPack,treasures} from './blacktide.js'
 import * as older from './older.js'
 import * as dealt from './dealt.js'
 import {gifts,styles,fusions} from './older.js'
 export {gifts,styles,fusions}
 // Runs with dealt relics keep all their numbers in one list, older ones only have named fields
-export const isDealt=s=>s.rules===3
+export const isDealt=s=>s.rules===3||s.rules===4
 export const suits=['Hearts','Diamonds','Spades']
 const oldGoals=[500,925,1350,1775,2300,3000]
 export const goals=[500,950,1400,1875,2425,3250]
@@ -96,7 +97,7 @@ export function preview(s,d){
  return {...r,bank,delta:r.points-s.prev.points,valid:move('nudge',words(s),{a:+(d>0),b:1}).length>0}
 }
 export const canNudge=s=>isDealt(s)?dealt.canNudge(s):!!(s.nudges&&s.prev&&!s.prev.nudged&&(threatened(s)||s.phase==='ready'))
-export function draft(s,rng=Math.random){
+export function draft(s,rng=fraction){
  if(!['clear','passage','draft'].includes(s.phase)||finalFloor(s))throw Error('Draft unavailable')
  if(s.phase==='draft'&&!s.reroll)throw Error('No reroll')
  const run=words(s)
@@ -116,7 +117,6 @@ export function resolveSpin(s,i,nudged=false,die){
  earn(next,i,nudged,die)
  return next
 }
-const chance=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n
 // One spin of the wheel by chance. This and the moves below give a new state
 export function launch(s,random=chance){
  if(!isDealt(s))return resolveSpin(s,random(16),false,random(256))
@@ -131,20 +131,24 @@ export function shove(s,d){
 }
 // A lost floor starts over while the run has a life for it
 export const revive=s=>dealt.play({...s},'rise',{},'No life left')
-export function recover(data){
+const valid=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max
+// The records of the player stay, also when the run is lost
+const fresh=input=>newRun(valid(input?.best)?input.best:0,valid(input?.wins)?input.wins:0)
+export const recover=data=>restore(data)??fresh(data?.state)
+// A saved run as it goes on, or null for one that these rules can't read
+export function restore(data){
  const input=data?.state
- if(!input)return newRun()
- const valid=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max
- const baseline=newRun(valid(input.best)?input.best:0,valid(input.wins)?input.wins:0)
- if(input.rules===3)return dealt.recover(input)??baseline
+ if(!input)return null
+ const baseline=fresh(input)
+ if(isDealt(input))return dealt.recover(input)
  const s={...baseline,...input}
  if(input.rules===undefined&&(input.spins||input.floor||input.prev||s.phase!=='ready'))s.rules=1
- if(![1,2].includes(s.rules)||![1,2].includes(s.stage))return baseline
- if(atSea(s)&&(s.rules!==2||s.classic))return baseline
+ if(![1,2].includes(s.rules)||![1,2].includes(s.stage))return null
+ if(atSea(s)&&(s.rules!==2||s.classic))return null
  if(s.windfall!==undefined){
   const w=s.windfall
   if(!w||!['spin','nudge','reroll'].includes(w.kind)||!valid(w.turn,1,6)||w.turn>s.turn||
-    (w.kind==='reroll'&&s.floor===5)||!s.prev||(w.turn===s.turn&&s.prev.skull))return baseline
+    (w.kind==='reroll'&&s.floor===5)||!s.prev||(w.turn===s.turn&&s.prev.skull))return null
  }
  const validList=(a,k)=>Array.isArray(a)&&a.length===k&&new Set(a).size===k&&a.every(id=>!!gift(id))
  if(!valid(s.floor,0,5)||!valid(s.style,0,3)||!valid(s.boost,0,2)||!validList(s.rel,s.floor+(atSea(s)?6:0))||!validList(s.choices,s.phase==='draft'?3:0)
@@ -153,7 +157,7 @@ export function recover(data){
   ||(crossing(s)&&s.choices.some(id=>!treasures.some(g=>g[0]===id)))
   ||(s.phase==='draft'&&finalFloor(s))||(atSea(s)&&!treasures.some(([id])=>id===s.rel[5]))
   ||!valid(s.left,0,turnCount(s))||!valid(s.nudges,0,1+Number(s.rel.includes('key'))+Number(s.windfall?.kind==='nudge'))||!valid(s.mask,0,6)
-  ||!valid(s.reroll,0,1+(atSea(s)?5:0)+s.floor+Number(s.windfall?.kind==='reroll'))||![s.best,s.wins].every(n=>valid(n)))return baseline
+  ||!valid(s.reroll,0,1+(atSea(s)?5:0)+s.floor+Number(s.windfall?.kind==='reroll'))||![s.best,s.wins].every(n=>valid(n)))return null
  if(input.style===undefined){
   s.classic=!!(s.spins||s.floor);s.turn=turnCount(s)-s.left
   if(s.prev){
@@ -164,14 +168,14 @@ export function recover(data){
  // A v1.3 victory already credited the profile. Continue from that safe
  // harbor exactly once, preserving both the historical win and the build.
  if(s.phase==='won'&&!atSea(s)){
-  if(input.stage!==undefined||s.bank<targetFor(s))return baseline
+  if(input.stage!==undefined||s.bank<targetFor(s))return null
   s.phase='passage'
  }
  const b=s.prev?.before,legacy=s.classic&&s.prev&&s.prev.base===undefined
- if(s.prev&&(!b||Object.keys(b).some(k=>!older.mark.includes(k))||!valid(s.prev.points)||s.prev.points+b.bank!==s.bank||s.rules===2&&!valid(b.idx,0,15)))return baseline
+ if(s.prev&&(!b||Object.keys(b).some(k=>!older.mark.includes(k))||!valid(s.prev.points)||s.prev.points+b.bank!==s.bank||s.rules===2&&!valid(b.idx,0,15)))return null
  // The rules replay the last landing. Runs from before v1.2 did not store enough for that
  const checked=move(legacy?'report':'sane',words(s))
- if(!checked.length)return baseline
+ if(!checked.length)return null
  if(!legacy){
   older.settle(s,checked,k=>collection[k][0])
   if(b){

@@ -3,13 +3,15 @@ use crate::kit::{At, Kit, HERE, ZERO};
 use crate::marks::{ARROW, BOLT, DIAMOND, FLAME, HEART, SPADE, STEM, WING};
 use crate::num::N;
 use crate::role::*;
+use crate::sight;
 
 fn above(at: At, y: N) -> At {
     (at.0, at.1 + y, at.2)
 }
 
 /// One of the four signs, standing out from a plate
-fn suit(kit: &mut Kit, k: u8, size: N, at: At) -> u32 {
+pub fn suit(kit: &mut Kit, k: u8, size: N, at: At) -> u32 {
+    kit.see([sight::STAR, sight::HEART, sight::JEWEL, 0][k as usize % 4]);
     let (back, front, soft) = (N(-40), N(46), N(16));
     let mark = match k {
         0 => kit.star(5, size.cent(46), size, back, front, soft),
@@ -46,6 +48,7 @@ fn plate(kit: &mut Kit, inks: &Inks, r: N, at: At) -> At {
 
 /// A scale with a needle that follows what the card has stored
 fn gauge(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::GAUGE);
     let on = plate(kit, inks, r, at);
     let tick = kit.block(r.cent(9), r.cent(22), N(30), ZERO);
     let tick = kit.put(tick, (ZERO, r.cent(74), ZERO));
@@ -70,6 +73,7 @@ fn gauge(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 
 /// Two hands of a clock on one axle
 fn clock(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::DIAL);
     let on = plate(kit, inks, r, at);
     let ink = if inks.face == 9 { 8 } else { 9 };
     let tick = kit.block(r.cent(10), r.cent(20), N(30), ZERO);
@@ -93,13 +97,14 @@ fn clock(kit: &mut Kit, inks: &Inks, r: N, at: At) {
     kit.show(hub, inks.trim, 60, 0);
 }
 
-fn skull(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+pub fn skull(kit: &mut Kit, bone: u32, dark: u32, r: N, at: At) {
+    kit.see(sight::SKULL);
     let head = kit.ball(r.cent(82), r.cent(76), r.cent(52), 24);
     let head = kit.put(head, above(at, r.cent(16)));
     let jaw = kit.loft(&[(r.cent(-88), r.cent(66), r.cent(56), 500), (r.cent(-30), r.cent(92), r.cent(76), 500)]);
     let jaw = kit.put(jaw, at);
-    let bone = kit.group(&[head, jaw]);
-    kit.show(bone, 8, 60, 0);
+    let solid = kit.group(&[head, jaw]);
+    kit.show(solid, bone, 60, 0);
     let front = at.2 + r.cent(40);
     let eye = kit.ball(r.cent(23), r.cent(25), r.cent(20), 14);
     let (a, b) = (kit.put(eye, (at.0 - r.cent(34), at.1 + r.cent(10), front)), kit.put(eye, (at.0 + r.cent(34), at.1 + r.cent(10), front)));
@@ -109,7 +114,7 @@ fn skull(kit: &mut Kit, inks: &Inks, r: N, at: At) {
     let gap = kit.put(gap, (at.0 - r.cent(20), at.1 - r.cent(70), at.2 + r.cent(30)));
     let gaps = kit.row(gap, 3, (r.cent(20), ZERO, ZERO));
     let holes = kit.group(&[a, b, nose, gaps]);
-    kit.show(holes, inks.dark, 60, 0);
+    kit.show(holes, dark, 60, 0);
 }
 
 fn digits(kit: &mut Kit, inks: &Inks, n: u8, r: N, at: At) {
@@ -135,6 +140,7 @@ fn digits(kit: &mut Kit, inks: &Inks, n: u8, r: N, at: At) {
 
 /// Two chips of one colour, one over the other
 fn twins(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::COIN);
     let small = r.cent(68);
     let mut discs = [0; 2];
     let mut stars = [0; 2];
@@ -159,14 +165,16 @@ fn twins(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 
 /// A wheel on a stem, the kind that opens a valve
 fn valve(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::VALVE);
     let stem = kit.disc(r.cent(16), N(-60), N(110), 16);
     let stem = kit.put(stem, at);
     kit.show(stem, inks.trim, 40, 0);
     let on = (at.0, at.1, at.2 + N(110));
-    let rim = kit.hoop(r.cent(84), r.cent(13), 36);
+    let fine = if r < N(160) { 20 } else { 36 };
+    let rim = kit.hoop(r.cent(84), r.cent(13), fine);
     let bar = kit.block(r.cent(168), r.cent(18), r.cent(16), ZERO);
     let other = kit.set(bar, HERE, (ZERO, ZERO, N(900)));
-    let hub = kit.ball(r.cent(24), r.cent(24), r.cent(20), 16);
+    let hub = kit.ball(r.cent(24), r.cent(24), r.cent(20), fine / 2);
     let wheel = kit.group(&[rim, bar, other, hub]);
     let wheel = kit.put(wheel, on);
     let turn = kit.hinge(0, on, 2, ZERO, N(-2700));
@@ -198,6 +206,7 @@ fn target(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 }
 
 fn purse(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::COIN);
     let coin = kit.button(r.cent(88), N(-100), N(24), N(14), 40);
     let coin = kit.put(coin, at);
     kit.show(coin, 0, 30, 0);
@@ -212,13 +221,13 @@ fn purse(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 /// What sits in front says what the card waits for
 pub fn front(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
     let (at, r) = (body.front, body.face);
-    if role.stores && kit.chance(70) {
+    if role.stores && (role.cue == STEAM || kit.chance(70)) {
         return gauge(kit, inks, r, at);
     }
     match role.cue {
         MATCH => twins(kit, inks, r, at),
         MISS => target(kit, inks, r, at),
-        SKULL => skull(kit, inks, r, at),
+        SKULL => skull(kit, 8, inks.dark, r, at),
         SUIT => {
             let on = plate(kit, inks, r, at);
             let mark = suit(kit, role.suit, r.cent(if role.suit == 0 { 84 } else { 68 }), on);
@@ -229,9 +238,11 @@ pub fn front(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
         NUDGE => arrows(kit, inks, r, at, false),
         SWITCH => arrows(kit, inks, r, at, true),
         PURSE => purse(kit, inks, r, at),
-        CARGO => valve(kit, inks, r, at),
+        CARGO | STEAM => valve(kit, inks, r, at),
+        HOLD => crate_box(kit, r * N(2), (at.0, at.1, at.2 - r.cent(20)), ZERO),
         _ => {
             let on = plate(kit, inks, r.cent(74), at);
+            kit.see(sight::JEWEL);
             let gem = kit.lathe(8, &[(r.cent(56), N(-20)), (r.cent(56), N(20)), (r.cent(30), N(110))]);
             let gem = kit.put(gem, on);
             kit.show(gem, inks.glow, 1, 0);
@@ -239,7 +250,74 @@ pub fn front(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
     }
 }
 
+/// A wooden box with a frame and a brace across its front
+fn crate_box(kit: &mut Kit, size: N, at: At, turn: N) {
+    kit.see(sight::CASE);
+    let (half, bar) = (size.cent(50), size.cent(17));
+    let core = kit.block(size.cent(92), size.cent(92), size.cent(92), size.cent(3));
+    let core = kit.set(core, at, (ZERO, turn, ZERO));
+    kit.show(core, 0, 30, 0);
+    let edge = half - bar.cent(50);
+    let rail = kit.block(size, bar, size, size.cent(3));
+    let (low, high) = (kit.put(rail, (ZERO, -edge, ZERO)), kit.put(rail, (ZERO, edge, ZERO)));
+    let post = kit.block(bar, size.cent(80), size, ZERO);
+    let (left, right) = (kit.put(post, (-edge, ZERO, ZERO)), kit.put(post, (edge, ZERO, ZERO)));
+    let brace = kit.block(bar, size.cent(104), size.cent(97), ZERO);
+    let brace = kit.set(brace, HERE, (ZERO, ZERO, N(-450)));
+    let wood = kit.group(&[low, high, left, right, brace]);
+    let wood = kit.set(wood, at, (ZERO, turn, ZERO));
+    kit.show(wood, 2, 30, 0);
+}
+
+/// Two or three boxes, one on the other
+fn crates(kit: &mut Kit, r: N, at: At) {
+    let size = r.cent(160);
+    let turn = kit.between(-200, 200);
+    crate_box(kit, size, above(at, size.cent(46)), turn);
+    let next = kit.between(-350, 350);
+    let shift = kit.between(-30, 30);
+    crate_box(kit, size.cent(74), (at.0 + shift, at.1 + size.cent(131), at.2), next);
+}
+
+/// The wheel of a valve, lying flat on its stem
+fn handwheel(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::VALVE);
+    let stem = kit.turned(16, &[(r.cent(60), N(-20)), (r.cent(60), N(30)), (r.cent(26), N(60)), (r.cent(26), N(190))]);
+    let stem = kit.put(stem, at);
+    kit.show(stem, inks.trim, 40, 0);
+    let up = above(at, N(180));
+    let rim = kit.hoop(r.cent(130), r.cent(19), 36);
+    let bar = kit.block(r.cent(258), r.cent(26), r.cent(24), ZERO);
+    let bars = kit.round(bar, 3, ZERO);
+    let hub = kit.ball(r.cent(38), r.cent(38), r.cent(34), 16);
+    let wheel = kit.group(&[rim, bars, hub]);
+    let wheel = kit.set(wheel, up, (N(900), ZERO, ZERO));
+    let turn = kit.hinge(0, up, 1, ZERO, N(2700));
+    kit.show(wheel, 3, 50, turn);
+}
+
+/// A pipe on the left with a valve and a puff over its mouth
+pub fn vent(kit: &mut Kit, inks: &Inks, body: &Body) {
+    let (x, y, z) = (-body.side.0, body.side.1, body.side.2);
+    let out = x - N(170);
+    let pipe = kit.tube(N(56), N(56), 12, 4, &[(x + N(90), y, z), (x - N(100), y, z), (out, y + N(70), z), (out, y + N(230), z)]);
+    let lip = kit.hoop(N(62), N(26), 18);
+    let lip = kit.set(lip, (out, y + N(226), z), (N(900), ZERO, ZERO));
+    let pipes = kit.group(&[pipe, lip]);
+    kit.show(pipes, inks.trim, 60, 0);
+    let rise = kit.slider(0, 1, ZERO, N(70));
+    let mut puffs = Vec::new();
+    for (dx, dy, r) in [(0, 250, 62), (-46, 330, 78), (34, 390, 88)] {
+        let ball = kit.ball(N(r), N(r), N(r), 12);
+        puffs.push(kit.put(ball, (out + N(dx), y + N(dy), z)));
+    }
+    let puff = kit.group(&puffs);
+    kit.show(puff, 8, 60, rise);
+    valve(kit, inks, N(118), (x - N(40), y, z + N(50)));
+}
+
 fn coins(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::COIN);
     let many = kit.some(3, 3);
     let mut stack = Vec::new();
     let mut edges = Vec::new();
@@ -256,6 +334,7 @@ fn coins(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 }
 
 fn jewel(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::JEWEL);
     let segs = 6 + 2 * kit.some(0, 2);
     let high = kit.between(240, 330);
     let gem = kit.turned(segs, &[(N(6), ZERO), (r, high.cent(56)), (r.cent(94), high.cent(68)), (r.cent(56), high)]);
@@ -268,6 +347,7 @@ fn jewel(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 }
 
 fn flame(kit: &mut Kit, r: N, at: At) {
+    kit.see(sight::FLAME);
     let outer = kit.sign(&FLAME, r.cent(150), N(-50), N(50), N(24));
     let outer = kit.put(outer, above(at, r.cent(140)));
     kit.show(outer, 10, 40, 0);
@@ -278,6 +358,7 @@ fn flame(kit: &mut Kit, r: N, at: At) {
 
 /// A knob that a spring pushes up
 fn plunger(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::SPRING);
     let drop = N(-90);
     let coil = kit.coil(r.cent(58), N(22), N(230), 4);
     let coil = kit.set(coil, at, (N(-900), ZERO, ZERO));
@@ -292,6 +373,7 @@ fn plunger(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 
 /// A key that winds the works
 fn key(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::KEY);
     let post = kit.turned(16, &[(r.cent(30), N(-30)), (r.cent(24), N(150))]);
     let post = kit.put(post, at);
     let ear = kit.hoop(r.cent(52), r.cent(20), 24);
@@ -305,6 +387,7 @@ fn key(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 
 /// A small wheel of luck on a post
 fn wheel(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::WHEELS);
     let big = r.cent(150);
     let up = above(at, big + N(70));
     let post = kit.turned(14, &[(r.cent(36), N(-20)), (r.cent(20), big + N(70))]);
@@ -326,6 +409,7 @@ fn wheel(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 
 /// A lens on an arm that can look around
 fn lens(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::LENS);
     let big = r.cent(130);
     let up = above(at, big + N(80));
     let turn = kit.hinge(0, at, 1, N(-350), N(350));
@@ -341,6 +425,7 @@ fn lens(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 }
 
 fn roof(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::UMBRELLA);
     let wide = r.cent(210);
     let dome = kit.vase(12, &[(wide, N(150)), (wide.cent(96), N(190)), (wide.cent(60), N(320)), (N(30), N(390))]);
     let dome = kit.put(dome, at);
@@ -355,6 +440,7 @@ fn roof(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 }
 
 fn crown(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::CROWN);
     let wide = r.cent(140);
     let points = kit.some(5, 3);
     let base = kit.turned(36, &[(wide.cent(92), N(-20)), (wide, N(90)), (wide - N(40), N(90)), (wide.cent(92) - N(40), N(-20))]);
@@ -384,6 +470,8 @@ pub fn top(kit: &mut Kit, inks: &Inks, gain: u8, body: &Body) {
         WHEEL => wheel(kit, inks, r, at),
         SIGHT => lens(kit, inks, r, at),
         SHELTER => roof(kit, inks, r, at),
+        PRESSURE => handwheel(kit, inks, r, at),
+        FREIGHT => crates(kit, r, at),
         _ => crown(kit, inks, r, at),
     }
 }
@@ -391,25 +479,37 @@ pub fn top(kit: &mut Kit, inks: &Inks, gain: u8, body: &Body) {
 /// What hangs on a card that costs something
 pub fn burden(kit: &mut Kit, inks: &Inks, toll: u8, body: &Body) {
     let (x, y, z) = body.side;
+    kit.see(match toll {
+        WEIGHT => sight::WEIGHT,
+        LOCK => sight::LOCK,
+        SPIKES => sight::SPIKE,
+        _ => sight::TAP,
+    });
     match toll {
         WEIGHT => {
-            let swing = kit.hinge(0, (x + N(40), y, z), 2, N(-120), N(120));
+            let swing = kit.hinge(0, (x, y, z), 2, N(-120), N(120));
             let mut links = Vec::new();
-            for k in 0..4 {
-                let link = kit.hoop(N(44), N(17), 14);
+            for k in 0..3 {
+                let link = kit.hoop(N(40), N(15), 14);
                 let link = kit.stretch(link, N(760), N(1200), N(1000));
                 let tilt = if k % 2 == 0 { ZERO } else { N(900) };
-                links.push(kit.set(link, (x + N(40), y - N(30 + 76 * k), z + N(40)), (ZERO, tilt, ZERO)));
+                links.push(kit.set(link, (x, y - N(20 + 70 * k), z + N(30)), (ZERO, tilt, ZERO)));
             }
             let chain = kit.group(&links);
             kit.show(chain, 15, 60, swing);
-            let ball = kit.ball(N(150), N(150), N(150), 20);
-            let ball = kit.put(ball, (x + N(40), y - N(440), z + N(40)));
-            kit.show(ball, inks.dark, 60, swing);
+            let load = if kit.chance(50) {
+                kit.ball(N(112), N(112), N(112), 20)
+            } else {
+                // a weight from a pair of scales
+                kit.loft(&[(N(-120), N(260), N(200), 200), (N(20), N(190), N(150), 200), (N(70), N(120), N(100), 300), (N(110), N(60), N(60), 900)])
+            };
+            let load = kit.put(load, (x, y - N(300), z + N(30)));
+            kit.show(load, inks.dark, 40, swing);
         }
         LOCK => {
-            let at = (x - N(20), body.foot.1 + N(170), body.front.2.cent(80));
-            let case = kit.block(N(250), N(210), N(120), N(28));
+            // it hangs from the side by its bow
+            let at = (x + N(10), y - N(190), z + N(40));
+            let case = kit.block(N(220), N(190), N(110), N(28));
             let case = kit.put(case, at);
             kit.show(case, 3, 30, 0);
             let bow = kit.tube(N(32), N(32), 10, 5, &[(N(-74), N(80), ZERO), (N(-70), N(190), ZERO), (N(70), N(190), ZERO), (N(74), N(80), ZERO)]);
@@ -443,20 +543,23 @@ pub fn burden(kit: &mut Kit, inks: &Inks, toll: u8, body: &Body) {
     }
 }
 
-/// Handles, wings or a bolt on both sides, for cards of a higher rank
-pub fn sides(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
+/// Handles, wings or bolts on both sides. Handles are for things that a hand may lift
+pub fn sides(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body, held: bool) {
     let (x, y, z) = body.side;
-    let (one, ink, crease) = match kit.roll(4) {
+    let sort = if held { kit.roll(4) } else { 2 + kit.roll(2) };
+    let (one, ink, crease) = match sort {
         0 | 1 => {
             let out = kit.between(150, 230);
             let low = kit.between(-260, -160);
             (kit.tube(N(48), N(36), 12, 5, &[(x - N(60), y + N(150), z), (x + out, y + N(190), z), (x + out.cent(80), y + low.cent(40), z), (x - N(70), y + low, z)]), inks.trim, 60)
         }
         2 => {
+            kit.see(sight::WINGS);
             let wing = kit.sign(&WING, N(230 + 40 * role.rank as i64), N(-30), N(30), N(14));
             (kit.put(wing, (x - N(50), y + N(30), z)), if role.rank == 3 { inks.glow } else { inks.second }, 30)
         }
         _ => {
+            kit.see(sight::BOLT);
             let bolt = kit.sign(&BOLT, N(210), N(-30), N(30), N(12));
             (kit.set(bolt, (x + N(120), y + N(60), z), (ZERO, ZERO, N(-300))), 1, 30)
         }
@@ -466,15 +569,40 @@ pub fn sides(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
     kit.show(both, ink, crease, 0);
 }
 
-/// Rays behind the rarest cards
+/// An open ring behind the rarest cards, with rays, stars or flames on it
 pub fn halo(kit: &mut Kit, inks: &Inks, body: &Body) {
     let mid = (body.top.1 + body.foot.1).cent(50);
-    let points = 10 + 2 * kit.some(0, 4);
-    let rays = kit.star(points, N(420), N(760), N(-26), N(26), N(10));
     let behind = if body.back.0 < -240 { N(-240) } else { body.back - N(16) };
-    let rays = kit.put(rays, (ZERO, mid, behind));
-    kit.show(rays, inks.trim, 30, 0);
-    let ring = kit.hoop(N(560), N(34), 48);
-    let ring = kit.put(ring, (ZERO, mid, behind + N(20)));
+    let at = (ZERO, mid, behind);
+    let half = (body.top.1 - body.foot.1).cent(kit.some(40, 6));
+    let r = if half < N(420) { N(420) } else if half > N(560) { N(560) } else { half };
+    let many = 10 + 2 * kit.some(0, 5);
+    let (rays, ink) = match kit.roll(3) {
+        0 => {
+            let whole = kit.star(many, r, r + reach(many), N(-24), N(24), N(10));
+            let hole = kit.disc(r - N(40), N(-90), N(90), 48);
+            (kit.cut(whole, hole), inks.trim)
+        }
+        1 => {
+            let star = kit.star(5, N(46), N(104), N(-24), N(24), ZERO);
+            let star = kit.put(star, (r + N(60), ZERO, ZERO));
+            (kit.round(star, many, ZERO), 1)
+        }
+        _ => {
+            let flame = kit.sign(&FLAME, N(120), N(-22), N(22), ZERO);
+            let flame = kit.set(flame, (r + N(100), ZERO, ZERO), (ZERO, ZERO, N(-900)));
+            (kit.round(flame, many, ZERO), 10)
+        }
+    };
+    let turn = kit.hinge(0, at, 2, ZERO, N(3600 / many));
+    let rays = kit.put(rays, at);
+    kit.show(rays, ink, 30, turn);
+    let ring = kit.hoop(r, N(36), 56);
+    let ring = kit.put(ring, at);
     kit.show(ring, inks.glow, 60, 0);
+}
+
+/// Fewer rays are longer
+fn reach(many: i64) -> N {
+    N(230) - N(5) * N(many)
 }

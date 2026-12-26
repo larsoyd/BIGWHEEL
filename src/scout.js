@@ -29,7 +29,7 @@ export function scout({hire=solver,later=spare}={}){
    plan()
   },
   // The floor is over, and so are the questions about it
-  leave(){mind.clear(1)},
+  leave(){mind.clear()},
   pairs:s=>strongest(s,id=>seer.ties(s,id,LAST)),
   // Once a frame
   tick(){if(news){news=false;panel.paint()}}

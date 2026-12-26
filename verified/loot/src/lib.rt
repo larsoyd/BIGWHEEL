@@ -7,11 +7,14 @@ mod bond;
 mod chart;
 mod classic;
 mod deal;
+mod fare;
 mod field;
+mod invent;
 mod odds;
 mod pairs;
 mod pay;
 mod play;
+mod route;
 mod rule;
 mod run;
 mod share;
@@ -23,15 +26,18 @@ pub use crate::bond::ties;
 pub use crate::chart::{Seat, chart, only, recipe, seat, worth};
 pub use crate::classic::CLASSIC;
 pub use crate::deal::{Band, NOTHING, Relic, band, deep, draw, mechanics, most, power, prepare, relic, stream, trial};
+pub use crate::fare::{Book, ONE, Page, Prize, book, fare, rests};
+pub use crate::invent::{Draft, admit, invent, lawful, memory};
 pub use crate::field::{Landing, Moment, TURNS, aim, counts, foreseen, glance, kinds, mood, open, skulls};
-pub use crate::odds::{Table, chance, clear, solve, table, ways, wins};
+pub use crate::odds::{EXACT, Grain, Table, Worth, chance, clear, solve, table, ways, weigh, wins};
 pub use crate::pay::{Outcome, first, land, leave, payout, saved};
 pub use crate::play::{Play, Throw, begin, cash, dangers, due, held, honest, look, nudge, outlook, retold, spin, veiled};
+pub use crate::route::{CALM, Course, Lane, Leg, bounds, course, passable, passage, plain, plan};
 pub use crate::rule::{Rule, asked, costs, has, tally, twists};
 pub use crate::run::{
     Card, DECK, FLOOR, Haul, PACK, Run, STYLE, ahead, cap, card, coming, guarantee, haul, mend, offer, older, pack, prospect, push, ranks, rise, rules, sane, scars,
-    see, start, stop, styles, take, terms, turn, width,
+    routes, see, start, stop, styles, take, terms, turn, width,
 };
 pub use crate::share::{HANDS, shares, split};
 pub use crate::view::{guess, report, story};
-pub use crate::wire::{Cursor, answer, read_run, write_run};
+pub use crate::wire::{Cursor, answer, laid, price, read_run, write_run};

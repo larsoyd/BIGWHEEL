@@ -1,0 +1,97 @@
+-- Fair draws: what a random word stands for, and how many lists of words lead to a result
+
+pub mod Veil
+pub from Veil use *
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, ltb, not, take, true, ⊤, ◌&&◌, ◌||◌, ◌∷◌
+from native.List use get_or
+from Rattle.loot.specs use has, points_at, skulls, summed
+from Rattle.loot.types use board-Floor as Floor, play-Play as Play, play-Throw as Throw, rule-Rule as Rule
+
+-- Words go round and round the numbers below n, and those of an unfinished round are left out
+abbrev pub fit : (all word n : ℕ) → Option ℕ
+fit all word n = cond (ltb word (all / n * n)) (Some (word % n)) None
+
+abbrev pub Sizes : List ℕ → Type 0
+Sizes [] = ⊤
+Sizes (n ∷ rest) = (0 < n) × Sizes rest
+
+-- Each number takes words until one fits
+abbrev pub drawn : (all : ℕ) → (sizes words : List ℕ) → List ℕ
+drawn all [] words = []
+drawn all (n ∷ rest) [] = []
+drawn all (n ∷ rest) (word ∷ more) = elim (fit all word n) [
+    | Some k ↦ k ∷ drawn all rest more
+    | None ↦ drawn all (n ∷ rest) more
+  ]
+
+abbrev pub some_empty : List ℕ → Bool
+some_empty [] = false
+some_empty (n ∷ rest) = eqb n 0 || some_empty rest
+
+abbrev pub whole : (count : ℕ) → List ℕ → List ℕ
+whole count found = cond (eqb (length found) count) found []
+
+-- A question names how many sizes there are, then the sizes, then all words so far
+abbrev pub answer : List ℕ → List ℕ
+answer [] = []
+answer (count ∷ rest) =
+    cond (ltb (length rest) count || some_empty (take count rest)) []
+      (whole count (drawn 4294967296 (take count rest) (drop count rest)))
+
+-- A sum over all lists of so many words
+abbrev pub lists : (all many : ℕ) → (List ℕ → ℕ) → ℕ
+lists all zero h = h []
+lists all (suc many) h = summed all λ word. lists all many λ rest. h (word ∷ rest)
+
+-- A sum over all results, which have one number below each size
+abbrev pub results : List ℕ → (List ℕ → ℕ) → ℕ
+results [] h = h []
+results (n ∷ rest) h = summed n λ k. results rest λ more. h (k ∷ more)
+
+abbrev pub enough : (all : ℕ) → (sizes words : List ℕ) → Bool
+enough all sizes words = eqb (length (drawn all sizes words)) (length sizes)
+
+-- How many lists of so many words lead to a result, which is the same for each of them
+abbrev pub weight : (all many : ℕ) → List ℕ → ℕ
+weight all many [] = all ^ many
+weight all zero (n ∷ rest) = 0
+weight all (suc many) (n ∷ rest) = all / n * weight all many rest + all % n * weight all many (n ∷ rest)
+
+-- One number below each size
+abbrev pub Within : (sizes ks : List ℕ) → Type 0
+Within [] [] = ⊤
+Within [] (k ∷ ks) = ⊥
+Within (n ∷ rest) [] = ⊥
+Within (n ∷ rest) (k ∷ ks) = (k < n) × Within rest ks
+
+abbrev pub same : (one two : List ℕ) → Bool
+same [] [] = true
+same [] (y ∷ ys) = false
+same (x ∷ xs) [] = false
+same (x ∷ xs) (y ∷ ys) = eqb x y && same xs ys
+
+-- Where a wheel stops that falls twice: on a skull only if both are one, else on what pays more
+abbrev pub better : Floor → Play → List Rule → (pick one two : ℕ) → ℕ
+better f p rules pick one two =
+    cond
+      (not (has (skulls f p.now) two)
+        && (has (skulls f p.now) one || ltb (points_at f p rules pick one) (points_at f p rules pick two)))
+      two one
+
+-- The dice of a spin as they are drawn: two parts of the wheel and one face of 256
+abbrev pub throw_of : List ℕ → Throw
+throw_of ks = record { roll = get_or ks 0 0; again = get_or ks 1 0; die = get_or ks 2 0 }
+
+abbrev pub dice : Floor → List ℕ
+dice f = [ f.parts, f.parts, 256 ]
+
+-- The seed that two words stand for, where each word is one of so many: low * skip
+abbrev pub sow : (low skip high rest : ℕ) → ℕ
+sow low skip high rest = 1 + high * low + rest / skip
+
+abbrev pub sown : List ℕ → List ℕ
+sown [ high, rest ] = cond (ltb high 4294967296 && ltb rest 4294967296) [ sow 262144 16384 high rest ] []
+sown _ = []

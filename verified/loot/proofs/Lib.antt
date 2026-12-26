@@ -11,12 +11,14 @@ pub mod Pays
 pub mod Plays
 pub mod Sums
 pub mod Table
+pub mod Grains
 pub mod Ways
 pub mod Rows
 pub mod Picks
 pub mod Banks
 pub mod Caps
 pub mod Worth
+pub mod Spans
 pub mod Leads
 pub mod Rests
 pub mod Nudges
@@ -26,18 +28,24 @@ pub mod Keeps
 pub mod Surveys
 pub mod Added
 pub mod Solves
+pub mod Weighs
 pub mod Builds
 pub mod Tunes
 pub mod Deals
+pub mod Routes
 pub mod Runs
 pub mod Views
 pub mod Bonds
 pub mod Words
+pub mod Answers
 pub mod Gains
 pub mod Legends
 pub mod Counts
 pub mod Plans
 pub mod Shares
+pub mod Games
+pub mod Fares
+pub mod Priced
 
 from Rattle.core.specs.Lemmas.Auto use with_elements, with_powers
 from Rattle.loot.crate.proofs.Field use laid_end, places_end

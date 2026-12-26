@@ -1,0 +1,116 @@
+-- A recorded run, the way back in it, and what a branch takes over from it
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, [], cond, drop, eqb, leb, length, ltb, take, ⊤, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌
+
+abbrev pub near : (best goal : ℕ) → List ℕ → ℕ
+near best goal [] = best
+near best goal (m ∷ rest) = near (cond (leb m goal && ltb best m) m best) goal rest
+
+abbrev pub drawn : (want tape : List ℕ) → Option ℕ
+drawn (floor ∷ attempt ∷ turn ∷ use_ ∷ sides ∷ []) (f ∷ a ∷ t ∷ u ∷ s ∷ k ∷ rest) =
+    cond (eqb f floor && (eqb a attempt && (eqb t turn && eqb u use_))) (cond (eqb s sides) (Some k) None)
+      (drawn (floor ∷ attempt ∷ turn ∷ use_ ∷ sides ∷ []) rest)
+drawn _ _ = None
+
+abbrev pub listed : Option ℕ → List ℕ
+listed None = []
+listed (Some k) = [ k ]
+
+-- Whether the run is over, another seed, and the run with its own seed in front
+abbrev pub branched : (over own : ℕ) → List ℕ → List ℕ
+branched over own [] = []
+branched over own (seed ∷ run) = cond (eqb over 1) seed own ∷ run
+
+abbrev pub answer : List ℕ → List ℕ
+answer (what ∷ a ∷ b ∷ rest) =
+    cond (eqb what 0) (cond (leb a b) [ near 0 a rest ] [])
+      (cond (eqb what 1) (listed (drawn (take 5 (a ∷ b ∷ rest)) (drop 5 (a ∷ b ∷ rest))))
+        (cond (eqb what 2) (branched a b rest) []))
+answer _ = []
+
+-- Moves one after the other, under any rules at all. A move that the rules refuse ends it
+abbrev pub go : {S E : Type 0} → (step : E → S → Option S) → Option S → List E → Option S
+go step None moves = None
+go step (Some s) [] = Some s
+go step (Some s) (e ∷ more) = go step (step e s) more
+
+-- A position that was put away, with the number of moves that led to it
+pub record Kept (S : Type 0) : Type 0 where
+  pub at_ : ℕ
+  pub state : S
+
+pub record Journal (S E : Type 0) : Type 0 where
+  pub start : S
+  pub moves : List E
+  pub kept : List (Kept S)
+  pub now : S
+
+abbrev pub best : {S : Type 0} → Kept S → (goal : ℕ) → List (Kept S) → Kept S
+best b goal [] = b
+best b goal (m ∷ rest) = best (cond (leb m.at_ goal && ltb b.at_ m.at_) m b) goal rest
+
+abbrev pub places : {S : Type 0} → List (Kept S) → List ℕ
+places [] = []
+places (m ∷ rest) = m.at_ ∷ places rest
+
+-- The position after the first n moves, from the nearest one that was kept
+abbrev pub back : {S E : Type 0} → (step : E → S → Option S) → Journal S E → ℕ → Option S
+back step j n =
+    let b = best (record { at_ = 0; state = j.start }) n j.kept in
+    cond (leb n (length j.moves)) (go step (Some b.state) (drop b.at_ (take n j.moves))) None
+
+abbrev pub Fits : {S E : Type 0} → (step : E → S → Option S) → S → List E → List (Kept S) → Type 0
+Fits step start moves [] = ⊤
+Fits step start moves (m ∷ rest) =
+    (m.at_ ≤ length moves) × (go step (Some start) (take m.at_ moves) ≡ Some m.state) × Fits step start moves rest
+
+abbrev pub Sound : {S E : Type 0} → (step : E → S → Option S) → Journal S E → Type 0
+Sound step j = (go step (Some j.start) j.moves ≡ Some j.now) × Fits step j.start j.moves j.kept
+
+abbrev pub add : {S E : Type 0} → Journal S E → E → S → (keep : Bool) → Journal S E
+add j e next keep = record {
+  start = j.start;
+  moves = j.moves ++ [ e ];
+  kept = cond keep (record { at_ = length j.moves + 1; state = next } ∷ j.kept) j.kept;
+  now = next }
+
+pub record Turn (E : Type 0) : Type 0 where
+  pub move : E
+  pub keep : Bool
+
+abbrev pub told : {S E : Type 0} → Journal S E → Turn E → Option S → Option (Journal S E)
+told j t None = None
+told j t (Some s) = Some (add j t.move s t.keep)
+
+-- A journal that goes on, with a position put away after any of the moves
+abbrev pub on : {S E : Type 0} → (step : E → S → Option S) → Option (Journal S E) → List (Turn E) → Option (Journal S E)
+on step None turns = None
+on step (Some j) [] = Some j
+on step (Some j) (t ∷ rest) = on step (told j t (step t.move j.now)) rest
+
+abbrev pub until : {S : Type 0} → ℕ → List (Kept S) → List (Kept S)
+until n [] = []
+until n (m ∷ rest) = cond (leb m.at_ n) (m ∷ until n rest) (until n rest)
+
+-- The journal as it was after n moves
+abbrev pub cut : {S E : Type 0} → Journal S E → ℕ → S → Journal S E
+cut j n now = record { start = j.start; moves = take n j.moves; kept = until n j.kept; now = now }
+
+pub record Draw : Type 0 where
+  pub floor : ℕ
+  pub attempt : ℕ
+  pub turn : ℕ
+  pub use_ : ℕ
+  pub sides : ℕ
+  pub result : ℕ
+
+abbrev pub flat : List Draw → List ℕ
+flat [] = []
+flat (d ∷ rest) = d.floor ∷ d.attempt ∷ d.turn ∷ d.use_ ∷ d.sides ∷ d.result ∷ flat rest
+
+abbrev pub want : Draw → List ℕ
+want d = d.floor ∷ d.attempt ∷ d.turn ∷ d.use_ ∷ d.sides ∷ []
+
+abbrev pub together : (d e : Draw) → Bool
+together d e = eqb e.floor d.floor && (eqb e.attempt d.attempt && (eqb e.turn d.turn && eqb e.use_ d.use_))

@@ -160,24 +160,8 @@ deal-trial-returns known n some =
     let rules = known.prepare-rules.result in
     let f = known.floor-f.result in
     let m = known.first-m.result in
-    let e : Entry =
-      record {
-        site = site;
-        coin = 25;
-        aim = known.goal.result;
-        mild = false;
-        held = site;
-        scars = site / 2;
-        rerolls = 1;
-        surplus = 8;
-        nudges = 1;
-        spins = 1;
-        golds = known.at.result / 2;
-        escapes = known.at.result / 4;
-        nudged = known.at.result;
-        matches = 2 * known.at.result;
-      } in
-    let even : e ≡ trial_entry site = grind_qf only (known.goal.ensures.value, known.at.is) in
+    let e = known.even.result in
+    let even : e ≡ trial_entry site = known.even.ensures.value in
     trial_same relic known.element-value.value known.args.k site add plus n known.element-value.is known.element-value-2.is
       known.element-value-3.is known.element-value-4.is
       (trial_is site add plus relic e rules f m n even known.prepare-rules.ensures.value

@@ -1,10 +1,10 @@
 -- What it means that a build only gained, and what that may do to a total
 
 from Prim.Native.Nat use ℕ, ◌≤◌
-from RattleGenerated.Prelude use List, [], false, length, true, ◌∷◌, ◌≡◌
+from RattleGenerated.Prelude use Bool, List, [], false, leb, length, ltb, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌
 from native.List use get_or
 from Rattle.loot.specs.Deal use harmless
-from Rattle.loot.specs.Rule use costs, fires, gathers, has
+from Rattle.loot.specs.Rule use fires, gathers, has
 from Rattle.loot.types use rule-Rule as Rule
 
 -- Under these facts no rule is gone, more gains stand between them and a gain may fire more often
@@ -17,10 +17,14 @@ pub data Adds (facts : ℕ) : List Rule → List Rule → Type 0 where
       → (fires r facts ≡ true → fires (record r { needs = needs }) facts ≡ true) → Adds facts xs ys
       → Adds facts (r ∷ xs) (record r { needs = needs } ∷ ys)
 
+-- The totals of costs: those of the wheel and the four that drain a gauge
+abbrev pub sheds : (slot : ℕ) → Bool
+sheds slot = (leb 20 slot && ltb slot 32) || (leb 36 slot && ltb slot 40)
+
 -- How a total may change: costs stay, sets keep all that they hold and no other total sinks
 abbrev pub Rises : (kind old new : ℕ) → Type 0
 Rises kind old new =
-    (costs kind ≡ true → old ≡ new) × (gathers kind ≡ true → (i : ℕ) → has old i ≡ true → has new i ≡ true)
+    (sheds kind ≡ true → old ≡ new) × (gathers kind ≡ true → (i : ℕ) → has old i ≡ true → has new i ≡ true)
     × (gathers kind ≡ false → old ≤ new)
 
 abbrev pub Risen : (t u : List ℕ) → Type 0

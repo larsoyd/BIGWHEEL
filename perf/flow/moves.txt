@@ -58,6 +58,8 @@ setup   canvas.dataset.stage='neon' · a mark for tests
 # crossing.js
 covered tide.innerHTML= · it starts outside of the screen
 covered document.body.append( · it starts outside of the screen
+# desk.js
+setup   late?setTimeout( · a limit for waiting, the page that comes then moves by itself
 # entrance.js
 engine  wheel.style.transform=
 engine  rays.style.setProperty('--x'
@@ -81,6 +83,8 @@ engine  style.setProperty('will-change'
 engine  node.inert=
 engine  node.remove(
 engine  node.style.removeProperty('transform'
+# foundry.js
+setup   setTimeout( x2 · work and no picture
 # fx.js
 covered el.classList.remove('faint' · the rehearsal is too faint to see
 covered el.classList.add('faint' · the rehearsal is too faint to see

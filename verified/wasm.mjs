@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {crates,files,flows,mark,measures,plain} from './sources.mjs'
+import {crates,files,flows,histories,labs,mark,measures,plain} from './sources.mjs'
 function build(list,target){
  const work=mkdtempSync(join(tmpdir(),'wheel-rules-')),began=performance.now()
  const rustc=(...args)=>execFileSync('rustc',['--edition','2021','-A','warnings','--target','wasm32-unknown-unknown','-C','opt-level=3','-C','panic=abort',
@@ -29,4 +29,4 @@ function build(list,target){
  }finally{rmSync(work,{recursive:true,force:true})}
 }
 const only=process.argv[2]??''
-for(const [list,target] of [[crates,'../src/rules.js'],[flows,'../src/timing.js'],[measures,'look/rules.js']])if(target.includes(only))build(list,target)
+for(const [list,target] of [[crates,'../src/rules.js'],[flows,'../src/timing.js'],[measures,'look/rules.js'],[histories,'past/rules.js'],[labs,'lab/rules.js']])if(target.includes(only))build(list,target)

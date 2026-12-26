@@ -1,0 +1,49 @@
+-- A game in which a player moves and equally likely rolls answer, and what best play is worth
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, [], cond, ltb, max, ◌∷◌, ◌≡◌
+from Rattle.loot.specs.Odds use summed
+
+abbrev pub led : {S : Type 0} → (S → ℕ) → Option S → ℕ
+led count None = 0
+led count (Some s) = count s
+
+-- The most that one of the first moves gives
+abbrev pub best_move : (many : ℕ) → (ℕ → ℕ) → ℕ
+best_move zero h = 0
+best_move (suc n) h = max (best_move n h) (h n)
+
+-- What follows a choice, where nothing means to stop
+abbrev pub after_move : (stop : ℕ) → (ℕ → ℕ) → Option ℕ → ℕ
+after_move stop h None = stop
+after_move stop h (Some move) = h move
+
+-- A share of a sum in whole numbers, rounded to one side
+abbrev pub rounded : (up : Bool) → (sum parts : ℕ) → ℕ
+rounded up sum parts = cond up ((sum + parts - 1) / parts) (sum / parts)
+
+-- What a player does at a state, who has seen every roll so far. Nothing means to stop there
+abbrev pub Way_to_play : Type 0 → Type 0
+Way_to_play S = (past : List ℕ) → S → Option ℕ
+
+mod _ {S : Type 0} (parts moves : ℕ) (step : S → (move roll : ℕ) → Option S) (ends : S → ℕ) where
+  -- Summed over all rolls to come. A move that the game refuses is worth nothing
+  abbrev pub best_worth : (turns : ℕ) → S → ℕ
+  best_worth zero s = ends s
+  best_worth (suc n) s =
+      max (ends s * parts ^ suc n) (best_move moves λ move. summed parts λ roll. led (best_worth n) (step s move roll))
+
+  -- The same as a share, where each turn rounds to one side
+  abbrev pub near_worth : (up : Bool) → (turns : ℕ) → S → ℕ
+  near_worth up zero s = ends s
+  near_worth up (suc n) s =
+      max (ends s)
+        (best_move moves λ move. rounded up (summed parts λ roll. led (near_worth up n) (step s move roll)) parts)
+
+  -- What one way to play comes to, summed over all rolls to come
+  abbrev pub worth_of : Way_to_play S → (past : List ℕ) → (turns : ℕ) → S → ℕ
+  worth_of way past zero s = ends s
+  worth_of way past (suc n) s =
+      after_move (ends s * parts ^ suc n)
+        (λ move. cond (ltb move moves) (summed parts λ roll. led (worth_of way (roll ∷ past) n) (step s move roll)) 0)
+        (way past s)

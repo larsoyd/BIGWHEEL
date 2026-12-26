@@ -51,7 +51,8 @@ wire-next-returns-clause-back known x rest small (sound, is) =
 pub wire-write_moment-returns {𝓁} : wire-write_moment-returns-goal {𝓁}
 wire-write_moment-returns known =
     simp
-      ( known.push-18.ensures.value, known.push-17.ensures.value, known.push-16.ensures.value, known.push-15.ensures.value
+      ( known.push-23.ensures.value, known.push-22.ensures.value, known.push-21.ensures.value, known.push-20.ensures.value
+      , known.push-19.ensures.value, known.push-18.ensures.value, known.push-17.ensures.value, known.push-16.ensures.value, known.push-15.ensures.value
       , known.push-14.ensures.value, known.push-13.ensures.value, known.push-12.ensures.value, known.push-11.ensures.value
       , known.push-10.ensures.value, known.push-9.ensures.value, known.push-8.ensures.value, known.push-7.ensures.value
       , known.push-6.ensures.value, known.push-5.ensures.value, known.push-4.ensures.value, known.push-3.ensures.value
@@ -85,11 +86,16 @@ wire-read_moment-returns-clause-back known m rest held at =
     let s16 = known.byte-8.ensures.back m.alert _ held.12 s15.1 in
     let s17 = known.byte-9.ensures.back m.keep _ held.13 s16.1 in
     let s18 = known.byte-10.ensures.back m.ward _ held.14 s17.1 in
+    let s19 = known.byte-11.ensures.back m.steam _ held.15 s18.1 in
+    let s20 = known.byte-12.ensures.back m.hold _ held.16 s19.1 in
+    let s21 = known.byte-13.ensures.back m.quest _ held.17 s20.1 in
+    let s22 = known.byte-14.ensures.back m.purse _ held.18 s21.1 in
+    let s23 = known.byte-15.ensures.back m.tell _ held.19 s22.1 in
     let left : known.capped.result ≡ m.left = grind_qf only (known.capped.ensures.value, s1.0, s2.0, held.1) in
     ( rw
         ( s0.0, left, s2.0, s4.0, s5.0, s6.0, s7.0, s8.0, s9.0, s10.0, s11.0, s12.0, s13.0, s14.0, s15.0, s16.0
-        , s17.0, s18.0) refl
-    , s18.1)
+        , s17.0, s18.0, s19.0, s20.0, s21.0, s22.0, s23.0) refl
+    , s23.1)
 
 pub wire-write_play-returns {𝓁} : wire-write_play-returns-goal {𝓁}
 wire-write_play-returns known =
@@ -132,7 +138,7 @@ wire-read_play-returns-clause-back known p rest held at =
 pub wire-write_entry-returns {𝓁} : wire-write_entry-returns-goal {𝓁}
 wire-write_entry-returns known =
     simp
-      ( known.push-14.ensures.value, known.push-13.ensures.value, known.push-12.ensures.value, known.push-11.ensures.value
+      ( known.push-15.ensures.value, known.push-14.ensures.value, known.push-13.ensures.value, known.push-12.ensures.value, known.push-11.ensures.value
       , known.push-10.ensures.value, known.push-9.ensures.value, known.push-8.ensures.value, known.push-7.ensures.value
       , known.push-6.ensures.value, known.push-5.ensures.value, known.push-4.ensures.value, known.push-3.ensures.value
       , known.push-2.ensures.value, known.push.ensures.value, known.flag.ensures.value, known.flag-2.ensures.value
@@ -160,26 +166,29 @@ wire-read_entry-returns-clause-back known e rest held at =
     let s12 = known.next-3.ensures.back e.escapes _ held.11 s11.1 in
     let s13 = known.next-4.ensures.back e.nudged _ held.12 s12.1 in
     let s14 = known.next-5.ensures.back e.matches _ held.13 s13.1 in
+    let s15 = known.byte-6.ensures.back e.hold _ held.14 s14.1 in
     let coin : known.if-old.value ≡ e.coin = grind_qf only (known.if-old.branch, s1.0, held.1) in
     let aim : known.larger.result ≡ e.aim = grind_qf only (known.larger.ensures.value, s2.0, held.2) in
-    (rw (s0.0, coin, aim, s4.0, s5.0, s6.0, s7.0, s8.0, s9.0, s10.0, s11.0, s12.0, s13.0, s14.0) refl, s14.1)
+    (rw (s0.0, coin, aim, s4.0, s5.0, s6.0, s7.0, s8.0, s9.0, s10.0, s11.0, s12.0, s13.0, s14.0, s15.0) refl, s15.1)
 
 pub wire-write_run-returns {𝓁} : wire-write_run-returns-goal {𝓁}
 wire-write_run-returns known =
     simp
-      ( known.push-13.ensures.value, known.push-12.ensures.value, known.push-11.ensures.value, known.push-10.ensures.value
+      ( known.push-14.ensures.value, known.push-13.ensures.value, known.push-12.ensures.value, known.push-11.ensures.value, known.push-10.ensures.value
       , known.push-9.ensures.value, known.push-8.ensures.value, known.push-7.ensures.value, known.push-6.ensures.value
-      , known.push-5.ensures.value, known.push-4.ensures.value, known.push-3.ensures.value, known.write_cards-2.ensures.value
+      , known.push-5.ensures.value, known.push-4.ensures.value, known.push-3.ensures.value, known.write_cards-3.ensures.value
+      , known.write_cards-2.ensures.value
       , known.write_cards.ensures.value, known.write_play.ensures.value, known.write_entry.ensures.value
       , known.push-2.ensures.value, known.push.ensures.value, known.new-out.ensures.value, known.deref.ensures.value
-      , known.deref-2.ensures.value, append_assoc)
+      , known.deref-2.ensures.value, known.deref-3.ensures.value, append_assoc)
       refl
 
 pub wire-read_run-returns-clause-back {𝓁} : wire-read_run-returns-clause-back-goal {𝓁}
 wire-read_run-returns-clause-back known r rest held at =
     let last =
-      [ r.picks, r.extra, r.rerolls, r.rolled, r.lives, r.total, r.spins, r.golds, r.escapes, r.nudged, r.matches ] in
-    let more = deck_words r.offers ++ last in
+      [ r.picks, r.extra, r.rerolls, r.rolled, r.lives, r.total, r.spins, r.golds, r.escapes, r.nudged, r.matches, r.age ] in
+    let later = deck_words r.house ++ last in
+    let more = deck_words r.offers ++ later in
     let s0 = known.next-seed.ensures.back r.seed _ held.0 at in
     let s1 = known.byte-stage.ensures.back r.stage _ held.1 s0.1 in
     let s2 = known.read_entry-entry.ensures.back r.entry _ held.2 s1.1 in
@@ -187,26 +196,30 @@ wire-read_run-returns-clause-back known r rest held at =
     let t4 : At known.args.words.now known.borrow-read_play.new (deck_words r.build ++ (more ++ rest)) =
       (s3.1.0, s3.1.1 ∙ ap (λ list. length r.build ∷ list) (append_assoc (cards_words r.build) more rest)) in
     let s5 = known.read_cards.ensures.back r.build _ held.4 held.5 t4 in
-    let t6 : At known.args.words.now known.borrow-read_cards.new (deck_words r.offers ++ (last ++ rest)) =
-      (s5.1.0, s5.1.1 ∙ ap (λ list. length r.offers ∷ list) (append_assoc (cards_words r.offers) last rest)) in
+    let t6 : At known.args.words.now known.borrow-read_cards.new (deck_words r.offers ++ (later ++ rest)) =
+      (s5.1.0, s5.1.1 ∙ ap (λ list. length r.offers ∷ list) (append_assoc (cards_words r.offers) later rest)) in
     let s7 = known.read_cards-2.ensures.back r.offers _ held.6 held.7 t6 in
-    let s8 = known.byte.ensures.back r.picks _ held.8 s7.1 in
-    let s9 = known.byte-2.ensures.back r.extra _ held.9 s8.1 in
-    let s10 = known.byte-3.ensures.back r.rerolls _ held.10 s9.1 in
-    let s11 = known.byte-4.ensures.back r.rolled _ held.11 s10.1 in
-    let s12 = known.byte-5.ensures.back r.lives _ held.12 s11.1 in
+    let t7 : At known.args.words.now known.borrow-read_cards-2.new (deck_words r.house ++ (last ++ rest)) =
+      (s7.1.0, s7.1.1 ∙ ap (λ list. length r.house ∷ list) (append_assoc (cards_words r.house) last rest)) in
+    let h7 = known.read_cards-3.ensures.back r.house _ held.8 held.9 t7 in
+    let s8 = known.byte.ensures.back r.picks _ held.10 h7.1 in
+    let s9 = known.byte-2.ensures.back r.extra _ held.11 s8.1 in
+    let s10 = known.byte-3.ensures.back r.rerolls _ held.12 s9.1 in
+    let s11 = known.byte-4.ensures.back r.rolled _ held.13 s10.1 in
+    let s12 = known.byte-5.ensures.back r.lives _ held.14 s11.1 in
     let most : r.total ≤ known.if-old.value =
-      grind_qf only (known.if-old.branch, known.old.is, s2.0, held.13) in
+      grind_qf only (known.if-old.branch, known.old.is, s2.0, held.15) in
     let s13 = known.next.ensures.back r.total _ most s12.1 in
-    let s14 = known.next-2.ensures.back r.spins _ held.14 s13.1 in
-    let s15 = known.next-3.ensures.back r.golds _ held.15 s14.1 in
-    let s16 = known.next-4.ensures.back r.escapes _ held.16 s15.1 in
-    let s17 = known.next-5.ensures.back r.nudged _ held.17 s16.1 in
-    let s18 = known.next-6.ensures.back r.matches _ held.18 s17.1 in
+    let s14 = known.next-2.ensures.back r.spins _ held.16 s13.1 in
+    let s15 = known.next-3.ensures.back r.golds _ held.17 s14.1 in
+    let s16 = known.next-4.ensures.back r.escapes _ held.18 s15.1 in
+    let s17 = known.next-5.ensures.back r.nudged _ held.19 s16.1 in
+    let s18 = known.next-6.ensures.back r.matches _ held.20 s17.1 in
+    let s19 = known.byte-6.ensures.back r.age _ held.21 s18.1 in
     ( rw
-        ( s0.0, s1.0, s2.0, s3.0, s5.0, s7.0, s8.0, s9.0, s10.0, s11.0, s12.0, s13.0, s14.0, s15.0, s16.0, s17.0
-        , s18.0) refl
-    , s18.1)
+        ( s0.0, s1.0, s2.0, s3.0, s5.0, s7.0, h7.0, s8.0, s9.0, s10.0, s11.0, s12.0, s13.0, s14.0, s15.0, s16.0, s17.0
+        , s18.0, s19.0) refl
+    , s19.1)
 
 -- Four lines make a relic
 four : (parts : List Rule) → length parts ≡ 4 → (a : Rule) × (b : Rule) × (c : Rule) × (d : Rule) × (parts ≡ [ a, b, c, d ])

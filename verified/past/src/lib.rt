@@ -1,0 +1,62 @@
+//! Which kept position a rewind starts from, and which recorded draws a branch may use again
+#![targets("x86_64-linux")]
+#![total]
+
+/// The latest kept position up to the goal, or the start
+fn near(goal: u64, marks: &[u64]) -> u64
+    ensures { result ≡ specs.near 0 goal marks.now }
+{
+    let mut best = 0;
+    for &m in marks {
+        if m <= goal && m > best {
+            best = m;
+        }
+    }
+    best
+}
+
+/// Each recorded draw is its floor, the try at it, the turn, its use, its sides and its result.
+/// A branch draws the same again only at the same place and from the same sides
+fn drawn(want: &[u64], tape: &[u64]) -> Option<u64>
+    requires { length want.now ≡ 5 }
+    ensures { result ≡ specs.drawn want.now tape.now }
+{
+    let mut rest = tape;
+    while rest.len() >= 6 {
+        if rest[0] == want[0] && rest[1] == want[1] && rest[2] == want[2] && rest[3] == want[3] {
+            return if rest[4] == want[4] { Some(rest[5]) } else { None };
+        }
+        rest = &rest[6..];
+    }
+    None
+}
+
+pub fn answer(said: &[u64]) -> Vec<u64>
+    ensures { result ≡ specs.answer said.now }
+{
+    let mut out = Vec::new();
+    if said.len() < 3 {
+        return out;
+    }
+    if said[0] == 0 {
+        // the goal, how many moves there are, and the kept positions
+        if said[1] <= said[2] {
+            out.push(near(said[1], &said[3..]));
+        }
+    } else if said[0] == 1 {
+        if said.len() >= 6 {
+            if let Some(k) = drawn(&said[1..6], &said[6..]) {
+                out.push(k);
+            }
+        }
+    } else if said[0] == 2 {
+        // a run with its seed first. While it goes on, a branch gets another one
+        if said.len() >= 4 {
+            out.push(if said[1] == 1 { said[3] } else { said[2] });
+            for &w in &said[4..] {
+                out.push(w);
+            }
+        }
+    }
+    out
+}

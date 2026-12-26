@@ -25,10 +25,10 @@ larger_low one two most first second = grind (first, second)
 seen_once : (double seen : Bool) → (not double && seen) ≡ true → double ≡ false
 seen_once double seen is = grind_qf (is)
 
-stopped : (met over : Bool) (all more : ℕ) → met ≡ false → over ≡ true → cond met all (cond over 0 more) ≡ 0
+pub stopped : (met over : Bool) (all more : ℕ) → met ≡ false → over ≡ true → cond met all (cond over 0 more) ≡ 0
 stopped met over all more first second = grind_qf (first, second)
 
-going : (met over : Bool) (all more : ℕ) → met ≡ false → over ≡ false → cond met all (cond over 0 more) ≡ more
+pub going : (met over : Bool) (all more : ℕ) → met ≡ false → over ≡ false → cond met all (cond over 0 more) ≡ more
 going met over all more first second = grind_qf (first, second)
 
 -- The parts of a wheel, with no more ways behind each than there are
@@ -78,6 +78,10 @@ mod _ (f : Floor) (rules : List Rule) where
   unfolding worth
   worth_met zero m met = rw met refl
   worth_met (suc n) m met = rw met refl
+
+  pub worth_none : (m : Moment) → leb f.goal m.bank ≡ false → worth f rules 0 m ≡ 0
+  unfolding worth
+  worth_none m below = rw below refl
 
   pub worth_over : (n : ℕ) (m : Moment) → leb f.goal m.bank ≡ false → m.left ≡ 0 → worth f rules n m ≡ 0
   unfolding worth
@@ -175,23 +179,23 @@ mod _ (f : Floor) (rules : List Rule) where
           ahead : ℕ
           ahead =
               summed 16
-                (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 3)
+                (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 6)
           blind : ℕ
-          blind = best_pick (may_pick f m) (picked f rules next m) 3
+          blind = best_pick (may_pick f m) (picked f rules next m) 6
           go : (seen : Bool) → foreseen f m (view f m.bank) rules ≡ seen
               → cond (foreseen f m (view f m.bank) rules) ahead blind ≤ ways f m.turn
           go true is =
               let single = seen_once (f.twice && eqb m.turn 0) (peeks rules (mood f m (view f m.bank))) is in
               subst (λ c. cond c ahead blind ≤ ways f m.turn) (sym is)
                 (subst (λ n. ahead ≤ n) (ways_one f size sum m.turn early single)
-                  (one_low f size sum (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 3)
+                  (one_low f size sum (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 6)
                     (ways f (m.turn + 1))
                     (λ i.
-                      best_low (may_pick f m) (λ pick. landed f rules m pick next i) 3 (ways f (m.turn + 1))
+                      best_low (may_pick f m) (λ pick. landed f rules m pick next i) 6 (ways f (m.turn + 1))
                         (λ pick _. landed_low pick i))))
           go false is =
               subst (λ c. cond c ahead blind ≤ ways f m.turn) (sym is)
-                (best_low (may_pick f m) (picked f rules next m) 3 (ways f m.turn) (λ pick _. picked_low pick))
+                (best_low (may_pick f m) (picked f rules next m) 6 (ways f m.turn) (λ pick _. picked_low pick))
 
   worth_last : (m : Moment) → worth f rules 0 m ≤ ways f m.turn
   unfolding worth

@@ -1,13 +1,13 @@
 -- A run as a list of numbers, and the runs that such a list can hold
 
-from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌≤◌
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], cond, drop, eqb, length, ltb, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], cond, drop, eqb, length, ltb, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
 from native.List use get_elem?
 from Rattle.loot.specs.Play use held
 from Rattle.loot.types use
-    board-Entry as Entry, field-Moment as Moment, play-Play as Play, rule-Rule as Rule, run-Card as Card, run-Run as
-    Run, wire-Cursor as Cursor
+    board-Entry as Entry, field-Moment as Moment, odds-Worth as Worth, play-Play as Play, rule-Rule as Rule,
+    run-Card as Card, run-Run as Run, wire-Cursor as Cursor
 
 -- A cursor that has met nothing wrong, with these numbers still ahead of it
 abbrev pub At : (words : List ℕ) → Cursor → (ahead : List ℕ) → Type 0
@@ -16,10 +16,25 @@ At words c ahead = (c.sound ≡ true) × (drop c.at words ≡ ahead)
 abbrev pub flag_of : Bool → ℕ
 flag_of on = cond on 1 0
 
+-- A count in words of 48 bits, the lowest first, and what such words come to
+abbrev pub count_words : ℕ → List ℕ
+count_words n =
+    [ n % 281474976710656, n / 281474976710656 % 281474976710656, n / 281474976710656 / 281474976710656 ]
+
+abbrev pub count_of : List ℕ → ℕ
+count_of [] = 0
+count_of (word ∷ rest) = word + 281474976710656 * count_of rest
+
+-- One exact count, both ends of one, or no answer
+abbrev pub worth_words : Option Worth → List ℕ
+worth_words None = [ 3 ]
+worth_words (Some w) =
+    cond (eqb w.low w.high) 1 2 ∷ (count_words w.low ++ (count_words w.high ++ count_words w.all))
+
 abbrev pub moment_words : Moment → List ℕ
 moment_words m =
     [ m.bank, m.left, m.turn, m.beat, m.nudges, m.last, flag_of m.hit, m.heat, m.seen, m.landed, m.lamps, m.grow, m.rust, m.charge
-    , flag_of m.lull, m.alert, m.keep, m.ward
+    , flag_of m.lull, m.alert, m.keep, m.ward, m.steam, m.hold, m.quest, m.purse, m.tell
     ]
 
 abbrev pub play_words : Play → List ℕ
@@ -33,7 +48,7 @@ play_words p =
 abbrev pub entry_words : Entry → List ℕ
 entry_words e =
     [ e.site, flag_of (eqb e.coin 1), e.aim, flag_of e.mild, e.held, e.scars, e.rerolls, e.surplus, e.nudges, e.spins, e.golds
-    , e.escapes, e.nudged, e.matches
+    , e.escapes, e.nudged, e.matches, e.hold
     ]
 
 abbrev pub rules_words : List Rule → List ℕ
@@ -58,13 +73,14 @@ run_words r =
     ++ (play_words r.play
     ++ (deck_words r.build
     ++ (deck_words r.offers
-    ++ [ r.picks, r.extra, r.rerolls, r.rolled, r.lives, r.total, r.spins, r.golds, r.escapes, r.nudged, r.matches ])))))
+    ++ (deck_words r.house
+    ++ [ r.picks, r.extra, r.rerolls, r.rolled, r.lives, r.total, r.spins, r.golds, r.escapes, r.nudged, r.matches, r.age ]))))))
 
 abbrev pub Held_moment : Moment → Type 0
 Held_moment m =
     (m.bank ≤ 10000000000000) × (m.left + m.turn ≤ 12) × (m.beat ≤ 11) × (m.nudges ≤ 5) × (m.last ≤ 3) × (m.heat ≤ 12)
     × (m.seen ≤ 15) × (m.landed ≤ 15) × (m.lamps ≤ 7) × (m.grow ≤ 40000) × (m.rust ≤ 40000) × (m.charge ≤ 8) × (m.alert ≤ 2)
-    × (m.keep ≤ 16) × (m.ward ≤ 3)
+    × (m.keep ≤ 16) × (m.ward ≤ 3) × (m.steam ≤ 6) × (m.hold ≤ 6) × (m.quest ≤ 5) × (m.purse ≤ 9) × (m.tell ≤ 3)
 
 -- A landing takes one turn and a spin that was left, and a nudge has to be in hand
 abbrev pub follows : Play → ℕ → Bool
@@ -74,7 +90,7 @@ follows p rest =
 
 abbrev pub Held_play : Play → Type 0
 Held_play p =
-    Held_moment p.now × Held_moment p.before × (p.pick ≤ 2) × (p.fell ≤ 15) × (p.wedge ≤ 15) × (p.origin ≤ 15) × (p.stood ≤ 15)
+    Held_moment p.now × Held_moment p.before × (p.pick ≤ 5) × (p.fell ≤ 15) × (p.wedge ≤ 15) × (p.origin ≤ 15) × (p.stood ≤ 15)
     × (p.rest ≤ 3) × (p.phase ≤ 6) × (p.pushed ≤ 2) × (p.shut ≤ 65535) × (p.first ≤ 40000000000) × (p.fate ≤ 16) × (p.found ≤ 3)
     × (p.found_turn ≤ 12) × (follows p p.rest ≡ true)
 
@@ -82,14 +98,14 @@ abbrev pub Held_entry : Entry → Type 0
 Held_entry e =
     (e.site ≤ 11) × ((e.coin ≡ 1) ⊎ (e.coin ≡ 25)) × (4 ≤ e.aim) × (e.aim ≤ 14500) × (e.held ≤ 24) × (e.scars ≤ 24)
     × (e.rerolls ≤ 9) × (e.surplus ≤ 10000000000000) × (e.nudges ≤ 5) × (e.spins ≤ 12) × (e.golds ≤ 1000000000000)
-    × (e.escapes ≤ 1000000000000) × (e.nudged ≤ 1000000000000) × (e.matches ≤ 1000000000000)
+    × (e.escapes ≤ 1000000000000) × (e.nudged ≤ 1000000000000) × (e.matches ≤ 1000000000000) × (e.hold ≤ 6)
 
 abbrev pub Held_rule : Rule → Type 0
-Held_rule r = (r.needs ≤ 17592186044415) × (r.counts ≤ 26) × (r.does ≤ 95) × (r.by ≡ 0) × (r.size ≤ 65535)
+Held_rule r = (r.needs ≤ 9007199254740991) × (r.counts ≤ 29) × (r.does ≤ 103) × (r.by ≡ 0) × (r.size ≤ 65535)
 
 abbrev pub Held_card : Card → Type 0
 Held_card c =
-    (c.k ≤ 111) × (c.rank ≤ 3) × (c.face ≤ 116) × (length c.relic.parts ≡ 4)
+    (c.k ≤ 127) × (c.rank ≤ 3) × (c.face ≤ 116) × (length c.relic.parts ≡ 4)
     × ((i : ℕ) (r : Rule) → get_elem? c.relic.parts i ≡ Some r → Held_rule r)
 
 abbrev pub Held_cards : List Card → Type 0
@@ -97,8 +113,8 @@ Held_cards cards = (i : ℕ) (c : Card) → get_elem? cards i ≡ Some c → Hel
 
 abbrev pub Held_run : Run → Type 0
 Held_run r =
-    (r.seed ≤ 9007199254740991) × (r.stage ≤ 2) × Held_entry r.entry × Held_play r.play × (length r.build ≤ 24)
-    × Held_cards r.build × (length r.offers ≤ 24) × Held_cards r.offers × (r.picks ≤ 3) × (r.extra ≤ 2) × (r.rerolls ≤ 24)
+    (r.seed ≤ 9007199254740991) × (r.stage ≤ 3) × Held_entry r.entry × Held_play r.play × (length r.build ≤ 24)
+    × Held_cards r.build × (length r.offers ≤ 24) × Held_cards r.offers × (length r.house ≤ 4) × Held_cards r.house × (r.picks ≤ 3) × (r.extra ≤ 2) × (r.rerolls ≤ 24)
     × (r.rolled ≤ 40) × (r.lives ≤ 3) × (cond (eqb r.entry.coin 1) r.total (25 * r.total) ≤ 9007199254740991)
     × (r.spins ≤ 9007199254740991) × (r.golds ≤ 1000000000000) × (r.escapes ≤ 1000000000000) × (r.nudged ≤ 1000000000000)
-    × (r.matches ≤ 1000000000000)
+    × (r.matches ≤ 1000000000000) × (r.age ≤ 1)

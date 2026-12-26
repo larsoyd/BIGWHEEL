@@ -5,10 +5,12 @@ import {read,write} from './src/wire.js'
 import {models} from './src/casts.js'
 import * as g from './src/run.js'
 import {chainCues,chainPlan,example,piece,plates} from './src/chain.js'
+import {FIRST,made,SPARE} from './src/foundry.js'
 
 // Every payout of a dealt run as the screen tells it, from the wedge to the chips won or lost
 const art=file=>JSON.parse(readFileSync(new URL('./art/'+file+'.json',import.meta.url)))
 const names=['rig','artifacts','treasures','newcomers'].flatMap(file=>art(file).names)
+const exists=k=>k>=FIRST?made(k).words.length>SPARE.length:!!names[k]
 const samples=art('chain').length
 const dice=seed=>()=>{
  seed=seed+0x6d2b79f5|0
@@ -29,10 +31,10 @@ function check(s){
   for(const [i,step] of plan.steps.entries()){
    assert.equal(step.from,value);assert.equal(step.total,r.steps[i].total);assert.equal(step.sign,r.steps[i].sign)
    assert(step.at>last&&step.duration>.04&&step.name,step.id);last=step.at;value=step.total
-   assert(step.icon.length&&step.icon.every(k=>names[k]),step.id+' has no model');assert(step.sample>=0&&step.sample<samples)
+   assert(step.icon.length&&step.icon.every(exists),step.id+' has no model');assert(step.sample>=0&&step.sample<samples)
    assert(step.rate<=1.9&&step.strength<=1)
    if(g.card(step.id).face!==undefined){
-    assert.deepEqual(step.source,[step.id]);assert.equal(names[step.icon[0]],models[g.card(step.id).face]);assert.equal(step.name,g.card(step.id).name)
+    assert.deepEqual(step.source,[step.id]);assert.equal(step.icon[0]>=FIRST?step.icon[0]:names[step.icon[0]],s.rules>3?g.card(step.id).model:models[g.card(step.id).face]);assert.equal(step.name,g.card(step.id).name)
    }
    seen.add(step.id.includes('_')?'card':step.id)
   }

@@ -38,6 +38,12 @@ try {
     assert.equal((await get(url)).status,403)
   }
   assert.equal((await get(origin,'POST')).status,405)
+  assert.equal((await get(origin+'keep','POST')).status,405)
+  let kept = 0
+  const keeps = assetHandler(temp,['index.html'],()=>{kept++})
+  assert.equal((await keeps({url:origin+'keep',method:'POST'})).status,204)
+  for (const [url,method] of [['keep','GET'],['keep?x','POST'],['','POST'],['keep/','POST']]) await keeps({url:origin+url,method})
+  assert.equal(kept,1)
 } finally {
   await rm(temp,{recursive:true,force:true})
 }

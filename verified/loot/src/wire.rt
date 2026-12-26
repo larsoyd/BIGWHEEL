@@ -2,10 +2,12 @@ use crate::board::*;
 use crate::bond::*;
 use crate::chart::*;
 use crate::deal::*;
+use crate::fare::*;
 use crate::field::*;
 use crate::odds::*;
 use crate::pay::*;
 use crate::play::*;
+use crate::route::*;
 use crate::rule::*;
 use crate::run::*;
 use crate::share::*;
@@ -88,6 +90,11 @@ fn read_moment(words: &[u64], c: &mut Cursor) -> Moment
         alert: byte(words, c, 2),
         keep: byte(words, c, 16),
         ward: byte(words, c, 3),
+        steam: byte(words, c, 6),
+        hold: byte(words, c, 6),
+        quest: byte(words, c, 5),
+        purse: byte(words, c, 9),
+        tell: byte(words, c, 3),
     }
 }
 
@@ -112,6 +119,11 @@ fn write_moment(out: &mut Vec<u64>, m: &Moment)
     out.push(m.alert as u64);
     out.push(m.keep as u64);
     out.push(m.ward as u64);
+    out.push(m.steam as u64);
+    out.push(m.hold as u64);
+    out.push(m.quest as u64);
+    out.push(m.purse as u64);
+    out.push(m.tell as u64);
 }
 
 /// A landing takes one turn and a spin that was left, and a nudge has to be in hand
@@ -129,7 +141,7 @@ fn read_play(words: &[u64], c: &mut Cursor) -> Play
 {
     let now = read_moment(words, c);
     let before = read_moment(words, c);
-    let pick = byte(words, c, 2);
+    let pick = byte(words, c, 5);
     let fell = byte(words, c, 15);
     let wedge = byte(words, c, 15);
     let origin = byte(words, c, 15);
@@ -209,6 +221,7 @@ pub fn read_entry(words: &[u64], c: &mut Cursor) -> Entry
         escapes: next(words, c, OFTEN),
         nudged: next(words, c, OFTEN),
         matches: next(words, c, OFTEN),
+        hold: byte(words, c, 6),
     }
 }
 
@@ -229,6 +242,7 @@ pub fn write_entry(out: &mut Vec<u64>, e: &Entry)
     out.push(e.escapes);
     out.push(e.nudged);
     out.push(e.matches);
+    out.push(e.hold as u64);
 }
 
 fn read_rule(words: &[u64], c: &mut Cursor) -> Rule
@@ -239,9 +253,9 @@ fn read_rule(words: &[u64], c: &mut Cursor) -> Rule
     }
 {
     Rule {
-        needs: next(words, c, 17592186044415),
-        counts: byte(words, c, 26),
-        does: byte(words, c, 95),
+        needs: next(words, c, 9007199254740991),
+        counts: byte(words, c, 29),
+        does: byte(words, c, 103),
         size: next(words, c, 65535) as u16,
         by: 0,
     }
@@ -254,7 +268,7 @@ pub fn read_card(words: &[u64], c: &mut Cursor) -> Card
     }
 {
     Card {
-        k: byte(words, c, 111),
+        k: byte(words, c, 127),
         rank: byte(words, c, 3),
         face: byte(words, c, 116),
         relic: Relic { parts: [read_rule(words, c), read_rule(words, c), read_rule(words, c), read_rule(words, c)] },
@@ -310,7 +324,7 @@ pub fn read_run(words: &[u64], c: &mut Cursor) -> Run
     }
 {
     let seed = next(words, c, FORTUNE);
-    let stage = byte(words, c, 2);
+    let stage = byte(words, c, 3);
     let entry = read_entry(words, c);
     let old = entry.coin == 1;
     Run {
@@ -320,6 +334,7 @@ pub fn read_run(words: &[u64], c: &mut Cursor) -> Run
         play: read_play(words, c),
         build: read_cards(words, c, 24),
         offers: read_cards(words, c, 24),
+        house: read_cards(words, c, 4),
         picks: byte(words, c, 3),
         extra: byte(words, c, 2),
         rerolls: byte(words, c, 24),
@@ -331,6 +346,7 @@ pub fn read_run(words: &[u64], c: &mut Cursor) -> Run
         escapes: next(words, c, OFTEN),
         nudged: next(words, c, OFTEN),
         matches: next(words, c, OFTEN),
+        age: byte(words, c, 1),
     }
 }
 
@@ -345,6 +361,7 @@ pub fn write_run(run: &Run) -> Vec<u64>
     write_play(&mut out, &run.play);
     write_cards(&mut out, &run.build);
     write_cards(&mut out, &run.offers);
+    write_cards(&mut out, &run.house);
     out.push(run.picks as u64);
     out.push(run.extra as u64);
     out.push(run.rerolls as u64);
@@ -356,6 +373,33 @@ pub fn write_run(run: &Run) -> Vec<u64>
     out.push(run.escapes);
     out.push(run.nudged);
     out.push(run.matches);
+    out.push(run.age as u64);
+    out
+}
+
+/// A count in three words of 48 bits, lowest first. The page reads no whole number above 2^53
+fn write_count(out: &mut Vec<u64>, n: u128)
+    ensures { out.new ≡ out.old ++ specs.count_words n }
+{
+    out.push((n % 281474976710656) as u64);
+    out.push((n / 281474976710656 % 281474976710656) as u64);
+    out.push((n / 281474976710656 / 281474976710656) as u64);
+}
+
+/// An exact count, both ends of one, or no room. A question that makes no sense gets a 0
+fn write_worth(said: Option<Worth>) -> Vec<u64>
+    ensures { result ≡ specs.worth_words said }
+{
+    let mut out = Vec::new();
+    match said {
+        Some(w) => {
+            out.push(if w.low == w.high { 1 } else { 2 });
+            write_count(&mut out, w.low);
+            write_count(&mut out, w.high);
+            write_count(&mut out, w.all);
+        }
+        None => out.push(3),
+    }
     out
 }
 
@@ -382,31 +426,18 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         }
         return out;
     }
-    if what == 1 {
+    if (what == 1) | (what == 26) {
         let seed = next(words, c, FORTUNE);
         let base = [next(words, c, 3000000), next(words, c, 3000000)];
         if !c.sound {
             return Vec::new();
         }
-        let offers = styles(t, seed, &base);
-        return write_run(&start(seed, offers));
+        let age = if what == 26 { 1 } else { 0 };
+        let offers = styles(t, seed, &base, age);
+        return write_run(&start(seed, offers, age));
     }
     if what == 2 {
-        let base = [next(words, c, 3000000), next(words, c, 3000000)];
-        let least = byte(words, c, 3);
-        let rolled = byte(words, c, 40);
-        let run = read_run(words, c);
-        let mut shown = Vec::new();
-        for card in &run.offers {
-            shown.push(card.k);
-        }
-        let mut out = Vec::new();
-        if c.sound {
-            if let Some(cards) = pack(t, &run, &base, least, rolled, &shown) {
-                write_cards(&mut out, &cards);
-            }
-        }
-        return out;
+        return laid(t, words, c, &[]);
     }
     if what == 3 {
         let e = read_entry(words, c);
@@ -419,15 +450,41 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         }
         return out;
     }
-    if what == 4 {
-        // one card of a run, and how strong it is
+    if (what == 4) | (what == 25) | (what == 27) {
+        // one card of a run, or how many ideas it took
         let base = [next(words, c, 3000000), next(words, c, 3000000)];
         let seed = next(words, c, FORTUNE);
         let k = byte(words, c, 111);
         let mut out = Vec::new();
         if c.sound {
-            if let Some(card) = card(t, seed, k, &base) {
-                write_card(&mut out, &card);
+            let mut tries = [0; 6];
+            if let Some(card) = card(t, seed, k, &base, if what == 4 { 0 } else { 1 }, &mut tries) {
+                if what < 27 {
+                    write_card(&mut out, &card);
+                }
+            }
+            if what == 27 {
+                for n in tries {
+                    out.push(n);
+                }
+            }
+        }
+        return out;
+    }
+    if (what == 28) | (what == 29) {
+        // the routes to a floor, which the seed alone settles, or how many ideas each one took
+        let seed = next(words, c, FORTUNE);
+        let site = byte(words, c, 11);
+        let mut out = Vec::new();
+        if c.sound {
+            let mut tries = [0; 7];
+            let cards = routes(t, seed, site, &mut tries);
+            if what == 28 {
+                write_cards(&mut out, &cards);
+            } else {
+                for n in tries {
+                    out.push(n);
+                }
             }
         }
         return out;
@@ -464,6 +521,24 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         let build = read_cards(words, c, 24);
         return if c.sound & (build.len() > 0) { shares(&e, &build) } else { Vec::new() };
     }
+    if what == 24 {
+        // in how many of all ways best play clears a floor, by a table of a given room
+        let e = read_entry(words, c);
+        let build = read_cards(words, c, 24);
+        let shift = next(words, c, 14) as u32;
+        let room = next(words, c, 16777216) as usize;
+        let now = if yes(words, c) { Some(read_moment(words, c)) } else { None };
+        if !c.sound {
+            return vec![0];
+        }
+        let whole = t.room;
+        clear(t);
+        t.room = room;
+        let said = appraise(t, &e, &build, now, shift);
+        clear(t);
+        t.room = whole;
+        return write_worth(said);
+    }
     if (what == 22) | (what == 23) {
         // what every wedge pays with a card and without it, or one landing in full
         let e = read_entry(words, c);
@@ -494,7 +569,7 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
     let a = next(words, c, 65535);
     let b = next(words, c, 65535);
     let die = byte(words, c, 255);
-    let pick = byte(words, c, 2);
+    let pick = byte(words, c, 5);
     let mut run = read_run(words, c);
     if !c.sound {
         return Vec::new();
@@ -525,4 +600,59 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         _ => false,
     };
     whether(done, &run)
+}
+
+/// The cards of a pack, where relics of the run that were made before are taken as they are
+pub fn laid(t: &mut Table, words: &[u64], c: &mut Cursor, known: &[Option<Card>]) -> Vec<u64> {
+    let base = [next(words, c, 3000000), next(words, c, 3000000)];
+    let least = byte(words, c, 3);
+    let rolled = byte(words, c, 40);
+    let run = read_run(words, c);
+    let mut shown = Vec::new();
+    for card in &run.offers {
+        shown.push(card.k);
+    }
+    let mut out = Vec::new();
+    if c.sound {
+        if let Some(cards) = pack(t, &run, &base, least, rolled, &shown, known) {
+            write_cards(&mut out, &cards);
+        }
+    }
+    out
+}
+
+/// What the whole of a floor is worth, with every nudge, risk and hidden bonus, rounded to one side
+pub fn price(words: &[u64]) -> Vec<u64> {
+    let mut c = Cursor { at: 0, sound: true };
+    let c = &mut c;
+    let e = read_entry(words, c);
+    let build = read_cards(words, c, 24);
+    let z = Prize {
+        marks: [next(words, c, VAULT), next(words, c, VAULT)],
+        plain: [next(words, c, ONE), next(words, c, ONE), next(words, c, ONE)],
+        found: [next(words, c, ONE), next(words, c, ONE), next(words, c, ONE)],
+        lost: next(words, c, ONE),
+        chip: next(words, c, MOST),
+    };
+    let up = yes(words, c);
+    let room = next(words, c, 16777216) as usize;
+    let later = if yes(words, c) { Some((read_moment(words, c), byte(words, c, 3))) } else { None };
+    if !c.sound {
+        return vec![0];
+    }
+    let rules = rules(&build, e.coin);
+    let mut e = e;
+    e.held = owned(&build);
+    e.scars = scars(&build);
+    let f = floor(&e, &rules);
+    let (now, found) = match later {
+        Some(told) => told,
+        None => (first(&f, &rules), 0),
+    };
+    let p = rests(&now, found);
+    let mut b = book(room);
+    match fare(&mut b, &f, &p, &rules, &z, up) {
+        Some(n) => vec![1, n, b.pages.len() as u64],
+        None => vec![3],
+    }
 }

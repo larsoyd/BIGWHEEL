@@ -1,0 +1,78 @@
+-- What a branch draws again, and what it never sees
+
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, refl, true, ⊤, ◌&&◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from std.Path use ap, sym, ◌∙◌
+from Rattle.past.specs use Draw, answer, drawn, flat, together, want
+
+abbrev pub In : Draw → List Draw → Type 0
+In d [] = ⊥
+In d (e ∷ rest) = (e ≡ d) ⊎ In d rest
+
+-- Nothing was drawn at this place
+abbrev pub New : Draw → List Draw → Type 0
+New d [] = ⊤
+New d (e ∷ rest) = (together d e ≡ false) × New d rest
+
+-- No place was drawn at twice
+abbrev pub Once : List Draw → Type 0
+Once [] = ⊤
+Once (d ∷ rest) = New d rest × Once rest
+
+first : (d e : Draw) (rest : List Draw)
+    → drawn (want d) (flat (e ∷ rest)) ≡ cond (together d e) (cond (eqb e.sides d.sides) (Some e.result) None) (drawn (want d) (flat rest))
+first d e rest = refl
+
+here : (d : Draw) (rest : List Draw) → drawn (want d) (flat (d ∷ rest)) ≡ Some d.result
+here d rest = grind_qf only (first d d rest)
+
+apart : (d e : Draw) (rest : List Draw) → New e rest → In d rest → together e d ≡ false
+apart d e [] new in_ = absurd in_
+apart d e (x ∷ rest) new (inl is) = ap (together e) (sym is) ∙ new.0
+apart d e (x ∷ rest) new (inr in_) = apart d e rest new.1 in_
+
+turned : (d e : Draw) → together e d ≡ false → together d e ≡ false
+turned d e is = grind_qf only (is)
+
+-- A place that the run has drawn at gives what it gave
+pub same_again : (d : Draw) (tape : List Draw) → Once tape → In d tape → drawn (want d) (flat tape) ≡ Some d.result
+same_again d [] once in_ = absurd in_
+same_again d (e ∷ rest) once (inl is) =
+    ap (λ x. drawn (want d) (flat (x ∷ rest))) is ∙ here d rest
+same_again d (e ∷ rest) once (inr in_) =
+    first d e rest
+    ∙ ap (λ c. cond c (cond (eqb e.sides d.sides) (Some e.result) None) (drawn (want d) (flat rest)))
+      (turned d e (apart d e rest once.0 in_))
+    ∙ same_again d rest once.1 in_
+
+-- A place that it has not drawn at gives nothing
+pub own_when_new : (d : Draw) (tape : List Draw) → New d tape → drawn (want d) (flat tape) ≡ None
+own_when_new d [] new = refl
+own_when_new d (e ∷ rest) new =
+    first d e rest ∙ ap (λ c. cond c (cond (eqb e.sides d.sides) (Some e.result) None) (drawn (want d) (flat rest))) new.0
+    ∙ own_when_new d rest new.1
+
+-- A result comes from a draw that was made, at the same place and from as many sides
+pub none_invented :
+    (d : Draw) (tape : List Draw) (k : ℕ) → drawn (want d) (flat tape) ≡ Some k
+    → (e : Draw) × In e tape × (together d e ≡ true) × (e.sides ≡ d.sides) × (e.result ≡ k)
+none_invented d [] k is = absurd (grind_qf only (is))
+none_invented d (e ∷ rest) k is =
+    pick (together d e) refl (eqb e.sides d.sides) refl (sym (first d e rest) ∙ is) (none_invented d rest k)
+  where
+    Found : List Draw → Type 0
+    Found tape = (x : Draw) × In x tape × (together d x ≡ true) × (x.sides ≡ d.sides) × (x.result ≡ k)
+    pick :
+        (c : Bool) → together d e ≡ c → (s : Bool) → eqb e.sides d.sides ≡ s
+        → cond c (cond s (Some e.result) None) (drawn (want d) (flat rest)) ≡ Some k
+        → (drawn (want d) (flat rest) ≡ Some k → Found rest) → Found (e ∷ rest)
+    pick true at_ true as_ is go_on = (e, inl refl, at_, grind_qf only (as_), grind_qf only (is))
+    pick true at_ false as_ is go_on = absurd (grind_qf only (is))
+    pick false at_ s as_ is go_on = let x = go_on is in (x.0, inr x.1, x.2, x.3, x.4)
+
+-- As long as a run goes on, a branch can't tell which seed it has
+pub blind :
+    (over own one two : ℕ) (run : List ℕ) → over ≢ 1
+    → answer (2 ∷ over ∷ own ∷ one ∷ run) ≡ answer (2 ∷ over ∷ own ∷ two ∷ run)
+blind over own one two run goes = grind_qf only (goes)

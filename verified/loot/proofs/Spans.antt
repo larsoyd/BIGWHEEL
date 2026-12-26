@@ -1,0 +1,339 @@
+-- What a moment is worth when later spins know the bank by its cell alone. A finer grain only
+-- brings both ends closer, and the finest is the game itself
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, cond, eqb, false, leb, length, ltb, max, min, not, refl, true, ◌&&◌, ◌≡◌
+from native.List use get_or
+from native.Nat use div-div-eq-div-mul, div-one, mul-le-mul_left, pow-add
+from std.Path use ap, fun_ext, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Grains use near_high, near_low, near_met, near_most, near_one, unit_one
+from Rattle.loot.crate.proofs.Sums use summed_low
+from Rattle.loot.crate.proofs.Worth use going, spun_low, stopped, worth_met, worth_none, worth_over, worth_spun
+from Rattle.loot.specs use
+    bank_first, beside, best_pick, count_by, foreseen, from_bank, has, landed, lost, may_pick, near, of_two, outcome, picked, push,
+    pushed, shut_first, side, spun, stay, stayed, summed, total, unit, value, view, ways, worth, worth_by
+from Rattle.loot.types use
+    board-Floor as Floor, field-Moment as Moment, odds-Grain as Grain, rule-Rule as Rule
+
+branch_more : (c : Bool) (one two : ℕ) → one ≤ two → cond c 0 one ≤ cond c 0 two
+branch_more true one two more = omega
+branch_more false one two more = more
+
+branch_other : (c : Bool) (one two : ℕ) → one ≤ two → cond c one 0 ≤ cond c two 0
+branch_other true one two more = more
+branch_other false one two more = omega
+
+larger_more : (a b c d : ℕ) → a ≤ c → b ≤ d → max a b ≤ max c d
+larger_more a b c d first second = omega (first, second)
+
+best_more : (allowed : ℕ → Bool) (g h : ℕ → ℕ) (many : ℕ) → ((i : ℕ) → g i ≤ h i) → best_pick allowed g many ≤ best_pick allowed h many
+best_more allowed g h zero more = omega
+best_more allowed g h (suc n) more = split (best_more allowed g h n more) (allowed n)
+  where
+    split :
+        best_pick allowed g n ≤ best_pick allowed h n → (c : Bool)
+        → cond c (max (best_pick allowed g n) (g n)) (best_pick allowed g n)
+        ≤ cond c (max (best_pick allowed h n) (h n)) (best_pick allowed h n)
+    split before true = larger_more (best_pick allowed g n) (g n) (best_pick allowed h n) (h n) before (more n)
+    split before false = before
+
+-- If every moment after a spin is worth at least as much, so is the spin
+mod _
+    (f : Floor) (rules : List Rule) (less more : Moment → ℕ) (above : (after : Moment) → less after ≤ more after)
+    (m : Moment)
+    where
+  mod _ (pick : ℕ) where
+    push_more : (from to : ℕ) → push f rules m pick less from to ≤ push f rules m pick more from to
+    push_more from to =
+        branch_more (eqb f.round 100 && leb (pushed f rules m pick from to).bank (bank_first f rules m pick from))
+          (less (pushed f rules m pick from to)) (more (pushed f rules m pick from to)) (above (pushed f rules m pick from to))
+
+    side_more : (wedge : ℕ) (right : Bool) → side f rules m pick less wedge right ≤ side f rules m pick more wedge right
+    side_more wedge right =
+        let near = beside (outcome f rules m pick wedge).wedge right in
+        let far = beside near right in
+        let open_far = ltb 1 f.reach && not (has (shut_first f rules m pick wedge) far) in
+        branch_more (has (shut_first f rules m pick wedge) near)
+          (max (push f rules m pick less wedge near) (cond open_far (push f rules m pick less wedge far) 0))
+          (max (push f rules m pick more wedge near) (cond open_far (push f rules m pick more wedge far) 0))
+          (larger_more (push f rules m pick less wedge near) (cond open_far (push f rules m pick less wedge far) 0)
+            (push f rules m pick more wedge near) (cond open_far (push f rules m pick more wedge far) 0) (push_more wedge near)
+            (branch_other open_far (push f rules m pick less wedge far) (push f rules m pick more wedge far) (push_more wedge far)))
+
+    landed_more : (wedge : ℕ) → landed f rules m pick less wedge ≤ landed f rules m pick more wedge
+    landed_more wedge =
+        larger_more (stay f rules m pick less wedge)
+          (cond (ltb 0 m.nudges) (max (side f rules m pick less wedge true) (side f rules m pick less wedge false)) 0)
+          (stay f rules m pick more wedge)
+          (cond (ltb 0 m.nudges) (max (side f rules m pick more wedge true) (side f rules m pick more wedge false)) 0)
+          (branch_more (lost f rules m pick wedge) (less (stayed f rules m pick wedge)) (more (stayed f rules m pick wedge))
+            (above (stayed f rules m pick wedge)))
+          (branch_other (ltb 0 m.nudges) (max (side f rules m pick less wedge true) (side f rules m pick less wedge false))
+            (max (side f rules m pick more wedge true) (side f rules m pick more wedge false))
+            (larger_more (side f rules m pick less wedge true) (side f rules m pick less wedge false)
+              (side f rules m pick more wedge true) (side f rules m pick more wedge false) (side_more wedge true)
+              (side_more wedge false)))
+
+  summed_more : (g h : ℕ → ℕ) → ((i : ℕ) → g i ≤ h i) → summed 16 (λ i. get_or f.odds i 0 * g i) ≤ summed 16 (λ i. get_or f.odds i 0 * h i)
+  summed_more g h more =
+      summed_low 16 (λ i. get_or f.odds i 0 * g i) (λ i. get_or f.odds i 0 * h i)
+        (λ i _. mul-le-mul_left (get_or f.odds i 0) (more i))
+
+  either_more : (c : Bool) (a b a' b' : ℕ) → a ≤ a' → b ≤ b' → cond c a b ≤ cond c a' b'
+  either_more true a b a' b' first second = first
+  either_more false a b a' b' first second = second
+
+  picked_more : (pick : ℕ) → picked f rules less m pick ≤ picked f rules more m pick
+  picked_more pick =
+      either_more (f.twice && eqb m.turn 0)
+        (summed 16
+          (λ i.
+            summed 16
+              (λ j. get_or f.odds i 0 * get_or f.odds j 0 * landed f rules m pick less (of_two f rules m pick less i j))))
+        (summed 16 (λ i. get_or f.odds i 0 * landed f rules m pick less i))
+        (summed 16
+          (λ i.
+            summed 16
+              (λ j. get_or f.odds i 0 * get_or f.odds j 0 * landed f rules m pick more (of_two f rules m pick more i j))))
+        (summed 16 (λ i. get_or f.odds i 0 * landed f rules m pick more i))
+        (summed_low 16
+          (λ i.
+            summed 16
+              (λ j. get_or f.odds i 0 * get_or f.odds j 0 * landed f rules m pick less (of_two f rules m pick less i j)))
+          (λ i.
+            summed 16
+              (λ j. get_or f.odds i 0 * get_or f.odds j 0 * landed f rules m pick more (of_two f rules m pick more i j)))
+          (λ i _.
+            summed_low 16
+              (λ j. get_or f.odds i 0 * get_or f.odds j 0 * landed f rules m pick less (of_two f rules m pick less i j))
+              (λ j. get_or f.odds i 0 * get_or f.odds j 0 * landed f rules m pick more (of_two f rules m pick more i j))
+              (λ j _. mul-le-mul_left (get_or f.odds i 0 * get_or f.odds j 0) (landed_more pick (of_two f rules m pick less i j)))))
+        (summed_more (landed f rules m pick less) (landed f rules m pick more) (landed_more pick))
+
+  pub spun_more : spun f rules less m ≤ spun f rules more m
+  spun_more =
+      either_more (foreseen f m (view f m.bank) rules)
+        (summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick less i) 6))
+        (best_pick (may_pick f m) (picked f rules less m) 6)
+        (summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick more i) 6))
+        (best_pick (may_pick f m) (picked f rules more m) 6)
+        (summed_more (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick less i) 6)
+          (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick more i) 6)
+          (λ i.
+            best_more (may_pick f m) (λ pick. landed f rules m pick less i) (λ pick. landed f rules m pick more i) 6
+              (λ pick. landed_more pick i)))
+        (best_more (may_pick f m) (picked f rules less m) (picked f rules more m) 6 picked_more)
+
+mod _ (f : Floor) (rules : List Rule) where
+  mod _ (g : Grain) where
+    pub by_met : (n : ℕ) (m : Moment) → leb f.goal m.bank ≡ true → worth_by f rules g n m ≡ ways f m.turn
+    unfolding worth_by
+    by_met zero m met = rw met refl
+    by_met (suc n) m met = rw met refl
+
+    pub by_over : (n : ℕ) (m : Moment) → leb f.goal m.bank ≡ false → m.left ≡ 0 → worth_by f rules g n m ≡ 0
+    unfolding worth_by
+    by_over zero m below none = rw below refl
+    by_over (suc n) m below none =
+        stopped (leb f.goal m.bank) (eqb m.left 0) (ways f m.turn) (near g f.goal (from_bank f rules g n m) m.bank) below (grind none)
+
+    pub by_near :
+        (n : ℕ) (m : Moment) → leb f.goal m.bank ≡ false → 0 < m.left
+        → worth_by f rules g (suc n) m ≡ near g f.goal (from_bank f rules g n m) m.bank
+    unfolding worth_by
+    by_near n m below some =
+        going (leb f.goal m.bank) (eqb m.left 0) (ways f m.turn) (near g f.goal (from_bank f rules g n m) m.bank) below (grind some)
+
+    by_last : (m : Moment) → leb f.goal m.bank ≡ false → worth_by f rules g 0 m ≡ 0
+    unfolding worth_by
+    by_last m below = rw below refl
+
+  -- To show something of a moment, show it for a full bank, for no spin left and for a spin
+  by_cases :
+      (P : Type 0) (m : Moment) → (leb f.goal m.bank ≡ true → P) → (leb f.goal m.bank ≡ false → m.left ≡ 0 → P)
+      → (leb f.goal m.bank ≡ false → 0 < m.left → P) → P
+  by_cases P m full ended goes = split (leb f.goal m.bank) (eqb m.left 0) refl refl
+    where
+      split : (met over : Bool) → leb f.goal m.bank ≡ met → eqb m.left 0 ≡ over → P
+      split true over first second = full first
+      split false true first second = ended first (grind second)
+      split false false first second = goes first (grind second)
+
+  pub by_low :
+      (g : Grain) → length f.odds ≡ 16 → total f.odds ≡ f.parts → (n : ℕ) (m : Moment) → m.left + m.turn ≤ 12
+      → worth_by f rules g n m ≤ ways f m.turn
+  by_low g size sum zero m fits = last (leb f.goal m.bank) refl
+    where
+      last : (met : Bool) → leb f.goal m.bank ≡ met → worth_by f rules g 0 m ≤ ways f m.turn
+      last true met = omega (by_met g 0 m met)
+      last false below = omega (by_last g m below)
+  by_low g size sum (suc n) m fits =
+      by_cases (worth_by f rules g (suc n) m ≤ ways f m.turn) m (λ met. omega (by_met g (suc n) m met))
+        (λ below none. omega (by_over g (suc n) m below none))
+        (λ below some.
+          subst (λ x. x ≤ ways f m.turn) (sym (by_near g n m below some))
+            (near_most g f.goal m.bank (grind below) (from_bank f rules g n m) (ways f m.turn)
+              (λ k low.
+                spun_low f rules (worth_by f rules g n) (record m { bank = k }) (omega (some, fits))
+                  (λ after turn late. subst (λ t. worth_by f rules g n after ≤ ways f t) turn (by_low g size sum n after late))
+                  size sum)))
+
+  -- With a cell for each bank nothing is lost
+  pub by_exact : (g : Grain) → g.shift ≡ 0 → (n : ℕ) (m : Moment) → worth_by f rules g n m ≡ worth f rules n m
+  by_exact g flat zero m = last (leb f.goal m.bank) refl
+    where
+      last : (met : Bool) → leb f.goal m.bank ≡ met → worth_by f rules g 0 m ≡ worth f rules 0 m
+      last true met = by_met g 0 m met ∙ sym (worth_met f rules 0 m met)
+      last false below = by_last g m below ∙ sym (worth_none f rules m below)
+  by_exact g flat (suc n) m =
+      by_cases (worth_by f rules g (suc n) m ≡ worth f rules (suc n) m) m
+        (λ met. by_met g (suc n) m met ∙ sym (worth_met f rules (suc n) m met))
+        (λ below none. by_over g (suc n) m below none ∙ sym (worth_over f rules (suc n) m below none))
+        (λ below some.
+          by_near g n m below some ∙ near_one g f.goal m.bank (grind below) (from_bank f rules g n m) flat
+          ∙ ap (λ next. spun f rules next m) (fun_ext (by_exact g flat n)) ∙ sym (worth_spun f rules n m below some))
+
+  -- Banks that share a cell of the finer grain also share one of the coarser
+  abbrev pub Finer : (coarse fine : Grain) → Type 0
+  Finer coarse fine = (k bank : ℕ) → k / unit fine ≡ bank / unit fine → k / unit coarse ≡ bank / unit coarse
+
+  mod _ (coarse fine : Grain) (finer : Finer coarse fine) where
+    pub finer_low :
+        coarse.up ≡ false → (n : ℕ) (m : Moment) → worth_by f rules coarse n m ≤ worth_by f rules fine n m
+    finer_low down zero m = last (leb f.goal m.bank) refl
+      where
+        last : (met : Bool) → leb f.goal m.bank ≡ met → worth_by f rules coarse 0 m ≤ worth_by f rules fine 0 m
+        last true met = omega (by_met coarse 0 m met, by_met fine 0 m met)
+        last false below = omega (by_last coarse m below)
+    finer_low down (suc n) m =
+        by_cases (worth_by f rules coarse (suc n) m ≤ worth_by f rules fine (suc n) m) m
+          (λ met. omega (by_met coarse (suc n) m met, by_met fine (suc n) m met))
+          (λ below none. omega (by_over coarse (suc n) m below none))
+          (λ below some.
+            let low : m.bank < f.goal = grind below in
+            let (k, small, same, is) = near_met fine f.goal m.bank low (from_bank f rules fine n m) in
+            omega
+              ( by_near coarse n m below some, by_near fine n m below some, is
+              , near_low coarse f.goal m.bank low (from_bank f rules coarse n m) down k small (finer k m.bank same)
+              , spun_more f rules (worth_by f rules coarse n) (worth_by f rules fine n) (finer_low down n) (record m { bank = k })))
+
+    pub finer_high :
+        coarse.up ≡ true → (n : ℕ) (m : Moment) → worth_by f rules fine n m ≤ worth_by f rules coarse n m
+    finer_high up zero m = last (leb f.goal m.bank) refl
+      where
+        last : (met : Bool) → leb f.goal m.bank ≡ met → worth_by f rules fine 0 m ≤ worth_by f rules coarse 0 m
+        last true met = omega (by_met coarse 0 m met, by_met fine 0 m met)
+        last false below = omega (by_last fine m below)
+    finer_high up (suc n) m =
+        by_cases (worth_by f rules fine (suc n) m ≤ worth_by f rules coarse (suc n) m) m
+          (λ met. omega (by_met coarse (suc n) m met, by_met fine (suc n) m met))
+          (λ below none. omega (by_over fine (suc n) m below none))
+          (λ below some.
+            let low : m.bank < f.goal = grind below in
+            let (k, small, same, is) = near_met fine f.goal m.bank low (from_bank f rules fine n m) in
+            omega
+              ( by_near coarse n m below some, by_near fine n m below some, is
+              , near_high coarse f.goal m.bank low (from_bank f rules coarse n m) up k small (finer k m.bank same)
+              , spun_more f rules (worth_by f rules fine n) (worth_by f rules coarse n) (finer_high up n) (record m { bank = k })))
+
+  pub finer_shift : (coarse fine : Grain) (d : ℕ) → coarse.shift ≡ fine.shift + d → Finer coarse fine
+  finer_shift coarse fine d is k bank same =
+      let whole : unit coarse ≡ unit fine * 2 ^ d = ap (λ n. 2 ^ n) is ∙ pow-add 2 fine.shift d in
+      let by : (n : ℕ) → n / unit coarse ≡ n / unit fine / 2 ^ d =
+        λ n. ap (λ u. n / u) whole ∙ sym (div-div-eq-div-mul n (unit fine) (2 ^ d)) in
+      by k ∙ ap (λ n. n / 2 ^ d) same ∙ sym (by bank)
+
+  -- The same for the spin at hand, whose bank is known
+  pub count_full : (g : Grain) (m : Moment) → leb f.goal m.bank ≡ true → count_by f rules g m ≡ ways f m.turn
+  count_full g m met = rw met refl
+
+  pub count_none : (g : Grain) (m : Moment) → leb f.goal m.bank ≡ false → m.left ≡ 0 → count_by f rules g m ≡ 0
+  count_none g m below none =
+      stopped (leb f.goal m.bank) (eqb m.left 0) (ways f m.turn) (spun f rules (worth_by f rules g (11 - m.turn)) m) below
+        (grind none)
+
+  pub count_goes :
+      (g : Grain) (m : Moment) → leb f.goal m.bank ≡ false → 0 < m.left
+      → count_by f rules g m ≡ spun f rules (worth_by f rules g (11 - m.turn)) m
+  count_goes g m below some =
+      going (leb f.goal m.bank) (eqb m.left 0) (ways f m.turn) (spun f rules (worth_by f rules g (11 - m.turn)) m) below
+        (grind some)
+
+  mod _ (coarse fine : Grain) (finer : Finer coarse fine) (m : Moment) where
+    pub count_low : coarse.up ≡ false → count_by f rules coarse m ≤ count_by f rules fine m
+    count_low down =
+        by_cases (count_by f rules coarse m ≤ count_by f rules fine m) m
+          (λ met. omega (count_full coarse m met, count_full fine m met)) (λ below none. omega (count_none coarse m below none))
+          (λ below some.
+            omega
+              ( count_goes coarse m below some, count_goes fine m below some
+              , spun_more f rules (worth_by f rules coarse (11 - m.turn)) (worth_by f rules fine (11 - m.turn))
+                (finer_low coarse fine finer down (11 - m.turn)) m))
+
+    pub count_high : coarse.up ≡ true → count_by f rules fine m ≤ count_by f rules coarse m
+    count_high up =
+        by_cases (count_by f rules fine m ≤ count_by f rules coarse m) m
+          (λ met. omega (count_full coarse m met, count_full fine m met)) (λ below none. omega (count_none fine m below none))
+          (λ below some.
+            omega
+              ( count_goes coarse m below some, count_goes fine m below some
+              , spun_more f rules (worth_by f rules fine (11 - m.turn)) (worth_by f rules coarse (11 - m.turn))
+                (finer_high coarse fine finer up (11 - m.turn)) m))
+
+  mod _ (m : Moment) (time : m.left + m.turn ≤ 12) where
+    pub count_exact : (g : Grain) → g.shift ≡ 0 → count_by f rules g m ≡ value f rules m
+    count_exact g flat =
+        by_cases (count_by f rules g m ≡ value f rules m) m
+          (λ met. count_full g m met ∙ sym (worth_met f rules (12 - m.turn) m met))
+          (λ below none. count_none g m below none ∙ sym (worth_over f rules (12 - m.turn) m below none))
+          (λ below some.
+            let turns : 12 - m.turn ≡ suc (11 - m.turn) = omega (some, time) in
+            count_goes g m below some ∙ ap (λ next. spun f rules next m) (fun_ext (by_exact g flat (11 - m.turn)))
+            ∙ sym (worth_spun f rules (11 - m.turn) m below some) ∙ sym (ap (λ n. worth f rules n m) turns))
+
+    pub count_most :
+        (g : Grain) → length f.odds ≡ 16 → total f.odds ≡ f.parts → count_by f rules g m ≤ ways f m.turn
+    count_most g size sum =
+        by_cases (count_by f rules g m ≤ ways f m.turn) m (λ met. omega (count_full g m met))
+          (λ below none. omega (count_none g m below none))
+          (λ below some.
+            subst (λ n. n ≤ ways f m.turn) (sym (count_goes g m below some))
+              (spun_low f rules (worth_by f rules g (11 - m.turn)) m (omega (some, time))
+                (λ after turn late.
+                  subst (λ t. worth_by f rules g (11 - m.turn) after ≤ ways f t) turn (by_low g size sum (11 - m.turn) after late))
+                size sum))
+
+    exact : Bool → Grain
+    exact up = record { shift = 0; up = up }
+
+    each : (g : Grain) (up : Bool) → Finer g (exact up)
+    unfolding exact
+    each g up = finer_shift g (record { shift = 0; up = up }) g.shift omega
+
+    -- Whatever the grain, what best play really comes to lies between both ends
+    pub count_under : (g : Grain) → g.up ≡ false → count_by f rules g m ≤ value f rules m
+    unfolding exact
+    count_under g down = omega (count_low g (exact false) (each g false) m down, count_exact (exact false) refl)
+
+    pub count_over : (g : Grain) → g.up ≡ true → value f rules m ≤ count_by f rules g m
+    unfolding exact
+    count_over g up = omega (count_high g (exact true) (each g true) m up, count_exact (exact true) refl)
+
+    -- With fewer banks in a cell both ends move towards the truth and never away from it
+    pub nested :
+        (coarse fine : ℕ) → fine ≤ coarse → (low high : ℕ → ℕ)
+        → ((shift : ℕ) → low shift ≡ count_by f rules (record { shift = shift; up = false }) m)
+        → ((shift : ℕ) → high shift ≡ count_by f rules (record { shift = shift; up = true }) m)
+        → (low coarse ≤ low fine) × (low fine ≤ value f rules m) × (value f rules m ≤ high fine) × (high fine ≤ high coarse)
+    nested coarse fine less low high lows highs =
+        let grain : ℕ → Bool → Grain = λ shift up. record { shift = shift; up = up } in
+        let more : coarse ≡ fine + (coarse - fine) = omega less in
+        ( omega
+            ( lows coarse, lows fine
+            , count_low (grain coarse false) (grain fine false)
+                (finer_shift (grain coarse false) (grain fine false) (coarse - fine) more) m refl)
+        , omega (lows fine, count_under (grain fine false) refl), omega (highs fine, count_over (grain fine true) refl)
+        , omega
+            ( highs coarse, highs fine
+            , count_high (grain coarse true) (grain fine true)
+                (finer_shift (grain coarse true) (grain fine true) (coarse - fine) more) m refl))

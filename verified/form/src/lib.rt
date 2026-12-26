@@ -2,18 +2,23 @@
 #![targets("x86_64-linux")]
 #![total]
 
+mod beast;
 mod body;
+mod craft;
 mod fitting;
 mod kit;
 mod marks;
 mod num;
 mod role;
+pub mod sight;
+mod tools;
 
 pub use crate::role::{role, Role};
 
-use crate::body::{body, Inks};
-use crate::kit::{Kit, ZERO};
+use crate::body::{body, lead, rider, Body, Inks};
+use crate::kit::{Kit, HERE, ZERO};
 use crate::num::N;
+use crate::role::STEAM;
 use loot::{stream, Rule};
 use recipe::fit;
 
@@ -51,50 +56,172 @@ fn coin() -> Vec<u32>
     words
 }
 
-/// The recipe for the model of a card, from what it does and a number of its own
-pub fn shape(role: &Role, luck: u64) -> Vec<u32>
-    ensures { legal result ≡ true }
-{
+/// A recipe, with what the player sees first on its model and what else is on it
+#[derive(Drop)]
+pub struct Look {
+    pub words: Vec<u32>,
+    pub lead: u64,
+    pub extra: u64,
+}
+
+/// What a hand may lift by two handles
+const HELD: u64 = sight::VESSEL | sight::CASE | sight::DIAL | sight::DRUM | sight::BELL | sight::BOMB | sight::DIE | sight::HOURGLASS | sight::ORB;
+/// What has feet of its own
+const FOOTED: u64 = sight::BIRD | sight::TURTLE | sight::TENTACLE;
+
+/// How much goes on a model. Each step down is lighter, and the last one is the bare thing
+const FULL: u8 = 0;
+const ALONE: u8 = 1;
+const BARE: u8 = 2;
+
+/// Stands a second thing on the first, about half its size
+fn mount(kit: &mut Kit, inks: &Inks, role: &Role, first: u64, body: &Body) {
+    let k = rider(kit, first);
+    let luck = kit.roll(1 << 40) | 1;
+    // once on its own, to learn where its foot is
+    let mut trial = Kit::new(luck);
+    let foot = body::body(&mut trial, k, inks, role).foot;
+    let scale = N((body.crown * N(3)).0);
+    let scale = if scale < N(380) { N(380) } else if scale > N(500) { N(500) } else { scale };
+    let by = |a: N| N((a * scale).0 / 1000);
+    let own = kit.luck;
+    kit.luck = luck;
+    kit.scale = scale;
+    kit.away = (body.top.0 - by(foot.0), body.top.1 - by(foot.1) - N(14), body.top.2 - by(foot.2));
+    // it wears the colours the other way round
+    let turned = Inks { main: inks.second, second: inks.main, ..*inks };
+    body::body(kit, k, &turned, role);
+    kit.luck = own;
+    kit.scale = N(1000);
+    kit.away = HERE;
+}
+
+/// Adds a few things that say more about the card. A rare one has room for more of them
+fn dress(kit: &mut Kit, inks: &Inks, role: &Role, first: u64, body: &mut Body, load: u8) {
+    let lead = kit.seen;
+    let mut room = 1 + role.rank as u64 % 4;
+    if body.stance > ZERO && kit.chance(26) {
+        let sort = kit.roll(4);
+        craft::bearing(kit, inks, if sort == 2 && lead & FOOTED != 0 { 0 } else { sort }, body);
+        room = less(room, 1);
+    }
+    if role.vents && load < BARE && kit.chance(80) {
+        fitting::vent(kit, inks, body);
+    }
+    if room > 0 && role.toll > 0 && kit.chance(42) {
+        fitting::burden(kit, inks, role.toll, body);
+        room = less(room, 1);
+    }
+    // a case or a badge without a front says nothing
+    let empty = lead & (sight::CASE | sight::DIAL | sight::BADGE) != 0;
+    if body.face > ZERO && (empty || room > 0 && kit.chance(if role.cue == STEAM { 95 } else { 62 })) {
+        fitting::front(kit, inks, role, body);
+        room = less(room, 1);
+    }
+    if room > 0 && body.crown > ZERO && kit.chance(70) {
+        if load == FULL && body.crown > N(108) && kit.chance(36) {
+            mount(kit, inks, role, first, body);
+        } else {
+            fitting::top(kit, inks, role.gain, body);
+        }
+        room = less(room, 1);
+    }
+    if room > 0 && body.wide && kit.chance(45) {
+        fitting::sides(kit, inks, role, body, lead & HELD != 0);
+    }
+    if role.rank == 3 {
+        fitting::halo(kit, inks, body);
+    }
+}
+
+fn less(a: u64, b: u64) -> u64 {
+    if a > b { a - b } else { 0 }
+}
+
+/// One try at a model. The same luck gives the same thing with less on it
+fn model(role: &Role, luck: u64, load: u8) -> Look {
     let mut kit = Kit::new(luck | 1);
     let kit = &mut kit;
     let inks = inks(kit, role.sea);
-    let body = body(kit, &inks, role);
-    fitting::front(kit, &inks, role, &body);
-    fitting::top(kit, &inks, role.gain, &body);
-    if role.toll > 0 {
-        fitting::burden(kit, &inks, role.toll, &body);
-    }
-    if role.rank >= 1 && (role.toll == 0 || role.rank >= 2) && kit.chance(40 + 20 * role.rank as u64) {
-        fitting::sides(kit, &inks, role, &body);
-    }
-    if role.rank == 3 {
-        fitting::halo(kit, &inks, &body);
+    let first = lead(kit, role);
+    let mut body = body(kit, first, &inks, role);
+    let lead = kit.seen;
+    if load < BARE {
+        dress(kit, &inks, role, first, &mut body, load);
     }
     let yaw = if kit.chance(50) { kit.between(-260, -120) } else { kit.between(120, 260) };
-    let (tilt, roll) = (kit.between(90, 170), kit.between(-60, 60));
+    let (tilt, roll) = (kit.between(90, 170), body.lean);
     let words = kit.finish(tilt, yaw, roll, N(150));
-    if fit(&words) { words } else { coin() }
+    Look { words, lead, extra: kit.seen & !lead }
+}
+
+/// The model of a card, from what it does and a number of its own
+pub fn shape(role: &Role, luck: u64) -> Look
+    ensures { legal result.words ≡ true }
+{
+    for load in [FULL, ALONE, BARE] {
+        let look = model(role, luck, load);
+        if fit(&look.words) {
+            return look;
+        }
+    }
+    Look { words: coin(), lead: sight::COIN, extra: 0 }
 }
 
 /// Where the streams for shapes begin, behind all that a deal draws from
 const SHAPES: u64 = 4000000;
 
-/// The recipe for a card that the page names by its run, its place, its rank, its stage and its rules
-pub fn answer(words: &[u64]) -> Vec<u32>
-    ensures { legal result ≡ true ⊎ result ≡ [] }
+/// What a card is about: its run, its number, its rank, its stage and its rules
+pub fn meaning(words: &[u64]) -> Option<Role>
+    ensures { (role : _) → result ≡ Some role → length words.now ≡ 21 }
 {
     if words.len() != 21 || words[1] >= 4096 || words[2] > 3 {
-        return Vec::new();
+        return None;
     }
     let mut parts = Vec::new();
     for k in 0..4 {
         let at = 5 + 4 * k;
         let (counts, does, size) = (words[at + 1], words[at + 2], words[at + 3]);
         if counts >= 64 || does >= 128 || size >= 65536 {
-            return Vec::new();
+            return None;
         }
         parts.push(Rule { needs: words[at], counts: counts as u8, does: does as u8, size: size as u16, by: 0 });
     }
-    let meaning = role(&parts, words[2] as u8, words[3] == 1, words[4] == 1);
-    shape(&meaning, stream(words[0], SHAPES + words[1]))
+    Some(role(&parts, words[2] as u8, words[3] == 1, words[4] == 1))
+}
+
+/// How such a card looks, and nothing for words that describe none
+pub fn look(words: &[u64]) -> Option<(Role, Look)>
+    ensures sound { (role : _) (look : _) → result ≡ Some (role, look) → legal look.words ≡ true }
+    ensures whole { (found : _) → result ≡ Some found → length words.now ≡ 21 }
+{
+    match meaning(words) {
+        Some(role) => {
+            let look = shape(&role, stream(words[0], SHAPES + words[1] % 4096));
+            Some((role, look))
+        }
+        None => None,
+    }
+}
+
+/// The recipe alone
+pub fn answer(words: &[u64]) -> Vec<u32>
+    ensures { legal result ≡ true ⊎ result ≡ [] }
+{
+    match look(words) {
+        Some((_, look)) => look.words,
+        None => Vec::new(),
+    }
+}
+
+/// What its model is and what else is on it, each as two halves
+pub fn seen(words: &[u64]) -> Vec<u32> {
+    let mut out = Vec::new();
+    if let Some((_, look)) = look(words) {
+        for sights in [look.lead, look.extra] {
+            out.push((sights % 4294967296) as u32);
+            out.push((sights >> 32) as u32);
+        }
+    }
+    out
 }

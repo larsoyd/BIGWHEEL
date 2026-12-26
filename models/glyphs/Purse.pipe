@@ -1,0 +1,5 @@
+bag = egg((0, 0, -0.26), 0.94, 0.72, 0.7) | ink(copper)
+neck = revolve([(0, 0.2), (0.36, 0.2), (0.28, 0.4), (0.56, 0.78), (0, 0.78)], segs=22) | ink(copper)
+cord = hoop(0.33, 0.1, 0.38) | ink(gold)
+coin = cyl(0.42, 0.2, axis="y", segs=30) | bevel(all, 0.04) | move(0, -0.68, -0.28) | ink(light)
+star = sign(spikes(5, 0.26, 0.11), 0.14, 0.01) | move(0, -0.8, -0.28) | ink(ivory)

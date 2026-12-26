@@ -1,33 +1,42 @@
 import {ask} from './engine.js'
 // The order in which the rules read and write their numbers
-const moment='bank left turn beat nudges last hit heat seen landed lamps grow rust charge lull alert keep ward'.split(' ')
+const moment='bank left turn beat nudges last hit heat seen landed lamps grow rust charge lull alert keep ward steam hold quest purse tell'.split(' ')
 const play='pick fell wedge origin stood rest phase pushed right shut first fate found foundTurn'.split(' ')
-const entry='site old aim mild held scars rerolls surplus nudges spins golds escapes nudged matches'.split(' ')
-const tail='picks extra rerolls rolled lives total spins golds escapes nudged matches'.split(' ')
+const entry='site old aim mild held scars rerolls surplus nudges spins golds escapes nudged matches hold'.split(' ')
+const tail='picks extra rerolls rolled lives total spins golds escapes nudged matches age'.split(' ')
 const rule='needs counts does size'.split(' ')
 export const fields={moment,play,entry,tail}
 export const phases=['ready','chance','escape','clear','passage','won','lost']
-export const stages=['style','floor','pack']
-export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,shares:9,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21,chart:22,recipe:23,tell:40,shape:41}
+export const stages=['style','floor','pack','route']
+export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,shares:9,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21,chart:22,recipe:23,worth:24,cast:25,sail:26,tries:27,routes:28,ideas:29,tell:40,shape:41,call:42,seen:43,draw:50,seed:51,desk:52,vault:53}
 
 const row=(names,next)=>Object.fromEntries(names.map(name=>[name,next()]))
 const cards=next=>Array.from({length:next()},()=>({k:next(),rank:next(),face:next(),parts:Array.from({length:4},()=>row(rule,next)).filter(p=>p.does)}))
-const cells=(names,from)=>names.map(name=>+from[name])
+export const cells=(names,from)=>names.map(name=>+(from[name]??0))
 const none=[1,0,0,0]
 export const cardWords=c=>[c.k,c.rank,c.face,...Array.from({length:4},(_,i)=>c.parts[i]?cells(rule,c.parts[i]):none).flat()]
-// The question for the recipe of a card's model
+// The questions for the recipe of a card's model and for its name
 const deep=k=>k>=36&&k<45||k>=54&&k<72
-export const shapeWords=(seed,c)=>[orders.shape,seed,c.k,c.rank,+deep(c.k),+(c.k>=100),...cardWords(c).slice(3)]
+const about=(seed,c)=>[seed,c.k,c.rank,+deep(c.k),+(c.k>=100),...cardWords(c).slice(3)]
+export const shapeWords=(seed,c)=>[orders.shape,...about(seed,c)]
+export const nameWords=(seed,c)=>[orders.call,...about(seed,c)]
+export const seenWords=(seed,c)=>[orders.seen,...about(seed,c)]
 export const listWords=list=>[list.length,...list.flatMap(cardWords)]
 export const readCards=words=>{let at=0;return cards(()=>words[at++])}
 export const entryWords=e=>cells(entry,e)
 export function read(words){
  let at=0
  const next=()=>words[at++]
- return {seed:next(),stage:next(),entry:row(entry,next),play:{now:row(moment,next),before:row(moment,next),...row(play,next)},build:cards(next),offers:cards(next),...row(tail,next)}
+ return {seed:next(),stage:next(),entry:row(entry,next),play:{now:row(moment,next),before:row(moment,next),...row(play,next)},build:cards(next),offers:cards(next),house:cards(next),...row(tail,next)}
+}
+// A card takes 19 words, so the length tells a run that was saved before floors had rules
+export function renew(words){
+ if(words.length%19!==3)return words
+ const empty=[0,0,0,0,0],at=1+entry.length,step=moment.length-empty.length,end=words.length+1-tail.length
+ return [...words.slice(0,at),0,...words.slice(at,at+step),...empty,...words.slice(at+step,at+2*step),...empty,...words.slice(at+2*step,end),0,...words.slice(end),0]
 }
 export const write=r=>[r.seed,r.stage,...entryWords(r.entry),...cells(moment,r.play.now),...cells(moment,r.play.before),...cells(play,r.play),
- ...listWords(r.build),...listWords(r.offers),...cells(tail,r)]
+ ...listWords(r.build),...listWords(r.offers),...listWords(r.house??[]),...cells(tail,r)]
 // One move of a run. No answer means that the rules forbid it now
 export function move(name,words,{a=0,b=0,die=255,pick=0,cards=[]}={}){
  return ask(orders[name],a,b,die,pick,words,cards)
@@ -41,6 +50,9 @@ export function report(words){
  for(const name of wheel)out[name]=Array.from({length:16},next)
  out.nudges=Array.from({length:4},()=>row(['open','points','wedge','bank'],next))
  out.suits=Array.from({length:3},()=>row(['open','pays'],next))
+ // the same suits with the valve open, then what the floor and its dealer go by
+ out.valves=Array.from({length:3},()=>row(['open','pays'],next))
+ Object.assign(out,row(['stake','temper','steps'],next));out.moves=Array.from({length:3},next)
  return out
 }
 export function tale(said){

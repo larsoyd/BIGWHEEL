@@ -3,7 +3,7 @@ import {ask} from '../src/engine.js'
 import {fields,move,orders,read,readCards,report,story,write} from '../src/wire.js'
 
 // Every number that a run holds or shows, and the effects that are there to change it
-const facts={always:0,match:1,miss:2,gold:3,heart:4,low:7,first:12,opens:29}
+const facts={always:0,match:1,miss:2,gold:3,heart:4,low:7,first:12,opens:29,valve:44}
 const on=(...names)=>names.reduce((sum,name)=>sum+2**facts[name],0)
 const part=(does,size=1,needs=on('always'),counts=0)=>({needs,counts,does,size})
 const opens=(does,size=1)=>part(does,size,on('opens'))
@@ -25,7 +25,10 @@ const acts={
  copy:[opens(55),['copied']],bless:[opens(56),['blessed']],loose:[opens(57),['loosened']],
  raise:[opens(64,20),['goal','next']],reef:[opens(65),['skulls']],pace:[opens(66),['pace','now.left']],bar:[opens(67),['terms','suits']],
  clip:[part(68,2,on('gold')),['faces']],thin:[opens(69),['width','offered']],dross:[opens(70),['ranks']],spend:[opens(71),['entry.rerolls']],mute:[opens(72),['muted']],
- turn:[opens(80,3),['faces']],flip:[opens(81),['faces']],drift:[opens(82),['skulls']]
+ turn:[opens(80,3),['faces']],flip:[opens(81),['faces']],drift:[opens(82),['skulls']],
+ fill:[part(96),['now.steam']],stock:[part(97),['now.hold']],drain:[part(98),['now.purse','now.tell']],stride:[part(99),['now.quest']],
+ leak:[part(100),['now.steam']],spill:[part(101),['now.hold']],fund:[part(102),['now.purse']],balk:[part(103),['now.quest']],
+ valve:[part(1,1,on('valve')),['valves']],stake:[opens(73,3),['stake','now.purse']],cost:[opens(75,2),['moves','now.tell']],temper:[opens(77),['temper','now.tell']],steps:[opens(78,2),['steps','now.quest']]
 }
 // Numbers that follow from the player, the dice or the count of floors, and are nobody's to change
 const beyond={
@@ -33,7 +36,7 @@ const beyond={
  fell:'the dice',foundTurn:'the turn of a find',phase:'follows from chips, spins and skulls',stood:'follows from the landing',shut:'follows from the skulls',first:'the payout before a nudge',
  'entry.site':'floors and their scenery are fixed','entry.old':'runs of older versions','entry.aim':'the table of targets','entry.mild':'runs of older versions',
  'entry.held':'counts the relics','entry.scars':'counts the costs','entry.surplus':'follows from the chips','entry.nudges':'follows from the nudges','entry.spins':'follows from the spins',
- 'entry.golds':'history','entry.escapes':'history','entry.nudged':'history','entry.matches':'history',rolled:'counts the rerolls of a pack',
+ 'entry.golds':'history','entry.escapes':'history','entry.nudged':'history','entry.matches':'history','entry.hold':'follows from the crates',age:'floors of older runs have no rules',rolled:'counts the rerolls of a pack',
  total:'a record of all chips',spins:'a record of all spins',golds:'history',escapes:'history',nudged:'history',matches:'history',extra:'shown as picks',
  'now.last':'remembers the pick','now.hit':'remembers the match','now.landed':'remembers the suit','now.lamps':'remembers the suits','now.keep':'keeps a skull off the wheel’s own wedge'
 }
@@ -46,6 +49,9 @@ const dice=seed=>n=>{
 const card=(k,parts,rank=1)=>({k,rank,face:k%45,parts})
 // A rule for every kind of memory, so that a change of it can be seen
 const listeners=[card(1,[part(1,1,on('always'),2),part(1,1,on('always'),8),part(1,1,2**16)]),card(2,[part(1,1,2**36),part(4,1,2**19),part(1,1,2**10)])]
+// and one for the gauges, with a dealer who can pay for two of his moves and a contract of four steps
+const gauges=[card(4,[opens(73,5),opens(74,3),opens(75,1),opens(78,4)]),card(5,[part(96,2,on('miss')),part(97,2,on('gold')),part(99,1,on('match')),part(102,1,on('miss'))]),
+ card(6,[part(1,1,on('always'),27),part(4,1,on('always'),28),part(1,1,2**49),part(1,1,on('always'),29)])]
 const fresh=ask(orders.deal,7,1431386,1655487)
 function open(build,site){
  const run=read(fresh)
@@ -77,7 +83,7 @@ let games=0
 for(const [act,[rule]] of Object.entries(acts)){
  const cost=part(20,2),guarded=part(3,2,2**9)
  for(let g=0;g<60;g++,games++){
-  const site=g%12,lone=[card(100,[part(1,1)]),listeners[0],card(3,[guarded,cost]),card(9,[rule]),listeners[1]]
+  const site=g%12,lone=[card(100,[part(1,1)]),listeners[0],card(3,[guarded,cost]),card(9,[rule]),listeners[1],...gauges]
   const plain=lone.map(c=>c.k===9?card(9,[]):c)
   let a=open(lone,site),b=open(plain,site)
   assert(a.length&&b.length,act+' could not open floor '+site)
@@ -88,15 +94,15 @@ for(const [act,[rule]] of Object.entries(acts)){
     const [p,q]=[a,b].map(words=>{const s=story(words);return s&&{points:s.points,parts:s.parts.filter(r=>r.by===2)}})
     if(p&&differ(p,q))seen(act,'other')
    }
-   const pick=roll(3),dies=[roll(65536),roll(65536),roll(4)?255:roll(256)]
+   const pick=roll(6),dies=[roll(65536),roll(65536),roll(4)?255:roll(256)]
    const go=words=>{
     const r=read(words),s=report(words)
     if(r.play.phase>2)return words
     if(s.veiled){words=move('look',words,{a:dies[0]});if(read(words).play.fate)seen(act,'fate')}
     const pushes=s.nudges.findIndex(k=>k.open)
     if(r.play.phase||pushes>=0&&dies[1]%3===0)return move('nudge',words,{a:pushes%2,b:1+(pushes>>1)})
-    const next=move('spin',words,{a:dies[0],b:dies[1],die:dies[2],pick})
-    return next.length?next:move('spin',words,{a:dies[0],b:dies[1],die:dies[2],pick:(pick+1)%3})
+    for(const suit of [pick,pick%3,(pick+1)%3]){const next=move('spin',words,{a:dies[0],b:dies[1],die:dies[2],pick:suit});if(next.length)return next}
+    return []
    }
    a=go(a);b=go(b)
    assert(a.length&&b.length,act+' has no move')
