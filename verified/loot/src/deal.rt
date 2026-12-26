@@ -514,6 +514,7 @@ pub fn trial(t: &mut Table, k: usize, relic: &Relic) -> Option<u64>
         escapes: at / 4,
         nudged: at,
         matches: 2 * at,
+        hold: 0,
     };
     let f = floor(&e, &rules);
     let m = first(&f, &rules);

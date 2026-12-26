@@ -161,7 +161,7 @@ odds-chosen-loop-p-preserved known =
     let allowed = may_pick f known.args.m.now in
     let value : ℕ → ℕ → ℕ = λ p. climbed known.args.t.now f all known.args.b.now (16 * p + known.loop-i.i) in
     let Good : List ℕ → Type 0 = λ top. Best f.goal allowed value (suc p) top × ((k : ℕ) → get_or top k 0 ≤ all) in
-    step (λ n. Best f.goal allowed value n known.if-open.top × ((k : ℕ) → get_or known.if-open.top k 0 ≤ all)) p 3 _
+    step (λ n. Best f.goal allowed value n known.if-open.top × ((k : ℕ) → get_or known.if-open.top k 0 ≤ all)) p 6 _
       known.loop-p-test.is omega
       (elim known.if-open.branch
         [ inl way ↦
@@ -201,12 +201,12 @@ odds-chosen-loop-i-preserved known =
     let i = known.loop-i.i in
     let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
     let best : ℕ → ℕ → ℕ =
-      λ i k. best_pick (may_pick f known.args.m.now) (λ p. climbed known.args.t.now f all known.args.b.now (16 * p + i) k) 3 in
+      λ i k. best_pick (may_pick f known.args.m.now) (λ p. climbed known.args.t.now f all known.args.b.now (16 * p + i) k) 6 in
     let n : odds i ≡ known.element-f-odds.value = read_is f.odds i known.element-f-odds.value known.element-f-odds.is in
     let top : known.loop-p.top ≡ known.deref.result.now = sym known.deref.ensures.value in
     let old = known.deref_mut-2.ensures.before in
     let new = known.deref_mut-2.ensures.after in
-    let picks : known.loop-p.p ≡ 3 = omega in
+    let picks : known.loop-p.p ≡ 6 = omega in
     step (λ n. Added f.goal all odds best n known.borrow-deref_mut-2.new) i 16 _ known.loop-i-test.is (omega (wide known.target))
       (added_more f.goal all odds best i known.loop-i.sum known.borrow-deref_mut-2.new known.deref.result.now
         known.loop-i.invariant (ap length (sym new) ∙ known.deref_mut-2.range-last_length ∙ ap length old)
@@ -227,7 +227,7 @@ odds-chosen-returns-clause-unnamed-2 known =
       λ k i.
         get_or f.odds i 0
         * best_pick (may_pick f known.args.m.now)
-          (λ p. climbed known.args.t.now f known.args.all known.args.b.now (16 * p + i) k) 3 in
+          (λ p. climbed known.args.t.now f known.args.all known.args.b.now (16 * p + i) k) 6 in
     let ends : known.loop-i.i ≡ 16 = omega in
     λ k below. known.loop-i.invariant.1 k below ∙ ap (λ n. summed n (value k)) ends
 
@@ -381,7 +381,7 @@ odds-judge-returns-then-peek-clause-unnamed-2 known k below =
     let m = known.args.m.now in
     let b = known.args.b.now in
     let one : ℕ = summed 16 (λ i. get_or f.odds i 0 * chosen_by known.args.t.now f m known.args.all b i k) in
-    let other : ℕ = best_pick (may_pick f m) (λ pick. tried_by known.args.t.now f m known.args.all b pick k) 3 in
+    let other : ℕ = best_pick (may_pick f m) (λ pick. tried_by known.args.t.now f m known.args.all b pick k) 6 in
     known.chosen.ensures.unnamed-2 k below ∙ sym (ap (λ seen. cond seen one other) known.if-peek.is)
 
 pub odds-judge-loop-p-preserved {𝓁} : odds-judge-loop-p-preserved-goal {𝓁}
@@ -391,7 +391,7 @@ odds-judge-loop-p-preserved known =
     let p = known.loop-p.p in
     let allowed = may_pick f known.args.m.now in
     let value = tried_by known.args.t.now f known.args.m.now known.args.all b in
-    step (λ n. Best f.goal allowed value n known.if-open.best) p 3 _ known.loop-p-test.is omega
+    step (λ n. Best f.goal allowed value n known.if-open.best) p 6 _ known.loop-p-test.is omega
       (elim known.if-open.branch
         [ inl way ↦
             let old = way.deref_mut.ensures.before in
@@ -418,5 +418,5 @@ odds-judge-returns-clause-unnamed-2 known k below =
     let b = known.args.b.now in
     let one : ℕ = summed 16 (λ i. get_or f.odds i 0 * chosen_by known.args.t.now f m known.args.all b i k) in
     let best : ℕ → ℕ = best_pick (may_pick f m) (λ pick. tried_by known.args.t.now f m known.args.all b pick k) in
-    let picks : known.loop-p.p ≡ 3 = omega in
-    known.loop-p.invariant.1 k below ∙ ap best picks ∙ sym (ap (λ seen. cond seen one (best 3)) known.if-peek.is)
+    let picks : known.loop-p.p ≡ 6 = omega in
+    known.loop-p.invariant.1 k below ∙ ap best picks ∙ sym (ap (λ seen. cond seen one (best 6)) known.if-peek.is)

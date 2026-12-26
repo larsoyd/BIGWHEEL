@@ -9,7 +9,7 @@ from Rattle.loot.crate.needs use
 from Rattle.loot.crate.proofs.Board use
     below_on, filled_all, filled_on, next_of, ones_small, sights_seen, small_odds, standing_small, total_on, total_ones
 from Rattle.loot.specs use Small, around, face_at, glimpse, has, mark_at, print_at, share_at, total
-from native.List use get_or, take_of_length-le
+from native.List use elements, lengths, get_or, take_of_length-le
 from std.Path use subst, sym
 
 pub board-floor-loop-i-preserved {𝓁} : board-floor-loop-i-preserved-goal {𝓁}
@@ -51,6 +51,8 @@ board-floor-invariant_of-result known =
           [ inl way ↦ subst (λ odds. get_or odds i 0 ≤ 2) (sym way.odds-is) (ones_small 16 i)
           | inr way ↦ subst (λ odds. get_or odds i 0 ≤ 2) (sym way.odds-is) (l.invariant.6 i).2 ]);
       lists = subst Small (sym known.standing.ensures.value) (standing_small e known.args.e.now.aim omega omega omega omega omega omega omega);
+      dealer = (grind_qf, grind_qf, λ i. grind (elements, lengths));
+      goods = (grind_qf, grind_qf);
       seen = λ bank below.
         subst (λ set. has set (glimpse known.reads-reads.result known.target-goal.result known.round.result bank) ≡ true)
           (sym known.sights.ensures.value)

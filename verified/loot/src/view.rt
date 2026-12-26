@@ -71,9 +71,15 @@ pub fn report(run: &Run) -> Vec<u64> {
         reach(&mut out, &f, p, &rules, false, by, coin);
         reach(&mut out, &f, p, &rules, true, by, coin);
     }
-    for pick in 0..3 {
+    for pick in 0..6 {
         out.push(flag(open(&f, &p.now, pick)));
         out.push(coin * outlook(&f, p, &rules, pick));
+    }
+    out.push(f.stake as u64);
+    out.push(f.temper as u64);
+    out.push(f.quest as u64);
+    for cost in f.moves {
+        out.push(cost as u64);
     }
     out
 }
@@ -106,7 +112,7 @@ pub fn told(f: &Floor, m: &Moment, l: &Landing, o: &Outcome, rules: &[Rule], coi
     out.push(coin * shown(f, l.skulls, o.wedge + 8));
     out.push(coin * m.bank);
     for r in rules {
-        if (r.does > 0) & (r.does < 32) & (r.counts < 27) && fires(r, facts) {
+        if (r.does > 0) & lands(r.does) & (r.counts < 30) && fires(r, facts) {
             out.push(r.by as u64);
             out.push(r.does as u64);
             out.push(capped(r.size as u64 * seen[r.counts as usize], MOST));
@@ -143,7 +149,7 @@ pub fn story(run: &Run) -> Vec<u64> {
 
 /// What the wheel would pay on a wedge from here, if no skull were on it
 pub fn guess(run: &Run, pick: u8, wedge: u8, nudged: bool) -> Vec<u64>
-    requires { pick < 3 × wedge < 16 }
+    requires { pick < 6 × wedge < 16 }
 {
     let (rules, f) = terms(run);
     let m = run.play.now;

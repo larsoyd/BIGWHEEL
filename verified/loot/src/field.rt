@@ -28,16 +28,29 @@ pub struct Moment {
     pub keep: u8,
     /// Skulls that would only cost the spin
     pub ward: u8,
+    /// Pressure that waits for the valve, crates in the hold, and the steps of a contract
+    pub steam: u8,
+    pub hold: u8,
+    pub quest: u8,
+    /// What the dealer can still spend, and the move that he has announced for this spin
+    pub purse: u8,
+    pub tell: u8,
     ghost time: { left + turn ≤ 12 × beat < 12 },
     ghost bank: { bank ≤ 10000000000000 × nudges ≤ 5 × ward ≤ 3 },
     ghost past: { last ≤ 3 × heat ≤ 12 × seen < 16 × landed < 16 × lamps < 8 },
     ghost gains: { grow ≤ 40000 × rust ≤ 40000 × charge ≤ 8 },
     ghost skulls: { alert ≤ 2 × keep ≤ 16 },
+    ghost gauges: { steam ≤ 6 × hold ≤ 6 × quest ≤ 5 × purse ≤ 9 × tell ≤ 3 },
 }
+
+/// The most that the gauges for pressure and crates show, and the most in a purse
+pub const FULL: u64 = 6;
+pub const RICH: u64 = 9;
 
 /// One wedge under the pointer, before any relic has its say
 #[derive(Clone, Copy)]
 pub struct Landing {
+    /// A suit, and from 3 on the same suit with the valve open
     pub pick: u8,
     pub wedge: u8,
     pub nudged: bool,
@@ -46,7 +59,7 @@ pub struct Landing {
     pub skulls: u64,
     /// What relics may know of the bank
     pub view: u8,
-    ghost terms: { pick < 3 × wedge < 16 × skulls < 65536 × view ≤ 8 },
+    ghost terms: { pick < 6 × wedge < 16 × skulls < 65536 × view ≤ 8 },
 }
 
 /// The most spins that one floor can last
@@ -173,6 +186,14 @@ pub fn mood(f: &Floor, m: &Moment, view: u8) -> u64
         | on((f.pace > 1) & (m.left > 1), 38)
         | on(m.left <= 1, 39)
         | on(m.turn > 0, 41)
+        | on(m.steam >= 6, 45)
+        | on(m.quest + 1 == f.quest, 46)
+        | on(m.hold > 0, 47)
+        | on(m.hold == 0, 48)
+        | on(m.tell == 1, 49)
+        | on(m.tell == 2, 50)
+        | on(m.tell == 3, 51)
+        | on((f.stake > 0) & (m.purse == 0), 52)
 }
 
 /// The facts of one wedge at this moment, whatever was picked
@@ -196,11 +217,12 @@ pub fn aim(f: &Floor, m: &Moment, l: &Landing, hit: bool) -> u64
 {
     on(hit, 1)
         | on(!hit, 2)
-        | on((m.last != 3) & (m.last != l.pick), 10)
-        | on(m.last == l.pick, 11)
+        | on((m.last != 3) & (m.last != l.pick % 3), 10)
+        | on(m.last == l.pick % 3, 11)
         | on(l.nudged, 17)
         | on(m.hit & hit, 18)
         | on(has(f.prints[l.wedge as usize % 16], 4 + (l.pick + 1) % 3), 42)
+        | on(l.pick >= 3, 44)
         | on(l.fled, 43)
 }
 
@@ -244,6 +266,9 @@ pub fn counts(f: &Floor, m: &Moment, l: &Landing) -> [u64; COUNTS]
     n[12] = f.faces[i as usize];
     n[13] = capped(m.heat as u64, 3);
     n[14] = larger(low, high);
+    n[27] = m.steam as u64;
+    n[28] = m.hold as u64;
+    n[29] = m.purse as u64;
     n
 }
 
@@ -263,9 +288,67 @@ pub fn foreseen(f: &Floor, m: &Moment, view: u8, rules: &[Rule]) -> bool
     false
 }
 
-/// A suit that can be picked now
+/// Whether the valve can open: a rule asks for it and there is something to let out
+pub fn vents(f: &Floor, m: &Moment) -> bool
+    ensures { result ≡ specs.may_vent f.now m.now }
+{
+    has(f.reads, VALVE) & (m.steam > 0)
+}
+
+/// A suit that can be picked now, with the valve open or shut
 pub fn open(f: &Floor, m: &Moment, pick: u8) -> bool
     ensures { result ≡ specs.may_pick f.now m.now pick }
 {
-    !f.bar | (m.last != pick)
+    ((pick < 3) | vents(f, m)) & (!f.bar | (m.last != pick % 3))
+}
+
+/// What one of the dealer's moves costs him
+fn cost(f: &Floor, act: u8) -> u8
+    requires { act ≤ 3 }
+    ensures { result ≡ specs.cost_of f.now act }
+    ensures small { result ≤ 9 }
+{
+    if act == 0 { 0 } else { f.moves[act as usize - 1] }
+}
+
+/// The move that he looks at first, second or third
+fn looks(temper: u8, turn: u8, k: u8) -> u8
+    requires { turn ≤ 12 × k < 3 }
+    ensures { result ≡ specs.looks_at temper turn k }
+    ensures small { 1 ≤ result × result ≤ 3 }
+{
+    1 + (if temper == 1 { k } else if temper == 2 { turn + k } else { 2 + 2 * k }) % 3
+}
+
+fn payable(f: &Floor, purse: u8, act: u8) -> bool
+    requires { act ≤ 3 }
+    ensures { result ≡ specs.payable f.now purse act }
+{
+    let n = cost(f, act);
+    (n > 0) & (n <= purse)
+}
+
+/// What the dealer announces for the next spin, by rules that everybody knows, and his purse after it
+pub fn announce(f: &Floor, purse: u8, left: u8, turn: u8) -> (u8, u8)
+    requires { turn ≤ 12 × purse ≤ 9 }
+    ensures {
+        result ≡
+            (specs.announced f.now purse left turn, purse - specs.cost_of f.now (specs.announced f.now purse left turn))
+    }
+    ensures small { result.0 ≤ 3 × result.1 ≤ 9 }
+{
+    if (left == 0) | (f.temper == 3) & (left > 3) {
+        return (0, purse);
+    }
+    let (one, two, three) = (looks(f.temper, turn, 0), looks(f.temper, turn, 1), looks(f.temper, turn, 2));
+    let act = if payable(f, purse, one) {
+        one
+    } else if payable(f, purse, two) {
+        two
+    } else if payable(f, purse, three) {
+        three
+    } else {
+        0
+    };
+    (act, purse - cost(f, act))
 }

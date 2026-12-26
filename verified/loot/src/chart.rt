@@ -73,14 +73,14 @@ struct Yield {
 }
 
 fn spot(s: &Seat, m: &Moment, pick: u8, wedge: u8, nudged: bool) -> Landing
-    requires { pick < 3 × wedge < 16 }
+    requires { pick < 6 × wedge < 16 }
 {
     Landing { pick, wedge, nudged, fled: false, skulls: skulls(&s.f, m), view: view(&s.f, m.bank) }
 }
 
 /// The payout before a nudge that a relic keeps, for a nudge that came from the wedge before
 fn kept_first(s: &Seat, m: &Moment, pick: u8, wedge: u8) -> u64
-    requires { pick < 3 × wedge < 16 }
+    requires { pick < 6 × wedge < 16 }
     ensures small { result ≤ 40000000000 }
 {
     let l = spot(s, m, pick, beside(wedge, false), false);
@@ -88,7 +88,7 @@ fn kept_first(s: &Seat, m: &Moment, pick: u8, wedge: u8) -> u64
 }
 
 fn yields(s: &Seat, m: &Moment, pick: u8, wedge: u8, nudged: bool) -> Yield
-    requires { pick < 3 × wedge < 16 }
+    requires { pick < 6 × wedge < 16 }
 {
     let none = Yield { state: 0, hit: false, bank: m.bank, next: *m };
     let away = if nudged { m.nudges == 0 } else { s.f.odds[wedge as usize % 16] == 0 };
@@ -178,7 +178,7 @@ pub fn chart(e: &Entry, build: &[Card], at: usize, now: &Moment) -> Vec<u64>
 
 /// One landing of that chart in full, with the first payout of a nudged spin where a relic keeps it
 pub fn recipe(e: &Entry, build: &[Card], now: &Moment, turn: u8, pick: u8, wedge: u8, nudged: bool) -> Vec<u64>
-    requires { length build.now ≤ 24 × turn < 12 × pick < 3 × wedge < 16 }
+    requires { length build.now ≤ 24 × turn < 12 × pick < 6 × wedge < 16 }
 {
     let s = seat(e, build, (1 << build.len() as u64) - 1);
     let m = poise(&s, now, turn, e.aim);
@@ -225,16 +225,19 @@ fn stop_at(f: &Floor, turn: u8, lane: u64) -> u8
     fall(f, cell as u64 * f.parts / 16)
 }
 
-/// The suit that pays the most on a wedge that a relic has shown
+/// The pick that pays the most on a wedge that a relic has shown
 fn best_pick(s: &Seat, m: &Moment, pick: u8, wedge: u8) -> u8
-    requires { pick < 3 × wedge < 16 }
-    ensures small { result < 3 }
+    requires { pick < 6 × wedge < 16 }
+    ensures small { result < 6 }
 {
     let mut best = pick;
     let mut most = 0;
-    for other in 0..3 {
+    for other in 0..6 {
+        if !open(&s.f, m, other) {
+            continue;
+        }
         let points = struck(&s.f, m, &spot(s, m, other, wedge, false), &s.rules).points;
-        if (points > most) & open(&s.f, m, other) {
+        if points > most {
             most = points;
             best = other;
         }
@@ -244,7 +247,7 @@ fn best_pick(s: &Seat, m: &Moment, pick: u8, wedge: u8) -> u8
 
 /// The wedge that counts when the wheel falls twice
 fn better_fall(s: &Seat, m: &Moment, pick: u8, one: u8, two: u8) -> u8
-    requires { pick < 3 × one < 16 × two < 16 }
+    requires { pick < 6 × one < 16 × two < 16 }
     ensures small { result < 16 }
 {
     let (a, b) = (spot(s, m, pick, one, false), spot(s, m, pick, two, false));
@@ -253,7 +256,7 @@ fn better_fall(s: &Seat, m: &Moment, pick: u8, one: u8, two: u8) -> u8
 }
 
 /// Plays one trial floor with a suit, or all three in turn, and says what it holds in the end.
-/// Nudges are kept for skulls until there are as many as spins
+/// Nudges wait for skulls until there are as many as spins, the valve for full pressure or the end
 fn stroll(s: &Seat, way: u8, lane: u64) -> u64
     requires { lane < 128 }
     ensures small { result ≤ 2000000 }
@@ -265,6 +268,9 @@ fn stroll(s: &Seat, way: u8, lane: u64) -> u64
         }
         let first = if way < 3 { way } else { turn % 3 };
         let mut pick = if open(&s.f, &m, first) { first } else { (first + 1) % 3 };
+        if vents(&s.f, &m) & ((m.steam as u64 >= FULL) | (m.left == 1)) {
+            pick += 3;
+        }
         let mut wedge = stop_at(&s.f, turn, lane);
         if foreseen(&s.f, &m, view(&s.f, m.bank), &s.rules) {
             pick = best_pick(s, &m, pick, wedge);

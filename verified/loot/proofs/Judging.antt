@@ -42,7 +42,7 @@ mod _
   topped : (one rest all : ℕ) → one ≡ all → rest ≤ all → max one rest ≡ all
   topped one rest all is low = omega (is, low)
 
-  mod _ (pick wedge : ℕ) (three : pick < 3) (sixteen : wedge < 16) where
+  mod _ (pick wedge : ℕ) (six : pick < 6) (sixteen : wedge < 16) (open_ : may_pick f m pick ≡ true) where
     abbrev at : ℕ
     at = 16 * pick + wedge
 
@@ -65,7 +65,7 @@ mod _
     rested =
         rests f rules m (spot f rules here pick wedge) table kept_spot refl
           (subst (λ l. Told f rules table m l kept_spot) (seen_so wedge false false at of_pick of_wedge)
-            (known.3.1 at (omega (three, sixteen))))
+            (known.3.1 at (omega (six, sixteen)) (ap (may_pick f m) of_pick ∙ open_)))
 
     stay_is : arrives table f.goal (ways f (m.turn + 1)) kept_spot.way bank ≡ stay f rules here pick next wedge
     stay_is = rests_worth f rules m (spot f rules here pick wedge) table kept_spot bank empty rested
@@ -103,9 +103,13 @@ mod _
           (λ l. Leads f rules table (land f spent rules l) (leave f spent l (land f spent rules l)) (way_of to off_reef))
           (seen_so to true off_reef (16 * pick + to) (omega low) (omega low)) (one off_reef)
       where
+        both : Moved f rules table m v (16 * pick + to) false (way_of to false) × Moved f rules table m v (16 * pick + to) true (way_of to true)
+        both =
+            let same : (16 * pick + to) / 16 ≡ pick = omega (low) in
+            known.3.2 some (16 * pick + to) (omega (six, low)) (ap (may_pick f m) same ∙ open_)
         one : (off : Bool) → Moved f rules table m v (16 * pick + to) off (way_of to off)
-        one true = (known.3.2 some (16 * pick + to) (omega (three, low))).1
-        one false = (known.3.2 some (16 * pick + to) (omega (three, low))).0
+        one true = both.1
+        one false = both.0
 
     -- The solver's way for a nudge, by the reef that the wheel lies on and by what the first landing paid
     abbrev pushed_way : (to : ℕ) → Way
@@ -267,13 +271,14 @@ mod _
   weighed false false one_pays two_pays one two = grind_qf
 
   better_is :
-      (pick one two : ℕ) → pick < 3 → one < 16 → two < 16 → better_of b pick one two ≡ of_two f rules here pick next one two
-  better_is pick one two three first second =
-      ap (λ n. cond (ltb n (pays_of b pick two)) two one) (pays_so pick one three first)
+      (pick one two : ℕ) → pick < 6 → one < 16 → two < 16 → may_pick f m pick ≡ true
+      → better_of b pick one two ≡ of_two f rules here pick next one two
+  better_is pick one two six first second open_ =
+      ap (λ n. cond (ltb n (pays_of b pick two)) two one) (pays_so pick one six first open_)
       ∙ ap
         (λ n.
           cond (ltb (cond (on_reef f rules here pick one) 0 (1 + (outcome f rules here pick one).points)) n) two one)
-        (pays_so pick two three second)
+        (pays_so pick two six second open_)
       ∙ weighed (on_reef f rules here pick one) (on_reef f rules here pick two) (outcome f rules here pick one).points
         (outcome f rules here pick two).points one two
 
@@ -287,13 +292,14 @@ mod _
   chosen_is :
       (wedge : ℕ) → wedge < 16
       → chosen_by table f m (ways f (m.turn + 1)) b wedge bank
-      ≡ best_pick (may_pick f here) (λ pick. landed f rules here pick next wedge) 3
+      ≡ best_pick (may_pick f here) (λ pick. landed f rules here pick next wedge) 6
   chosen_is wedge sixteen =
       best_same (may_pick f m) (λ pick. climbed table f (ways f (m.turn + 1)) b (16 * pick + wedge) bank)
-        (λ pick. landed f rules here pick next wedge) 3 (λ pick three _. climbed_is pick wedge three sixteen)
+        (λ pick. landed f rules here pick next wedge) 6 (λ pick six open_. climbed_is pick wedge six sixteen open_)
 
-  tried_is : (pick : ℕ) → pick < 3 → tried_by table f m (ways f (m.turn + 1)) b pick bank ≡ picked f rules next here pick
-  tried_is pick three =
+  tried_is : (pick : ℕ) → pick < 6 → may_pick f m pick ≡ true
+      → tried_by table f m (ways f (m.turn + 1)) b pick bank ≡ picked f rules next here pick
+  tried_is pick six open_ =
       let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
       let inside : ℕ → ℕ = λ x. climbed table f (ways f (m.turn + 1)) b (16 * pick + x) bank in
       let outside : ℕ → ℕ = landed f rules here pick next in
@@ -305,8 +311,8 @@ mod _
             (λ j. odds i * odds j * outside (of_two f rules here pick next i j))
             (λ j second.
               ap (λ n. odds i * odds j * n)
-                (climbed_is pick (better_of b pick i j) three (better_low pick i j first second)
-                ∙ ap outside (better_is pick i j three first second))) in
+                (climbed_is pick (better_of b pick i j) six (better_low pick i j first second) open_
+                ∙ ap outside (better_is pick i j six first second open_))) in
       ap (λ n. cond (f.twice && eqb m.turn 0) n (summed 16 (λ i. odds i * inside i)))
         (summed_same 16 (λ i. summed 16 (λ j. odds i * odds j * inside (better_of b pick i j)))
           (λ i. summed 16 (λ j. odds i * odds j * outside (of_two f rules here pick next i j))) two)
@@ -314,21 +320,21 @@ mod _
         (cond (f.twice && eqb m.turn 0)
           (summed 16 (λ i. summed 16 (λ j. odds i * odds j * outside (of_two f rules here pick next i j)))))
         (summed_same 16 (λ i. odds i * inside i) (λ i. odds i * outside i)
-          (λ i first. ap (λ n. odds i * n) (climbed_is pick i three first)))
+          (λ i first. ap (λ n. odds i * n) (climbed_is pick i six first open_)))
 
   pub judged_is : judged table f m (ways f (m.turn + 1)) b bank ≡ spun f rules next here
   judged_is =
       let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
-      let ahead : ℕ → ℕ = λ i. best_pick (may_pick f here) (λ pick. landed f rules here pick next i) 3 in
+      let ahead : ℕ → ℕ = λ i. best_pick (may_pick f here) (λ pick. landed f rules here pick next i) 6 in
       ap
         (λ n.
-          cond b.peek n (best_pick (may_pick f m) (λ pick. tried_by table f m (ways f (m.turn + 1)) b pick bank) 3))
+          cond b.peek n (best_pick (may_pick f m) (λ pick. tried_by table f m (ways f (m.turn + 1)) b pick bank) 6))
         (summed_same 16 (λ i. odds i * chosen_by table f m (ways f (m.turn + 1)) b i bank) (λ i. odds i * ahead i)
           (λ i low. ap (λ n. odds i * n) (chosen_is i low)))
       ∙ ap (cond b.peek (summed 16 (λ i. odds i * ahead i)))
-        (best_same (may_pick f m) (λ pick. tried_by table f m (ways f (m.turn + 1)) b pick bank) (picked f rules next here) 3
-          (λ pick three _. tried_is pick three))
+        (best_same (may_pick f m) (λ pick. tried_by table f m (ways f (m.turn + 1)) b pick bank) (picked f rules next here) 6
+          (λ pick six open_. tried_is pick six open_))
       ∙ ap
-        (λ c. cond c (summed 16 (λ i. odds i * ahead i)) (best_pick (may_pick f here) (picked f rules next here) 3))
+        (λ c. cond c (summed 16 (λ i. odds i * ahead i)) (best_pick (may_pick f here) (picked f rules next here) 6))
         (known.2 ∙ ap (λ v. foreseen f m v rules) seen)
 

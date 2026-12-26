@@ -44,9 +44,9 @@ export function counted(run,limit=2e5){
  }
  function next(run){
   const land=(from,pick,a,b=0)=>{const after=step('spin',from,{pick,a,b});return after&&best(after)}
-  if(ahead&&report(write(run)).veiled)return sum(rolls.map(([a,n])=>{const seen=step('look',run,{a});return n*most([0,1,2].map(pick=>land(seen,pick,a)??0n))}))
+  if(ahead&&report(write(run)).veiled)return sum(rolls.map(([a,n])=>{const seen=step('look',run,{a});return n*most([0,1,2,3,4,5].map(pick=>land(seen,pick,a)??0n))}))
   const double=twice&&!run.play.now.turn,falls=double?rolls.flatMap(([a,n])=>rolls.map(([b,m])=>[a,n*m,b])):rolls
-  return most([0,1,2].filter(pick=>step('spin',run,{pick})).map(pick=>sum(falls.map(([a,n,b])=>n*land(run,pick,a,b)))))
+  return most([0,1,2,3,4,5].filter(pick=>step('spin',run,{pick})).map(pick=>sum(falls.map(([a,n,b])=>n*land(run,pick,a,b)))))
  }
  return [spun(run),all(run.play.now.turn)]
 }

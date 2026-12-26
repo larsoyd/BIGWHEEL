@@ -131,8 +131,8 @@ mod _ (f : Floor) (rules : List Rule) where
     abbrev pub spun : ℕ
     spun =
         cond (foreseen f m (view f m.bank) rules)
-          (summed 16 λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 3)
-          (best_pick (may_pick f m) picked 3)
+          (summed 16 λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 6)
+          (best_pick (may_pick f m) picked 6)
 
   -- What a moment is worth: all ways once the target is met, and none when no spin is left
   unfoldable pub worth : (turns : ℕ) → Moment → ℕ

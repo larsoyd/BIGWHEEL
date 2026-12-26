@@ -72,16 +72,16 @@ const card=k=>deck[k]??=ask(orders.older,k)
 export const mark=['idx','bank','left','boost','last','hit','turn','heat','mask','seen','landed']
 export const before=s=>Object.fromEntries(mark.map(k=>[k,s[k]]))
 const moment=(m,nudges)=>[m.bank,m.left,m.turn,m.turn%12,nudges,m.last<0?3:m.last,+m.hit,Math.min(m.heat,12),
- suitSet(m.seen),m.landed<0?0:sets[m.landed],m.mask,0,0,0,0,0,16,0]
+ suitSet(m.seen),m.landed<0?0:sets[m.landed],m.mask,0,0,0,0,0,16,0,0,0,0,0,0]
 // A run as the rules read it
 export function words(s,{goal,place}){
  const r=s.prev,found=kinds.indexOf(s.windfall?.kind??''),turn=s.windfall?.turn??0
  const held=s.nudges+(r?.nudged?1:0)-(r&&found===2&&turn===s.turn?1:0),start=r?.before??s
  const drafting=s.phase==='draft',phase=drafting?(s.stage===1&&s.floor===5?4:3):phases.indexOf(s.phase)
- return [0,drafting?2:1,s.floor+(s.stage===2?6:0),1,goal,+(s.rules!==2),s.rel.length,0,0,0,0,0,0,0,0,0,
+ return [0,drafting?2:1,s.floor+(s.stage===2?6:0),1,goal,+(s.rules!==2),s.rel.length,0,0,0,0,0,0,0,0,0,0,
   ...moment(s,s.nudges),...moment(start,held),r?.boost??s.boost,s.idx,s.idx,start.idx??s.idx,s.idx,r?r.skull?2:1:0,phase,r?.nudged?1:0,0,0,r?.points??0,0,found,turn,
   1+s.rel.length,...card(45+s.style),...s.rel.flatMap(id=>card(place(id))),s.choices.length,...s.choices.flatMap(id=>card(place(id))),
-  drafting?1:0,0,s.reroll,0,0,s.total,s.spins,0,0,0,0]
+  0,drafting?1:0,0,s.reroll,0,0,s.total,s.spins,0,0,0,0,0]
 }
 // Writes back what a move has changed
 export function settle(s,list,name){

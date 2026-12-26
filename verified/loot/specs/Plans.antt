@@ -39,7 +39,7 @@ mod _ (f : Floor) (rules : List Rule) where
   falls_twice_now p = f.twice && eqb p.now.turn 0
 
   abbrev pub picks : Plan → (past : List ℕ) (n : ℕ) → Play → ℕ
-  picks plan past n p = min (plan.pick past n p) 2
+  picks plan past n p = min (plan.pick past n p) 5
 
   -- One spin, where the wheel stops at the first of these parts, or at the first two if it falls twice
   abbrev pub spun_by : Plan → (past : List ℕ) (n : ℕ) → Play → (rolls : List ℕ) → Option Play

@@ -70,7 +70,7 @@ fare-fare-fare-in-Some-smaller known _ =
 
 -- A sum over the parts that count is the whole share
 picked :
-    (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) (some : 0 < f.parts) (p : Play) (pick first second : ℕ) → pick < 3
+    (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) (some : 0 < f.parts) (p : Play) (pick first second : ℕ) → pick < 6
     → p.rest ≡ 0 → p.now.turn < 12 → ((0 < p.fate) × (first ≡ 1)) ⊎ ((p.fate ≤ 0) × (first ≡ f.parts))
     → (((ltb 0 p.fate || not f.twice) || ltb 0 p.now.turn ≡ true) × (second ≡ 1))
       ⊎ (((ltb 0 p.fate || not f.twice) || ltb 0 p.now.turn ≡ false) × (second ≡ f.parts))
@@ -180,17 +180,17 @@ fare-fare-loop-k-init known =
           let is : found ≡ fare f rules z up (rests p.now (still p.found)) =
             way.fare.ensures.unnamed-2 found way.in_ok-fare.is
             ∙ ap (fare f rules z up) (way.rests.ensures.value ∙ ap (rests p.now) way.still.ensures.value) in
-          let five : best_move 5 (move_worth f rules z up p) ≡ found =
+          let kept_best : best_move 8 (move_worth f rules z up p) ≡ found =
             kept ∙ ap (λ c. cond c (fare f rules z up (rests p.now (still p.found))) 0) on ∙ sym is in
           ( subst (λ b. Written f rules z up b.pages) (sym way.b-is) way.fare.ensures.book
           , way.top-is ∙ way.larger-top.ensures.value ∙ ap (λ n. max n found) known.stops-top.ensures.value
-            ∙ ap (max (stops f rules z p)) (sym five))
+            ∙ ap (max (stops f rules z p)) (sym kept_best))
       | inr way ↦
           let off : eqb p.phase 0 ≡ false = grind_qf only (way.if-phase-eq0.is) in
-          let five : best_move 5 (move_worth f rules z up p) ≡ 0 =
+          let kept_best : best_move 8 (move_worth f rules z up p) ≡ 0 =
             kept ∙ ap (λ c. cond c (fare f rules z up (rests p.now (still p.found))) 0) off in
           ( subst (λ b. Written f rules z up b.pages) (sym way.b-is) known.requires.book
-          , way.top-is ∙ known.stops-top.ensures.value ∙ omega ∙ ap (max (stops f rules z p)) (sym five)) ]
+          , way.top-is ∙ known.stops-top.ensures.value ∙ omega ∙ ap (max (stops f rules z p)) (sym kept_best)) ]
 
 pub fare-fare-loop-k-preserved {𝓁} : fare-fare-loop-k-preserved-goal {𝓁}
 fare-fare-loop-k-preserved known =
@@ -200,14 +200,14 @@ fare-fare-loop-k-preserved known =
     let up = known.args.up in
     let p = known.args.p.now in
     let k = known.loop-k.k in
-    let next : 5 + (k + 1) % 256 ≡ suc (5 + k) = grind_qf only (known.loop-k-test.is) in
+    let next : 8 + (k + 1) % 256 ≡ suc (8 + k) = grind_qf only (known.loop-k-test.is) in
     let moved : Option Play = nudge f p rules (eqb (k % 2) 1) (k / 2 + 1) in
-    let worth : move_worth f rules z up p (5 + k) ≡ led (fare f rules z up) moved =
+    let worth : move_worth f rules z up p (8 + k) ≡ led (fare f rules z up) moved =
       nudge_worth f rules z up (omega (known.ranges.f-invariant.shares)) p known.if-rest-gt0.is
         (known.ranges.p-invariant.spun known.if-rest-gt0.is).1 k in
     let before = known.loop-k.invariant in
     let on =
-      one_better f rules z up p (stops f rules z p) (5 + k) (5 + (k + 1) % 256) known.loop-k.top known.after-match-nudge.top in
+      one_better f rules z up p (stops f rules z p) (8 + k) (8 + (k + 1) % 256) known.loop-k.top known.after-match-nudge.top in
     elim known.after-match-nudge.branch
       [ inl way ↦
           let found = way.in_ok-fare-2.field-0 in
@@ -228,7 +228,7 @@ fare-fare-returns-then-rest-gt0-clause-unnamed-2 known n is =
     let z = known.args.z.now in
     let up = known.args.up in
     let p = known.args.p.now in
-    let all : 5 + known.loop-k.k ≡ 9 = omega (known.loop-k.is-between, known.loop-k-test.is) in
+    let all : 8 + known.loop-k.k ≡ 12 = omega (known.loop-k.is-between, known.loop-k-test.is) in
     sym (only_some is) ∙ known.loop-k.invariant.1
     ∙ ap (λ n. max (stops f rules z p) (best_move n (move_worth f rules z up p))) all
     ∙ sym (fare_is f rules z up (omega (known.ranges.f-invariant.shares)) p)
@@ -285,9 +285,9 @@ fare-fare-loop-pick-init known =
     let p = known.args.p.now in
     let some : 0 < f.parts = omega (known.ranges.f-invariant.shares) in
     let Holds : Book → ℕ → Type 0 =
-      λ b top. Written f rules z up b.pages × (top ≡ max (max (stops f rules z p) (move_worth f rules z up p 3)) 0) in
+      λ b top. Written f rules z up b.pages × (top ≡ max (max (stops f rules z p) (move_worth f rules z up p 6)) 0) in
     let plain : veiled f p rules ≡ false → (top : ℕ) → top ≡ known.stops-top.result
-        → top ≡ max (max (stops f rules z p) (move_worth f rules z up p 3)) 0 =
+        → top ≡ max (max (stops f rules z p) (move_worth f rules z up p 6)) 0 =
       λ shut_ top is. omega (is, known.stops-top.ensures.value, no_look f rules z up some p shut_) in
     elim known.if-fate-eq0.branch
       [ inl way ↦
@@ -314,7 +314,7 @@ fare-fare-loop-pick-preserved known =
     let k = known.loop-pick.pick in
     let next : (k + 1) % 256 ≡ suc k = grind_qf only (known.loop-pick-test.is) in
     ( known.spun.ensures.book
-    , one_better f rules z up p (max (stops f rules z p) (move_worth f rules z up p 3)) k ((k + 1) % 256) known.loop-pick.top
+    , one_better f rules z up p (max (stops f rules z p) (move_worth f rules z up p 6)) k ((k + 1) % 256) known.loop-pick.top
         known.larger-top-2.result known.in_ok-spun.field-0 (move_worth f rules z up p) next known.loop-pick.invariant.1
         known.larger-top-2.ensures.value (known.spun.ensures.unnamed-2 known.in_ok-spun.field-0 known.in_ok-spun.is))
 
@@ -325,9 +325,9 @@ fare-fare-returns-clause-unnamed-2 known n is =
     let z = known.args.z.now in
     let up = known.args.up in
     let p = known.args.p.now in
-    let all : known.loop-pick.pick ≡ 3 = omega (known.loop-pick.is-between, known.loop-pick-test.is) in
+    let all : known.loop-pick.pick ≡ 6 = omega (known.loop-pick.is-between, known.loop-pick-test.is) in
     sym (only_some is) ∙ known.loop-pick.invariant.1
-    ∙ ap (λ n. max (max (stops f rules z p) (move_worth f rules z up p 3)) (best_move n (move_worth f rules z up p))) all
+    ∙ ap (λ n. max (max (stops f rules z p) (move_worth f rules z up p 6)) (best_move n (move_worth f rules z up p))) all
     ∙ sym (rested_worth f rules z up (omega (known.ranges.f-invariant.shares)) p (omega (known.if-rest-gt0.is)))
 
 pub fare-fare-returns-clause-small {𝓁} : fare-fare-returns-clause-small-goal {𝓁}

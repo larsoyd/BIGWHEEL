@@ -1,6 +1,6 @@
 // Runs whose relics are dealt from a seed. The numbers in run are the truth, named fields show them
 import {ask} from './engine.js'
-import {cardWords,move,nameWords,orders,phases,read,readCards,report,story} from './wire.js'
+import {cardWords,move,nameWords,orders,phases,read,readCards,renew,report,story} from './wire.js'
 import {claim} from './foundry.js'
 import {legible,lines,title} from './words.js'
 import {models} from './casts.js'
@@ -168,7 +168,7 @@ export function recover(input){
  const whole=n=>Number.isSafeInteger(n)&&n>=0
  const {run,met=[],boost=0,best=0,wins=0}=input
  if(![run,met].every(Array.isArray)||![0,1,2].includes(boost)||!whole(best)||!whole(wins))return null
- const shown=readCards(ask(orders.cards,met.length,...met.flat())),checked=move('sane',run)
+ const shown=readCards(ask(orders.cards,met.length,...met.flat())),checked=move('sane',renew(run))
  if(shown.length!==met.length||!checked.length)return null
  const {build,offers}=read(checked)
  if(![...build,...offers,...shown].every(card=>card.parts.length&&card.parts.every(legible)))return null

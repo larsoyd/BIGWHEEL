@@ -4,7 +4,7 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, bit_or, cond, eqb, false, leb, ltb, max, min, not, true, ◌&&◌, ◌||◌
 from native.List use get_or, set
-from Rattle.loot.specs.Field use aim, counts, filled, glance, kept, kinds, mood, shown
+from Rattle.loot.specs.Field use aim, announced, cost_of, counts, filled, glance, kept, kinds, mood, shown, suit_of, vents
 from Rattle.loot.specs.Rule use asked, has, most, tally
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, rule-Rule as Rule
@@ -185,15 +185,33 @@ mod _ (f : Floor) (m : Moment) (l : Landing) (o : Outcome) where
   abbrev pub lit_after : ℕ
   lit_after = filled m.lamps (kinds f o.wedge)
 
+  -- An open valve lets all pressure out, and this landing already counts for the next charge
+  abbrev pub steam_after : ℕ
+  steam_after = min (cond (vents l.pick) 0 m.steam + total_of 32 - total_of 36) 6
+
+  abbrev pub hold_after : ℕ
+  hold_after = min (m.hold + total_of 33 - total_of 37) 6
+
+  -- A contract that is met starts over
+  abbrev pub quest_after : ℕ
+  quest_after = cond (leb f.quest (m.quest + total_of 35 - total_of 39)) 0 (m.quest + total_of 35 - total_of 39)
+
+  -- What the dealer has left before he pays for his next move
+  abbrev pub purse_after : ℕ
+  purse_after = cond (eqb f.stake 0) 0 (min (m.purse + total_of 38 - total_of 34) 9)
+
+  abbrev pub left_after : ℕ
+  left_after = cond traded 1 spins_after
+
   -- What the next spin starts from. Whatever no relic reads is forgotten.
   unfoldable pub leave : Moment
   leave = record {
       bank = bank_after;
-      left = cond traded 1 spins_after;
+      left = left_after;
       turn = m.turn + 1;
       beat = (m.beat + 1 + min (total_of 18) 11) % 12;
       nudges = cond traded (nudges_after - 1) nudges_after;
-      last = cond (has f.reads 0) l.pick 3;
+      last = cond (has f.reads 0) (suit_of l.pick) 3;
       hit = has f.reads 1 && o.hit;
       heat = cond (has f.reads 2) (min (cond (ltb 0 (total_of 26)) 0 (m.heat + cond o.hit 1 0) + total_of 9) 12) 0;
       seen = cond (has f.reads 3 && eqb (total_of 17) 0) (bit_or m.seen (kinds f o.wedge)) 0;
@@ -207,6 +225,11 @@ mod _ (f : Floor) (m : Moment) (l : Landing) (o : Outcome) where
       alert = min (total_of 27) 2;
       keep = cond (leb f.goal bank_after || ltb 0 (min (total_of 27) 2)) (kept f (m.turn + 1) o.wedge) 16;
       ward = m.ward;
+      steam = steam_after;
+      hold = hold_after;
+      quest = quest_after;
+      purse = purse_after - cost_of f (announced f purse_after left_after (m.turn + 1));
+      tell = announced f purse_after left_after (m.turn + 1);
     }
 
 -- The start of a floor, with what the relics do as it opens
@@ -230,6 +253,11 @@ first f rules = record {
     alert = 0;
     keep = 16;
     ward = min (asked rules 34 0) 3;
+    steam = min (at 32 - at 36) 6;
+    hold = min (f.hold + at 33 - at 37) 6;
+    quest = 0;
+    purse = f.stake - cost_of f (announced f f.stake (max (min (5 + at 6 - at 25) 9) 2) 0);
+    tell = announced f f.stake (max (min (5 + at 6 - at 25) 9) 2) 0;
   }
   where
     at : ℕ → ℕ

@@ -45,7 +45,7 @@ pub standing_small :
     (e : Entry) (goal : ℕ) → goal ≤ 14500 → e.held ≤ 255 → e.scars ≤ 255 → e.site ≤ 255 → e.rerolls ≤ 255 → e.nudges ≤ 255
     → e.spins ≤ 255 → Small (standing e goal)
 standing_small e goal low held scars site rerolls nudges spins =
-    placed_small (standing_rows e goal) (replicate 27 0) (nothing_small 27) grind_qf
+    placed_small (standing_rows e goal) (replicate 30 0) (nothing_small 30) grind_qf
 
 pub sights_seen :
     (reads goal round banks bank : ℕ) → bank < banks

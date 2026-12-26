@@ -29,6 +29,34 @@ const wheels=[[1,16],[1,21,4],[1,26,4,5],[1,30,4,5,9],[9,30,8,9],[1,31,4,5,6],[3
 })
 assert(wheels.filter(won=>won>2n**64n).length>1,'too few counts that 64 bits can not hold')
 
+// Floors with pressure and a valve, with crates, with a contract, and with a dealer who answers
+const VALVE=2**44,MATCH=2,GOLD=8,LAST=2**46,first=2**49,third=2**51
+const vessel=card(2,rule(96,2,MISS),rule(1,3,VALVE,27),rule(29,1,VALVE)),cargo=card(2,rule(97,2,GOLD),rule(4,2,1,28),rule(101,1,MISS)),
+ contract=card(2,rule(78,3),rule(99,1,MATCH),rule(103,1,MISS),rule(4,40,LAST)),
+ dealer=[card(2,rule(73,4),rule(74,1),rule(76,2),rule(77,3)),card(3,rule(27,1,first),rule(20,3,third),rule(98,1,MATCH),rule(4,9,2**52))]
+let vented=0
+for(const [name,build] of Object.entries({vessel:[vessel],cargo:[cargo],contract:[contract],dealer,'vessel and dealer':[vessel,card(3,rule(73,3),rule(75,1),rule(20,2,2**50),rule(102,1,MISS))]}))for(const site of [1,3]){
+ const run=start({site,aim:name==='contract'?45:28,build:[plain,card(1,rule(25,2)),...build]})
+ const {won,all}=exact(run,{},name+' on floor '+site)
+ assert(won>0n&&won<all,name+' is won or lost whatever happens')
+ for(let a=1;a<16;a+=5){
+  const said=move('spin',write(run),{a})
+  if(!said.length)continue
+  const next=read(said)
+  if(next.play.phase)continue
+  if(next.play.now.steam)vented++
+  exact(next,{now:next.play.now},name+' after wedge '+a)
+ }
+}
+assert(vented>2,'too few moments under pressure: '+vented)
+// pressure from the start, on a first spin that lands twice
+const early=start({site:2,aim:30,build:[plain,short,twice,card(4,rule(96,3),rule(4,8,VALVE,27),rule(4,5,VALVE+MATCH))]}),lazy=start({site:2,aim:30,build:[plain,short,twice,card(4,rule(96,3))]})
+assert(exact(early,{},'a valve on a double fall').won>exact(lazy,{},'no valve on a double fall').won)
+// the cards of a floor count for its rules but are no relics of the player
+const lone=start({site:2,aim:44,build:[plain,short,card(2,rule(4,4,1,10))]}),ours={...lone,age:1,house:[{...card(7,rule(97,1,MISS),rule(1,2,1,28)),k:112}]}
+const both=counted(ours),told=readWorth(ask(worthWords(ours.entry,[...ours.build,...ours.house],{})))
+assert.deepEqual([told.low,told.high],[both[0],both[0]]);assert(both[0]>counted(lone)[0])
+
 // A later moment of a floor counts the ways that are left
 let later=0
 const [HALF,ROUND]=[2**25,2**34],reader=card(2,rule(4,30,HALF),rule(4,20,ROUND))

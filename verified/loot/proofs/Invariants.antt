@@ -21,7 +21,7 @@ from Rattle.loot.crate.given use
     share-potentials-given, share-shares-given, share-spared-given, share-split-given
 from Rattle.loot.crate.given use
     run-lot-given, run-owned-given, run-pack-given, run-pool-given, run-ranks-given, run-rarity-given, run-rules-given,
-    run-scars-given, run-styles-given, run-take-given, run-with-given
+    run-scars-given, run-styles-given, run-take-given, run-group-given, run-hand-given, run-with-given
 from Rattle.loot.crate.given use
     fare-ahead-given, fare-ahead-size-type, fare-faced-given, fare-faced-size-type, fare-fare-given, fare-fare-size-type,
     fare-spun-given, fare-spun-size-type, fare-write-given, fare-written-given
@@ -370,6 +370,15 @@ run-rarity = record {
 abbrev pub run-styles {𝓁} : run-styles-given {𝓁, _}
 run-styles = record { loop-j = λ now. length now.out ≤ 3; }
 
+abbrev pub run-hand {𝓁} : run-hand-given {𝓁, _}
+run-hand = record {
+  loop-card = λ now. length now.out + length now.card-iterator ≤ 24;
+  loop-card-2 = λ now. length now.out + length now.card-iterator ≤ 28;
+}
+
+abbrev pub run-group {𝓁} : run-group-given {𝓁, _}
+run-group = record { loop-card = λ now. length now.out ≤ 4; }
+
 abbrev pub run-with {𝓁} : run-with-given {𝓁, _}
 run-with = record { loop-c = λ now. now.out ++ now.c-iterator ≡ now.build.now; }
 
@@ -452,7 +461,7 @@ abbrev pub chart-only {𝓁} : chart-only-given {𝓁, _}
 chart-only = record { loop-n = λ now. length now.out ≡ now.n; }
 
 abbrev pub chart-best_pick {𝓁} : chart-best_pick-given {𝓁, _}
-chart-best_pick = record { loop-other = λ now. now.best < 3; }
+chart-best_pick = record { loop-other = λ now. now.best < 6; }
 
 abbrev pub chart-worth {𝓁} : chart-worth-given {𝓁, _}
 chart-worth = record {
@@ -556,11 +565,11 @@ fare-fare = record {
   loop-k = λ now.
     Written now.f.now now.rules.now now.z.now now.up now.b.old.pages
     × (now.top ≡ max (stops now.f.now now.rules.now now.z.now now.p.now)
-        (best_move (5 + now.k) (move_worth now.f.now now.rules.now now.z.now now.up now.p.now)));
+        (best_move (8 + now.k) (move_worth now.f.now now.rules.now now.z.now now.up now.p.now)));
   loop-pick = λ now.
     Written now.f.now now.rules.now now.z.now now.up now.b.old.pages
     × (now.top ≡ max
         (max (stops now.f.now now.rules.now now.z.now now.p.now)
-          (move_worth now.f.now now.rules.now now.z.now now.up now.p.now 3))
+          (move_worth now.f.now now.rules.now now.z.now now.up now.p.now 6))
         (best_move now.pick (move_worth now.f.now now.rules.now now.z.now now.up now.p.now)));
 }

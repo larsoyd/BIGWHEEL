@@ -10,8 +10,8 @@ from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.proofs.Pay use chosen_same
 from Rattle.loot.specs use
     Leads, Moved, amount, best_of, better, chosen, counted, sent, topped, counts, facts, fires, gathered, glance, grown,
-    has, held_to, land, leads, leave, limit, matches, mood, moved, on, paid, seen_as, settled, tallied, totals_as,
-    wanted, whole
+    has, held_to, land, lands_on, leads, leave, limit, matches, mood, moved, on, paid, seen_as, settled, slot_of, suit_of, tallied,
+    totals_as, vents, wanted, whole
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Table as Table, odds-Way as Way,
     pay-Outcome as Outcome, rule-Rule as Rule
@@ -42,8 +42,8 @@ tallied_same (r ∷ rest) a b counts totals same deaf =
     let both = neither (has r.needs 43) (wanted rest 43) deaf in
     let after : Bool → List ℕ =
       λ c.
-        cond (ltb r.does 32 && ltb r.counts 27 && c)
-          (set totals r.does (grown (get_or totals r.does 0) r.does (amount r counts))) totals in
+        cond (lands_on r.does && ltb r.counts 30 && c)
+          (set totals (slot_of r.does) (grown (get_or totals (slot_of r.does) 0) (slot_of r.does) (amount r counts))) totals in
     ap (λ c. tallied rest a counts (after c)) (same r both.0) ∙ tallied_same rest a b counts (after (fires r b)) same both.1
 
 mod _ (f : Floor) (m : Moment) (rules : List Rule) (deaf : wanted rules 43 ≡ false) where
@@ -54,11 +54,12 @@ mod _ (f : Floor) (m : Moment) (rules : List Rule) (deaf : wanted rules 43 ≡ f
   abbrev pick_facts : Landing → Bool → ℕ
   pick_facts l hit = facts (on hit 1)
       ( (not hit, 2)
-      ∷ (not (eqb m.last 3) && not (eqb m.last l.pick), 10)
-      ∷ (eqb m.last l.pick, 11)
+      ∷ (not (eqb m.last 3) && not (eqb m.last (suit_of l.pick)), 10)
+      ∷ (eqb m.last (suit_of l.pick), 11)
       ∷ (l.nudged, 17)
       ∷ (m.hit && hit, 18)
       ∷ (has (get_or f.prints (l.wedge % 16) 0) (4 + (l.pick + 1) % 3), 42)
+      ∷ (vents l.pick, 44)
       ∷ [])
 
   totals_same : (l : Landing) (hit : Bool) → totals_as f m rules (flee l true) hit ≡ totals_as f m rules (flee l false) hit
@@ -66,7 +67,7 @@ mod _ (f : Floor) (m : Moment) (rules : List Rule) (deaf : wanted rules 43 ≡ f
   totals_same l hit =
       let rest = bit_or (mood f m l.view) (glance f m l) in
       tallied_same rules (bit_or rest (bit_or (pick_facts l hit) (2 ^ 43))) (bit_or rest (bit_or (pick_facts l hit) 0))
-        (counts f m l) (set (replicate 32 0) 3 1) (λ r. fires_same r rest (pick_facts l hit)) deaf
+        (counts f m l) (set (replicate 40 0) 3 1) (λ r. fires_same r rest (pick_facts l hit)) deaf
 
   counted_same : (l : Landing) → counted f m rules (flee l true) ≡ counted f m rules (flee l false)
   unfolding counted paid

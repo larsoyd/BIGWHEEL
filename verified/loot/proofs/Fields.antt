@@ -56,6 +56,9 @@ field-counts-returns-clause-small known =
       ∷ (12, known.element-f-faces.value)
       ∷ (13, known.capped-n.result)
       ∷ (14, known.larger-n.result)
+      ∷ (27, known.args.m.now.steam)
+      ∷ (28, known.args.m.now.hold)
+      ∷ (29, known.args.m.now.purse)
       ∷ [])
       known.args.f.now.fixed known.ranges.f-invariant.lists
       (grind_qf

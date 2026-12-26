@@ -3,7 +3,20 @@
 import {createHash} from 'node:crypto'
 import {writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
+import {fields,read} from './src/wire.js'
 const dice=seed=>n=>{seed=seed+0x6d2b79f5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)%n}
+// A run in the words of the release that dealt it, which knew nothing of gauges
+const late={now:['steam','hold','quest','purse','tell'],before:['steam','hold','quest','purse','tell'],entry:['hold']}
+export function dated(words){
+ const r=read(words),parts={...r.play,entry:r.entry},gone=[]
+ let at=2
+ for(const [part,names] of [['entry',fields.entry],['now',fields.moment],['before',fields.moment]])for(const name of names){
+  if(late[part].includes(name)){if(parts[part][name])throw Error(part+'.'+name+' is '+parts[part][name]);gone.push(at)}
+  at++
+ }
+ if(r.house.length||r.age)throw Error('A floor of ruleset 3 has rules of its own')
+ return words.filter((_,i)=>!gone.includes(i)&&i!==words.length-fields.tail.length-1&&i!==words.length-1)
+}
 export const SEEDS=Array.from({length:36},(_,i)=>1+i*104729)
 export function tape(g,d,seed,rules=3){
  const roll=dice(seed),told=createHash('sha256'),kept=createHash('sha256'),began=JSON.parse(JSON.stringify(d.deal(seed,300,1)))
@@ -11,7 +24,7 @@ export function tape(g,d,seed,rules=3){
  const note=()=>{
   const {run,...shown}=JSON.parse(JSON.stringify(s))
   told.update(JSON.stringify(shown)+g.targetFor(s)+JSON.stringify([...s.cards,...s.choices].map(id=>{const {name,model,rank,lines}=d.known(id);return [name,model,rank,lines]})))
-  kept.update(JSON.stringify(run))
+  kept.update(JSON.stringify(run.length%19===3?run:dated(run)))
  }
  note()
  for(let moves=0;moves<400&&!['won','lost'].includes(s.phase);moves++){

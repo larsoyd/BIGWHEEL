@@ -54,12 +54,12 @@ struct Spot {
     ghost place: { at < 16 },
 }
 
-/// Every landing of one spin, 16 for each pick: as it falls, nudged onto from beside or off a skull
+/// Every landing of one spin, 16 for each pick: as it falls, nudged from beside or off a skull
 #[derive(Clone, Copy)]
 struct Board {
-    stay: [Spot; 48],
-    moved: [Way; 48],
-    fled: [Way; 48],
+    stay: [Spot; 96],
+    moved: [Way; 96],
+    fled: [Way; 96],
     skulls: u64,
     nudges: bool,
     peek: bool,
@@ -86,6 +86,11 @@ pub fn same(a: &Moment, b: &Moment) -> bool
         & (a.alert == b.alert)
         & (a.keep == b.keep)
         & (a.ward == b.ward)
+        & (a.steam == b.steam)
+        & (a.hold == b.hold)
+        & (a.quest == b.quest)
+        & (a.purse == b.purse)
+        & (a.tell == b.tell)
 }
 
 fn mix(h: u64, n: u64) -> u64
@@ -102,7 +107,8 @@ fn slot(m: &Moment, size: usize) -> usize
         + 8192 * m.hit as u64 + 16384 * m.heat as u64 + 524288 * m.seen as u64 + 16777216 * m.lamps as u64;
     let rest = m.landed as u64 + 16 * m.charge + 256 * m.lull as u64 + 512 * m.alert as u64 + 2048 * m.keep as u64
         + 65536 * m.ward as u64 + 524288 * m.beat as u64;
-    let h = mix(mix(mix(mix(7, m.grow), m.rust), small), rest);
+    let gauges = m.steam as u64 + 8 * m.hold as u64 + 64 * m.quest as u64 + 512 * m.purse as u64 + 8192 * m.tell as u64;
+    let h = mix(mix(mix(mix(mix(7, m.grow), m.rust), small), rest), gauges);
     (h / 1024 % size as u64) as usize
 }
 
@@ -266,7 +272,7 @@ fn rise_past(t: &Table, goal: u64, from: &Way, w: &Way, all: u64, top: &mut [u64
 
 /// What a nudge leads to, with the first payout too if a relic keeps that
 fn shove(f: &Floor, b: &Board, x: usize, to: u8) -> Way
-    requires { x < 48 × to < 16 }
+    requires { x < 96 × to < 16 }
     ensures { result ≡ specs.shove_way f.now b.now x to }
 {
     let on = x / 16 * 16 + to as usize;
@@ -278,7 +284,7 @@ fn shove(f: &Floor, b: &Board, x: usize, to: u8) -> Way
 }
 
 fn push(t: &Table, f: &Floor, b: &Board, x: usize, to: u8, all: u64, top: &mut [u64])
-    requires { x < 48 × to < 16 × length top.old ≡ f.now.goal × specs.Sound t.now f.now.goal all b.now }
+    requires { x < 96 × to < 16 × length top.old ≡ f.now.goal × specs.Sound t.now f.now.goal all b.now }
     requires low { (k : ℕ) → get_or top.old k 0 ≤ all }
     ensures {
         (k : ℕ) → k < f.now.goal → get_or top.new k 0 ≡ max (get_or top.old k 0) (specs.push_in t.now f.now all b.now x to k)
@@ -295,7 +301,7 @@ fn push(t: &Table, f: &Floor, b: &Board, x: usize, to: u8, all: u64, top: &mut [
 
 /// The best nudge to one side: to the wedge beside, or past it if that is open too
 fn side(t: &Table, f: &Floor, b: &Board, x: usize, right: bool, all: u64, top: &mut [u64])
-    requires { x < 48 × length top.old ≡ f.now.goal × specs.Sound t.now f.now.goal all b.now }
+    requires { x < 96 × length top.old ≡ f.now.goal × specs.Sound t.now f.now.goal all b.now }
     requires low { (k : ℕ) → get_or top.old k 0 ≤ all }
     ensures {
         (k : ℕ) → k < f.now.goal → get_or top.new k 0 ≡ max (get_or top.old k 0) (specs.side_in t.now f.now all b.now x right k)
@@ -315,7 +321,7 @@ fn side(t: &Table, f: &Floor, b: &Board, x: usize, right: bool, all: u64, top: &
 
 /// The best that one landing can come to, with a nudge if that helps
 fn climb(t: &Table, f: &Floor, b: &Board, x: usize, all: u64, top: &mut [u64])
-    requires { x < 48 × length top.old ≡ f.now.goal × specs.Sound t.now f.now.goal all b.now }
+    requires { x < 96 × length top.old ≡ f.now.goal × specs.Sound t.now f.now.goal all b.now }
     requires low { (k : ℕ) → get_or top.old k 0 ≤ all }
     ensures {
         (k : ℕ) → k < f.now.goal → get_or top.new k 0 ≡ max (get_or top.old k 0) (specs.climbed t.now f.now all b.now x k)
@@ -352,7 +358,7 @@ fn lift(best: &mut [u64], sum: &[u64])
 
 /// The ways for every bank from a pick on, by how often each wedge counts
 fn tried(t: &Table, f: &Floor, b: &Board, p: usize, odds: &[u64; 16], all: u64) -> Vec<u64>
-    requires { p < 3 × specs.Sound t.now f.now.goal all b.now }
+    requires { p < 6 × specs.Sound t.now f.now.goal all b.now }
     requires fits { specs.summed 16 (λ i. get_or odds.now i 0) * all ≤ 18446744073709551615 }
     ensures size { length result ≡ f.now.goal }
     ensures {
@@ -380,13 +386,13 @@ fn chosen(t: &Table, f: &Floor, m: &Moment, b: &Board, all: u64) -> Vec<u64>
         (k : ℕ) → k < f.now.goal → get_or result k 0 ≡
             specs.summed 16 (λ i.
                 get_or f.now.odds i 0
-                * specs.best_pick (specs.may_pick f.now m.now) (λ p. specs.climbed t.now f.now all b.now (16 * p + i) k) 3)
+                * specs.best_pick (specs.may_pick f.now m.now) (λ p. specs.climbed t.now f.now all b.now (16 * p + i) k) 6)
     }
 {
     let mut sum = vec![0; f.goal as usize];
     for i in 0..16 {
         let mut top = vec![0; f.goal as usize];
-        for p in 0..3 {
+        for p in 0..6 {
             if open(f, m, p) {
                 climb(t, f, b, 16 * p as usize + i, all, &mut top);
             }
@@ -398,7 +404,7 @@ fn chosen(t: &Table, f: &Floor, m: &Moment, b: &Board, all: u64) -> Vec<u64>
 
 /// Of two landings the second counts if it pays more, and a skull only if both are one
 fn better(b: &Board, p: usize, i: usize, j: usize) -> usize
-    requires { p < 3 × i < 16 × j < 16 }
+    requires { p < 6 × i < 16 × j < 16 }
     ensures { result ≡ specs.better_of b.now p i j }
 {
     let one = if has(b.skulls, i as u8) { 0 } else { 1 + b.stay[16 * p + i].way.points };
@@ -408,7 +414,7 @@ fn better(b: &Board, p: usize, i: usize, j: usize) -> usize
 
 /// How often each wedge counts for a pick. Of a first spin that lands twice the better one does
 fn shares(f: &Floor, m: &Moment, b: &Board, p: usize) -> [u64; 16]
-    requires { p < 3 }
+    requires { p < 6 }
     ensures {
         (h : ℕ → ℕ) → specs.summed 16 (λ k. get_or result k 0 * h k) ≡
             cond (f.now.twice && eqb m.now.turn 0)
@@ -441,7 +447,7 @@ fn judge(t: &Table, f: &Floor, m: &Moment, b: &Board, all: u64) -> Vec<u64>
         return chosen(t, f, m, b, all);
     }
     let mut best = vec![0; f.goal as usize];
-    for p in 0..3 {
+    for p in 0..6 {
         if open(f, m, p) {
             let odds = shares(f, m, b, p as usize);
             let sum = tried(t, f, b, p as usize, &odds, all);
@@ -492,15 +498,18 @@ fn survey(t: &mut Table, f: &Floor, m: &Moment, view: u8, rules: &[Rule]) -> Opt
         spent.nudges -= 1;
     }
     let mut b = Board {
-        stay: [Spot { way: SHUT, at: 0, shut: 0 }; 48],
-        moved: [SHUT; 48],
-        fled: [SHUT; 48],
+        stay: [Spot { way: SHUT, at: 0, shut: 0 }; 96],
+        moved: [SHUT; 96],
+        fled: [SHUT; 96],
         skulls: set,
         nudges,
         peek: foreseen(f, m, view, rules),
     };
-    for x in 0..48 {
+    for x in 0..96 {
         let pick = (x / 16) as u8;
+        if !open(f, m, pick) {
+            continue;
+        }
         let wedge = (x % 16) as u8;
         let l = Landing { pick, wedge, nudged: false, fled: false, skulls: set, view };
         b.stay[x] = follow(t, f, m, &l, rules)?;
@@ -625,7 +634,7 @@ pub fn chance(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<u6
 
 /// The ways for one bank from a pick on, in numbers that hold those of every floor
 fn tried_at(t: &Table, f: &Floor, b: &Board, p: usize, odds: &[u64; 16], all: u64, bank: usize) -> u128
-    requires { p < 3 × specs.Sound t.now f.now.goal all b.now × bank < f.now.goal }
+    requires { p < 6 × specs.Sound t.now f.now.goal all b.now × bank < f.now.goal }
     requires fits { specs.summed 16 (λ i. get_or odds.now i 0) * all ≤ 340282366920938463463374607431768211455 }
     ensures {
         result ≡ specs.summed 16 (λ i. get_or odds.now i 0 * specs.climbed t.now f.now all b.now (16 * p + i) bank)
@@ -653,7 +662,7 @@ fn crown(t: &Table, f: &Floor, m: &Moment, b: &Board, all: u64, bank: usize) -> 
         return judge(t, f, m, b, all)[bank] as u128;
     }
     let mut best = 0;
-    for p in 0..3 {
+    for p in 0..6 {
         if open(f, m, p) {
             let odds = shares(f, m, b, p as usize);
             let n = tried_at(t, f, b, p as usize, &odds, all, bank);

@@ -28,7 +28,7 @@ struct Best {
     from: [Moment; 4],
     to: [Moment; 4],
     all: [Moment; 4],
-    ghost place: { gap ≤ 20000000000000 × turn ≤ 12 × before ≤ 21 × pick < 3 × wedge < 16 },
+    ghost place: { gap ≤ 20000000000000 × turn ≤ 12 × before ≤ 21 × pick < 6 × wedge < 16 },
     ghost behind: { 0 < before → 0 < turn },
     ghost pushed: { nudged ≡ true → (m : types.field-Moment) → get_elem? from 0 ≡ Some m → 0 < m.nudges },
 }
@@ -59,14 +59,14 @@ fn lingers(s: &Side) -> bool {
 }
 
 fn spot(s: &Side, m: &Moment, pick: u8, wedge: u8, nudged: bool) -> Landing
-    requires { pick < 3 × wedge < 16 }
+    requires { pick < 6 × wedge < 16 }
 {
     Landing { pick, wedge, nudged, fled: false, skulls: skulls(&s.f, m), view: view(&s.f, m.bank) }
 }
 
 /// Lets all four builds land the same way, if nothing is in the way in any of them
 fn together(sides: &[Side], from: &[Moment; 4], pick: u8, wedge: u8, nudged: bool) -> Option<[Moment; 4]>
-    requires { length sides.now ≡ 4 × pick < 3 × wedge < 16 }
+    requires { length sides.now ≡ 4 × pick < 6 × wedge < 16 }
     ensures landed {
         (to : List types.field-Moment) → result ≡ Some to → (k : ℕ) → (m : types.field-Moment) → (n : types.field-Moment)
         → get_elem? from.now k ≡ Some m → get_elem? to k ≡ Some n → n.turn ≡ m.turn + 1 × (nudged ≡ true → 0 < m.nudges)
