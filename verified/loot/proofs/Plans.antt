@@ -57,14 +57,14 @@ all_ways f turn n sum = by_fall (f.twice && eqb turn 0)
         ap (λ k. f.parts ^ k) same ∙ omega
 
 -- A floor right after a spin on some turn, or after a nudge that followed it
-abbrev Reached : (turn : ℕ) → Play → Type 0
+abbrev pub Reached : (turn : ℕ) → Play → Type 0
 Reached turn q = (q.now.turn ≡ turn + 1) × (q.before.turn ≡ turn) × (q.fate ≡ 0)
 
-abbrev Gives : (Play → Type 0) → Option Play → Type 0
+abbrev pub Gives : (Play → Type 0) → Option Play → Type 0
 Gives P None = ⊤
 Gives P (Some q) = P q
 
-gives_if : (P : Play → Type 0) (c : Bool) (q : Play) → P q → Gives P (cond c (Some q) None)
+pub gives_if : (P : Play → Type 0) (c : Bool) (q : Play) → P q → Gives P (cond c (Some q) None)
 gives_if P true q holds = holds
 gives_if P false q holds = tt
 
@@ -116,7 +116,7 @@ mod _ (f : Floor) (rules : List Rule) (turn : ℕ) where
           follow_reached (pushes f rules (plan.second past n q) q) (λ r. r) q (pushes_reached (plan.second past n q) q is)
             (λ r is. is) is) is
 
-  spin_reached :
+  pub spin_reached :
       (p : Play) (pick : ℕ) (throw : Throw) → p.now.turn ≡ turn → Gives (Reached turn) (spin f p rules pick throw)
   unfolding spin settle
   spin_reached p pick throw is =

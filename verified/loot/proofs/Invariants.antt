@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
-from RattleGenerated.Prelude use List, Some, cond, drop, leb, length, min, take, ◌++◌, ◌+◌, ◌≡◌, ◌≢◌, ◌⊎◌, true, ⊤
+from RattleGenerated.Prelude use List, Some, cond, drop, leb, length, max, min, take, ◌++◌, ◌+◌, ◌≡◌, ◌≢◌, ◌⊎◌, true, ⊤
 from native.List use get_elem?, get_or
 from Rattle.loot.crate.given use
     board-fall-given, board-floor-given, board-minted-given, board-painted-given, board-reads-given, board-share-given,
@@ -22,6 +22,9 @@ from Rattle.loot.crate.given use
 from Rattle.loot.crate.given use
     run-lot-given, run-owned-given, run-pack-given, run-pool-given, run-ranks-given, run-rarity-given, run-rules-given,
     run-scars-given, run-styles-given, run-take-given, run-with-given
+from Rattle.loot.crate.given use
+    fare-ahead-given, fare-ahead-size-type, fare-faced-given, fare-faced-size-type, fare-fare-given, fare-fare-size-type,
+    fare-spun-given, fare-spun-size-type, fare-write-given, fare-written-given
 from Rattle.loot.crate.given use wire-read_cards-given, wire-write_card-given, wire-write_cards-given
 from Rattle.loot.specs use At, Held_cards, card_words, cards_words, deck_words, rules_words
 from Rattle.loot.specs use
@@ -30,6 +33,7 @@ from Rattle.loot.specs use
     face_at, fall, fall_from, lifted, mark_at, minted, painted, print_at, reads, share_at, shared, best_of, gathered,
     kept, laid, lands, may_pick, meets, peeks, places, raised, raised_to, sights, skulls, stowed, summed, tallied,
     shares_of, tally, total, tried_by, wanted, ways, Filled, Kept, Laid, value, view
+from Rattle.loot.specs use Written, best_move, faced, fare, led, look, move_worth, spins_at, stops, to_come
 from Rattle.loot.specs use among, best_pick, from_bank, held_against, tame, unit
 from Rattle.loot.types use field-Moment as Moment, run-Card as Card
 
@@ -494,4 +498,69 @@ share-shares = record {
   loop-set = λ now. ⊤;
   loop-i-2 = λ now. ⊤;
   loop-j = λ now. now.k ≤ now.j;
+}
+
+abbrev pub fare-written {𝓁} : fare-written-given {𝓁, _}
+fare-written = record { loop-k = λ now. ⊤; }
+
+abbrev pub fare-write {𝓁} : fare-write-given {𝓁, _}
+fare-write = record {
+  loop-k = λ now. now.k ≤ 31;
+  loop-k-measure = λ now. 31 - now.k;
+}
+
+abbrev pub fare-fare-size {𝓁} : fare-fare-size-type {𝓁}
+fare-fare-size b f p rules z up = 3 * to_come f.now rules.now z.now p.now + 2
+
+abbrev pub fare-ahead-size {𝓁} : fare-ahead-size-type {𝓁}
+fare-ahead-size b f p rules z up = 3 * to_come f.now rules.now z.now p.now + 1
+
+abbrev pub fare-spun-size {𝓁} : fare-spun-size-type {𝓁}
+fare-spun-size b f p rules z up pick = 3 * to_come f.now rules.now z.now p.now + 1
+
+abbrev pub fare-faced-size {𝓁} : fare-faced-size-type {𝓁}
+fare-faced-size b f p rules z up pick roll again = 3 * to_come f.now rules.now z.now p.now
+
+abbrev pub fare-faced {𝓁} : fare-faced-given {𝓁, _}
+fare-faced = record {
+  loop-k = λ now.
+    Written now.f.now now.rules.now now.z.now now.up now.b.old.pages
+    × (now.sum ≡ faced now.f.now now.rules.now now.z.now now.up now.p.now now.pick now.roll now.again now.k)
+    × (now.sum ≤ now.k * 562949953421312);
+}
+
+abbrev pub fare-spun {𝓁} : fare-spun-given {𝓁, _}
+fare-spun = record {
+  loop-again = λ now.
+    Written now.f.now now.rules.now now.z.now now.up now.b.old.pages
+    × (now.sum ≡ spins_at now.f.now now.rules.now now.z.now now.up now.p.now now.pick now.first now.again)
+    × (now.sum ≤ now.again * now.first * 2251799813685248);
+  loop-roll = λ now.
+    Written now.f.now now.rules.now now.z.now now.up now.b.old.pages
+    × (now.sum ≡ spins_at now.f.now now.rules.now now.z.now now.up now.p.now now.pick now.first now.again
+        + summed now.roll (λ roll. faced now.f.now now.rules.now now.z.now now.up now.p.now now.pick roll now.again 4))
+    × (now.sum ≤ (now.again * now.first + now.roll) * 2251799813685248);
+}
+
+abbrev pub fare-ahead {𝓁} : fare-ahead-given {𝓁, _}
+fare-ahead = record {
+  loop-roll = λ now.
+    Written now.f.now now.rules.now now.z.now now.up now.b.old.pages
+    × (now.sum ≡ summed now.roll
+        (λ roll. led (fare now.f.now now.rules.now now.z.now now.up) (look now.f.now now.p.now now.rules.now roll)))
+    × (now.sum ≤ now.roll * 2199023255552);
+}
+
+abbrev pub fare-fare {𝓁} : fare-fare-given {𝓁, _}
+fare-fare = record {
+  loop-k = λ now.
+    Written now.f.now now.rules.now now.z.now now.up now.b.old.pages
+    × (now.top ≡ max (stops now.f.now now.rules.now now.z.now now.p.now)
+        (best_move (5 + now.k) (move_worth now.f.now now.rules.now now.z.now now.up now.p.now)));
+  loop-pick = λ now.
+    Written now.f.now now.rules.now now.z.now now.up now.b.old.pages
+    × (now.top ≡ max
+        (max (stops now.f.now now.rules.now now.z.now now.p.now)
+          (move_worth now.f.now now.rules.now now.z.now now.up now.p.now 3))
+        (best_move now.pick (move_worth now.f.now now.rules.now now.z.now now.up now.p.now)));
 }

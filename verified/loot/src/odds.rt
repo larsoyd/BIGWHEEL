@@ -66,7 +66,7 @@ struct Board {
 }
 
 /// Whether two moments are the same but for their bank
-fn same(a: &Moment, b: &Moment) -> bool
+pub fn same(a: &Moment, b: &Moment) -> bool
     ensures { result ≡ true → specs.unbanked a.now ≡ specs.unbanked b.now }
 {
     (a.left == b.left)

@@ -1,0 +1,346 @@
+-- Any game with equally likely rolls: rounded shares hold its worth, and no play beats it
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, false, inl, inr, leb, length, ltb, max, refl, true, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.Nat use
+    div-eq_of_lt, div-eq_of_lt-le, div-le_of_le-mul, div-lt_iff_lt-mul, div-mul-le_self, lt-div-mul-add, mul-div-mul_left,
+    mul-div_right, mul-le-mul_left, mul-pos, mul_left_comm, pow-succ', pow-zero, zero-div
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Counts use summed_flat
+from Rattle.loot.crate.proofs.Sums use summed_low, summed_same, summed_scaled
+from Rattle.loot.specs use Way_to_play, after_move, best_move, best_worth, led, near_worth, rounded, summed, worth_of
+
+led_low : {S : Type 0} (g h : S → ℕ) → ((s : S) → g s ≤ h s) → (o : Option S) → led g o ≤ led h o
+led_low g h low None = omega
+led_low g h low (Some s) = low s
+
+led_same : {S : Type 0} (g h : S → ℕ) (o : Option S) → ((s : S) → o ≡ Some s → g s ≡ h s) → led g o ≡ led h o
+led_same g h None same = refl
+led_same g h (Some s) same = same s refl
+
+led_scaled : {S : Type 0} (g : S → ℕ) (c : ℕ) (o : Option S) → led (λ s. g s * c) o ≡ led g o * c
+led_scaled g c None = omega
+led_scaled g c (Some s) = refl
+
+pub best_move_low : (n : ℕ) (g h : ℕ → ℕ) → ((i : ℕ) → i < n → g i ≤ h i) → best_move n g ≤ best_move n h
+best_move_low zero g h low = omega
+best_move_low (suc n) g h low = omega (best_move_low n g h (λ i less. low i (omega less)), low n omega)
+
+pub best_move_same : (n : ℕ) (g h : ℕ → ℕ) → ((i : ℕ) → i < n → g i ≡ h i) → best_move n g ≡ best_move n h
+best_move_same zero g h same = refl
+best_move_same (suc n) g h same = omega (best_move_same n g h (λ i less. same i (omega less)), same n omega)
+
+max_scaled : (a b c : ℕ) → max a b * c ≡ max (a * c) (b * c)
+max_scaled a b c = grind
+
+best_move_scaled : (n : ℕ) (h : ℕ → ℕ) (c : ℕ) → best_move n (λ i. h i * c) ≡ best_move n h * c
+best_move_scaled zero h c = omega
+best_move_scaled (suc n) h c = ap (λ x. max x (h n * c)) (best_move_scaled n h c) ∙ sym (max_scaled (best_move n h) (h n) c)
+
+pub best_move_over : (n : ℕ) (h : ℕ → ℕ) (i : ℕ) → i < n → h i ≤ best_move n h
+best_move_over zero h i less = absurd (omega less)
+best_move_over (suc n) h i less =
+    let place : (i ≡ n) ⊎ (i < n) = omega in
+    elim place [ inl last ↦ omega (ap h last) | inr before ↦ omega (best_move_over n h i before) ]
+
+-- The place of the most among the first moves
+abbrev pub top_move : (many : ℕ) → (ℕ → ℕ) → ℕ
+top_move zero h = 0
+top_move (suc n) h = cond (ltb (best_move n h) (h n)) n (top_move n h)
+
+top_move_is : (n : ℕ) (h : ℕ → ℕ) → 0 < best_move n h → (top_move n h < n) × (h (top_move n h) ≡ best_move n h)
+top_move_is zero h some = absurd (omega some)
+top_move_is (suc n) h some = by_most (top_move_is n h) (ltb (best_move n h) (h n)) refl
+  where
+    by_most :
+        (0 < best_move n h → (top_move n h < n) × (h (top_move n h) ≡ best_move n h)) → (last : Bool) → ltb (best_move n h) (h n) ≡ last
+        → (cond last n (top_move n h) < suc n) × (h (cond last n (top_move n h)) ≡ max (best_move n h) (h n))
+    by_most before true is = (omega, grind (is))
+    by_most before false is =
+        let low : h n ≤ best_move n h = grind (is) in
+        let old = before (omega (low, some)) in (omega (old.0), omega (old.1, low))
+
+rounded_low : (sum parts : ℕ) → rounded false sum parts * parts ≤ sum
+rounded_low sum parts = div-mul-le_self sum parts
+
+rounded_high : (sum parts : ℕ) → 0 < parts → sum ≤ rounded true sum parts * parts
+rounded_high sum parts some = omega (lt-div-mul-add {a = sum + parts - 1} some, some)
+
+mod _ {S : Type 0} (parts moves : ℕ) (step : S → (move roll : ℕ) → Option S) (ends : S → ℕ) (some : 0 < parts) where
+  abbrev exact : ℕ → S → ℕ
+  exact = best_worth parts moves step ends
+
+  abbrev near : Bool → ℕ → S → ℕ
+  near = near_worth parts moves step ends
+
+  scaled_by : (up : Bool) (n : ℕ) (s : S) (move : ℕ)
+      → summed parts (λ roll. led (λ t. near up n t * parts ^ n) (step s move roll))
+        ≡ summed parts (λ roll. led (near up n) (step s move roll)) * parts ^ n
+  scaled_by up n s move =
+      summed_same parts (λ roll. led (λ t. near up n t * parts ^ n) (step s move roll))
+        (λ roll. led (near up n) (step s move roll) * parts ^ n)
+        (λ roll _. led_scaled (near up n) (parts ^ n) (step s move roll))
+      ∙ summed_scaled parts (λ roll. led (near up n) (step s move roll)) (parts ^ n)
+
+  near_scaled : (up : Bool) (n : ℕ) (s : S)
+      → near up (suc n) s * parts ^ suc n
+        ≡ max (ends s * parts ^ suc n)
+          (best_move moves (λ move.
+            rounded up (summed parts (λ roll. led (near up n) (step s move roll))) parts * parts ^ suc n))
+  near_scaled up n s =
+      let h : ℕ → ℕ = λ move. rounded up (summed parts (λ roll. led (near up n) (step s move roll))) parts in
+      max_scaled (ends s) (best_move moves h) (parts ^ suc n)
+      ∙ ap (max (ends s * parts ^ suc n)) (sym (best_move_scaled moves h (parts ^ suc n)))
+
+  -- Rounded down it is never too much
+  pub near_low : (n : ℕ) (s : S) → near false n s * parts ^ n ≤ exact n s
+  near_low zero s = omega (pow-zero parts)
+  near_low (suc n) s =
+      let sum : ℕ → ℕ = λ move. summed parts (λ roll. led (near false n) (step s move roll)) in
+      let each : (move : ℕ) → move < moves
+          → rounded false (sum move) parts * parts ^ suc n ≤ summed parts (λ roll. led (exact n) (step s move roll)) =
+        λ move _.
+          let grown : sum move * parts ^ n ≤ summed parts (λ roll. led (exact n) (step s move roll)) =
+            subst (λ x. x ≤ summed parts (λ roll. led (exact n) (step s move roll))) (scaled_by false n s move)
+              (summed_low parts (λ roll. led (λ t. near false n t * parts ^ n) (step s move roll))
+                (λ roll. led (exact n) (step s move roll))
+                (λ roll _. led_low (λ t. near false n t * parts ^ n) (exact n) (near_low n) (step s move roll))) in
+          down (sum move) (parts ^ n) (summed parts (λ roll. led (exact n) (step s move roll))) (pow-succ' parts n) grown in
+      subst (λ x. x ≤ exact (suc n) s) (sym (near_scaled false n s))
+        (omega
+          (best_move_low moves (λ move. rounded false (sum move) parts * parts ^ suc n)
+            (λ move. summed parts (λ roll. led (exact n) (step s move roll))) each))
+    where
+      down : (sum power most : ℕ) → parts ^ suc n ≡ parts * power → sum * power ≤ most
+          → rounded false sum parts * parts ^ suc n ≤ most
+      down sum power most split fits =
+          let one : rounded false sum parts * parts * power ≤ sum * power = grind (rounded_low sum parts) in
+          let same : rounded false sum parts * parts ^ suc n ≡ rounded false sum parts * parts * power =
+            ap (λ x. rounded false sum parts * x) split ∙ omega in
+          omega (one, same, fits)
+
+  -- Rounded up it is never too little
+  pub near_high : (n : ℕ) (s : S) → exact n s ≤ near true n s * parts ^ n
+  near_high zero s = omega (pow-zero parts)
+  near_high (suc n) s =
+      let sum : ℕ → ℕ = λ move. summed parts (λ roll. led (near true n) (step s move roll)) in
+      let each : (move : ℕ) → move < moves
+          → summed parts (λ roll. led (exact n) (step s move roll)) ≤ rounded true (sum move) parts * parts ^ suc n =
+        λ move _.
+          let grown : summed parts (λ roll. led (exact n) (step s move roll)) ≤ sum move * parts ^ n =
+            subst (λ x. summed parts (λ roll. led (exact n) (step s move roll)) ≤ x) (scaled_by true n s move)
+              (summed_low parts (λ roll. led (exact n) (step s move roll))
+                (λ roll. led (λ t. near true n t * parts ^ n) (step s move roll))
+                (λ roll _. led_low (exact n) (λ t. near true n t * parts ^ n) (near_high n) (step s move roll))) in
+          up (sum move) (parts ^ n) (summed parts (λ roll. led (exact n) (step s move roll))) (pow-succ' parts n) grown in
+      subst (λ x. exact (suc n) s ≤ x) (sym (near_scaled true n s))
+        (omega
+          (best_move_low moves (λ move. summed parts (λ roll. led (exact n) (step s move roll)))
+            (λ move. rounded true (sum move) parts * parts ^ suc n) each))
+    where
+      up : (sum power least : ℕ) → parts ^ suc n ≡ parts * power → least ≤ sum * power
+          → least ≤ rounded true sum parts * parts ^ suc n
+      up sum power least split fits =
+          let one : sum * power ≤ rounded true sum parts * parts * power = grind (rounded_high sum parts some) in
+          let same : rounded true sum parts * parts ^ suc n ≡ rounded true sum parts * parts * power =
+            ap (λ x. rounded true sum parts * x) split ∙ omega in
+          omega (one, same, fits)
+
+  abbrev played_so : Way_to_play S → (past : List ℕ) → ℕ → S → ℕ
+  played_so = worth_of parts moves step ends
+
+  -- No way to play gets more, whatever it makes of the rolls so far
+  pub no_way_beats : (way : Way_to_play S) (past : List ℕ) (n : ℕ) (s : S) → played_so way past n s ≤ exact n s
+  no_way_beats way past zero s = omega
+  no_way_beats way past (suc n) s = by_choice (λ roll t. no_way_beats way (roll ∷ past) n t) (way past s)
+    where
+      Before : Type 0
+      Before = (roll : ℕ) (t : S) → played_so way (roll ∷ past) n t ≤ exact n t
+      gets : ℕ → ℕ
+      gets move = summed parts (λ roll. led (played_so way (roll ∷ past) n) (step s move roll))
+      could : ℕ → ℕ
+      could move = summed parts (λ roll. led (exact n) (step s move roll))
+      less : Before → (move : ℕ) → gets move ≤ could move
+      less before move =
+          summed_low parts (λ roll. led (played_so way (roll ∷ past) n) (step s move roll))
+            (λ roll. led (exact n) (step s move roll))
+            (λ roll _.
+              led_low (played_so way (roll ∷ past) n) (exact n) (before roll) (step s move roll))
+      legal : Before → (move : ℕ) (is : Bool) → ltb move moves ≡ is → cond is (gets move) 0 ≤ best_move moves could
+      legal before move true is = omega (less before move, best_move_over moves could move (grind (is)))
+      legal before move false is = omega
+      by_choice : Before → (choice : Option ℕ)
+          → after_move (ends s * parts ^ suc n) (λ move. cond (ltb move moves) (gets move) 0) choice ≤ exact (suc n) s
+      by_choice before None = omega
+      by_choice before (Some move) = omega (legal before move (ltb move moves) refl)
+
+  -- The best move with so many turns to go, or nothing if it is best to stop
+  abbrev pub choice_at : (turns : ℕ) → S → Option ℕ
+  choice_at zero s = None
+  choice_at (suc n) s =
+      let gives : ℕ → ℕ = λ move. summed parts (λ roll. led (exact n) (step s move roll)) in
+      cond (ltb (ends s * parts ^ suc n) (best_move moves gives)) (Some (top_move moves gives)) None
+
+  abbrev pub best_way : (turns : ℕ) → Way_to_play S
+  best_way turns past s = choice_at (turns - length past) s
+
+  best_way_from :
+      (turns : ℕ) (past : List ℕ) (n : ℕ) (s : S) → length past + n ≡ turns
+      → played_so (best_way turns) past n s ≡ exact n s
+  best_way_from turns past zero s left = refl
+  best_way_from turns past (suc n) s left =
+      let now : turns - length past ≡ suc n = omega left in
+      ap (after_move (ends s * parts ^ suc n) (λ move. cond (ltb move moves) (gets move) 0)) (ap (λ k. choice_at k s) now)
+      ∙ by_most (λ roll t. best_way_from turns (roll ∷ past) n t (omega left)) (ltb (ends s * parts ^ suc n) (best_move moves could))
+          refl
+    where
+      gets : ℕ → ℕ
+      gets move = summed parts (λ roll. led (played_so (best_way turns) (roll ∷ past) n) (step s move roll))
+      could : ℕ → ℕ
+      could move = summed parts (λ roll. led (exact n) (step s move roll))
+      Before : Type 0
+      Before = (roll : ℕ) (t : S) → played_so (best_way turns) (roll ∷ past) n t ≡ exact n t
+      same : Before → (move : ℕ) → gets move ≡ could move
+      same before move =
+          summed_same parts (λ roll. led (played_so (best_way turns) (roll ∷ past) n) (step s move roll))
+            (λ roll. led (exact n) (step s move roll))
+            (λ roll _.
+              led_same (played_so (best_way turns) (roll ∷ past) n) (exact n) (step s move roll) (λ t _. before roll t))
+      by_most : Before → (more : Bool) → ltb (ends s * parts ^ suc n) (best_move moves could) ≡ more
+          → after_move (ends s * parts ^ suc n) (λ move. cond (ltb move moves) (gets move) 0)
+              (cond more (Some (top_move moves could)) None)
+            ≡ exact (suc n) s
+      by_most before true is =
+          let more : ends s * parts ^ suc n < best_move moves could = grind (is) in
+          let top = top_move_is moves could (omega more) in
+          let open_ : ltb (top_move moves could) moves ≡ true = grind (top.0) in
+          ap (λ c. cond c (gets (top_move moves could)) 0) open_ ∙ same before (top_move moves could) ∙ top.1 ∙ omega (more)
+      by_most before false is = omega (is_low is)
+        where
+          is_low : ltb (ends s * parts ^ suc n) (best_move moves could) ≡ false → best_move moves could ≤ ends s * parts ^ suc n
+          is_low is = grind (is)
+
+  -- And one way gets it
+  pub one_way_gets : (n : ℕ) (s : S) → played_so (best_way n) [] n s ≡ exact n s
+  one_way_gets n s = best_way_from n [] n s omega
+
+  mod _
+      (rank : S → ℕ)
+      (falls : (s : S) (move roll : ℕ) (t : S) → step s move roll ≡ Some t → rank t < rank s)
+      where
+    stuck_at : (s : S) (move roll : ℕ) (g : S → ℕ) → rank s ≡ 0 → (o : Option S) → step s move roll ≡ o → led g o ≡ 0
+    stuck_at s move roll g none None is = refl
+    stuck_at s move roll g none (Some t) is = absurd (omega (falls s move roll t is, none))
+
+    nothing_to_do : (up : Bool) (n : ℕ) (s : S) → rank s ≡ 0 → near up (suc n) s ≡ ends s
+    nothing_to_do up n s none =
+        let idle : (move : ℕ) → rounded up (summed parts (λ roll. led (near up n) (step s move roll))) parts ≡ 0 =
+          λ move.
+            ap (λ sum. rounded up sum parts)
+              (summed_same parts (λ roll. led (near up n) (step s move roll)) (λ _. 0)
+                (λ roll _. stuck_at s move roll (near up n) none (step s move roll) refl)
+                ∙ summed_flat parts 0 ∙ omega)
+            ∙ nothing_rounds up in
+        ap (max (ends s))
+          (best_move_same moves (λ move. rounded up (summed parts (λ roll. led (near up n) (step s move roll))) parts) (λ _. 0)
+            (λ move _. idle move) ∙ no_moves moves)
+        ∙ omega
+      where
+        nothing_rounds : (up : Bool) → rounded up 0 parts ≡ 0
+        nothing_rounds true = div-eq_of_lt (omega some)
+        nothing_rounds false = zero-div parts
+        no_moves : (n : ℕ) → best_move n (λ _. 0) ≡ 0
+        no_moves zero = refl
+        no_moves (suc n) = omega (no_moves n)
+
+    -- Once a game has to be over, more turns change nothing
+    pub steady : (up : Bool) (n k : ℕ) (s : S) → rank s ≤ n → rank s ≤ k → near up n s ≡ near up k s
+    steady up zero zero s one two = refl
+    steady up zero (suc k) s one two = sym (nothing_to_do up k s (omega one))
+    steady up (suc n) zero s one two = nothing_to_do up n s (omega two)
+    steady up (suc n) (suc k) s one two =
+        ap (max (ends s))
+          (best_move_same moves (λ move. rounded up (summed parts (λ roll. led (near up n) (step s move roll))) parts)
+            (λ move. rounded up (summed parts (λ roll. led (near up k) (step s move roll))) parts)
+            (λ move _.
+              ap (λ sum. rounded up sum parts)
+                (summed_same parts (λ roll. led (near up n) (step s move roll)) (λ roll. led (near up k) (step s move roll))
+                  (λ roll _.
+                    led_same (near up n) (near up k) (step s move roll)
+                      (λ t is.
+                        let less = falls s move roll t is in steady up n k t (omega (less, one)) (omega (less, two)))))))
+
+    -- What a state is worth hangs on what its moves lead to
+    pub worth_is :
+        (up : Bool) (s : S)
+        → near up (rank s) s
+          ≡ max (ends s)
+            (best_move moves
+              (λ move. rounded up (summed parts (λ roll. led (λ t. near up (rank t) t) (step s move roll))) parts))
+    worth_is up s =
+        steady up (rank s) (suc (rank s)) s omega omega
+        ∙ ap (max (ends s))
+            (best_move_same moves
+              (λ move. rounded up (summed parts (λ roll. led (near up (rank s)) (step s move roll))) parts)
+              (λ move. rounded up (summed parts (λ roll. led (λ t. near up (rank t) t) (step s move roll))) parts)
+              (λ move _.
+                ap (λ sum. rounded up sum parts)
+                  (summed_same parts (λ roll. led (near up (rank s)) (step s move roll))
+                    (λ roll. led (λ t. near up (rank t) t) (step s move roll))
+                    (λ roll _.
+                      led_same (near up (rank s)) (λ t. near up (rank t) t) (step s move roll)
+                        (λ t is. let less = falls s move roll t is in steady up (rank s) (rank t) t (omega less) omega)))))
+
+  -- No share is above the most that any end is worth
+  pub near_below : (most : ℕ) → ((s : S) → ends s ≤ most) → (up : Bool) (n : ℕ) (s : S) → near up n s ≤ most
+  near_below most low up zero s = low s
+  near_below most low up (suc n) s =
+      let each : (move : ℕ) → move < moves
+          → rounded up (summed parts (λ roll. led (near up n) (step s move roll))) parts ≤ most =
+        λ move _.
+          rounded_most up (summed parts (λ roll. led (near up n) (step s move roll))) most
+            (subst (λ x. summed parts (λ roll. led (near up n) (step s move roll)) ≤ x) (summed_flat parts most)
+              (summed_low parts (λ roll. led (near up n) (step s move roll)) (λ _. most)
+                (λ roll _. led_most (near up n) most (near_below most low up n) (step s move roll)))) in
+      omega (low s, best_move_low moves
+          (λ move. rounded up (summed parts (λ roll. led (near up n) (step s move roll))) parts) (λ _. most) each,
+        best_flat moves most)
+    where
+      led_most : (g : S → ℕ) (most : ℕ) → ((s : S) → g s ≤ most) → (o : Option S) → led g o ≤ most
+      led_most g most low None = omega
+      led_most g most low (Some s) = low s
+      best_flat : (n most : ℕ) → best_move n (λ _. most) ≤ most
+      best_flat zero most = omega
+      best_flat (suc n) most = omega (best_flat n most)
+      rounded_most : (up : Bool) (sum most : ℕ) → sum ≤ parts * most → rounded up sum parts ≤ most
+      rounded_most true sum most fits =
+          let less : (sum + parts - 1) / parts < most + 1 =
+            (div-lt_iff_lt-mul {k = parts} {x = sum + parts - 1} {y = most + 1} some).1 (omega (fits, some)) in
+          omega less
+      rounded_most false sum most fits = div-le_of_le-mul parts fits
+
+  -- A move without chance is worth what it leads to
+  pub one_answer : (up : Bool) (v : ℕ) → rounded up (summed parts (λ _. v)) parts ≡ v
+  one_answer up v = ap (λ sum. rounded up sum parts) (summed_flat parts v) ∙ by_side up
+    where
+      by_side : (up : Bool) → rounded up (parts * v) parts ≡ v
+      by_side true = div-eq_of_lt-le parts (omega some) (omega some)
+      by_side false = mul-div_right v some
+
+-- A share stays the same if all counts so many times more
+pub rounded_scaled : (up : Bool) (c sum parts : ℕ) → 0 < c → 0 < parts → rounded up (c * sum) (c * parts) ≡ rounded up sum parts
+rounded_scaled false c sum parts some more = mul-div-mul_left sum parts some
+rounded_scaled true c sum parts some more =
+    scaled_up c sum parts ((sum + parts - 1) / parts) some more (div-mul-le_self (sum + parts - 1) parts)
+      (lt-div-mul-add {a = sum + parts - 1} more)
+  where
+    scaled_up :
+        (c sum parts q : ℕ) → 0 < c → 0 < parts → q * parts ≤ sum + parts - 1 → sum + parts - 1 < q * parts + parts
+        → (c * sum + c * parts - 1) / (c * parts) ≡ q
+    scaled_up c sum parts q some more low high =
+        let many : 1 ≤ c * parts = mul-pos some more in
+        let same : c * (q * parts) ≡ q * (c * parts) = mul_left_comm c q parts in
+        let upper : c * sum ≤ c * (q * parts) = mul-le-mul_left c (omega (high, more)) in
+        let lower : c * (q * parts + 1) ≤ c * (sum + parts) = mul-le-mul_left c (omega (low, more)) in
+        div-eq_of_lt-le (c * parts) (omega (lower, same, many, some)) (omega (upper, same, many))
