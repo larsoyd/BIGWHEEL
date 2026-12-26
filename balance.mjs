@@ -20,8 +20,14 @@ function dice(seed){
   return Math.floor(((t^t>>>14)>>>0)/2**32*n)
  }
 }
-const power=(card,sea)=>(ask(orders.power,+sea,...cardWords(card))[0]??0)-base()[+sea]
-const odds=(entry,cards)=>ask(orders.odds,...entryWords(entry),...listWords(cards))[0]??0
+// A card without an answer isn't a bad card, so the run stops there
+const known=words=>{
+ const [n]=ask(...words)
+ if(n===undefined)throw Error('No answer to '+words.join(' '))
+ return n
+}
+const power=(card,sea)=>known([orders.power,+sea,...cardWords(card)])-base()[+sea]
+const odds=(entry,cards)=>known([orders.odds,...entryWords(entry),...listWords(cards)])
 // what a card is worth between floors, where the odds of one floor can't show it
 const between=(card,sea)=>card.parts.filter(({does})=>does===19||does>=47&&does<=57||does>=69&&does<=72)
  .reduce((sum,part)=>sum+power({...card,parts:[part]},sea),0)
