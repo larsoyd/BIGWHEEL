@@ -1,147 +1,144 @@
+import {ask} from './engine.js'
 import {glyphOf} from './glyphs.js'
-// Each fact as a subject with its number, and as a tail behind another subject
+import {orders} from './wire.js'
+// An effect is told twice: a few words that sum it up, and a sentence that explains it.
+// The proved rules say which facts it names and which number it prints, here are the words
 const facts=[
- ['Every spin',1,''],['Matches',2,'that match'],['Misses',2,'that miss'],['Gold',1,'on gold'],
- ['Hearts',2,'on hearts'],['Diamonds',2,'on diamonds'],['Spades',2,'on spades'],
- ['Numbers up to 50',2,'on 50 or less'],['Wedges with 75',2,'on a 75'],['Numbers from 100 up',2,'on 100 or more'],
- ['Switching suits',1,'after a suit switch'],['Keeping your suit',1,'with the same pick again'],
- ['Your first spin',1,'on your first spin'],['Your last spin',1,'on your last spin'],['Your last two spins',2,'on your last two spins'],
- ['Every second spin',1,'on every second spin'],['Every third spin',1,'on every third spin'],
- ['Nudged spins',2,'after a nudge'],['Matches in a row',2,'in a row'],['Repeated suits',2,'when the suit repeats'],
- ['Suits new to this floor',2,'when the suit is new'],['Gold and its neighbors',2,'on or beside gold'],
- ['Spins above the target',2,'above the target'],['Wedges beside a skull',2,'beside a skull'],
- ['Spins with no nudges left',2,'with no nudges left'],['Spins below half the target',2,'below half the target'],
- ['Wedges facing a higher number',2,'facing a higher number'],['Spins right after a miss',2,'right after a miss'],
- ['Marked wedges',2,'on a marked wedge'],null,['The lone 25',1,'on the 25'],
- ['Wedges within 3 of gold',2,'within 3 of gold'],['Every fourth spin',1,'on every fourth spin'],
- ['Spins below the target',2,'below the target'],['Spins while your chips end in 00',2,'while your chips end in 00'],
- ['Spins before your second match',2,'before your second match'],['Completing all three suits',1,'when all three suits are in'],
- ['A skull that spares you',1,''],['Double spins',2,'on a double spin'],['A lone spin',1,'on a lone spin'],['Wedges with 50',2,'on a 50'],
- ['Spins after the first',2,'after the first spin'],['The suit after your pick',1,'on the suit after your pick'],['Nudges off a skull',2,'when nudged off a skull']
+ // at the start of a sentence, behind another fact, and as wedges of the wheel
+ ['on every spin'],['when you match'],['when you miss'],['when you land on gold','on gold','gold wedges'],
+ ['when you land on hearts','on hearts','heart wedges'],['when you land on diamonds','on diamonds','diamond wedges'],['when you land on spades','on spades','spade wedges'],
+ ['when you land on a number up to 50','with a number up to 50','wedges with a number up to 50'],['when you land on the number 75','with the number 75','wedges with the number 75'],
+ ['when you land on 100 or more','with 100 or more','wedges with 100 or more'],
+ ['when you pick another suit than last spin','if you switched suits'],['when you pick the same suit as last spin','if you picked the same suit again'],
+ ['on the first spin'],['on the last spin'],['on the last 2 spins'],['on every 2nd spin'],['on every 3rd spin'],
+ ['when you nudge','after a nudge'],['when you match twice in a row','if you match twice in a row'],
+ ['when you land on the same suit as last spin','on the same suit as last spin'],['when you land on a suit new to this floor','on a suit new to this floor'],
+ ['when you land on gold or next to it','within 1 wedge of gold','gold and the wedges next to it'],['once you have enough chips'],['when you land next to a skull','next to a skull','wedges next to a skull'],
+ ['while you have no nudges left','if you have no nudges left'],['while you have under half the chips you need'],
+ ['when you land opposite a higher number','opposite a higher number','wedges opposite a higher number'],['on the spin after a miss'],
+ ['when you land on a chest, cannon or cutlass','with a chest, cannon or cutlass','wedges with a chest, cannon or cutlass'],['on every floor'],
+ ['when you land on the number 25','with the number 25','wedges with the number 25'],['when you land within 3 wedges of gold','within 3 wedges of gold','gold and the 3 wedges on each side'],
+ ['on every 4th spin'],['until you have enough chips'],['while your chips end in 00'],['before your 2nd match on this floor'],
+ ['when the last of the 3 suits comes up','as the last of the 3 suits comes up'],['when a skull spares you'],['on a turn that uses 2 spins'],['with only 1 spin left'],
+ ['when you land on the number 50','with the number 50','wedges with the number 50'],['on any spin after the first','after the first spin'],
+ ['when you land one suit past your pick (♥→♦→♠→♥)','one suit past your pick (♥→♦→♠→♥)'],['when you nudge off a skull','after nudging off a skull']
 ]
-// Which of two facts reads best as the subject
+const LAND='when you land '
+// What a summary is about, and which of these are a single thing
+const topics=['Every spin','Matches','Misses','Gold','Hearts','Diamonds','Spades','Low numbers','The number 75','High numbers','Switching suits','Keeping your suit','The first spin','The last spin','The last 2 spins',
+ 'Every 2nd spin','Every 3rd spin','Nudging','Match streaks','Repeated suits','New suits','Wedges near gold','Leftover spins','Wedges near skulls','Spins without nudges','Comebacks','Facing a higher number','Spins after a miss',
+ 'Bonus wedges',,'The number 25','Wedges near gold','Every 4th spin','Unfinished floors','Chips ending in 00','A slow start','Seeing all 3 suits','Escaping a skull','Double turns','A lone last spin','The number 50','Later spins',
+ 'The suit after yours','Dodging a skull']
+const single=new Set([0,3,8,10,11,12,13,15,16,17,26,30,32,35,36,37,39,40,42,43])
+// Which of its facts a card is named after
 const order=[37,30,40,8,4,5,6,3,28,36,43,18,1,2,42,12,13,14,15,16,32,21,31,7,9,17,19,20,23,26,10,11,27,24,25,34,35,22,33,41,38,39,0]
 const per={
- 1:'per earlier spin',2:'per match so far',3:'per spin left',6:'per nudge you hold',7:'per skull on the wheel',
- 8:'per suit seen this floor',9:'per step from gold',10:'per relic you own',11:'per quarter of the target you have',
- 13:'per match so far, up to 3',16:'per cost you carry',17:'per floor cleared',18:'per reroll you hold',
- 20:'per 100 chips you beat the last target by, up to 40',21:'per nudge saved from the last floor',22:'per spin saved from the last floor',
- 23:'per gold hit this run, up to 40',24:'per skull escaped this run',25:'per nudge used this run, up to 40',26:'per match this run, up to 40'
+ 1:'for each earlier spin on this floor',2:'for each match so far this floor',3:'for each spin you have left',6:'for each nudge you have left',7:'for each skull on the wheel',
+ 8:'for each different suit so far this floor',9:'for each step away from gold',10:'for each relic you own',11:'for each 25% of the needed chips you have',
+ 13:'for each match so far this floor, max 3',16:'for each red line on your relics',17:'for each floor cleared',18:'for each reroll you have left',
+ 20:'for each 100 chips above what the last floor needed, max 40',21:'for each nudge you saved last floor',22:'for each spin you saved last floor',
+ 23:'for each gold hit this run, max 40',24:'for each skull escaped this run',25:'for each nudge used this run, max 40',26:'for each match this run, max 40'
 }
-const source={4:'the opposite number',5:'both neighbors',12:'their own number',14:'the higher neighbor'}
-const suits=['gold','hearts','diamonds','spades'],loads=['','a chest','a cannon','a cutlass']
+// The same as a subject: skulls boost hearts
+const units={1:'Past spins',2:'Past matches',3:'Spins left',6:'Nudges left',7:'Skulls',8:'Different suits',9:'Steps from gold',10:'Relics',11:'Collected chips',13:'Past matches',16:'Red lines',17:'Cleared floors',
+ 18:'Rerolls left',20:'Spare chips',21:'Saved nudges',22:'Saved spins',23:'Gold hits',24:'Escaped skulls',25:'Used nudges',26:'Past matches'}
+const source={4:'the number across the wheel',5:'both numbers beside the wedge',12:'the wedge’s own number',14:'the higher number beside the wedge'}
+const added={4:'add the opposite number',5:'add both neighbors',12:'add up twice',14:'add the higher neighbor'}
+const suits=['gold','hearts','diamonds','spades'],loads=[,['chest','gives 250 chips'],['cannon','adds the opposite number'],['cutlass','doubles a match']]
 const fmt=new Intl.NumberFormat('en-US').format
 const bits=needs=>facts.map((_,i)=>i).filter(i=>Math.floor(needs/2**i)%2)
 const half=n=>n%2?(n>1?Math.floor(n/2):'')+'½':String(n/2)
 const plural=(n,word)=>n+' '+word+(n===1?'':'s')
-
-function subject(needs){
- const ids=bits(needs).sort((a,b)=>order.indexOf(a)-order.indexOf(b))
- const [name,number]=facts[ids[0]]
- return {text:[name,...ids.slice(1).filter(Boolean).map(i=>facts[i][2])].join(' '),plural:number===2}
+const OPENED=29,OPENS=2**OPENED,LID=28,PEEK=46
+const often=n=>n===1?'':n===2?'twice ':n+' times '
+// What holds for a whole floor or for the run. A name stands in for {relic}
+const always={
+ 4:n=>['Start with '+fmt(n)+' chips','Every floor starts with '+fmt(n)+' chips already won'],
+ 5:()=>['An extra nudge','You get one more nudge on every floor'],24:()=>['One nudge less','You get one nudge less on every floor'],
+ 6:()=>['An extra spin','You get one more spin on every floor'],25:()=>['One spin less','You get one spin less on every floor'],
+ 19:()=>['An extra reroll','You get one more reroll on every floor, to swap a pack'],71:()=>['One reroll less','You get one reroll less on every floor'],
+ 32:n=>['Floors are easier','You need '+n+'% fewer chips to clear a floor'],64:n=>['Floors are harder','You need '+n+'% more chips to clear a floor'],
+ 33:()=>['Fewer skulls','Every floor has one skull less on the wheel'],65:()=>['More skulls','Every floor has one skull more on the wheel'],
+ 34:()=>['Survive a skull','Once per floor, hitting a skull costs you that spin and not the run'],35:()=>['No extra skulls','The skulls that show up once you have enough chips stay away'],
+ 36:()=>['Nudges become spins','If you run out of spins without enough chips, a nudge that you still have becomes a spin'],37:()=>['Longer nudges','A nudge can move the wheel by one wedge or by two'],
+ 38:()=>['Nudges pay twice','When you nudge, both wedges pay: the one before the nudge and the one after it'],39:()=>['Two first spins','The first spin of a floor lands twice and the better one counts'],
+ 40:n=>['Skulls are worth '+fmt(n),'When a relic uses the number of another wedge, a skull there counts as '+fmt(n)],
+ 47:()=>['Better guarantee','The card that each pack guarantees is one rarity higher'],48:()=>['Better packs sooner','You need 20% fewer chips to be offered a better pack'],
+ 49:()=>['Bigger packs','Every pack has one card more to pick from'],69:()=>['Smaller packs','Every pack has one card less to pick from'],50:()=>['Take 2 cards','You may keep two cards from the next pack'],
+ 51:()=>['More rare cards','Epic and Legendary cards show up twice as often in packs'],70:()=>['No more Legendaries','Packs never hold a Legendary card again'],
+ 52:()=>['More surprises','Surprise bonuses turn up twice as often'],53:()=>['Surprises are spins','A surprise bonus is always a spin, never a nudge or a reroll'],
+ 54:()=>['A second chance','Once per run, a floor that you lose starts over'],
+ 55:()=>['Copies {relic}','This card also does every good thing that {relic} does'],56:()=>['{relic} costs nothing','{relic} keeps its good effects and loses its red one'],
+ 57:()=>['{relic} always works','{relic} works on every spin, whatever it asks for'],72:()=>['{relic} stops working','{relic} does nothing any more'],
+ 66:()=>['Turns cost 2 spins','Every turn of the wheel uses up two spins'],67:()=>['No suit twice in a row','You can’t pick the suit that you picked on the last spin'],
+ 80:n=>['Numbers move','Every number sits '+plural(n,'wedge')+' further on, the suits stay where they are'],81:()=>['High and low swap','High numbers become low and low numbers become high'],
+ 82:n=>['Skulls move','The skulls move '+plural(n,'wedge')+' around the wheel on every spin']
 }
-const OPENS=2**29
-const opening={
- 4:n=>'Every floor starts with '+fmt(n*25)+' chips',5:()=>'One more nudge on every floor',6:()=>'One more spin on every floor',
- 19:()=>'One more reroll on every floor',24:()=>'One nudge less on every floor',25:()=>'One spin less on every floor',
- 32:n=>'Targets '+n+'% lower',33:()=>'One skull less on every floor',34:()=>'One skull per floor only costs the spin',
- 35:()=>'No extra skulls once you meet the target',36:()=>'Your last nudges turn into spins',37:()=>'Nudges can go two wedges',
- 38:()=>'Nudged spins also keep their first payout',39:()=>'Your first spin lands twice and the better one counts',
- 40:n=>'Wedges with a skull count as '+n*25+' for other wedges',
- 47:()=>'Packs guarantee one rarity higher',48:()=>'Better packs come at 20% fewer chips',49:()=>'Packs hold one more card',
- 50:()=>'Take two cards from the next pack',51:()=>'Epics and Legendaries come up twice as often',52:()=>'Hidden bonuses come twice as often',
- 53:()=>'Hidden bonuses are always spins',54:()=>'A lost floor starts over, once per run',
- 55:()=>'Also has the gains of the pick before it',56:()=>'The pick before it loses its cost',57:()=>'The pick before it works on every spin',
- 64:n=>'Targets '+n+'% higher',65:()=>'One more skull on every floor',66:()=>'Every turn of the wheel uses two spins',
- 67:()=>'You can’t pick the same suit twice in a row',69:()=>'Packs hold one card less',70:()=>'No more Legendaries in packs',
- 71:()=>'One reroll less on every floor',72:()=>'The pick before it stops working',
- 80:n=>'All numbers move '+plural(n,'wedge')+' on, suits stay',81:()=>'Low numbers turn high and high ones low',
- 82:n=>'Skulls move '+plural(n,'wedge')+' with every spin'
+// What changes the wedges themselves
+const wedges={
+ 41:n=>['are also '+suits[n-3],'count as '+suits[n-3]+' too'],42:n=>['are worth more','are worth at least '+fmt(n)],68:n=>['are worth less','are worth at most '+fmt(n)],
+ 43:n=>['have a '+loads[n][0],'have a '+loads[n].join(', which ')],44:()=>['come up more often','come up twice as often'],45:()=>['are never hit','can’t come up']
 }
-const told=new Set([...Array.from({length:30},(_,i)=>i+1),41,42,43,44,45,46,68])
-// Whether there are words for an effect at all
-export const legible=({needs,counts,does})=>needs===OPENS?does in opening:told.has(does)&&bits(needs).length>0&&bits(needs).every(i=>facts[i])&&(does===28?counts===15:!counts||counts in per||counts in source)
+const landing={
+ 1:(n,copy)=>copy?['',copy+(copy.includes('both')?' are':' is')+' added to the wedge’s number']:['are worth '+fmt(n)+' more','the wedge’s number is '+fmt(n)+' higher'],
+ 2:n=>['raise the multiplier','the payout multiplier is '+half(n)+' higher'],
+ 3:(n,copy,each)=>['pay '+({2:'double',3:'triple'}[n]??n+' times over'),each?'the spin pays '+plural(n,'extra time'):'the spin pays '+n+' times as much'],
+ 4:(n,copy)=>copy?['give extra chips','you also win '+copy+' in chips']:['give '+fmt(n)+' chips','you win '+fmt(n)+' extra chips'],
+ 5:()=>['give a nudge','you get an extra nudge'],6:()=>['give a spin','you get an extra spin'],19:()=>['give a reroll','you get an extra reroll to swap a pack'],
+ 7:n=>['raise all numbers','every number on the wheel is '+fmt(n)+' higher for the rest of this floor'],30:n=>['lower all numbers','every number on the wheel is '+fmt(n)+' lower for the rest of this floor'],
+ 8:n=>['boost the next match','your next match pays '+n+' times as much'],9:()=>['add an extra match','your match count goes up by one more'],
+ 10:()=>['make the next spin safe','the next spin has no skulls'],27:()=>['add a skull','the next spin has one skull more'],
+ 11:()=>['can count as a match','it counts as a match if that pays more'],29:()=>['do not count as a match','it doesn’t count as a match'],
+ 12:n=>['can roll further','the wheel moves '+plural(n,'wedge')+' further if that pays more'],
+ 13:n=>['grow your chips','the chips you have on this floor grow by '+n+'%'],23:n=>['shrink your chips','the chips you have on this floor shrink by '+n+'%'],
+ 14:n=>['pay at least '+fmt(n),'you win '+fmt(n)+' chips or more'],15:n=>['round up the payout','the payout is rounded up to the next full '+fmt(n)],
+ 16:(n,copy,each,back)=>['pay a second wedge','you are also paid for the wedge '+plural(n,'place')+(back?' back':' further on')],
+ 17:()=>['make all suits new','every suit counts as new to this floor again'],18:()=>['count as 2 spins','it counts as two spins toward every 2nd, 3rd and 4th spin'],
+ 20:(n,copy)=>copy?['are worth less',copy+(copy.includes('both')?' are':' is')+' taken off the wedge’s number']:['are worth '+fmt(n)+' less','the wedge’s number is '+fmt(n)+' lower'],21:()=>['pay half','the spin pays half'],
+ 22:(n,copy)=>['cost '+(copy?'':fmt(n)+' ')+'chips','you lose '+(copy?copy+' in':fmt(n))+' chips'],24:()=>['cost a nudge','you lose a nudge'],25:()=>['cost a spin','you lose one more spin'],
+ 26:()=>['reset your matches','your match count goes back to 0'],28:n=>['have a limit','you win at most '+n+'% of the chips that this floor needs']
+}
+const verbs={are:'is',have:'has',do:'does',can:'can'}
+const agrees=text=>text.replace(/^\w+/,word=>verbs[word]??word+'s')
+const lower=text=>text[0].toLowerCase()+text.slice(1),upper=text=>text[0].toUpperCase()+text.slice(1)
+// An effect that asks for two things holds for some of the spins that its summary is about
+function topic([first,second]){
+ if(second===undefined)return topics[first]
+ return first===1&&second>2&&second<7?['Gold','Heart','Diamond','Spade'][second-3]+' matches':first&&first<7&&first!==3?'Some '+lower(topics[first]):'Some spins'
+}
+// The moment in words. After a match or a miss a place follows without its verb
+function moment([first,...rest]){
+ const verb=first===1||first===2
+ return [facts[first][0],...rest.map((k,i)=>verb&&!i&&facts[k][0].startsWith(LAND)?facts[k][0].slice(LAND.length):facts[k][1]??facts[k][0])].join(' ')
+}
+const ways=[0,1,-1]
 export function line({needs,counts,does,size}){
- if(opening[does]&&needs===OPENS)return opening[does](size)
- const s=subject(needs),v=(one,many)=>s.plural?many:one
- if(does===46)return s.text[0]==='E'?'You see where '+s.text.toLowerCase()+' stops before you pick':s.text+': you see where the wheel stops before you pick'
- const many=counts?' '+per[counts]:'',copy=source[counts],times=size>1?size+'× ':''
- const chips=fmt(size*25)
- const what={
-  1:()=>copy?v('adds ','add ')+times+copy:v('pays ','pay ')+chips+' more'+many,
-  2:()=>v('adds ','add ')+half(size)+' to the multiplier'+many,
-  3:()=>counts?v('pays ','pay ')+(['','once','twice'][size]??size+' times')+' more'+many:v('pays','pay')+' ×'+(size+1),
-  4:()=>copy?v('gives ','give ')+times+copy+' as bonus chips':v('gives ','give ')+chips+' bonus chips'+many,
-  5:()=>v('gives','give')+' a nudge',6:()=>v('gives','give')+' a spin',
-  7:()=>v('raises','raise')+' every number by '+chips+' for this floor',
-  8:()=>v('makes','make')+' your next match pay ×'+(size+1),
-  9:()=>v('counts','count')+' as an extra match',
-  10:()=>v('puts','put')+' all skulls to sleep for one spin',
-  11:()=>v('counts','count')+' as a match if that pays more',
-  12:()=>v('moves','move')+' '+plural(size,'wedge')+' on if that pays more',
-  13:()=>v('adds','add')+' '+size*10+'% floor chips',
-  14:()=>v('pays','pay')+' at least '+chips,
-  15:()=>v('rounds its payout','round their payout')+' up to the next '+fmt(size*50),
-  16:()=>'also '+v('pays','pay')+' the wedge '+(size>8?16-size+' back':size+' further on'),
-  17:()=>v('makes','make')+' every suit count as new again',
-  18:()=>v('counts','count')+' twice toward every 2nd, 3rd and 4th spin',
-  19:()=>v('gives','give')+' a reroll',
-  20:()=>copy?v('loses ','lose ')+times+copy:v('pays ','pay ')+chips+' less'+many,
-  21:()=>v('pays','pay')+' half',
-  22:()=>v('costs ','cost ')+(copy?times+copy+' in chips':chips+' chips'+many),
-  23:()=>v('costs','cost')+' '+size*10+'% of your floor chips',
-  24:()=>v('costs','cost')+' a nudge',25:()=>v('costs','cost')+' one more spin',26:()=>v('resets','reset')+' your match count',
-  27:()=>v('wakes','wake')+' one more skull for the next spin',
-  28:()=>v('pays','pay')+' at most '+size*5+'% of the target',
-  29:()=>v('doesn’t','don’t')+' count as a match',
-  30:()=>v('lowers','lower')+' every number by '+chips+' for this floor',
-  41:()=>'also '+v('counts','count')+' as '+suits[size-3],
-  42:()=>v('is','are')+' worth at least '+chips,
-  43:()=>v('carries ','carry ')+loads[size],
-  44:()=>v('comes','come')+' up twice as often',
-  45:()=>'never '+v('comes','come')+' up',
-  68:()=>v('is','are')+' worth at most '+chips
- }[does]()
- return s.text+' '+what
+ const [way,,,shown,back,...told]=ask(orders.tell,needs,counts,does,size)
+ if(!told.length)return null
+ const sign=ways[way],floor=told.includes(OPENED),each=per[counts],copy=source[counts]&&often(shown)+source[counts]
+ if(floor&&told.length===1&&always[does]){const [head,say]=always[does](shown);return {sign,head,say:(say+'.').split(/(?<=,) /)}}
+ if(floor||!told.every(k=>facts[k])||counts&&!each&&!copy&&does!==LID)return null
+ const about=topic(told),short=text=>about+' '+(told.length===1&&single.has(told[0])?agrees(text):text)
+ if(does===PEEK)return {sign,head:'See the result first',say:[upper(moment(told))+',','you see where the wheel stops before you pick a suit.']}
+ if(wedges[does]){
+  const [head,say]=wedges[does](shown),named=told[0]===0?'all wedges':told.every(k=>facts[k][2])&&[facts[told[0]][2],...told.slice(1).map(k=>facts[k][1])].join(' ')
+  return {sign,head:short(head),say:named?[upper(named)+' '+say+'.']:[upper(moment(told))+',','the wedge '+agrees(say)+'.']}
+ }
+ if(!landing[does])return null
+ const [head,say]=landing[does](shown,copy,each,back)
+ return {sign,head:each?units[counts]+(sign<0?' weaken ':' boost ')+lower(about):short(copy&&does===1?added[counts]:head),say:[upper(moment(told))+',',say+(each?' '+each:'')+'.']}
 }
-// The same facts at a glance, when it counts and a tag with what it does
-const every=tag=>()=>['Every floor',tag]
-const glances={
- 4:n=>['Every floor starts with','+'+fmt(n*25)+' chips'],5:every('+1 nudge'),6:every('+1 spin'),19:every('+1 reroll'),
- 24:every('−1 nudge'),25:every('−1 spin'),71:every('−1 reroll'),33:every('1 skull less'),65:every('1 skull more'),
- 32:n=>['Chips you need',n+'% less'],64:n=>['Chips you need',n+'% more'],34:()=>['One skull a floor only costs the spin'],35:()=>['No extra skulls after the target'],
- 36:()=>['Unused nudges become spins'],37:()=>['Nudge up to','2 wedges'],38:()=>['A nudged spin pays both wedges'],39:()=>['First spin lands twice, the better one counts'],
- 40:n=>['Other wedges count a skull as',fmt(n*25)],47:()=>['Packs guarantee','+1 rarity'],48:()=>['Better packs','20% cheaper'],
- 49:()=>['Packs','+1 card'],69:()=>['Packs','−1 card'],50:()=>['From the next pack take','2 cards'],51:()=>['Epics and Legendaries','2× as often'],
- 52:()=>['Hidden bonuses','2× as often'],53:()=>['Hidden bonuses are always spins'],54:()=>['Replay one lost floor per run'],
- 55:()=>['Copies the gains of {relic}'],56:()=>['Removes the cost of {relic}'],57:()=>['{relic} works on every spin'],72:()=>['Turns off {relic}'],
- 66:()=>['Each turn of the wheel uses','2 spins'],67:()=>['Never the same suit twice in a row'],70:()=>['No more Legendaries in packs'],
- 80:n=>['Numbers move on, suits stay',plural(n,'wedge')],81:()=>['High and low numbers swap'],82:n=>['Skulls move every spin',plural(n,'wedge')]
-}
-export function glance({needs,counts,does,size}){
- if(glances[does]&&needs===OPENS)return glances[does](size)
- const s=subject(needs),v=(one,many)=>s.text+' '+(s.plural?many:one),copy=source[counts],each=s.text+(counts&&!copy?', '+per[counts]:'')
- const chips=fmt(size*25),share=size*10+'%',times=size>1?size+'× ':''
- return {
-  1:()=>copy?[v('adds','add')+' '+copy,times.trim()]:[each,'+'+chips],2:()=>[each,'+'+half(size)+'×'],
-  3:()=>counts?[each,'+'+plural(size,'payout')]:[each,'×'+(size+1)],4:()=>copy?[v('gives','give')+' '+copy,times+'as chips']:[each,'+'+chips+' chips'],
-  5:()=>[each,'+1 nudge'],6:()=>[each,'+1 spin'],7:()=>[each+': all numbers this floor','+'+chips],8:()=>[each+': your next match','×'+(size+1)],
-  9:()=>[each,'+1 match'],10:()=>[each+': skulls sleep','1 spin'],11:()=>[v('counts','count')+' as a match if better'],12:()=>[v('moves','move')+' on if better',plural(size,'wedge')],
-  13:()=>[each+': your floor chips','+'+share],14:()=>[v('pays','pay')+' at least',chips],15:()=>[v('rounds','round')+' up to the next',fmt(size*50)],
-  16:()=>[s.text+' also '+(s.plural?'pay':'pays')+' the wedge',size>8?16-size+' back':size+' on'],17:()=>[v('makes','make')+' every suit new again'],
-  18:()=>[v('counts','count')+' twice toward every 2nd, 3rd and 4th spin'],19:()=>[each,'+1 reroll'],
-  20:()=>copy?[v('loses','lose')+' '+copy,times.trim()]:[each,'−'+chips],21:()=>[each,'×½'],22:()=>copy?[v('costs','cost')+' '+copy,times+'as chips']:[each,'−'+chips+' chips'],
-  23:()=>[each+': your floor chips','−'+share],24:()=>[each,'−1 nudge'],25:()=>[each,'−1 spin'],26:()=>[v('resets','reset')+' your match count'],
-  27:()=>[each+': next spin','+1 skull'],28:()=>[v('pays','pay')+' at most',size*5+'% of target'],29:()=>[v('doesn’t','don’t')+' count as a match'],
-  30:()=>[each+': all numbers this floor','−'+chips],41:()=>[s.text+' also '+(s.plural?'count':'counts')+' as '+suits[size-3]],42:()=>[v('counts','count')+' as at least',chips],
-  43:()=>[v('carries','carry')+' '+loads[size]],44:()=>[each,'2× as often'],45:()=>[s.text+' never '+(s.plural?'come':'comes')+' up'],
-  46:()=>[each+': see the result before you pick'],68:()=>[v('counts','count')+' as at most',chips]
- }[does]()
-}
-export const kind=does=>does>=80?0:does>=20&&does<32||does>=64?-1:1
+// Whether there are words for an effect at all
+export const legible=part=>line(part)!==null
 // A playstyle acts on the first relic where a relic acts on the pick before it
-const firsts={55:'Also has the gains of your first relic',56:'Your first relic loses its cost',57:'Your first relic works on every spin',72:'Your first relic stops working'}
-export const lines=(parts,style)=>parts.map(p=>({sign:kind(p.does),icon:glyphOf(p.does),text:style&&firsts[p.does]||line(p),glance:glance(p)}))
+export function named(text,other,style){
+ const name=other||(style?'your first relic':'the relic before it')
+ return text.replace(/^\{relic\}/,upper(name)).replace('{relic}',name)
+}
+export const lines=(parts,style)=>parts.map(p=>{
+ const {sign,head,say}=line(p)
+ return {sign,icon:glyphOf(p.does),head,say,text:named(say.join(' '),'',style)}
+})
 
 const nouns=('Deck Medal Gem Key Cocktail Star Bell Chip Crown Flame Heart Sapphire Spade Seven Die Ticket Bolt Rocket Planet Storm Watch Bullseye Rainbow Heartbreak '+
  'Cherries Horseshoe Clover Hourglass Moon Top Magnet Scarab Potion Drum Eye Eclipse Doubloon Chest Cannon Compass Helm Pearl Cutlass Anchor Rum '+

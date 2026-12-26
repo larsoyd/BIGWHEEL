@@ -1,13 +1,16 @@
 import {prize} from './prizes.js'
 import {card,tiers} from './run.js'
-import {percent} from './words.js'
+import {named,percent} from './words.js'
 import {glyph} from './glyphs.js'
 import {signed,wayOf} from './worth.js'
 const signs={1:'+',0:'±',[-1]:'−'},ways={1:'gain',0:'twist',[-1]:'cost'}
 // The part of a line that says how much
 const strong=text=>text.replace(/(?<=\b(?:adds?|pays?|gives?|costs?|loses?|moves?|by|at|least|most|next|are|with|Targets) )(?:×\d+|[\d,]*½|[\d,]+[%×]?)(?= |$)/g,'<b>$&</b>')
-// Older cards have a sentence only. The others name the relic that they act on, as far as it is known
-export const effect=({sign,icon,text,glance},prior)=>'<span class="effect '+ways[sign]+(glance?' brief" title="'+text:'')+'">'+(icon?'<span class="sign">'+glyph(icon)+'<i>'+signs[sign]+'</i></span>':'<i>'+signs[sign]+'</i>')+' <span class="say">'+(glance?glance[0].replace('{relic}',prior||'the relic before it'):strong(text))+'</span>'+(glance?.[1]?' <b>'+glance[1]+'</b>':'')+'</span>'
+// Suits stand in the colours of the wheel
+const suited=text=>text.replace(/\b(heart|diamond|spade|gold)s?\b[,.]?/gi,(word,suit)=>'<i class="'+suit.toLowerCase()+'">'+word+'</i>')
+// A summary and the sentence that explains it. Older cards have a sentence only
+export const effect=({sign,icon,text,head,say},prior,style)=>'<span class="effect '+ways[sign]+'">'+(icon?'<span class="sign">'+glyph(icon)+'<i>'+signs[sign]+'</i></span>':'<i>'+signs[sign]+'</i>')+
+ ' <span class="say">'+(head?'<span class="act">'+named(head,prior,style)+'</span> <small>'+say.map(part=>'<span>'+suited(named(part,prior,style))+'</span>').join(' ')+'</small>':strong(text))+'</span></span>'
 const styled=id=>card(id).k>=100
 export const kind=id=>tiers[card(id).rank]+(styled(id)?' playstyle':'')
 // In a list of relics the rarity says enough
@@ -51,7 +54,7 @@ export function face(id,{tag='div',attrs='',badge='',note='',purpose='',more=[],
  return '<'+tag+' class="face grade g'+rank+(bonds?' told':'')+'"'+attrs+'>'+
   '<span class="crest">'+(badge?'<small class="badge">'+badge+'</small>':'')+'<small class="kind">'+(note||(badge?tiers[rank]:kind(id)))+'</small><span class="medal">'+prize(model)+'</span><b class="name" style="--n:'+name.length+'">'+name+'</b></span>'+
   (bonds?'<span class="payout" data-bond="'+id+'">'+payout()+'</span>':'')+
-  '<span class="print">'+(purpose?'<span class="purpose">'+purpose+'</span>':'')+(bonds?'<span data-own="'+id+'">'+own()+'</span>':'')+'<span class="rules">'+[...lines,...more].map(l=>effect(l,prior||(styled(id)?'your first relic':''))).join('')+'</span></span>'+
+  '<span class="print">'+(purpose?'<span class="purpose">'+purpose+'</span>':'')+(bonds?'<span data-own="'+id+'">'+own()+'</span>':'')+'<span class="rules">'+[...lines,...more].map(l=>effect(l,prior,styled(id))).join('')+'</span></span>'+
   (bonds?'<span class="rail" data-rail="'+id+'">'+rail()+'</span>':'')+
   (goal?'<span class="chance"><span>'+goal+'</span> <span class="figures" data-chance="'+id+'">'+chances(odds)+'</span></span>':'')+foot+'</'+tag+'>'
 }

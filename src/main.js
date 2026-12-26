@@ -642,7 +642,7 @@ function show(what,table={}){
 function fitHand(node){
  let fit=1
  node.style.removeProperty('--fit');node.style.overflow='hidden'
- for(let k=0;k<3&&innerWidth>1.1*innerHeight;k++){
+ for(let k=0;k<9&&innerWidth>1.1*innerHeight;k++){
   const over=(node.scrollHeight+node.offsetHeight-node.clientHeight)/node.offsetHeight
   if(over<=1)break
   fit*=.996/over;node.style.setProperty('--fit',fit.toFixed(3))

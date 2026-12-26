@@ -82,13 +82,19 @@
  #modal.crossing #sheet:has(.synergy):has(.pocket:nth-child(3)){--wide:214}
  #modal.crossing #sheet:has(.synergy):has(.pocket:nth-child(4)){--wide:246}
 }
-/* Four cards leave no room beside them on most screens, so the ship becomes a strip above */
+/* On most screens three cards leave no room beside them, so the ship becomes a line above */
 @media(min-aspect-ratio:11/10) and (max-aspect-ratio:21/10){
- #modal.crossing #sheet:has(.synergy):has(.pocket:nth-child(4)){--wide:206}
- .crossing .table:has(.pocket:nth-child(4)){flex-wrap:wrap;row-gap:1.2em}
- .crossing .table:has(.pocket:nth-child(4)) .arrival{width:100%;display:flex;align-items:center;justify-content:center;gap:2.4em}
- .crossing .table:has(.pocket:nth-child(4)) .arrival :is(#landfall,.bonusTitle,.seaGuide .art){display:none}
- .crossing .table:has(.pocket:nth-child(4)) .seaGuide{margin:0;padding:.5em .4em}
+ #modal.crossing #sheet:has(.synergy):has(.pocket:nth-child(3)){--wide:174}
+ #modal.crossing #sheet:has(.synergy):has(.pocket:nth-child(4)){--wide:207}
+ #modal.crossing .table:has(.synergy):has(.pocket:nth-child(3)){
+  flex-wrap:wrap;row-gap:1em;margin-top:.9em;
+  .arrival{width:100%;display:flex;align-items:center;justify-content:center;gap:2.6em}
+  :is(#landfall,.bonusTitle,.seaGuide .art){display:none}
+  .port,p{margin:0;white-space:nowrap}
+  .port{font-size:2.5em}
+  .seaGuide{margin:0;padding:.55em 0;border:0;background:none}
+  .seaGuide div{flex-direction:row;gap:.45em;padding:0 .9em;white-space:nowrap;font-size:2em}
+ }
 }
 @keyframes arrive{from{opacity:0;translate:0 4em}to{opacity:1;translate:none}}
 @media(max-aspect-ratio:11/10){

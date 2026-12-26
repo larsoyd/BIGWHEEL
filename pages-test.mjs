@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 Object.assign(globalThis,{document:{getElementById:()=>null},location:{protocol:'file:'},ResizeObserver:class{}})
-const {pages,looks,picker,front,dealt,run,practiceRun,names,aboard,cleared,relic,rule}=await bundled(`
+const {pages,looks,picker,front,dealt,run,practiceRun,names,aboard,cleared,relic,rule,named}=await bundled(`
+ export {named} from './src/words.js'
  export {pages,looks} from './src/pages.js'
  export {picker,front} from './src/lobby.js'
  export * as dealt from './src/dealt.js'
@@ -64,8 +65,8 @@ for(let seed=1;seed<14;seed++){
    assert(entry.includes('<b>'+name+'</b>'))
    assert(entry.includes('<small>'+(i?run.tiers[run.card(s.cards[i]).rank]:'Playstyle')+'</small>'))
    // a card that acts on another names it: the pick before, or the first relic for a playstyle
-   const other=s.cards.length<2?i?'the relic before it':'your first relic':run.card(s.cards[i?i-1:1]).name
-   for(const {glance:[say,tag=''],text} of lines){const told=(say+' '+tag).trim().replace('{relic}',other);assert(strip(entry).includes(told),told);assert(entry.includes('title="'+text+'"'),text)}
+   const other=s.cards.length<2?'':run.card(s.cards[i?i-1:1]).name
+   for(const {head,say} of lines){const told=[head,...say].map(t=>named(t,other,!i)).join(' ');assert(strip(entry).includes(told),told)}
    assert.equal(count(entry,'class="glyph"'),lines.length)
   })
   assert.equal(count(mine.body,'Clear odds'),1);assert.equal(count(mine.body,'class="face '),1);assert.equal(count(mine.body,'class="synergy"'),1);assert.equal(looks('relics',s,'',-1),s.style)

@@ -64,7 +64,7 @@ function inventory(s,ids,at){
  const rows=ids.map(id=>{
   const {name,rank,lines}=card(id)
   return '<button class="tile grade g'+rank+'" data-action="look-'+id+'" aria-pressed="'+(id===at)+'">'+
-   '<span class="medal">'+relic(id)+'</span><span class="entry"><b>'+name+'</b><small>'+brand(id)+'</small>'+(isDealt(s)?'<em data-mate="'+id+'"></em>':'')+lines.map(l=>effect(l,prior(s,id)||(id===s.style?'your first relic':''))).join('')+'</span></button>'
+   '<span class="medal">'+relic(id)+'</span><span class="entry"><b>'+name+'</b><small>'+brand(id)+'</small>'+(isDealt(s)?'<em data-mate="'+id+'"></em>':'')+lines.map(l=>effect(l,prior(s,id),id===s.style)).join('')+'</span></button>'
  }).join('')
  return '<div class="album inventory"><div class="tiles">'+style+rows+'</div>'+
   (at?'<div class="mount">'+mount(s,at)+'</div>':'')+(isDealt(s)?windowFrame:'')+'</div>'

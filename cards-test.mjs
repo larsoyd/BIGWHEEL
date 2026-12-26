@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
-const {aboard,cleared,known,receipt,face,pocket,chances,effect,own,payout,rail,row,bondOf,gauge,strongest,signed,dealt,run,read,write,foresight,ask,names,glyph,lines}=await bundled(`
+const {aboard,cleared,known,receipt,face,pocket,chances,effect,own,payout,rail,row,bondOf,gauge,strongest,signed,dealt,run,read,write,foresight,ask,names,glyph,lines,named}=await bundled(`
  export {aboard,cleared} from './perf/staged.mjs'
  export {receipt} from './src/lens.js'
  export {face,pocket,chances,effect,own,payout,rail,row} from './src/cards.js'
  export {bondOf,gauge,strongest} from './src/synergy.js'
  export {signed} from './src/worth.js'
  export {glyph} from './src/glyphs.js'
- export {lines} from './src/words.js'
+ export {lines,named} from './src/words.js'
  export * as dealt from './src/dealt.js'
  export {known} from './src/dealt.js'
  export * as run from './src/run.js'
@@ -34,16 +34,15 @@ for(let seed=1;seed<60;seed++){
   assert.equal(face(id).includes(kind+' playstyle<'),styles.includes(id));assert(!html.includes('playstyle<'))
   // rarity and type, then the name, a line for each effect and what the card does to the odds
   let last=at(html,kind)
-  for(const text of [name,...lines.map(l=>signs[l.sign][1]+' '+l.glance.join(' ').replace('{relic}',styles.includes(id)?'your first relic':'Lucky Star')),'Clear next floor 62% → 71%']){
+  for(const text of [name,...lines.map(l=>signs[l.sign][1]+' '+[l.head,...l.say].map(t=>named(t,styles.includes(id)?'':'Lucky Star',styles.includes(id))).join(' ')),'Clear next floor 62% → 71%']){
    const now=at(html,text);assert(now>last,text+' comes too early');last=now
   }
   assert.equal(html.match(/class="effect /g).length,lines.length)
-  for(const {sign} of lines){const [css]=signs[sign];assert(html.includes('class="effect '+css+' brief"'));met[css]++}
+  for(const {sign} of lines){const [css]=signs[sign];assert(html.includes('class="effect '+css+'"'));met[css]++}
   if(rank===3)assert(lines.every(l=>l.sign===1),name+' is Legendary and has a cost')
-  // the whole sentence stays as a hint, a playstyle speaks of the first relic
+  // without a deck around it a playstyle speaks of the first relic and a relic of the one before it
   const deck=known(id).parts.findIndex(p=>[55,56,57,72].includes(p.does))
-  for(const {text} of lines)assert(html.includes('title="'+text+'"'),text)
-  if(deck>=0){assert.match(lines[deck].text,styles.includes(id)?/first relic/:/pick before it/);met.deck=(met.deck??0)+1}
+  if(deck>=0){assert.match(lines[deck].text,styles.includes(id)?/first relic/i:/relic before it/i);met.deck=(met.deck??0)+1}
   assert(html.includes('data-model="'+names.indexOf(model)+'"')&&names.includes(model));assert(html.includes('class="face grade g'+rank+'"'))
   cards++
  }
