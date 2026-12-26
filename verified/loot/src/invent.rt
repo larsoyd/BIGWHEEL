@@ -41,7 +41,7 @@ pub fn memory(seed: u64) -> u64 {
     set
 }
 
-fn bit(k: u8) -> u64 {
+pub fn bit(k: u8) -> u64 {
     joined(0, k % 64)
 }
 
@@ -58,7 +58,7 @@ fn line(needs: u64, counts: u8, does: u8, size: u64) -> Rule
     }
 }
 
-fn any(r: &mut u64, from: &[u8]) -> u8
+pub fn any(r: &mut u64, from: &[u8]) -> u8
     requires { 0 < length from.now }
 {
     from[draw(r, from.len() as u64) as usize]

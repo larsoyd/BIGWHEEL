@@ -32,6 +32,7 @@ pub mod Weighs
 pub mod Builds
 pub mod Tunes
 pub mod Deals
+pub mod Routes
 pub mod Runs
 pub mod Views
 pub mod Bonds
