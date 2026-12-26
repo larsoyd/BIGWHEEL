@@ -53,6 +53,8 @@
   cues,scenes,
   hold(){t=real();held=true;sheets()},
   get at(){return t},
+  // time goes by without a frame, as in a page that nobody sees
+  sleep(ms){t+=ms},
   async step(ms){t+=ms;turn();await breathe();sheets();await breathe()},
   // where everything on the list is, by the name that stays with it
   look(list){
