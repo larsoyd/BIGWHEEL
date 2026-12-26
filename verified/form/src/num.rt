@@ -1,7 +1,7 @@
 use std::ops::{Add, Mul, Neg, Sub};
 
 /// A length or an angle on its way into a recipe. It may wrap, the check of the recipe comes last
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, PartialOrd)]
 pub struct N(pub i64);
 
 impl Add for N {

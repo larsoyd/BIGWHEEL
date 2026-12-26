@@ -8,7 +8,7 @@ const rule='needs counts does size'.split(' ')
 export const fields={moment,play,entry,tail}
 export const phases=['ready','chance','escape','clear','passage','won','lost']
 export const stages=['style','floor','pack']
-export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,shares:9,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21,chart:22,recipe:23,tell:40,shape:41,call:42}
+export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,shares:9,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21,chart:22,recipe:23,tell:40,shape:41,call:42,seen:43}
 
 const row=(names,next)=>Object.fromEntries(names.map(name=>[name,next()]))
 const cards=next=>Array.from({length:next()},()=>({k:next(),rank:next(),face:next(),parts:Array.from({length:4},()=>row(rule,next)).filter(p=>p.does)}))
@@ -20,6 +20,7 @@ const deep=k=>k>=36&&k<45||k>=54&&k<72
 const about=(seed,c)=>[seed,c.k,c.rank,+deep(c.k),+(c.k>=100),...cardWords(c).slice(3)]
 export const shapeWords=(seed,c)=>[orders.shape,...about(seed,c)]
 export const nameWords=(seed,c)=>[orders.call,...about(seed,c)]
+export const seenWords=(seed,c)=>[orders.seen,...about(seed,c)]
 export const listWords=list=>[list.length,...list.flatMap(cardWords)]
 export const readCards=words=>{let at=0;return cards(()=>words[at++])}
 export const entryWords=e=>cells(entry,e)

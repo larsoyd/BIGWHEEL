@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 Object.assign(globalThis,{document:{getElementById:()=>null},location:{protocol:'file:'},ResizeObserver:class{}})
-const {pages,looks,picker,front,dealt,run,practiceRun,names,FIRST,made,aboard,cleared,relic,rule,named}=await bundled(`
+const {pages,looks,picker,front,dealt,run,practiceRun,names,FIRST,made,SPARE,aboard,cleared,relic,rule,named}=await bundled(`
  export {named} from './src/words.js'
  export {pages,looks} from './src/pages.js'
  export {picker,front} from './src/lobby.js'
@@ -11,7 +11,7 @@ const {pages,looks,picker,front,dealt,run,practiceRun,names,FIRST,made,aboard,cl
  export {practiceRun} from './src/session.js'
  export {aboard,cleared,relic,rule} from './perf/staged.mjs'
  export {names} from './src/prizes.js'
- export {FIRST,made} from './src/foundry.js'`)
+ export {FIRST,made,SPARE} from './src/foundry.js'`)
 const strip=html=>html.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),count=(html,part)=>html.split(part).length-1
 const dice=seed=>()=>{
  seed=seed+0x6d2b79f5|0
@@ -24,7 +24,7 @@ function open(what,s,more={}){
  const page=pages[what]({s,config:{enabled:true,music:true},choir:true,fast:false,soft:false,filter:-1,pairs:[],...more}),all=page.head+(page.sub??'')+page.body
  assert(page.head&&page.body,what)
  assert(!/undefined|NaN|\[object|null/.test(all),what+' shows '+/.{0,60}(undefined|NaN|\[object|null).{0,60}/.exec(all)?.[0])
- for(const [,i] of all.matchAll(/data-model="(-?\d+)"/g))assert(i>=FIRST?made(+i).model.meshes.length>4:names[i],what+' shows a model that does not exist')
+ for(const [,i] of all.matchAll(/data-model="(-?\d+)"/g))assert(i>=FIRST?made(+i).words.length>SPARE.length:names[i],what+' shows a model that does not exist')
  for(const tag of ['div','button','span','p','b','em','ol','li','aside'])assert.equal(count(all,'<'+tag+'>')+count(all,'<'+tag+' '),count(all,'</'+tag+'>'),what+' leaves a '+tag+' open')
  // the width of a hand comes from the number of cards that its table names
  if(all.includes('class="table"'))assert.equal(+/class="table" style="--cards:(\d)"/.exec(all)?.[1],count(all,'class="pocket'),what+' does not say how many cards it holds')

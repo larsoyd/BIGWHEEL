@@ -8,6 +8,8 @@ const TELL: u64 = 40;
 const SHAPE: u64 = 41;
 // and the one for its name
 const CALL: u64 = 42;
+// and the one for what the model shows
+const SEEN: u64 = 43;
 
 struct Desk {
     words: Vec<f64>,
@@ -41,6 +43,7 @@ pub extern "C" fn ask() -> usize {
             Some(&TELL) => tell::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             Some(&SHAPE) => form::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             Some(&CALL) => call::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&SEEN) => form::seen(&words[1..]).iter().map(|&n| n as f64).collect(),
             _ => answer(&mut desk.table, &words).iter().map(|&n| n as f64).collect(),
         };
         desk.words.len()

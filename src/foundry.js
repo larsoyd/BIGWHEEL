@@ -4,7 +4,7 @@ import {shapeWords} from './wire.js'
 // Models made for one card have numbers behind all that are drawn by hand
 export const FIRST=1000
 // A plain coin, for a solid that the modeler can't close
-const SPARE=[1,300,0,0,400,25,1,1,0,1,8,48,0,500,119,500,80,480,120,1,0,30,0]
+export const SPARE=[1,300,0,0,400,25,1,1,0,1,8,48,0,500,119,500,80,480,120,1,0,30,0]
 const stock=[],places=new Map()
 // Gives a card its place. The model itself is made when somebody wants it
 export function claim(key,seed,card){

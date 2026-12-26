@@ -5,12 +5,12 @@ import {read,write} from './src/wire.js'
 import {models} from './src/casts.js'
 import * as g from './src/run.js'
 import {chainCues,chainPlan,example,piece,plates} from './src/chain.js'
-import {FIRST,made} from './src/foundry.js'
+import {FIRST,made,SPARE} from './src/foundry.js'
 
 // Every payout of a dealt run as the screen tells it, from the wedge to the chips won or lost
 const art=file=>JSON.parse(readFileSync(new URL('./art/'+file+'.json',import.meta.url)))
 const names=['rig','artifacts','treasures','newcomers'].flatMap(file=>art(file).names)
-const exists=k=>k>=FIRST?made(k).model.meshes.length>4:!!names[k]
+const exists=k=>k>=FIRST?made(k).words.length>SPARE.length:!!names[k]
 const samples=art('chain').length
 const dice=seed=>()=>{
  seed=seed+0x6d2b79f5|0

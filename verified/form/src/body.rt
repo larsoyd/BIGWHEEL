@@ -1,7 +1,11 @@
+use crate::beast;
+use crate::craft;
 use crate::kit::{At, Kit, HERE, ZERO};
-use crate::marks::{DIAMOND, HEART, SPADE};
+use crate::marks::{DIAMOND, HEART, SPADE, STEM};
 use crate::num::N;
-use crate::role::*;
+use crate::role::Role;
+use crate::sight::{BADGE, CASE, COGS, DIAL, HEART as HEART_SEEN, JEWEL, ORB, SPADE as SPADE_SEEN, STAR, SWING, VESSEL};
+use crate::tools;
 
 /// The inks of a model, by the part that they play
 #[derive(Clone, Copy)]
@@ -23,13 +27,16 @@ pub struct Body {
     /// The middle of its top, and half its width there
     pub top: At,
     pub crown: N,
-    /// Its right side, halfway up
+    /// Its right side, halfway up, and whether something fits on both sides
     pub side: At,
+    pub wide: bool,
     /// Its lowest point, and half its width there
     pub foot: At,
     pub stance: N,
     /// How far back it reaches
     pub back: N,
+    /// How far it leans to one side
+    pub lean: N,
 }
 
 /// A vessel turned on a lathe, with hoops where a cooper would put them
@@ -59,15 +66,18 @@ fn vessel(kit: &mut Kit, inks: &Inks) -> Body {
         let belt = kit.vase(40, &[(belly - N(30), mid - wide), (belly + N(16), mid - wide.cent(80)), (belly + N(22), mid), (belly + N(8), mid + wide.cent(80)), (belly - N(40), mid + wide)]);
         kit.show(belt, inks.second, 50, 0);
     }
+    kit.see(VESSEL);
     Body {
         front: (ZERO, mid, belly),
         face: belly.cent(56),
         top: (ZERO, high, ZERO),
         crown: lip,
         side: (belly.cent(92), mid + N(40), ZERO),
+        wide: true,
         foot: (ZERO, low, ZERO),
         stance: foot,
         back: -belly,
+        lean: kit.between(-60, 60),
     }
 }
 
@@ -105,15 +115,18 @@ fn dial(kit: &mut Kit, inks: &Inks) -> Body {
         let neck = kit.turned(20, &[(N(70), r - N(30)), (N(56), r + N(50)), (N(80), r + N(80)), (N(60), r + N(110))]);
         kit.show(neck, inks.trim, 50, 0);
     }
+    kit.see(DIAL);
     Body {
         front: (ZERO, ZERO, d + N(6)),
         face: r.cent(66),
         top: (ZERO, if feet { r - N(16) } else { r + N(60) }, ZERO),
         crown: N(120),
         side: (r, ZERO, ZERO),
+        wide: true,
         foot: (ZERO, -r - N(60), ZERO),
         stance: r.cent(60),
         back: -d,
+        lean: kit.between(-60, 60),
     }
 }
 
@@ -142,15 +155,18 @@ fn housing(kit: &mut Kit, inks: &Inks) -> Body {
         kit.group(&[plinth, lid])
     };
     kit.show(trims, inks.trim, 40, 0);
+    kit.see(CASE);
     Body {
         front: (ZERO, mid + N(10), deep.cent(49)),
         face: (if top.0 < wide.0 { top } else { wide }).cent(38),
         top: (ZERO, high + N(60), ZERO),
         crown: top.cent(34),
         side: ((wide + top).cent(25), mid, ZERO),
+        wide: true,
         foot: (ZERO, low - N(70), ZERO),
         stance: wide.cent(50),
         back: -deep.cent(48),
+        lean: kit.between(-60, 60),
     }
 }
 
@@ -177,15 +193,18 @@ fn orb(kit: &mut Kit, inks: &Inks) -> Body {
         let ring = kit.set(ring, (ZERO, N(70), ZERO), (N(900), ZERO, lean));
         kit.show(ring, inks.second, 60, 0);
     }
+    kit.see(ORB);
     Body {
         front: (ZERO, N(70), r - N(10)),
         face: r.cent(54),
         top: (ZERO, N(70) + squash, ZERO),
         crown: r.cent(36),
         side: (r, N(70), ZERO),
+        wide: true,
         foot: (ZERO, low - N(190), ZERO),
         stance: foot,
         back: -r,
+        lean: kit.between(-60, 60),
     }
 }
 
@@ -217,15 +236,18 @@ fn frame(kit: &mut Kit, inks: &Inks) -> Body {
         kit.put(ball, (ZERO, middle, ZERO))
     };
     kit.show(heart, inks.second, 60, swing);
+    kit.see(SWING);
     Body {
         front: (ZERO, middle, r.cent(78)),
         face: r.cent(62),
         top: (ZERO, high + N(90), ZERO),
         crown: half.cent(40),
         side: (half + N(50), ZERO, ZERO),
+        wide: true,
         foot: (ZERO, N(-520), ZERO),
         stance: half + N(120),
         back: N(-150),
+        lean: kit.between(-60, 60),
     }
 }
 
@@ -270,15 +292,18 @@ fn wheelwork(kit: &mut Kit, inks: &Inks) -> Body {
     let hub = (N((reach * N(across)).0 / 1000), N((reach * N(up)).0 / 1000 - 40), ZERO);
     let counter = kit.hinge(0, hub, 2, ZERO, N(-3600 * trip / few));
     kit.show(small, inks.second, 30, counter);
+    kit.see(COGS);
     Body {
         front: (ZERO, N(-40), thick + N(30)),
         face: a.cent(48),
         top: (ZERO, a - N(40), ZERO),
         crown: a.cent(30),
         side: (a, N(-40), ZERO),
+        wide: true,
         foot: (ZERO, -a - N(60), ZERO),
         stance: a.cent(50),
         back: -thick - N(90),
+        lean: kit.between(-60, 60),
     }
 }
 
@@ -288,7 +313,11 @@ fn emblem(kit: &mut Kit, sort: u64, points: i64, size: N, back: N, front: N) -> 
         0 => kit.star(5, size.cent(62), size.cent(112), back, front, N(26)),
         1 => kit.sign(&HEART, size, back, front, N(26)),
         2 => kit.sign(&DIAMOND, size.cent(112), back, front, N(26)),
-        3 => kit.sign(&SPADE, size, back, front, N(26)),
+        3 => {
+            let leaf = kit.sign(&SPADE, size, back, front, N(26));
+            let stem = kit.sign(&STEM, size, back, front, N(26));
+            kit.fuse(leaf, stem)
+        }
         4 => kit.star(points, size.cent(78), size.cent(108), back, front, N(22)),
         _ => kit.sign(&line, size, back, front, N(26)),
     }
@@ -304,38 +333,103 @@ fn crest(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
     let front = emblem(kit, sort, points, size.cent(83), -d, d);
     kit.show(back, inks.trim, 30, 0);
     kit.show(front, inks.main, 30, 0);
+    kit.see(BADGE | [STAR, HEART_SEEN, JEWEL, SPADE_SEEN, STAR, 0][sort as usize % 6]);
     Body {
         front: (ZERO, ZERO, d),
         face: size.cent(42),
         top: (ZERO, size.cent(86), ZERO),
         crown: size.cent(28),
         side: (size.cent(74), ZERO, ZERO),
+        wide: true,
         foot: (ZERO, -size.cent(96), ZERO),
-        stance: size.cent(40),
+        stance: if sort == 3 { size.cent(40) } else { ZERO },
         back: -d,
+        lean: kit.between(-60, 60),
     }
 }
 
-/// Builds the body that suits what a card does. One in four is any of them
-pub fn body(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
-    let fitting: [u64; 3] = match role.gain {
-        RAISE => [0, 2, 3],
-        CHIPS => [0, 2, 0],
-        TIMES => [3, 5, 6],
-        MOVES => [5, 4, 1],
-        WHEEL => [1, 5, 1],
-        SIGHT => [3, 1, 2],
-        SHELTER => [6, 2, 4],
-        _ => [6, 0, 3],
-    };
-    let sort = if kit.chance(25) { kit.roll(7) } else { fitting[kit.roll(3) as usize % 3] };
-    match sort {
+/// What suits a gain, and what suits something to wait for
+const BY_GAIN: [[u8; 6]; 9] = [
+    [6, 7, 10, 20, 26, 33],
+    [22, 24, 32, 19, 8, 28],
+    [19, 2, 0, 27, 9, 20],
+    [33, 23, 3, 5, 12, 31],
+    [16, 21, 5, 7, 30, 28],
+    [1, 10, 33, 18, 5, 17],
+    [15, 7, 11, 28, 3, 1],
+    [25, 6, 29, 15, 9, 14],
+    [32, 26, 10, 11, 17, 20],
+];
+const BY_CUE: [[u8; 4]; 11] = [
+    [7, 9, 3, 13],
+    [17, 18, 28, 14],
+    [23, 11, 8, 25],
+    [26, 26, 12, 23],
+    [6, 20, 32, 7],
+    [10, 20, 19, 2],
+    [16, 1, 14, 12],
+    [7, 4, 30, 22],
+    [5, 17, 33, 30],
+    [19, 2, 0, 17],
+    [21, 13, 27, 31],
+];
+
+/// What stands well on something else
+const RIDERS: [u8; 20] = [0, 1, 2, 9, 10, 12, 14, 15, 16, 17, 18, 19, 21, 22, 23, 26, 28, 30, 31, 32];
+
+/// Another thing, to stand on the first
+pub fn rider(kit: &mut Kit, first: u64) -> u64 {
+    let k = RIDERS[kit.roll(20) as usize % 20] as u64;
+    if k == first { 15 } else { k }
+}
+
+/// The one thing that a model is at first sight. A few follow what the card does, the others are free
+pub fn lead(kit: &mut Kit, role: &Role) -> u64 {
+    let k = kit.roll(100);
+    if k < 38 {
+        BY_GAIN[role.gain as usize % 9][kit.roll(6) as usize % 6] as u64
+    } else if k < 58 {
+        BY_CUE[role.cue as usize % 11][kit.roll(4) as usize % 4] as u64
+    } else {
+        kit.roll(34)
+    }
+}
+
+pub fn body(kit: &mut Kit, k: u64, inks: &Inks, role: &Role) -> Body {
+    match k {
         0 => vessel(kit, inks),
         1 => dial(kit, inks),
         2 => housing(kit, inks),
         3 => orb(kit, inks),
         4 => frame(kit, inks),
         5 => wheelwork(kit, inks),
-        _ => crest(kit, inks, role),
+        6 => crest(kit, inks, role),
+        7 => tools::haft(kit, inks, role),
+        8 => tools::horn(kit, inks),
+        9 => tools::hat(kit, inks),
+        10 => tools::die(kit, inks),
+        11 => tools::mask(kit, inks),
+        12 => tools::candles(kit, inks),
+        13 => tools::anchor(kit, inks),
+        14 => tools::bell(kit, inks),
+        15 => tools::lantern(kit, inks),
+        16 => tools::hourglass(kit, inks),
+        17 => tools::scales(kit, inks, role),
+        18 => tools::drum(kit, inks),
+        19 => tools::stack(kit, inks),
+        20 => tools::pages(kit, inks, role),
+        21 => craft::ship(kit, inks),
+        22 => craft::rocket(kit, inks),
+        23 => craft::bomb(kit, inks),
+        24 => craft::balloon(kit, inks),
+        25 => craft::umbrella(kit, inks),
+        26 => beast::head(kit, inks),
+        27 => beast::fish(kit, inks),
+        28 => beast::bird(kit, inks),
+        29 => beast::turtle(kit, inks),
+        30 => beast::snail(kit, inks),
+        31 => beast::octopus(kit, inks),
+        32 => beast::plant(kit, inks, role),
+        _ => beast::sky(kit, inks),
     }
 }

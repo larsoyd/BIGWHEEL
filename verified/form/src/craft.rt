@@ -1,0 +1,291 @@
+use crate::body::{Body, Inks};
+use crate::kit::{Kit, HERE, ZERO};
+use crate::marks::WING;
+use crate::num::N;
+use crate::sight::*;
+use crate::tools::fire;
+
+/// A ship with one mast or two
+pub fn ship(kit: &mut Kit, inks: &Inks) -> Body {
+    let half = kit.between(460, 540);
+    let hull = kit.loft(&[(N(-520), half.cent(110), N(120), 900), (N(-430), half.cent(160), N(250), 800), (N(-300), half.cent(190), N(330), 700), (N(-250), half.cent(194), N(330), 700)]);
+    let stern = kit.loft(&[(N(-330), half.cent(46), N(300), 300), (N(-140), half.cent(52), N(300), 300)]);
+    let stern = kit.put(stern, (half.cent(-66), ZERO, ZERO));
+    let hull = kit.group(&[hull, stern]);
+    kit.show(hull, inks.main, 40, 0);
+    let rail = kit.loft(&[(N(-262), half.cent(200), N(350), 700), (N(-222), half.cent(200), N(350), 700)]);
+    let spar = kit.tube(N(40), N(18), 10, 1, &[(half.cent(70), N(-250), ZERO), (half.cent(130), N(-70), ZERO)]);
+    let ports = kit.disc(N(38), ZERO, N(178), 14);
+    let ports = kit.put(ports, (half.cent(-40), N(-350), ZERO));
+    let ports = kit.row(ports, 3, (half.cent(40), ZERO, ZERO));
+    let trims = kit.group(&[rail, spar, ports]);
+    kit.show(trims, inks.trim, 40, 0);
+    let masts = kit.some(1, 2);
+    let high = kit.between(420, 540);
+    let square = kit.chance(50);
+    let (mut wood, mut cloth) = (Vec::new(), Vec::new());
+    for k in 0..masts {
+        let x = if masts == 1 { ZERO } else { half.cent(-44 + 84 * k) };
+        let top = high - N(130 * k);
+        let mast = kit.turned(12, &[(N(34), N(-260)), (N(22), top)]);
+        wood.push(kit.put(mast, (x, ZERO, ZERO)));
+        let wide = half.cent(if masts == 1 { 74 } else { 44 });
+        let sail = if square {
+            // full of wind, so its middle comes forward
+            let sheet = kit.ball(wide.cent(150), (top + N(150)).cent(75), N(170), 32);
+            let edge = kit.block(wide.cent(180), (top + N(150)).cent(84), N(200), N(10));
+            let edge = kit.put(edge, (ZERO, ZERO, N(176)));
+            let sheet = kit.meet(sheet, edge);
+            kit.put(sheet, (x, (top - N(130)).cent(50), N(-50)))
+        } else {
+            let line = [(N(30), N(-150)), (wide.cent(110), N(-150)), (wide.cent(76), top.cent(30)), (N(30), top - N(20))];
+            let sheet = kit.slab(&line, N(-22), N(22), N(10));
+            kit.put(sheet, (x, ZERO, ZERO))
+        };
+        cloth.push(sail);
+    }
+    let wood = kit.group(&wood);
+    kit.show(wood, inks.dark, 40, 0);
+    let sway = kit.hinge(0, HERE, 1, N(-60), N(60));
+    let cloth = kit.group(&cloth);
+    kit.show(cloth, if inks.main == 8 { inks.second } else { 8 }, 50, sway);
+    let x = if masts == 1 { ZERO } else { half.cent(-44) };
+    let flag = kit.slab(&[(ZERO, N(-60)), (N(230), ZERO), (ZERO, N(60))], N(-14), N(14), ZERO);
+    let wave = kit.hinge(0, (x, high, ZERO), 1, N(-250), N(250));
+    let flag = kit.put(flag, (x, high - N(40), ZERO));
+    kit.show(flag, inks.glow, 30, wave);
+    kit.see(SHIP);
+    Body {
+        front: (x + if square { ZERO } else { N(130) }, N(130), if square { N(124) } else { N(26) }),
+        face: if square { N(130) } else { N(90) },
+        top: (x, high, ZERO),
+        crown: ZERO,
+        side: (half.cent(80), N(-300), ZERO),
+        wide: false,
+        foot: (ZERO, N(-520), ZERO),
+        stance: half.cent(50),
+        back: N(-170),
+        lean: kit.between(-110, 110),
+    }
+}
+
+/// A rocket with fins and a fire below
+pub fn rocket(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, high) = (kit.between(180, 260), kit.between(420, 520));
+    let shell = kit.vase(36, &[(r.cent(66), N(-400)), (r, N(-180)), (r, N(120)), (r.cent(70), high.cent(64))]);
+    kit.show(shell, inks.main, 50, 0);
+    let nose = kit.vase(36, &[(r.cent(72), high.cent(62)), (r.cent(48), high.cent(90)), (N(14), high.cent(118))]);
+    kit.show(nose, inks.second, 50, 0);
+    let many = kit.some(3, 3);
+    let span = kit.between(150, 240);
+    let line = [(r.cent(60), N(-420)), (r + span, N(-560)), (r + span, N(-420)), (r.cent(90), N(-90))];
+    let fin = kit.slab(&line, N(-24), N(24), N(12));
+    let fin = kit.set(fin, HERE, (N(900), ZERO, ZERO));
+    let fins = kit.round(fin, many, N(150));
+    let fins = kit.set(fins, HERE, (N(-900), ZERO, ZERO));
+    kit.show(fins, inks.second, 30, 0);
+    let (a, b) = (kit.band(r + N(4), N(20), N(-190)), kit.band(r + N(4), N(20), N(130)));
+    let cone = kit.turned(24, &[(r.cent(70), N(-480)), (r.cent(50), N(-390))]);
+    let trims = kit.group(&[a, b, cone]);
+    kit.show(trims, inks.trim, 50, 0);
+    let push = kit.slider(0, 1, N(-50), N(30));
+    let jet = kit.vase(20, &[(r.cent(46), N(-450)), (r.cent(56), N(-530)), (N(10), N(-760))]);
+    kit.show(jet, 10, 50, push);
+    let heart = kit.vase(20, &[(r.cent(28), N(-450)), (r.cent(66), N(-500)), (N(10), N(-640))]);
+    kit.show(heart, 11, 50, push);
+    kit.see(ROCKET | FLAME);
+    Body {
+        front: (ZERO, N(-30), r),
+        face: r.cent(62),
+        top: (ZERO, high.cent(116), ZERO),
+        crown: ZERO,
+        side: (r, N(-40), ZERO),
+        wide: true,
+        foot: (ZERO, N(-440), ZERO),
+        stance: ZERO,
+        back: -r,
+        lean: if kit.chance(50) { kit.between(-380, -160) } else { kit.between(160, 380) },
+    }
+}
+
+/// A round bomb with a burning fuse
+pub fn bomb(kit: &mut Kit, inks: &Inks) -> Body {
+    let r = kit.between(380, 450);
+    let shell = kit.ball(r, r, r, 38);
+    let ink = if inks.main == 8 || inks.main == 13 { inks.dark } else { inks.main };
+    kit.show(shell, ink, 60, 0);
+    let neck = kit.turned(24, &[(N(130), r.cent(90)), (N(130), r + N(90)), (N(100), r + N(100))]);
+    let belt = if kit.chance(50) { kit.band(r + N(6), N(34), ZERO) } else { kit.band(N(134), N(24), r + N(70)) };
+    let trims = kit.group(&[neck, belt]);
+    kit.show(trims, inks.trim, 50, 0);
+    let bend = kit.between(90, 230);
+    let end = (bend + N(60), r + N(330), ZERO);
+    let fuse = kit.tube(N(34), N(26), 10, 5, &[(ZERO, r + N(60), ZERO), (N(20), r + N(190), ZERO), (bend, r + N(230), ZERO), end]);
+    kit.show(fuse, 8, 60, 0);
+    let glow = kit.hinge(0, end, 2, ZERO, N(900));
+    let spark = kit.star(8, N(56), N(150), N(-30), N(30), N(10));
+    let spark = kit.put(spark, end);
+    kit.show(spark, 11, 30, glow);
+    let core = kit.star(6, N(36), N(84), N(-50), N(50), N(10));
+    let core = kit.put(core, end);
+    kit.show(core, 10, 30, glow);
+    kit.see(BOMB | FLAME);
+    Body {
+        front: (ZERO, ZERO, r - N(10)),
+        face: r.cent(54),
+        top: (ZERO, r + N(90), ZERO),
+        crown: ZERO,
+        side: (r, ZERO, ZERO),
+        wide: true,
+        foot: (ZERO, -r, ZERO),
+        stance: r.cent(56),
+        back: -r,
+        lean: kit.between(-200, 200),
+    }
+}
+
+/// A balloon with a basket
+pub fn balloon(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, tall) = (kit.between(350, 430), kit.between(380, 460));
+    let up = N(210);
+    let skin = kit.vase(40, &[(N(90), up - tall), (r.cent(66), up - tall.cent(62)), (r, up + tall.cent(6)), (r.cent(78), up + tall.cent(64)), (N(60), up + tall)]);
+    kit.show(skin, inks.main, 60, 0);
+    // every second strip has the other colour
+    let many = kit.some(4, 3);
+    let strip = kit.ball(r + N(8), tall.cent(98), r.cent(26), 30);
+    let strip = kit.set(strip, HERE, (N(900), ZERO, ZERO));
+    let strips = kit.round(strip, many, ZERO);
+    let strips = kit.set(strips, (ZERO, up + N(10), ZERO), (N(-900), ZERO, ZERO));
+    kit.show(strips, inks.second, 60, 0);
+    let ring = kit.band(N(110), N(28), up - tall);
+    let rope = kit.tube(N(16), N(16), 6, 1, &[(N(104), ZERO, up - tall), (N(120), ZERO, N(-410))]);
+    let ropes = kit.round(rope, 4, N(450));
+    let ropes = kit.set(ropes, HERE, (N(-900), ZERO, ZERO));
+    let lip = kit.band(N(140), N(30), N(-400));
+    let trims = kit.group(&[ring, ropes, lip]);
+    kit.show(trims, inks.trim, 60, 0);
+    let basket = kit.vase(24, &[(N(100), N(-600)), (N(140), N(-500)), (N(142), N(-400))]);
+    kit.show(basket, 2, 40, 0);
+    kit.see(BALLOON);
+    Body {
+        front: (ZERO, up + tall.cent(4), r + N(4)),
+        face: r.cent(44),
+        top: (ZERO, up + tall, ZERO),
+        crown: ZERO,
+        side: (r.cent(90), up, ZERO),
+        wide: true,
+        foot: (ZERO, N(-600), ZERO),
+        stance: ZERO,
+        back: -r,
+        lean: kit.between(-120, 120),
+    }
+}
+
+/// An umbrella, open
+pub fn umbrella(kit: &mut Kit, inks: &Inks) -> Body {
+    let (r, tall) = (kit.between(500, 580), kit.between(260, 380));
+    let sides = [6, 8, 10][kit.roll(3) as usize % 3];
+    let cloth = kit.vase(sides, &[(r, N(80)), (r.cent(92), N(80) + tall.cent(44)), (r.cent(58), N(80) + tall.cent(82)), (N(30), N(80) + tall)]);
+    kit.show(cloth, inks.main, 20, 0);
+    let rib = kit.tube(N(30), N(22), 8, 5, &[(r + N(10), ZERO, N(76)), (r.cent(94), ZERO, N(86) + tall.cent(44)), (r.cent(60), ZERO, N(90) + tall.cent(82)), (N(24), ZERO, N(96) + tall)]);
+    let ribs = kit.round(rib, sides, ZERO);
+    let ribs = kit.set(ribs, HERE, (N(-900), ZERO, ZERO));
+    let tip = kit.ball(N(44), N(44), N(44), 14);
+    let tips = kit.put(tip, (r + N(10), ZERO, N(76)));
+    let tips = kit.round(tips, sides, ZERO);
+    let tips = kit.set(tips, HERE, (N(-900), ZERO, ZERO));
+    let end = kit.put(tip, (ZERO, N(130) + tall, ZERO));
+    let trims = kit.group(&[ribs, tips, end]);
+    kit.show(trims, inks.trim, 60, 0);
+    let pole = kit.turned(14, &[(N(28), N(-420)), (N(28), N(100) + tall)]);
+    kit.show(pole, 15, 40, 0);
+    let grip = kit.tube(N(56), N(50), 12, 6, &[(ZERO, N(-390), ZERO), (ZERO, N(-540), ZERO), (N(100), N(-640), ZERO), (N(200), N(-540), ZERO)]);
+    kit.show(grip, inks.second, 60, 0);
+    kit.see(UMBRELLA);
+    Body {
+        front: HERE,
+        face: ZERO,
+        top: (ZERO, N(150) + tall, ZERO),
+        crown: ZERO,
+        side: (N(30), N(-200), ZERO),
+        wide: false,
+        foot: (N(100), N(-640), ZERO),
+        stance: ZERO,
+        back: N(-200),
+        lean: kit.between(-320, 320),
+    }
+}
+
+/// What carries a body: wheels, a small hull, legs or wings that beat
+pub fn bearing(kit: &mut Kit, inks: &Inks, sort: u64, body: &mut Body) {
+    let (x, y, z) = body.foot;
+    let half = if body.stance < N(200) { N(200) } else { body.stance };
+    match sort {
+        0 => {
+            let r = kit.between(150, 210);
+            let bed = kit.block(half * N(2) + N(120), N(90), half.cent(120), N(30));
+            let bed = kit.put(bed, (x, y - N(20), z));
+            kit.show(bed, inks.trim, 30, 0);
+            let (mut rims, mut hubs) = (Vec::new(), Vec::new());
+            let reach = half.cent(60) + N(60);
+            for side in [-1, 1] {
+                let at = (x + half.cent(84) * N(side), y - N(80), z);
+                let turn = kit.hinge(0, at, 2, ZERO, N(-3600));
+                let tire = kit.hoop(r, N(52), 32);
+                let spoke = kit.block(r * N(2), N(40), N(36), ZERO);
+                let spokes = kit.round(spoke, 3, ZERO);
+                let wheel = kit.group(&[tire, spokes]);
+                let near = kit.put(wheel, (at.0, at.1, z + reach));
+                kit.show(near, inks.second, 60, turn);
+                rims.push(kit.put(wheel, (at.0, at.1, z - reach)));
+                let axle = kit.disc(N(56), -reach - N(50), reach + N(50), 18);
+                hubs.push(kit.put(axle, at));
+            }
+            let rims = kit.group(&rims);
+            kit.show(rims, inks.second, 60, 0);
+            let hubs = kit.group(&hubs);
+            kit.show(hubs, inks.trim, 40, 0);
+            body.foot = (x, y - N(80) - r, z);
+            kit.see(WHEELS);
+        }
+        1 => {
+            let long = half * N(2) + N(420);
+            let hull = kit.loft(&[(y - N(260), long.cent(62), half, 900), (y - N(150), long.cent(88), half.cent(150), 800), (y + N(30), long, half.cent(176), 700)]);
+            kit.show(hull, inks.second, 40, 0);
+            let rail = kit.loft(&[(y + N(16), long + N(40), half.cent(186), 700), (y + N(64), long + N(40), half.cent(186), 700)]);
+            kit.show(rail, inks.trim, 40, 0);
+            body.foot = (x, y - N(260), z);
+            kit.see(SHIP);
+        }
+        2 => {
+            // the feet of a bird or of a beast
+            let long = kit.between(170, 300);
+            let mut legs = Vec::new();
+            for side in [-1, 1] {
+                let at = x + half.cent(52) * N(side);
+                let out = N(30) * N(side);
+                legs.push(kit.tube(N(56), N(40), 12, 4, &[(at, y + N(70), z), (at + out, y - long.cent(40), z + N(20)), (at + out.cent(50), y - long, z)]));
+                for k in -1..2 {
+                    legs.push(kit.tube(N(44), N(18), 10, 1, &[(at + out.cent(50), y - long + N(10), z), (at + out.cent(50) + N(110 * k), y - long - N(16), z + N(170))]));
+                }
+            }
+            let legs = kit.group(&legs);
+            kit.show(legs, if inks.main == 1 || inks.main == 0 { inks.second } else { 0 }, 60, 0);
+            body.foot = (x, y - long, z);
+            kit.see(LEGS);
+        }
+        _ => {
+            let (sx, sy, sz) = body.side;
+            let size = kit.between(260, 340);
+            let beat = kit.hinge(0, (sx, sy, sz), 2, N(-160), N(220));
+            let away = kit.hinge(0, (-sx, sy, sz), 2, N(160), N(-220));
+            let wing = kit.sign(&WING, size, N(-30), N(30), N(14));
+            let wing = kit.put(wing, (sx - N(60), sy + N(30), sz));
+            let other = kit.flip(wing);
+            let ink = if inks.main == 8 { inks.glow } else { 8 };
+            kit.show(wing, ink, 30, beat);
+            kit.show(other, ink, 30, away);
+            kit.see(WINGS);
+        }
+    }
+}

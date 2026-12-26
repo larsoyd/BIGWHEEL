@@ -18,11 +18,16 @@ pub struct Kit {
     solids: u32,
     shown: u32,
     moving: u32,
+    /// What can be seen on it so far
+    pub seen: u64,
+    /// The size in thousandths and the place of what is built now
+    pub scale: N,
+    pub away: At,
 }
 
 impl Kit {
     pub fn new(luck: u64) -> Kit {
-        Kit { luck, steps: Vec::new(), parts: Vec::new(), joints: Vec::new(), solids: 0, shown: 0, moving: 0 }
+        Kit { luck, steps: Vec::new(), parts: Vec::new(), joints: Vec::new(), solids: 0, shown: 0, moving: 0, seen: 0, scale: N(1000), away: HERE }
     }
 
     pub fn roll(&mut self, n: u64) -> u64
@@ -49,6 +54,16 @@ impl Kit {
 
     pub fn chance(&mut self, percent: u64) -> bool {
         self.roll(100) < percent
+    }
+
+    /// Where a point of the thing that is built now comes to lie
+    fn lie(&self, (x, y, z): At) -> At {
+        let by = |a: N| N((a * self.scale).0 / 1000);
+        (self.away.0 + by(x), self.away.1 + by(y), self.away.2 + by(z))
+    }
+
+    pub fn see(&mut self, sights: u64) {
+        self.seen = self.seen | sights;
     }
 
     fn step(&mut self, op: u32, words: &[u32]) -> u32 {
@@ -191,6 +206,11 @@ impl Kit {
         self.step(13, &[a, b])
     }
 
+    /// What two solids share
+    pub fn meet(&mut self, a: u32, b: u32) -> u32 {
+        self.step(14, &[a, b])
+    }
+
     /// Turned about x, y and z in tenths of a degree, then moved
     pub fn set(&mut self, a: u32, (x, y, z): At, (rx, ry, rz): At) -> u32 {
         self.step(15, &[a, x.place(), y.place(), z.place(), rx.angle(), ry.angle(), rz.angle()])
@@ -224,6 +244,12 @@ impl Kit {
 
     /// Shows a solid in an ink, smooth across edges up to an angle, hanging on a joint or on none
     pub fn show(&mut self, solid: u32, ink: u32, crease: u32, joint: u32) {
+        let solid = if self.scale == N(1000) {
+            solid
+        } else {
+            let small = self.stretch(solid, self.scale, self.scale, self.scale);
+            self.put(small, self.away)
+        };
         self.parts.push(solid);
         self.parts.push(ink);
         self.parts.push(crease);
@@ -240,11 +266,12 @@ impl Kit {
     }
 
     pub fn hinge(&mut self, parent: u32, at: At, axis: u32, low: N, high: N) -> u32 {
-        self.joint(parent, 0, at, axis, low.angle(), high.angle())
+        self.joint(parent, 0, self.lie(at), axis, low.angle(), high.angle())
     }
 
     pub fn slider(&mut self, parent: u32, axis: u32, low: N, high: N) -> u32 {
-        self.joint(parent, 1, HERE, axis, low.place(), high.place())
+        let by = |a: N| N((a * self.scale).0 / 1000);
+        self.joint(parent, 1, HERE, axis, by(low).place(), by(high).place())
     }
 
     /// The whole recipe, with the way that a card holds it
