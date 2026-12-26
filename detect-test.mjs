@@ -54,6 +54,9 @@ assert.deepEqual(faults(covered(300),behind),[]);assert.equal(faults(covered(340
 // the whole page moves when the window gets another size
 const sized=clean(60);sized.frames=sized.frames.map((f,i)=>i<30?f:{...f,wide:800,all:Object.fromEntries(Object.entries(f.all).map(([k,b])=>[k,{...b,x:b.x*.8}]))})
 assert.deepEqual(faults(sized),[])
+// a picture that has nothing on it yet is told once for the time that it stays empty
+const empty=clean(60);empty.frames=empty.frames.map((f,i)=>({...f,blank:[20,21,40].includes(i)?2:0}))
+assert.deepEqual(faults(empty).map(({kind,name,by})=>[kind,name,by]),[['blank','picture',2],['blank','picture',2]])
 // a trace with nothing in it is no pass
 assert.throws(()=>faults({...clean(60),frames:[]}),/no frames/);assert.throws(()=>faults(clean(60),[],['ghost']),/never seen: ghost/)
 // a sound may be a frame late but not further from what is seen

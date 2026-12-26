@@ -1,4 +1,4 @@
-import {later} from './flow.js'
+import {later,move,quench} from './flow.js'
 const fmt=new Intl.NumberFormat('en-US')
 const wing='<path d="M128 95 5 70l25 30 88 17-70-7 22 23 55 5-38 4 25 17 42-10Z" fill="url(#awardGold)" stroke="#652109" stroke-width="4"/><path d="m18 77 19 14 82 18M60 116l55 7" fill="none" stroke="#fffacc" stroke-width="3"/>'
 const star='<path d="M0-15 4-4 14 0 4 4 0 15-4 4-14 0-4-4Z" fill="#ffffcd"/>'
@@ -36,15 +36,17 @@ export function awardDisplay(onImpact){
  let stop=()=>{},active=[]
  function clear(){
   stop()
-  for(const a of active){a.onfinish=null;a.cancel()}
-  active=[]
-  host.hidden=true
+  if(!host.hidden&&active.length)quench(host,active.shift(),.12,end)
+ }
+ function end(){
+  for(const part of active)part.cancel()
+  active=[];host.hidden=true
  }
  function play(cue,floor,soft){
-  clear()
+  stop();end()
   onImpact(cue,soft)
   const over=cue.kind==='over',duration=cue.span*1000
-  host.hidden=false;host.className=cue.kind+(cue.repeat?' extra':'')
+  host.hidden=false;move(host,{seen:1},{span:0});host.className=cue.kind+(cue.repeat?' extra':'')
   title.textContent=over?'+'+fmt.format(cue.excess):'FLOOR '+floor
   // Fit the engraved surface in SVG units. Leave room for both side rivets.
   title.removeAttribute('textLength')
@@ -69,7 +71,7 @@ export function awardDisplay(onImpact){
    run(shine,[{opacity:0},{opacity:1},{opacity:.2},{opacity:1},{opacity:0}])
    run(track,[{boxShadow:'0 0 .1em #fff0'},{boxShadow:'0 0 1.65em .5em '+(over?'#ffbf25':'#45ffe5'),offset:.18},{boxShadow:'0 0 1em #fff0'}])
   }
-  active[0].onfinish=()=>{host.hidden=true}
+  active[0].onfinish=end
  }
  return {clear,show(cue,delay,floor,soft){
   if(delay>0){stop();stop=later(delay,()=>play(cue,floor,soft))}

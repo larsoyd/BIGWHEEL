@@ -19,6 +19,7 @@ export function faults({frames},cuts=[],wanted=[],aids=[]){
   const [k,m]=comes?[i,i-1]:[i-1,i],b=frames[k].all[name]
   return Object.entries(frames[m].all).some(([own,a])=>own.split(':')[0]===other&&a.seen>.3&&Math.hypot(a.x-b.x,a.y-b.y)<9&&Math.abs(a.w*scale/b.w-1)<.2)
  }
+ frames.forEach(({blank=0},i)=>{if(blank&&!frames[i-1]?.blank)told('picture','blank',i,blank)})
  for(const name of names){
   if(aids.includes(name.split(':')[0]))continue
   const own=frames.map(f=>f.all[name]),inside=(b,i)=>b.x+b.w/2>1&&b.x-b.w/2<frames[i].wide-1&&b.y+b.h/2>1&&b.y-b.h/2<frames[i].high-1

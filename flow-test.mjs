@@ -83,6 +83,9 @@ for(const shift of [[0,0],[-50,0],[-50,-50]])for(const lean of [0,-5]){
  through(node,(values,home)=>{told.push(home);node.style.setProperty('translate',values.x+'px '+values.y+'px');node.style.setProperty('scale',values.size)})
  flip([node],()=>{node.x=60;node.w=200},{span:.2});near(node.at[0],-50);near(lane(node,'scale'),.5);turn(.3);assert.deepEqual([told[0],told.at(-1)],[false,true])
 }
+{// a number that has no place yet is at its goal at once
+ const knob={},told=[];through(knob,({up})=>told.push(up));move(knob,{up:3},{span:.2});turn(.1);assert.deepEqual(told,[3]);move(knob,{up:5},{span:.2});assert.equal(told.at(-1),3);turn(.3);assert.equal(told.at(-1),5)
+}
 {// a story can follow the clock of the sound
  let heard=0;const told=[],play=timeline(after(wait(.2),cue(()=>told.push(play?.at??0))),()=>heard);turn(1);assert.equal(told.length,0);heard=.21;turn(.02);assert.equal(told.length,1)
 }

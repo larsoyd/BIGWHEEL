@@ -2,6 +2,8 @@
 #game.blacktide #sky{background:#041328 url('SKIN_blacktide') center/cover no-repeat;filter:none;transform:none;opacity:1}
 #game.blacktide.kraken #sky{background-image:url('SKIN_kraken')}
 #voyageTitle,#seaKey{display:none}
+#seaKey{opacity:0;transition:opacity .24s,display .24s allow-discrete}
+@starting-style{:is(.blacktide,.marked) #seaKey{opacity:0}}
 #game.blacktide #sky:after{background:radial-gradient(ellipse at 50% 50%,#040c28ac 0%,#02091842 54%,transparent 80%),linear-gradient(transparent 69%,#040e215e)}
 .blacktide #wheel{--rim:#18fff8}
 .blacktide .rays{background:repeating-conic-gradient(transparent 0deg 5deg,#56fffcb0 6deg,#fffbabcc 7deg,transparent 9deg)}
@@ -23,11 +25,11 @@
 #game.blacktide[data-lobby=home] #brand{width:54em}
 .blacktide #stats #bank{font-size:2.48em}
 .blacktide #stats #goal{font-size:2.29em}
-.blacktide #stats #fill{background:linear-gradient(#b1ffee,#03bfb9);box-shadow:0 0 1em #4dfbf9}
+.blacktide #stats #fill{--top:#b1ffee;--low:#03bfb9;box-shadow:0 0 1em #4dfbf9}
 .blacktide #stats .runTitle,.blacktide #suithint{color:#aaffef}
 .blacktide #danger,.blacktide #suitTitle{filter:drop-shadow(0 .12em .21em #001324)}
 :is(.blacktide,.marked) #seaKey{
- position:absolute;bottom:calc(100% + 1.25em);display:flex;justify-content:center;align-items:center;width:100%;height:10.5em;
+ opacity:1;position:absolute;bottom:calc(100% + 1.25em);display:flex;justify-content:center;align-items:center;width:100%;height:10.5em;
  gap:.5em;padding:.7em 1.3em 2.1em;color:#fff5d9;background:var(--panelArt) center/100% 100% no-repeat;
  filter:drop-shadow(0 .45em .35em #0009158a)
 }
@@ -71,7 +73,8 @@
  display:grid;place-items:center;background:var(--push) center/100% 100% no-repeat;
  font:2.56em/1 Head;letter-spacing:.05em;text-transform:uppercase;color:#fff1b9;text-shadow:0 .1em #750810
 }
-.face:disabled .claim{visibility:hidden}
+.claim{transition:opacity .16s,visibility .16s}
+.face:disabled .claim{visibility:hidden;opacity:0}
 #modal.crossing #sheet .face:focus-visible{outline-color:#84fff4}
 #modal.crossing #sheet .nextfloor{color:#85fff2}
 #game:not(.soft) #modal.crossing .arrival{animation:arrive .75s ease-out both}

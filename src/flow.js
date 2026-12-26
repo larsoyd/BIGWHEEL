@@ -124,7 +124,7 @@ function mover(node){
   waiting.push({ticket:thing<0?0:ask(CLAIM,thing)[0],done})
   for(const lane in to){
    if(!gently&&lane!=='seen'&&lane in rest&&to[lane]!==rest[lane])continue
-   const first=held[lane]??(going&&was[lane]||(lane in from?[from[lane],0,0]:was[lane]??[rest[lane],0,0]))
+   const first=held[lane]??(going&&was[lane]||(lane in from?[from[lane],0,0]:was[lane]??[rest[lane]??to[lane],0,0]))
    const [place,speed,force]=first,still=!speed&&!force,long=thing<0||!gently&&lane!=='seen'?0:quiet?Math.min(span,.12):span
    lanes[lane]=!long||still&&place===to[lane]?{goal:to[lane]}:curve(to[lane],first,long,at+(still&&!quiet?delay:0),still&&!slow)
   }
@@ -141,6 +141,11 @@ export const pose=node=>movers.get(node)?.pose()??{}
 export function leave(node,to,how){
  node.inert=true
  move(node,to,{...how,done:()=>node.remove()})
+}
+// What an animation of the browser moves goes out from the place and strength that it shows
+export function quench(node,animation,span,done){
+ animation.onfinish=null;animation.commitStyles();animation.cancel()
+ move(node,{seen:0},{pose:{seen:[+node.style.opacity,0,0]},span,done(){node.style.removeProperty('transform');done()}})
 }
 // Where a thing is shown: its middle, width and height, how far it leans, and how far its middle is
 // from the point that it grows and turns around

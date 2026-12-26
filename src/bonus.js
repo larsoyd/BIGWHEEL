@@ -92,8 +92,9 @@ export function bonus(){
   // Resolve on the first render, before any part of the award needs it.
   if(!stamp){
    if(layer===undefined)layer=globePass()
-   stamp=faceFor(result,layer,r)
+   stamp=faceFor(result,layer?.lost()?null:layer,r)
   }
+  const live=layer?.lost()?null:layer
   let g,d
   if(!layout){
    g=center(canvas);d=center(score)
@@ -112,12 +113,12 @@ export function bonus(){
   }
   if(time<0)return
   const age=time<plan.hold?.175+1.515*time/plan.hold:1.69+.36*Math.min(1,flight*1.9)
-  if(flight<.53&&(layer||assets.orbs.naturalWidth)){
+  if(flight<.53&&(live||assets.orbs.naturalWidth)){
    canvas.style.opacity=plan.soft?Math.max(0,1-flight*2):Math.min(1,.54+time*11)*(1-smooth((flight-.14)/.39))
    // Reduced motion holds one pose. Only reuse it once all sources
    // (including late web fonts and the suit strip) are ready.
    if(!plan.soft||!result.staticReady){
-    drawGlobe(c,assets,result,plan.soft?.84:age,layer,plan.soft)
+    drawGlobe(c,assets,result,plan.soft?.84:age,live,plan.soft)
     result.staticReady=plan.soft&&assets.charms[result.suit]?.naturalWidth>0&&document.fonts.status==='loaded'
    }
    if(!visible)canvas.style.visibility=''

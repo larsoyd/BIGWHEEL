@@ -15,6 +15,12 @@ export function floorTempo({floor},fast=false,soft=false){
  const speed=1+.03*floor
  return {turns:fast?1:2,duration:(fast?1.19:2.56)/speed,revealRate:1+.015*floor}
 }
+// The pin lifts the pointer until it slips off, and then the pointer swings out
+const LIFT=.012,FLICK=.23
+export function flick(since,until){
+ const swing=FLICK*Math.exp(-since*16)*Math.cos(since*26)
+ return swing+(FLICK-swing)*Math.max(0,1-until/LIFT)
+}
 export function motion(from,to,turns=3,duration=3.45){
  let span=turns*16+(to-from+16)%16
  let ticks=[]

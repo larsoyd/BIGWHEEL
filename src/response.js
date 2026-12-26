@@ -1,5 +1,5 @@
 import {accents} from './energy.js'
-import {now} from './flow.js'
+import {move,now,through} from './flow.js'
 import {rarity} from './run.js'
 export const grades=['deal','rare','epic','legend']
 export const shades=['#ecdaff','#49dfff','#f399ff','#ffbf27']
@@ -8,6 +8,20 @@ export const shades=['#ecdaff','#49dfff','#f399ff','#ffbf27']
 export function reactions(audio,soft){
  const game=document.getElementById('game'),wheel=document.getElementById('wheel')
  const stage=document.getElementById('lights')
+ // The light of one tier goes out while that of the next comes up. Each is painted once
+ const change={}
+ let lit='',share=1,spent=[]
+ through(change,values=>{share=values.share;wheel.style.setProperty('--share',share)})
+ function relight(){
+  if(lit===tone||spent.length)return
+  if(lit&&!soft()){
+   const old=stage.cloneNode(),ring=document.createElement('i')
+   ring.className='ring';stage.after(old);wheel.append(ring);spent=[old,ring]
+   for(const lamp of spent)lamp.style.setProperty('--energy',lit)
+  }
+  lit=tone;game.style.setProperty('--energy',lit)
+  move(change,{share:1},{pose:{share:[spent.length?0:1,0,0]},span:.3,slow:true,done(){for(const lamp of spent)lamp.remove();spent=[];relight()}})
+ }
  let tone=0,last=-1,e=0,kicks=[],glow=.06
  let previousOpacity,previousPop,previousShift,away=[0,0],shake=[0,0]
  const ui=audio.ui
@@ -47,19 +61,20 @@ export function reactions(audio,soft){
   shake=[Math.tanh(dx)*amp,Math.tanh(dy)*amp*.75];shift()
   const target=.018+e*.014+beat*(.017+.012*e)+rolling*.097+.26*impact
   glow+=(target-glow)*(1-Math.exp(-dt*12.7))
-  const opacity=glow.toFixed(3),pop=Math.min(1,impact).toFixed(3)
+  const opacity=glow.toFixed(3),own=(glow*share).toFixed(3),pop=Math.min(1,impact).toFixed(3)
   if(opacity!==previousOpacity){
    previousOpacity=opacity
-   stage.style.opacity=opacity
    wheel.style.setProperty('--impact',opacity)
   }
+  if(own!==stage.style.opacity)stage.style.opacity=own
+  if(spent.length)spent[0].style.opacity=glow*(1-share)
   if(pop!==previousPop){previousPop=pop;stage.style.setProperty('--pop',pop)}
  }
  function level(next){
   audio.level(next)
   if(next===e&&tone)return
   e=next;tone=accents[e]
-  game.style.setProperty('--energy',tone);game.dataset.energy=next
+  game.dataset.energy=next;relight()
   stage.style.setProperty('--beam',tone)
  }
  function touch(el){

@@ -176,9 +176,9 @@ export const pages={
  ports:()=>({head:'Blacktide',sub:'Debug · Stage II',
   body:para('Choose a floor to practise with a ready-made build. Your run, wins and records stay separate.')+
    '<div class="ports">'+charts.map((chart,i)=>btn((i+1)+' · '+chart.name+'<span>'+fmt(chart.goal)+'</span>','debug-'+i,'toggle')).join('')+'</div>'+btn('Back','debug','sub')}),
- settings:({s,config,choir,fast,soft,menu,practice})=>({head:'Settings',sub:'Best run · '+fmt(s.best),
+ settings:({s,config,choir,fast,soft,system,menu,practice})=>({head:'Settings',sub:'Best run · '+fmt(s.best),
   body:[['Sound','mute',config.enabled],['Music','music',config.music],['Hyper effects','effects',!soft],['Jackpot choir','choir',choir],['Fast spins','speed',fast]]
-   .map(([name,id,on])=>btn(name+'<span>'+(on?'On':'Off')+'</span>',id,'toggle')).join('')+
+   .map(([name,id,on])=>btn(name+'<span>'+(on?'On':id==='effects'&&system?'Off · system':'Off')+'</span>',id,'toggle')).join('')+
    para(practice?'Practice progress will be discarded':'Play chips only · Progress saves on this device')+
    '<div>'+btn('Debug','debug','sub')+btn('Credits','credits','sub')+'</div>'+
    (menu?btn('Back','close'):'<div>'+btn('Main menu','home','sub')+btn('New run','restart','sub')+'</div>'+btn('Resume','close'))}),

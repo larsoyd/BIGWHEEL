@@ -1,5 +1,5 @@
 import {inlay,repainted,seaDial} from './seaDial.js'
-import {halo,tokens} from './tokens.js'
+import {beacon,halo,tokens} from './tokens.js'
 import {helm,kraken,ornament,ornamentTime} from './prizes.js'
 import {strip} from './sheets.js'
 import {treasureBase} from './chain.js'
@@ -10,6 +10,8 @@ import bytes from '../art/geometry.bin'
 import paint from '../art/blank.webp'
 import {attachNumbers} from './numbers.js'
 import {isolated} from './visualRandom.js'
+import {relay} from './dial.js'
+import {leave,move,now} from './flow.js'
 import {pace,step} from './motion.js'
 import frame from '../art/cabinet.webp'
 import center from '../art/hub.webp'
@@ -29,7 +31,8 @@ const fragmentShader=`
 varying vec3 N,P;
 varying vec2 coord;
 uniform float time,speed,flash,win;
-uniform sampler2D dialMap;
+uniform sampler2D dialMap,dialWas;
+uniform float fresh;
 uniform int kind;
 uniform bool sea;
 float shine(float x,float b,float w){return exp(-pow(abs((x-b)/w),2.));}
@@ -39,7 +42,7 @@ void main(){
  if(kind==8){gl_FragColor=sea?vec4(.04,.85,.82,1.):vec4(1.,.037,.43,1.);return;}
  if(kind==6){
  float a=atan(P.x,P.y+0.076);
- vec3 c=texture2D(dialMap,coord).rgb;
+ vec3 c=mix(texture2D(dialWas,coord).rgb,texture2D(dialMap,coord).rgb,fresh);
  float l=length(P.xy);
  float shadow=smoothstep(.88,1.14,l)*(1.-smoothstep(2.7,2.84,l));
  c*=.69+.31*shadow;
@@ -97,22 +100,29 @@ function baked(host){
  host.dataset.renderer='blender'
  const lit=document.createElement('canvas');lit.width=lit.height=1560;lit.hidden=true;plates[1].after(lit)
  const c=lit.getContext('2d');c.translate(780,780);c.scale(208,208);halo(c)
+ const seek=beacon(),FADE={span:.26}
  let current,face,boss,steering,coin
  return (t,a,k,s,flash,win,beat,mouse,spots,style,heat,chart=null,fate=-1)=>{
    if(current!==chart){
+    const sea=afloat(chart),first=current===undefined,printed=current===null
     current=chart
-    const sea=afloat(chart)
-    plates[1].hidden=!!chart;plates[2].hidden=sea
-    face?.remove();boss?.remove();boss=face=null
-    if(chart){face=sea?seaDial(chart,true):repainted(chart);plates[1].after(face)}
+    // the last face goes out over the next one, or the next one comes up over the plate
+    plates[1].hidden=!!chart&&!printed;plates[2].hidden=sea
+    for(const old of [face,boss])if(old)leave(old,{seen:0},FADE)
+    boss=face=null
+    if(chart){
+     face=sea?seaDial(chart,true):repainted(chart);plates[1].after(face)
+     if(printed)move(face,{seen:1},{from:{seen:0},...FADE,done(){plates[1].hidden=!!current}})
+    }
     if(sea){
      boss=document.createElement('canvas');boss.width=boss.height=1560;plates[2].after(boss)
+     if(!first)move(boss,{seen:1},{from:{seen:0},...FADE})
      steering=strip(treasureBase+(chart.kraken?5:4));coin=strip(treasureBase)
     }
    }
    if(face)face.style.transform='rotate('+(-a)+'rad)'
-   lit.hidden=fate<0
-   if(fate>=0)lit.style.transform='rotate('+(fate*step-a)+'rad)'
+   const {at,up}=seek(fate)
+   lit.hidden=!up;lit.style.opacity=up;lit.style.transform='rotate('+(at*step-a)+'rad)'
    if(boss){
     const pose=chart.kraken?Math.floor(t*12)%24:0
     if(steering.naturalWidth&&coin.naturalWidth&&boss.lastPose!==pose){
@@ -145,12 +155,19 @@ export function display(host,enabled=true){
  host.appendChild(canvas)
  host.dataset.renderer='three'
  canvas.addEventListener('webglcontextlost',()=>{
-  enabled=false;extra?.dispose();extra=null
+  extra?.dispose();extra=null
   host.dataset.enhancement='WebGL context lost';backup=baked(host)
+ })
+ // The live wheel comes back over the plates that stood in for it
+ canvas.addEventListener('webglcontextrestored',()=>{
+  const plates=[...host.children]
+  backup=null;resized=dirty=true;host.append(canvas)
+  host.dataset.renderer='three';delete host.dataset.enhancement
+  move(canvas,{seen:1},{from:{seen:0},span:.3,delay:.05,done(){if(!backup)for(const plate of plates)plate.remove()}})
  })
  const parts={},tex=new T.TextureLoader().load(paint,()=>{dirty=true;host.dataset.face='ready'})
  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
- const uniforms={sea:{value:false},time:{value:0},speed:{value:0},flash:{value:0},win:{value:0},dialMap:{value:tex}}
+ const uniforms={sea:{value:false},time:{value:0},speed:{value:0},flash:{value:0},win:{value:0},dialMap:{value:tex},dialWas:{value:tex},fresh:{value:1}}
  let offset=0
  const materials={}
  for(const [part,material,n,len] of layout){
@@ -176,29 +193,31 @@ export function display(host,enabled=true){
  // One pair of digit shaders across all floors. Releasing the final
  // material reference would force the driver to link it again on every port.
  const finishes=[]
- let numbers=attachNumbers(digits,undefined,finishes),chart=null,boss,shipWheel,monster,ink
- const emblems=new T.Group()
- parts.rotor.add(emblems)
+ let numbers=attachNumbers(digits,undefined,finishes),skulls=[],boss,shipWheel,monster,ink,past,trade=false
+ const emblems=new T.Group(),nave=new T.Group()
+ parts.rotor.add(emblems);root.add(nave)
  let reveal
  const extras=tokens(parts.rotor)
- const danger=engrave(parts.rotor,spots=>{numbers(spots);reveal?.(spots)})
- function changeDial(next,spots){
-  chart=next
+ const danger=engrave(parts.rotor,spots=>{skulls=spots;numbers(spots);reveal?.(spots)})
+ // The numbers and signs of a dial draw back under the hub, and those of the next one come out
+ const turning=relay(chart=>isolated(()=>changeDial(chart)))
+ function changeDial(chart){
   const sea=afloat(chart)
   uniforms.sea.value=sea
   for(const obj of emblems.children)obj.geometry.dispose()
   emblems.clear()
   reveal=chart?inlay(emblems,chart):null
-  reveal?.(spots)
+  reveal?.(skulls)
   extras.lay(chart)
   parts.hub.visible=!sea
   if(boss)boss.visible=false
   if(sea){
    boss=chart.kraken?(monster??=kraken()):(shipWheel??=helm())
-   if(!boss.parent)root.add(boss)
+   if(!boss.parent)nave.add(boss)
    boss.visible=true
   }
-  ink?.dispose();ink=null
+  past?.dispose();past=ink;ink=null
+  uniforms.dialWas.value=past??tex
   if(sea){
    ink=new T.CanvasTexture(seaDial(chart))
    ink.anisotropy=tex.anisotropy
@@ -207,7 +226,7 @@ export function display(host,enabled=true){
   for(const obj of digits.children)obj.geometry.dispose()
   digits.clear()
   numbers=attachNumbers(digits,chart?.values,finishes)
-  numbers(spots)
+  numbers(skulls)
   dirty=true
  }
  parts.flipper.position.y=3.318
@@ -229,7 +248,7 @@ export function display(host,enabled=true){
  for(let i=0;i<48;i++){let a=Math.PI*i/24;bulbs.setMatrixAt(i,new T.Matrix4().makeTranslation(3.038*Math.sin(a),3.038*Math.cos(a),.234))}
  parts.cabinet.add(bulbs)
  const due=pace()
- let extra,size=0,failed=false
+ let extra,size=0,failed=false,drawn=-1
  function fail(e){
   failed=true;extra?.dispose();extra=null;dirty=true
   host.dataset.enhancement='disabled: '+e.message
@@ -245,7 +264,15 @@ export function display(host,enabled=true){
  }
  function draw(t,a,k,s,flash,win,beat,mouse,spots,style=-1,heat=0,next=null,fate=-1){
   if(backup)return backup(t,a,k,s,flash,win,beat,mouse,spots,style,heat,next,fate)
-  if(chart!==next)isolated(()=>changeDial(next,spots))
+  // a wheel that turns or that nobody saw has its new dial at once
+  const gate=turning(next,s>.02||now()-drawn>.1||undefined)
+  drawn=now()
+  if(gate.moving){
+   if(boss?.visible&&afloat(next)&&boss!==(next.kraken?monster:shipWheel))trade=true
+   nave.scale.setScalar(trade?Math.max(.01,gate.up):1);trade&&=gate.up<1||!gate.ink
+   for(const part of [digits,emblems,extras.marks])part.scale.setScalar(Math.max(.02,gate.up))
+   uniforms.fresh.value=gate.ink;dirty=true
+  }
   if(danger(spots))dirty=true
   if(extras.foresee(fate,t))dirty=true
   if(resized){
@@ -285,7 +312,7 @@ export function display(host,enabled=true){
   for(const id of [1,2,3,4,'cache','cannon','saber'])yield ()=>isolated(()=>gems.add(ornament(id)))
   for(const make of [()=>shipWheel??=helm(),()=>monster??=kraken()])yield ()=>{
    const part=isolated(make)
-   if(!part.parent){part.visible=false;root.add(part)}
+   if(!part.parent){part.visible=false;nave.add(part)}
   }
   for(const part of [gems,root])yield ()=>renderer.compileAsync(part,camera,scene)
   yield ()=>renderer.initTexture(extras.ink)

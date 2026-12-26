@@ -13,7 +13,7 @@ import {badgeFor} from './seaDial.js'
 import {front,picker} from './lobby.js'
 import {isActive,startRun,practiceRun} from './session.js'
 import {fitLabels} from './lettering.js'
-import {surprise} from './windfall.js'
+import {hush,surprise} from './windfall.js'
 import {awardDisplay} from './award.js'
 import {cabinet} from './cabinet.js'
 import {goalMeter} from './meter.js'
@@ -39,7 +39,7 @@ import {scout} from './scout.js'
 import {lean,signed,toned} from './signs.js'
 import {dialOf} from './dial.js'
 import {suit} from './suits.js'
-import {motion,step,ease,floorTempo} from './motion.js'
+import {flick,motion,step,ease,floorTempo} from './motion.js'
 import {audio} from './audio.js'
 import {makeFX,cabinetWave} from './fx.js'
 import {awardCues} from './awardCues.js'
@@ -194,7 +194,7 @@ function sceneFor(s){
  // treasure lies on the wheels of the sea, and wherever a relic puts it
  const dial=dialOf(s),marks=marksAtSea.filter(([id])=>dial?.[id]?.length)
  $('game').classList.toggle('marked',!!marks.length)
- markup($('seaKey'),marks.map(([id,label,desc])=>'<span title="'+label+'">'+badgeFor(id)+toned(desc)+'</span>').join(''))
+ if(sea||marks.length)markup($('seaKey'),marks.map(([id,label,desc])=>'<span title="'+label+'">'+badgeFor(id)+toned(desc)+'</span>').join(''))
  if(chart===voyageChart)return
  voyageChart=chart
  $('game').classList.toggle('kraken',!!chart?.kraken)
@@ -320,12 +320,15 @@ function roll(dir=0){
  if(spin.outcome.left===0&&!dir)sound('last',.26,0,1,.28)
  if(!anim)resetMeter()
  parade?.skip()
- if($('result').className==='show'){$('result').className='leaving';claimEnd=now()+.15}
+ if($('result').className==='show')settlePlate()
  update()
  const {left,next}=pips(state)
  if(dir)keys.nudge(way)
  else keys.spent(left-next,next)
 }
+// The figures of the score shrink into their plate as they get longer
+const figures={}
+flow.through(figures,({em,grow})=>{$('score').style.fontSize=em+'em';$('score').style.setProperty('--grow',grow)})
 function paintBank(sum){
  const sample=!!anim?.previewOnly
  const goal=targetFor(state)
@@ -338,8 +341,7 @@ function paintBank(sum){
  const size=runScore>=10000000?2.53:runScore>=1000000?2.93:runScore>=100000?3.45:runScore>=10000?4.12:runScore>=1000?4.33:4.54
  if(size!==scoreSize){
   scoreSize=size
-  $('score').style.fontSize=size+'em'
-  $('score').style.setProperty('--grow',(runScore>=100000?4.11:runScore>=10000?4.81:5.18)/size-1)
+  flow.move(figures,{em:size,grow:(runScore>=100000?4.11:runScore>=10000?4.81:5.18)/size-1},{span:.18})
  }
  const text=fmt(runScore),balance=fmt(sum),target='/ '+fmt(goal)
  if($('score').textContent!==text)$('score').textContent=text
@@ -448,6 +450,11 @@ function land(t){
  if(usedNudge)effects?.accent(escaped?'rescue':'lock',.52)
  // spin() has already scheduled the physical brake against the wheel clock.
  payout(t,old,s.prev,s.bank-old)
+}
+// The plate with the name of a relic goes out when something else begins
+function settlePlate(){
+ if($('result').className==='show'){$('result').className='leaving';claimEnd=now()+.15}
+ else if($('result').className!=='leaving'){$('result').className='';$('result').textContent=''}
 }
 function finish(){
  announce(anim,Infinity,now(),playAward)
@@ -569,8 +576,7 @@ function frame(ms){
    spin.kick=spin.ticks[spin.idx++]
    if(u>.69||spin.nudge)react.hit(.115+.232*u,'#ffa42b')
   }
-  let k=elapsed-spin.kick
-  kick=Math.exp(-k*16)*Math.cos(k*26)*.23*Math.sign(spin.span)
+  kick=flick(elapsed-spin.kick,(spin.ticks[spin.idx]??Infinity)-elapsed)*Math.sign(spin.span)
   let e=spin.nudge?1-(1-u)**3*Math.cos(4*u):ease(u)
   ang=spin.from+spin.span*step*e
   heat=spin.nudge?.18*Math.sin(Math.PI*u):Math.min(1,Math.sin(Math.PI*u)**.73*1.16)
@@ -607,7 +613,7 @@ function frame(ms){
 // Which card of an album is looked at, and which pages hold a pack
 let looked='',filter=-1,shuffling=false,again=false,armed='',claimEnd=0,bellDemo=0
 const context=()=>({s:state,config:audioBus.config,choir,fast,soft,filter,looked,pending:shuffling,again,practice:!!parked,
- menu:!!screenName,older:!isDealt(state)&&isActive(state,started),get pairs(){return isDealt(state)?guide.pairs(state):[]}})
+ menu:!!screenName,system:system.matches,older:!isDealt(state)&&isActive(state,started),get pairs(){return isDealt(state)?guide.pairs(state):[]}})
 // Puts the next pack on the table. Mostly it was drawn and worked out while the floor was played,
 // otherwise the cards stay face down until the first one knows its figures
 const PATIENCE=1500
@@ -649,6 +655,8 @@ const harbor={
  cards:()=>!!pack&&dialog==='draft',letters:()=>document.fonts.status==='loaded',scene:()=>soft||!$('sky').querySelector('canvas')||$('sky').lastElementChild.dataset.stage==='blacktide',
  icons:()=>[...$('sheet').querySelectorAll('.leaf:not(.past) canvas[data-model]')].every(node=>node.lastPaint!==undefined)
 }
+// The news of the other shore rises beside the cards, once the tide is off it
+const arrive=(panel,span)=>panel&&flow.move(panel,{seen:1,y:0},{from:{seen:0,y:.03*innerHeight},span})
 function show(what,table={}){
  if(spin||bustAt||!pages[what]&&!['clear','passage'].includes(what))return
  if(dialog==='debug')audioBus.stopTest()
@@ -658,20 +666,22 @@ function show(what,table={}){
   render.reset?.();anim=null;resetMeter();audioBus.start()?.cancelMeter();update()
  }
  parade?.skip()
- $('result').className='';$('result').textContent=''
- surge.clear();orb.clear()
+ settlePlate();surge.clear();orb.clear()
  const s=state
  if(what==='clear'){dealPack();return}
  if(what==='passage'){
   // Keep the last Neon payout on its own stage. A reload during the
   // crossing resumes here until the exact three offers have been saved.
   dialog='passage';medal.clear();focusLayer();save()
-  crossTide(covered=>{
+  crossTide(()=>{
    if(state!==s)return
    audioBus.start()?.cannon(.44)
    audioBus.start()?.aboard('landfall',.47,1,0,.18)
-   return Promise.resolve(dealPack(covered)).then(()=>covered&&ready(harbor,1.5,painted,now)).then(late=>{if(late?.length)console.warn('[tide] late='+late.join())})
-  },()=>{const own=pack;flow.later(soft?0:.7,()=>own?.begin())})
+   return Promise.resolve(dealPack(true)).then(()=>ready(harbor,1.5,painted,now)).then(late=>{if(late?.length)console.warn('[tide] late='+late.join())})
+  },()=>{
+   const own=pack,panel=$('sheet').querySelector('.arrival')
+   flow.later(soft?0:.35,()=>arrive(panel,.6));flow.later(soft?0:.7,()=>own?.begin())
+  })
   return
  }
  const boarding=what==='draft'&&crossing(s),onTable=what==='draft'||what==='sample',dealt=isDealt(s)
@@ -685,12 +695,14 @@ function show(what,table={}){
  const open=(!$('modal').hidden||+getComputedStyle($('modal')).opacity>.02)&&!boarding,same=dialog===what
  if(!dialog)opener=document.activeElement
  dialog=what
- const waiting=[...sheetNode.querySelectorAll('.leaf:not(.past) .blank .turn')].map(bobbing)
+ const landed=sheetNode.querySelector('.arrival'),waiting=[...sheetNode.querySelectorAll('.leaf:not(.past) .blank .turn')].map(bobbing)
  // what stays on the page goes to its new place, and keys that are new come up in theirs
  const stays=new Map(open&&same?[...sheetNode.querySelectorAll('.leaf:not(.past) :is(.synergy,.dealer>*)')].map(node=>[node,flow.spot(node)]):[])
  const move=page.turn(css,(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+
   (sub?'<h3>'+sub+'</h3>':'')+'<h2 class="heading" id="modalHeading">'+head+'</h2>'+body,{open,same:same&&(!onTable||!!table.laid||!!table.swept||!!waiting.length)})
  $('modal').hidden=false;fitLabels()
+ const panel=sheetNode.querySelector('.leaf:not(.past) .arrival')
+ if(panel&&panel!==landed)table.wait?flow.move(panel,{seen:0,y:.03*innerHeight},{span:0,gently:true}):arrive(panel,.6)
  if(what==='relics'){
   const selected=sheetNode.querySelector('.inventory .tile[aria-pressed=true]')
   if(selected)selected.scrollIntoView({block:'nearest'})
@@ -818,7 +830,7 @@ function refreshSound(){
 }
 function lobby(name,from=''){
  render.reset?.()
- keys.stop()
+ keys.stop();medal.clear();hush();settlePlate()
  if(pack){pack.cancel();pack=null}
  parade?.skip()
  face(()=>{
@@ -826,9 +838,6 @@ function lobby(name,from=''){
   screenName=name;visit(name)
  })
  returnTo=from;choice=''
- medal.clear()
- $('secret').hidden=true
- $('result').className='';$('result').textContent=''
  if(from)sound(name==='home'?'open':'style',.46)
 }
 // Brings in a page of the foyer, or the cabinet when it has no name
@@ -904,9 +913,7 @@ function practice(floor){
  state=practiceRun(floor);started=true;face(()=>{ang=0})
  $('game').classList.add('practice')
  $('stats').querySelector('.runTitle').textContent='Debug score'
- medal.clear();render.reset?.();keys.stop()
- $('secret').hidden=true
- $('result').className='';$('result').textContent=''
+ medal.clear();hush();settlePlate();render.reset?.();keys.stop()
  enterGame(false);keys.floor()
  audioBus.start()?.aboard(floor===5?'kraken':'landfall',.45)
 }
@@ -1010,7 +1017,7 @@ document.addEventListener('click',e=>{
   b.textContent='Floor '+(floor+1)+' bell'
   react.touch(b)
   b.disabled=true
-  setTimeout(()=>{b.disabled=false;b.textContent='Test bell'},720)
+  flow.later(.72,()=>{b.disabled=false;b.textContent='Test bell'})
   return
  }
  if(action==='close'){close();return}
@@ -1039,7 +1046,7 @@ document.addEventListener('click',e=>{
  }
  if(['effects','choir','music','mute','speed'].includes(action)){
   if(action==='choir')choir=!choir
-  if(action==='effects'){asked=!asked;quiet()}
+  if(action==='effects'&&!system.matches){asked=!asked;quiet()}
   if(action==='speed')fast=!fast
   if(action==='music')audioBus.config.music=!audioBus.config.music
   if(action==='mute')mute()

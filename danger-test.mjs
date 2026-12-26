@@ -63,10 +63,12 @@ import {aboard,relic,rule} from './perf/staged.mjs'
 import {read,write} from './src/wire.js'
 const pen=new Proxy({},{get:()=>()=>({addColorStop(){}}),set:()=>true})
 Object.assign(globalThis,{document:{getElementById:()=>null,createElement:()=>({getContext:()=>pen})},location:{protocol:'file:'},ResizeObserver:class{}})
-const {engrave}=await bundled("export {engrave} from './src/skull.js'"),badges=[],show=engrave({add:g=>badges.push(g)},()=>{})
+const {engrave,frame}=await bundled("export {engrave} from './src/skull.js';export {frame} from './src/flow.js'"),badges=[],show=engrave({add:g=>badges.push(g)},()=>{})
 const deep=aboard(77,11,[relic(4,rule(65,2))]),run=read(deep.run),worst=recover({state:{...deep,run:write({...run,play:{...run.play,now:{...run.play.now,alert:1,bank:run.entry.aim}}})}})
 assert.equal(skulls(worst).length,6)
+let ms=performance.now()
 for(const spots of [[],[3],skulls(worst).slice(1),skulls(worst)]){
- show(spots);assert.deepEqual(badges.filter(g=>g.visible).map(g=>Math.round(-g.rotation.z*8/Math.PI)),spots)
+ show(spots);for(let i=0;i<30;i++)frame(ms+=20)
+ assert.deepEqual(badges.filter(g=>g.visible).map(g=>Math.round(-g.rotation.z*8/Math.PI)).sort((a,b)=>a-b),[...spots].sort((a,b)=>a-b))
 }
 console.log('Every skull on the wheel shows.')

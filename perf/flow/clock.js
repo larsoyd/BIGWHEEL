@@ -29,6 +29,11 @@
    a.currentTime=age
   }
  }
+ const scenes=[]
+ for(const kind of [HTMLCanvasElement,OffscreenCanvas]){
+  const get=kind.prototype.getContext
+  kind.prototype.getContext=function(name,...more){const c=get.call(this,name,...more);if(c&&name.startsWith('webgl')&&!scenes.includes(c))scenes.push(c);return c}
+ }
  const breathe=()=>new Promise(done=>{const {port1,port2}=new MessageChannel;port1.onmessage=()=>done();port2.postMessage(0)})
  ;(function pump(){if(!held){turn();raf(pump)}})()
  function shown(node){
@@ -45,7 +50,7 @@
  }
  window.bench={}
  window.lab={
-  cues,
+  cues,scenes,
   hold(){t=real();held=true;sheets()},
   get at(){return t},
   async step(ms){t+=ms;turn();await breathe();sheets();await breathe()},
@@ -60,7 +65,8 @@
     const id=key?name+':'+own:numbers.get(node),is=shown(node)
     if(is)all[id]??=is
    }
-   return {t,wide:innerWidth,high:innerHeight,all}
+   const blank=[...document.querySelectorAll('canvas[data-model]')].filter(node=>node.lastPaint===undefined&&shown(node)?.seen>.03).length
+   return {t,wide:innerWidth,high:innerHeight,blank,all}
   },
   drawn:()=>new Promise(done=>raf(()=>raf(done)))
  }

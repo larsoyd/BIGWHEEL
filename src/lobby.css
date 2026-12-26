@@ -1,6 +1,6 @@
 /* Title sequence. The cabinet, skyline, light rig and 3D marque stay live. */
 #game[data-lobby] :is(#cash,#warning,#award,#secret,#result,#skyFX,#effects):not(.faint){display:none;opacity:0}
-:is(#award,#secret){transition:opacity .12s,display .12s allow-discrete}
+:is(#award,#secret){transition:display .12s allow-discrete}
 /* too faint to see, but painted, so no gradient or shadow is new when the game opens */
 .away{opacity:.001;pointer-events:none!important}
 #game[data-lobby] #spin span:after{animation-play-state:paused}

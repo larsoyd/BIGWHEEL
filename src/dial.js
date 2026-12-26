@@ -1,4 +1,5 @@
 import {atSea,chartOf,markAt} from './blacktide.js'
+import {isCalm,isMoving,move,through} from './flow.js'
 import {isDealt,nums,sheet,symbol} from './run.js'
 
 const lists=['cache','cannon','saber']
@@ -32,4 +33,21 @@ const around=[[-.198,1.47,.076],[.198,1.47,.076],[.262,1.86,.076]]
 export function seats(dial,i){
  const list=dial?.tokens?.[i]??[],spots=dial?.sea&&markAt(dial,i)?around:rows[list.length]
  return list.map((token,k)=>({token,x:spots[k][0],y:spots[k][1],r:spots[k][2]}))
+}
+// One dial leaves before the next one comes, and only the last that is asked for is made
+export function relay(make){
+ const gate={};let made,asked,fresh=true,turning=true
+ through(gate,({up,ink})=>Object.assign(gate,{up,ink}))
+ const swap=span=>{make(made=asked);move(gate,{up:1,ink:1},{pose:{ink:[0,0,0]},span})}
+ return (dial,hurry=fresh||isCalm())=>{
+  if(dial!==asked||hurry&&made!==asked){
+   asked=dial;fresh=false
+   if(hurry&&dial!==made)swap(0)
+   else if(dial===made)move(gate,{up:1},{span:hurry?0:.2})
+   else move(gate,{up:0},{span:.16,slow:true,done:()=>swap(.26)})
+  }
+  const was=turning
+  turning=isMoving(gate);gate.moving=turning||was
+  return gate
+ }
 }

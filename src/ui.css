@@ -37,7 +37,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 .coin:before{content:'';width:65%;height:65%;background:#fff69c;clip-path:polygon(50% 1%,65% 32%,99% 38%,74% 63%,81% 99%,50% 81%,19% 99%,26% 63%,1% 38%,35% 32%)}
 #score{font-size:5.23em;text-shadow:0 .065em #9554b9}#goal{font-size:3.06em;letter-spacing:.02em;color:#d9bef7;padding-top:.41em}
 #track{height:1.8em;margin:1.28em 0 2.33em;border-radius:2em;border:.17em solid #7342a6;background:#100327;box-shadow:0 1px #975ad88e,inset 0 .35em .32em #030018;padding:.17em}
-#fill{height:100%;border-radius:2em;background:linear-gradient(#ffffa9,#ffa108);box-shadow:0 0 1.5em #ffbd1e;transition:width .46s}
+#fill{height:100%;border-radius:2em;background:linear-gradient(var(--top),var(--low));box-shadow:0 0 1.5em #ffbd1e}
 #spinrow{display:flex;align-items:center;justify-content:space-between}
 #remaining{font:2.4em Tall;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
 #pips,#slots{display:flex;align-items:center;justify-content:space-between;gap:.54em}
@@ -88,7 +88,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 #result.show{display:grid;place-items:center}
 #result .claimed{grid-area:1/1;animation:claim var(--span) ease-in-out var(--at) both}
 @keyframes claim{0%{opacity:0;transform:scale(.7) translateY(14%)}18%{opacity:1;transform:scale(1.05)}33%,77%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.92) translateY(-13%)}}
-#result.leaving{display:grid;place-items:center;opacity:0;transition:opacity .14s}
+#result.leaving{display:grid;place-items:center;opacity:0;transition:opacity .14s,display .14s allow-discrete}
 #modal[hidden]{display:none}
 #modal{position:fixed;inset:0;z-index:6;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;background:#110020a3;backdrop-filter:blur(.55em);padding:3em 2em}
 #sheet .leaf{padding:calc(3.8em - var(--rim)) calc(3.8em - var(--rim)) calc(3.45em - var(--rim))}
@@ -184,7 +184,7 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #brand .logoFace{position:relative;filter:drop-shadow(.15em .51em .02em #4b0128) drop-shadow(0 0 1.36em #fe470073)}
 #stats{width:100%;display:block;--hit:0;pointer-events:auto}
 #score{font-variant-numeric:tabular-nums;display:inline-block;transform:scale(calc(1 + .095*var(--hit)));color:color-mix(in srgb,#ffef6d calc(var(--hit)*100%),#fff)}
-#stats.counting #fill{transition:none;position:relative}
+#stats.counting #fill{transition:--top .2s,--low .2s,box-shadow .2s;position:relative}
 #stats.counting #fill:after{content:'';position:absolute;right:-.51em;top:-.32em;height:1.75em;width:1em;border-radius:100%;background:#fffad9;box-shadow:0 0 1.2em .56em #ffbe18}
 #style{display:flex;align-items:center;text-align:left;width:100%;margin-top:2.5em;position:relative;background:linear-gradient(115deg,color-mix(in srgb,var(--tone) 45%,#2d0752),#210842 68%) padding-box,linear-gradient(145deg,#fff3be,var(--tone),#ffca60) border-box;padding:1.36em 1.05em;gap:.77em}
 #style .art{font-size:7.8em}
@@ -237,7 +237,7 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 @keyframes claimFade{0%,100%{opacity:0}15%,85%{opacity:1}}
 #stats .coin,#stats #goal{flex:none}
 #stats.preview #floor{color:#7bffff;text-shadow:0 .08em #005390}
-#stats.preview #fill{background:linear-gradient(#ddffff,#31dfff);box-shadow:0 0 1em #00cdff}
+#stats.preview #fill{--top:#ddffff;--low:#31dfff;box-shadow:0 0 1em #00cdff}
 #stats.counting #fill:after{opacity:var(--active,0)}
 #game.deposit #wheel{--wheel-light:.91;--wheel-color:1}
 #game.deposit #left{z-index:5}
@@ -265,10 +265,12 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
  background:conic-gradient(from -47deg at 8% 101%,transparent 0deg 68deg,var(--energy) 79deg,transparent 84deg 360deg),
  conic-gradient(from -39deg at 92% 101%,transparent 0deg 2deg,var(--energy) 9deg,transparent 17deg 360deg)}
 #lights:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 13em 3em var(--beam);opacity:var(--pop,0);will-change:opacity}
-#game.secured #fill{background:linear-gradient(#fffaa2,#ffad12);box-shadow:0 0 1.1em #ffe330}
+#game.secured #fill{--top:#fffaa2;--low:#ffad12;box-shadow:0 0 1.1em #ffe330}
 #game.secured #hint{color:#ffe883}
 #hint{transition:color .3s}
-#fill{transition:width .46s,box-shadow .3s}
+#fill{transition:width .46s,--top .3s,--low .3s,box-shadow .3s}
+@property --top{syntax:'<color>';inherits:false;initial-value:#ffffa9}
+@property --low{syntax:'<color>';inherits:false;initial-value:#ffa108}
 /* A picture on its way from a card to its slot */
 #carry{position:absolute;inset:0;z-index:7;pointer-events:none}
 .carried{position:absolute;width:var(--wide);height:var(--wide);margin:calc(var(--wide)/-2) 0 0 calc(var(--wide)/-2);filter:drop-shadow(0 .5em .4em #0009)}

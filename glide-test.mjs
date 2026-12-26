@@ -143,15 +143,16 @@ assert(span(0,0)>=.16&&span(9000,9000)<=.42&&span(100,0)<span(700,0))
  globalThis.innerHeight=1000
  document.body={append(n){tide=n;n.parent={children:[n]}}}
  document.createElement=()=>Object.assign(node(),{setAttribute(){}})
- const crossed=crossTide(covered=>{order.push(['arrive',covered,height()]);return new Promise(done=>{open=done})},()=>order.push(['leaving',height()])).then(()=>order.push(['over']))
+ const crossed=crossTide(()=>{order.push(['arrive',height()]);return new Promise(done=>{open=done})},()=>order.push(['leaving',height()])).then(()=>order.push(['over']))
  assert.equal(height(),1280);await flood(.4);assert.equal(order.length,0);assert(height()>0&&height()<1280)
- await flood(.5);assert.deepEqual(order,[['arrive',true,0]]);await flood(3);assert.equal(order.length,1,'it waits');assert.equal(height(),0)
+ await flood(.5);assert.deepEqual(order,[['arrive',0]]);await flood(3);assert.equal(order.length,1,'it waits');assert.equal(height(),0)
  open();await later();assert.deepEqual(order[1],['leaving',0]);await flood(.5);assert(height()<0);assert.equal(order.length,2)
  await flood(.8);await crossed;assert.deepEqual(order[2],['over']);assert.equal(tide.parent,null)
  // a stage that fails is not left behind a closed tide
- const failed=crossTide(()=>Promise.reject(Error('no harbor'))).catch(e=>e.message);await flood(1);const lost=tide;await flood(1.3);assert.equal(await failed,'no harbor');assert.equal(lost.parent,null)
- // without motion the cards are still told that nothing covers them
- calm(true);const quiet=[];await crossTide(async covered=>{quiet.push('arrive '+covered)},()=>quiet.push('leaving'));assert.deepEqual(quiet,['arrive false','leaving']);calm(false)
+ const failed=crossTide(()=>Promise.reject(Error('no harbor'))).catch(e=>e.message);await flood(1);const lost=tide;await flood(.4);assert(height()>0,'it goes on over a stage that is not there');await flood(.9);assert.equal(await failed,'no harbor');assert.equal(lost.parent,null)
+ // without motion a dark page covers the change, and it neither rises nor falls
+ calm(true);const quiet=[],dark=()=>+(tide.style.kept.get('opacity')??1);const still=crossTide(async()=>{quiet.push('arrive',dark())},()=>quiet.push('leaving',dark()));assert.equal(dark(),0);await flood(.06);assert(dark()>0&&dark()<1);assert.equal(height(),0)
+ await flood(.12);assert.deepEqual(quiet,['arrive',1,'leaving',1]);await flood(.2);await still;assert.equal(tide.parent,null);calm(false)
 }
 // Each part is asked until it is ready, and the one that never is gets named
 {

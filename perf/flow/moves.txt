@@ -1,0 +1,363 @@
+# award.js
+setup   host.innerHTML= · drawn once
+covered host.hidden= x2 · at strength 0
+covered host.className= · before it comes up
+words   title.textContent=
+words   sub.textContent=
+words   host.lastElementChild.textContent=
+tuned   node.animate(
+# backstage.js
+covered node.className='backstage' · a copy too faint to see that gets shaders and pictures ready
+covered node.inert= · a copy too faint to see that gets shaders and pictures ready
+covered node.innerHTML= · a copy too faint to see that gets shaders and pictures ready
+covered host.append( · a copy too faint to see that gets shaders and pictures ready
+covered node.remove( · a copy too faint to see that gets shaders and pictures ready
+# bonus.js
+setup   requestAnimationFrame( · only when the browser has no idle calls
+covered stream.hidden= · an empty canvas
+covered canvas.hidden= · an empty canvas
+browser game.classList.remove('celebrate' x3
+covered canvas.style.visibility='hidden' x2 · the globe has shrunk into the score
+covered el.classList.remove('faint' x2 · the rehearsal is too faint to see
+covered el.hidden= · an empty canvas
+browser game.classList.add('celebrate'
+tuned   canvas.style.opacity=
+covered canvas.style.visibility= · its first frame is painted
+covered el.classList.add('faint' · the rehearsal is too faint to see
+# cabinet.js
+knock   el.animate(
+covered svg.remove( · the glow begins at strength 0
+covered svg.classList.add('suitPulse' · the glow begins at strength 0
+covered svg.style.color= · the glow begins at strength 0
+covered svg.innerHTML= · the glow begins at strength 0
+covered dial.appendChild( · the glow begins at strength 0
+tuned   svg.animate(
+# carry.js
+engine  table.append(
+engine  card.style.left=
+engine  card.style.top=
+engine  node.className='carried'
+engine  node.style.setProperty('--wide'
+engine  node.style.left=
+engine  node.style.top=
+engine  node.append(
+engine  layer.append(
+# cascade.js
+setup   Composite.remove( · takes a body out of the simulation
+# celebration.js
+setup   host.dataset.enhancement='partial: ' · a mark for tests
+setup   host.dataset.enhancement='ready' · a mark for tests
+tuned   object.visible= x2
+# chipView.js
+tuned   mesh.visible= x2
+# coast.js
+cut     canvas.remove( · the card is gone and with it the picture
+setup   host.appendChild( x2 · over the painted sky of the same place
+setup   canvas.dataset.stage='blacktide' · a mark for tests
+setup   canvas.dataset.stage='neon' · a mark for tests
+# crossing.js
+covered tide.innerHTML= · it starts outside of the screen
+covered document.body.append( · it starts outside of the screen
+# entrance.js
+engine  wheel.style.transform=
+engine  rays.style.setProperty('--x'
+engine  rays.style.setProperty('--y'
+engine  next.innerHTML=
+engine  page.dataset.page=
+engine  trim.replaceWith(
+engine  page.inert=
+engine  page.remove(
+covered foyer.hidden= x2 · its pages have gone
+engine  back.inert=
+engine  foyer.prepend(
+engine  game.dataset.lobby= · what the page changes is followed from where it was shown
+engine  node.classList.remove('away' · once it has rolled out of sight
+engine  node.classList.add('away' · once it has rolled out of sight
+# flow.js
+engine  style.removeProperty(
+engine  style.setProperty(
+engine  style.removeProperty('will-change'
+engine  style.setProperty('will-change'
+engine  node.inert=
+engine  node.remove(
+engine  node.style.removeProperty('transform'
+# fx.js
+covered el.classList.remove('faint' · the rehearsal is too faint to see
+covered el.classList.add('faint' · the rehearsal is too faint to see
+# glide.js
+engine  old.insertBefore(
+engine  node.remove( x2
+words   line.textContent= · the keys beside it make room
+engine  sheet.style.removeProperty(
+engine  sheet.append( x2
+engine  node.style.position='absolute'
+engine  node.style.left='calc(50% - '
+engine  node.style.top='calc(50% - '
+engine  node.style.width=
+engine  node.style.fontSize=
+engine  sheet.classList.remove('gliding'
+engine  sheet.classList.add('gliding'
+engine  next.innerHTML=
+engine  old.className='leaf '
+engine  sheet.className='glass ' x2
+engine  node.className='leaf '
+engine  node.innerHTML=
+engine  gone.remove(
+engine  old.remove( x2
+engine  sheet.prepend(
+engine  old.classList.add('past'
+engine  old.inert=
+# harbor.js
+engine  ship.visible= · under the water
+engine  fort.visible= · under the water
+engine  kraken.visible= · under the water
+engine  arms.visible= · under the water
+setup   left.visible= · the piers fit only a wide window
+setup   right.visible= · the piers fit only a wide window
+# lettering.js
+setup   label.style.scale= · fitted before the frame
+# logo.js
+setup   face.className='logoFace'
+setup   canvas.replaceWith(
+setup   face.appendChild(
+setup   target.className='logoMetal'
+setup   face.prepend( x2
+cut     target.remove( · the card is gone, the painted logo stands there already
+cut     host.prepend( · each page has a place of its own for the one logo
+tuned   face.style.transform='scale('
+# main.js
+words   node.innerHTML= x2
+words   node.textContent=
+browser cash.hidden=
+knock   cash.className='cash' · under the flash of the key
+browser $('game').classList.toggle('rescue'
+browser alert.className=
+browser warning.hidden=
+browser $('game').classList.toggle('trapped'
+setup   $('suits').innerHTML=
+setup   $('help').innerHTML=
+setup   $('settings').innerHTML=
+covered $('game').classList.toggle('blacktide' · behind the tide or outside of the cabinet
+browser $('game').classList.toggle('marked'
+covered $('game').classList.toggle('kraken' · the live sea hides the painted one
+setup   node.dataset.relic=
+engine  node.className='slot have grade g' · the picture lands there
+engine  slot.classList.remove('awaited' · the landed picture takes the place of the one that flew
+browser $('game').classList.toggle('secured'
+setup   $('game').classList.toggle('soft' · a mark for the style sheets
+words   row.lastChild.remove( · lamps are counted
+words   row.append( · lamps are counted
+browser lamp.classList.toggle('spent'
+engine  $('game').style.setProperty('--tone' · with the picture of the style
+setup   $('style').dataset.relic=
+engine  $('style').innerHTML= · the picture lands there
+browser $('style').disabled=
+browser $('stats').disabled=
+browser el.disabled=
+browser $('nudges').classList.toggle('open'
+setup   $('steer').inert= · no look of its own
+setup   $('nudgeInfo').inert= · no look of its own
+browser S.disabled=
+words   S.classList.toggle('long'
+engine  $('score').style.fontSize=
+engine  $('score').style.setProperty('--grow'
+words   $('floor').innerHTML=
+words   $('score').textContent=
+words   $('bank').textContent=
+words   $('goal').textContent=
+engine  $('stats').style.setProperty('--'
+covered $('stats').classList.remove('counting' · the plate has come to rest
+browser $('game').classList.remove('deposit'
+tuned   node.classList.remove('proc' x2
+covered hud.classList.remove('losing' · the light of the plate is out
+covered hud.classList.add('counting' · the light of the plate is out
+browser hud.classList.toggle('preview'
+browser hud.classList.toggle('losing'
+browser $('game').classList.remove('stacking'
+covered $('result').textContent= x5 · read out and never seen
+covered $('result').className='orbOnly' · read out and never seen
+browser $('game').classList.add('stacking'
+browser $('result').className='leaving'
+covered $('result').className= x3 · the plate has gone
+tuned   node.classList.toggle('proc'
+tuned   hud.style.setProperty('--active'
+tuned   hud.style.setProperty('--focus'
+tuned   hud.style.setProperty('--hit'
+browser $('game').classList.toggle('deposit'
+covered $('result').innerHTML= x2 · the plates begin at strength 0
+tuned   rays.style.setProperty('--heat'
+tuned   $('wheel').style.setProperty('--heat'
+tuned   $('wheel').style.setProperty('--beat'
+engine  requestAnimationFrame( x2 · the one loop
+setup   node.inert= · no look of its own
+setup   setTimeout( x2 · a limit for waiting and the dwell of the pointer
+covered $('modal').classList.toggle('crossing' · behind the tide
+browser $('modal').hidden= x2
+covered selected.scrollIntoView( · before the first frame of the page
+covered node.style.removeProperty('--fit' · before the first frame of the page
+covered node.style.overflow='hidden' · before the first frame of the page
+covered node.style.setProperty('--fit' · before the first frame of the page
+covered node.style.removeProperty('overflow' · before the first frame of the page
+covered skip.remove( · it had left with the last pick
+setup   skip.inert= x2 · no look of its own
+browser reroll.disabled=
+browser button.disabled=
+engine  slotOf(id).classList.add('awaited' · the picture is still on its way
+setup   own.inert= · no look of its own
+browser $('result').className='show'
+engine  plate.classList.add('awaited' · the picture is still on its way
+setup   plate.style.animation='none' · measured without its movement
+setup   plate.style.removeProperty('animation' · measured without its movement
+engine  frame.innerHTML=
+engine  before.classList.add('under'
+setup   before.inert= · no look of its own
+engine  frame.prepend(
+covered before.remove( · under the next card
+setup   e.inert= · no look of its own
+words   key.innerHTML= · one sign for another
+setup   fresh.innerHTML=
+engine  table.replaceChildren( · the deal goes on from the pose of the waiting cards
+engine  key.classList.add('awaited' · the picture is still on its way
+engine  key.classList.remove('awaited' · the landed picture takes the place of the one that flew
+browser foyer.querySelector('.launch').disabled=
+covered $('game').classList.add('practice' · the cabinet comes in with it
+words   $('stats').querySelector('.runTitle').textContent='Debug score'
+covered $('game').classList.remove('practice' · the cabinet comes in with it
+words   $('stats').querySelector('.runTitle').textContent='Run score'
+words   b.textContent='Floor '
+browser b.disabled= x2
+words   b.textContent='Test bell'
+browser key.disabled=
+# meter.js
+setup   node.className=
+setup   track.appendChild(
+setup   node.style.left=
+setup   ray.style.rotate=
+browser fill.style.width=
+knock   lamp.classList.toggle('lit'
+knock   track.classList.toggle('near'
+knock   track.classList.toggle('filled'
+knock   node.animate(
+knock   track.style.setProperty('--spark'
+knock   flash.animate(
+knock   wave.animate(
+knock   ray.animate(
+# numbers.js
+setup   batch.append(
+tuned   obj.visible=
+tuned   dim.visible=
+# pack.js
+tuned   node.style.opacity=
+tuned   node.style.zIndex=
+tuned   node.style.transform='translate3d('
+tuned   turn.style.transform='rotateY('
+tuned   turn.style.transform=
+tuned   node.style.setProperty('--fire'
+tuned   node.style.setProperty('--shine'
+covered slots[i].classList.add('up' · edge on, neither side shows
+browser button.disabled=
+covered board.classList.add('dealt' · the shadows come with the cards
+covered veil.hidden= x4 · the back or the sheen at strength 0
+covered board.classList.add('still' · the same pose without its layers
+covered node.style.removeProperty('transform' · the same pose without its layers
+covered node.style.removeProperty('z-index' · the same pose without its layers
+browser buttons[card.i].disabled=
+# plunger.js
+knock   button.classList.add('pressed'
+knock   cap.animate( x2
+knock   ring.animate(
+knock   button.classList.remove('pressed' x2
+# ready.js
+setup   requestAnimationFrame( x2 · waits for two painted frames
+# response.js
+engine  wheel.style.setProperty('--share'
+setup   ring.className='ring'
+engine  stage.after(
+covered wheel.append( · at strength 0
+engine  lamp.style.setProperty('--energy'
+engine  game.style.setProperty('--energy'
+covered lamp.remove( · at strength 0
+knock   stage.style.setProperty('--beam' x2 · the colour belongs to the hit that lights it
+tuned   wheel.style.translate=
+cut     stage.style.opacity='0' · effects were switched off, the glow is weaker than a tenth
+cut     wheel.style.removeProperty('--impact' · effects were switched off, the glow is weaker than a tenth
+knock   stage.style.setProperty('--pop' x2
+tuned   wheel.style.setProperty('--impact'
+tuned   stage.style.opacity=
+engine  spent[0].style.opacity=
+setup   game.dataset.energy= · a mark for tests
+knock   el.animate(
+# run.js
+setup   older.before( · a list and no page
+# scout.js
+setup   setTimeout( x2 · work and no picture
+# seaDial.js
+setup   sectors.append(
+# show.js
+engine  game.style.transform= · the tuned push and what is left of it
+engine  el.style.scale= · the tuned push and what is left of it
+covered canvas.hidden= x4 · an empty canvas
+covered canvas.classList.remove('faint' x2 · the rehearsal is too faint to see
+covered canvas.classList.add('faint' · the rehearsal is too faint to see
+# skins.js
+setup   root.style.setProperty( · pictures are decoded before the title opens
+# skull.js
+engine  g.visible= x2
+setup   rotor.after(
+tuned   canvas.style.transform= · turns with the wheel
+# slots.js
+engine  node.className='slot'
+engine  node.remove(
+engine  row.insertBefore(
+engine  row.style.setProperty('--columns' · each slot goes from its old place to the new one
+# solver.js
+setup   setTimeout( · work and no picture
+# sparks.js
+tuned   batch.visible= x4
+# stage.js
+cut     host.innerHTML= · the card is gone, the painted wheel takes over in the same frame
+setup   node.className='plate p'
+setup   host.appendChild( x2
+setup   host.dataset.renderer='blender' · a mark for tests
+engine  lit.hidden= x2
+engine  plates[1].after( x2
+covered plates[1].hidden= x2 · under the face that has come up
+covered plates[2].hidden= · behind the tide
+engine  plates[2].after(
+tuned   face.style.transform='rotate('
+engine  lit.style.opacity=
+engine  lit.style.transform='rotate('
+tuned   boss.style.transform='rotate('
+tuned   plates[1].style.transform='rotate('
+tuned   plates[2].style.transform='rotate('
+tuned   plates[3].style.transform='rotate('
+tuned   plates[1].style.filter=
+setup   host.dataset.enhancement='WebGL2 unavailable' · a mark for tests
+setup   host.dataset.renderer='three' x2 · a mark for tests
+setup   host.dataset.enhancement='WebGL context lost' · a mark for tests
+engine  host.append( · comes up over the painted wheel
+covered plate.remove( · the live wheel stands over them
+setup   host.dataset.face='ready' · a mark for tests
+covered parts.hub.visible= · behind the tide
+covered boss.visible= x2 · as small as a point
+setup   host.dataset.enhancement='disabled: ' · a mark for tests
+setup   part.visible=
+# synergy.js
+words   node.innerHTML= · figures that are odds never roll
+words   slot.replaceChildren( · the other card has other figures
+browser key.disabled=
+browser key.classList.toggle('acts'
+words   key.lastElementChild.className=
+covered part('lens').classList.toggle('idle' · the window parts come up after it
+browser root.classList.toggle('counting'
+browser node.classList.toggle('at'
+words   button.dataset.action='take-'
+words   node.className=
+# tokens.js
+setup   mesh.visible= · with the dial, under the hub
+setup   marks.visible= · with the dial, under the hub
+engine  glow.visible=
+# windfall.js
+covered node.hidden= x3 · at strength 0
+covered node.innerHTML='<i>' · before it comes up
+tuned   node.animate(

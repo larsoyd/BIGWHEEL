@@ -1,3 +1,4 @@
+import {quench} from './flow.js'
 import {wrap} from './run.js'
 
 // A wedge is indexed in the rotating dial. The pointer always reads idx at rest.
@@ -15,9 +16,12 @@ export function cabinet(soft){
  }
  const dial=node('wheel')
  let highlights
+ // The glow goes out from the strength that it shows
  function stop(){
-  highlights?.remove()
+  if(!highlights)return
+  const {svg,fade}=highlights
   highlights=null
+  quench(svg,fade,.09,()=>svg.remove())
  }
  function suit(id,kinds,idx,skulls){
   stop()
@@ -40,9 +44,10 @@ export function cabinet(soft){
   svg.style.color=color
   svg.innerHTML=suitPositions(kinds,id,idx,skulls).map(slot=>
    '<g transform="rotate('+slot*22.5+')"><path d="M-14.2 -74.6Q0 -77.4 14.2 -74.6L5 -28H-5Z" fill="currentColor" fill-opacity=".29" stroke="#fff9cd" stroke-width=".92"/><path d="M-4 -80L0 -76L4 -80M-4 -27L0 -30L4 -27" fill="none" stroke="#fff" stroke-width="1.7"/></g>').join('')
-  highlights=svg;dial.appendChild(svg)
-  const fade=svg.animate([{opacity:0},{opacity:1,offset:.12},{opacity:.83,offset:.45},{opacity:0}],{duration:560})
-  fade.onfinish=()=>{if(highlights===svg)stop()}
+  dial.appendChild(svg)
+  const fade=svg.animate([{opacity:0},{opacity:1,offset:.12},{opacity:.83,offset:.45},{opacity:0}],{duration:560,fill:'forwards'})
+  highlights={svg,fade}
+  fade.onfinish=stop
  }
  function spent(left,count){
   const lamps=node('pips').children

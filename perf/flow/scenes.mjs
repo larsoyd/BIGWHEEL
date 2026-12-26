@@ -74,6 +74,16 @@ export const scenes={
  resized:{state:()=>aboard(14,3,some(14,2)),async play(t){
   await enter(t);await t.key('escape');await t.run(.4);await t.click('[data-action=home]');await t.run(.2);await t.size(1280,800);await t.run(1)
  }},
+ // the last pack before the kraken: ship and fort sink, and it rises where they went down
+ boss:{cuts:[...lifted,...struck],state:()=>cleared(aboard(14,10,some(14,4))),async play(t){
+  await t.click('[data-door=resume]');await t.until(packOf(3));await t.run(.7,false)
+  await t.click('.leaf:not(.past) .pocket:nth-child(2) .face');await t.run(3)
+ }},
+ // the graphics card drops every scene and gives it back
+ lost:{state:()=>aboard(14,8,some(14,2)),async play(t){
+  await enter(t);await t.run(.2);await t.evaluate("window.cards=lab.scenes.map(gl=>gl.getExtension('WEBGL_lose_context'));for(const card of cards)card.loseContext()");await t.run(.8)
+  await t.evaluate('for(const card of cards)card.restoreContext()');await t.run(1.2)
+ }},
  spin:{cuts:[...struck,...['left','slot','kept','style','score'].map(name=>({name,kind:'layer',after:3,until:5})),{name:'score',kind:'size'}],state:()=>aboard(14,3,some(14,2)),async play(t){
   await enter(t);await t.evaluate('opening.stop(4)');await t.key(' ');await t.run(6)
  }}

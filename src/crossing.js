@@ -10,7 +10,7 @@ const crest=`<svg viewBox="0 0 1440 180" preserveAspectRatio="none">
  <path fill="none" stroke="#f4ca77" stroke-width="2" d="M0 104Q150 69 338 129T746 124Q941 61 1117 117T1440 108"/>
 </svg>`
 
-const COVER=1.28,RISE=.86,FALL=1.15
+const COVER=1.28,RISE=.86,FALL=1.15,SHADE=.12
 // Waits for each part to say that it is ready, but not for ever. Tells which ones were late
 export async function ready(parts,limit,turn,clock){
  const end=clock()+limit
@@ -21,25 +21,26 @@ export async function ready(parts,limit,turn,clock){
  }while(late.length&&clock()<end)
  return late
 }
-// Arrive gets everything ready behind the tide, which only goes out once that is done
+// Arrive gets everything ready behind the tide, which only goes out once that is done.
+// Without motion a dark page comes up in its place
 export async function crossTide(arrive,leaving=()=>{}){
- if(isCalm()){
-  await arrive(false);leaving()
-  return
- }
- const tide=document.createElement('div')
+ const tide=document.createElement('div'),still=isCalm()
  tide.id='tide'
  tide.setAttribute('aria-hidden','true')
- tide.innerHTML=crest+crest
+ if(!still)tide.innerHTML=crest+crest
  document.body.append(tide)
  // the crests stand out over both edges, so it starts and ends well outside
- const far=()=>innerHeight*COVER,pass=span=>new Promise(done=>timeline(after(wait(span),cue(done))))
- move(tide,{y:0},{from:{y:far()},span:RISE,slow:true})
- await pass(RISE)
- try{await arrive(true)}
+ const far=innerHeight*COVER,[rise,fall]=still?[SHADE,SHADE]:[RISE,FALL],pass=span=>new Promise(done=>timeline(after(wait(span),cue(done))))
+ const off=way=>still?{seen:0}:{y:way*far}
+ move(tide,still?{seen:1}:{y:0},{from:off(1),span:rise,slow:true})
+ await pass(rise)
+ let way=-1
+ try{await arrive()}
+ catch(e){way=1;throw e}
  finally{
-  leave(tide,{y:-far()},{span:FALL,slow:true})
+  // it goes on over the other shore, or back from one that is not there
+  leave(tide,off(way),{span:fall,slow:true})
   leaving()
  }
- await pass(FALL)
+ await pass(fall)
 }

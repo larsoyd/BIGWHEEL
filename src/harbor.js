@@ -9,8 +9,11 @@ import horizon from './horizon.frag'
 import swellVert from './swell.vert'
 import swellFrag from './swell.frag'
 import {ornament} from './prizes.js'
+import {move,through} from './flow.js'
 
-const V=T.Vector3,pi=Math.PI
+const V=T.Vector3,pi=Math.PI,{lerp}=T.MathUtils
+// Deep enough to hide the fort and the monster under the water
+const DEEP=9
 const oak=0x57242a,plank=0x934735,rope=0x2e162b,gilt=0xffb54a,iron=0x19152d,
  glass=[1.44,.87,.34]
 const rgb=h=>Array.isArray(h)?h:[(h>>16)/255,((h>>8)&255)/255,(h&255)/255]
@@ -271,33 +274,42 @@ export function harbor(){
  lamp(fort,-1.22,3.92,3.12,3.4);lamp(fort,1.2,2.24,3.4,3.2)
  const emblem=ship.children[0]
  const ports=[[0xe17358,0xffedbd],[0xff602b,0xffcd57],[0x09c5ad,0xb7ffeb],[0xf14770,0xffbf91],[0x604de4,0x82ecff],[0xb81954,0xff7232]].map(pair=>pair.map(rgb))
+ // How far the run has come along the coast, and how far the monster is out of the sea
+ const coast={at:0,up:0}
+ through(coast,values=>Object.assign(coast,values))
+ let floor=-1
+ const between=(k,lane)=>lerp(ports[Math.floor(coast.at)][k][lane],ports[Math.ceil(coast.at)][k][lane],coast.at%1)
  function port(renderer,canvas,t,mouse,index,heat,beat){
-  const a=innerWidth/Math.max(1,innerHeight),boss=index===5
+  if(index!==floor){
+   const on=floor>=0;floor=index
+   move(coast,{at:index},{span:on?.9:0,slow:true});move(coast,{up:+(index===5)},{span:on?1.4:0,slow:true})
+  }
+  const a=innerWidth/Math.max(1,innerHeight),up=coast.up
   if(camera.aspect!==a){camera.aspect=a;camera.updateProjectionMatrix()}
   const dx=mouse.x*.26+.067*Math.sin(t*.57),dy=mouse.y*.23+.076*Math.cos(t*.71)
   camera.position.set(dx,2.46+dy,10-.21*heat)
   camera.lookAt(0,2.42,-13)
   uniforms.clock.value=t;uniforms.drift.value.set(mouse.x,mouse.y);uniforms.aspect.value=a
   uniforms.resolution.value.set(canvas.width,canvas.height)
-  uniforms.moon.value.fromArray(ports[index][1])
-  uniforms.horizon.value.fromArray(ports[index][0])
-  uniforms.storm.value=index*.19;uniforms.fire.value=heat*.5+beat*.16
+  uniforms.horizon.value.set(...[0,1,2].map(lane=>between(0,lane)))
+  uniforms.moon.value.set(...[0,1,2].map(lane=>between(1,lane)))
+  uniforms.storm.value=coast.at*.19;uniforms.fire.value=heat*.5+beat*.16
   const x=.808*a
   // Frame the sail emblem between the screen edge and the score counter.
   const wide=T.MathUtils.smoothstep(a,1.79,2.37)
   emblem.scale.set(1.04+.79*wide,.94+.68*wide,.57)
-  ship.position.set(-x*18*(.501-.066*wide),.104*Math.cos(t*1.57),-8)
+  ship.position.set(-x*18*(.501-.066*wide),.104*Math.cos(t*1.57)-DEEP*up,-8)
   ship.rotation.set(.039*Math.sin(t*1.47),.15+.054*Math.sin(t*.54),.045*Math.cos(t*1.1))
-  fort.position.set(x*22*(.462-.055*wide),-.2,-12)
+  fort.position.set(x*22*(.462-.055*wide),-.2-DEEP*up,-12)
   fort.rotation.y=-.53
-  ship.visible=fort.visible=!boss
-  kraken.visible=arms.visible=boss
+  ship.visible=fort.visible=up<1
+  kraken.visible=arms.visible=up>0
   // Raise the eye above the lantern and frame it beside the suit panel
   // as the available space on either side of the cabinet narrows.
   const tight=a>1.1?T.MathUtils.clamp((2.36-a)*1.73,0,1):0
-  kraken.position.set(x*14*(.368+.095*tight),.11*Math.sin(t*1.18)+1.2*tight,-4)
+  kraken.position.set(x*14*(.368+.095*tight),.11*Math.sin(t*1.18)+1.2*tight-DEEP*(1-up),-4)
   kraken.rotation.y=-.426
-  arms.position.set(-x*16*.411,.22*Math.cos(t*1.18)-1,-6)
+  arms.position.set(-x*16*.411,.22*Math.cos(t*1.18)-1-DEEP*(1-up),-6)
   arms.scale.set(-1.1,1.033,1);arms.rotation.y=.31;arms.rotation.z=-.21
   left.visible=right.visible=a>1.1
   left.position.set(-x*6.33*.458,.413,5.1)

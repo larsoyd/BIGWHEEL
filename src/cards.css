@@ -339,13 +339,13 @@
 /* The spins of a floor as the lamps of the scoreboard */
 .turns{display:grid;grid-template-columns:repeat(var(--across),auto);place-content:center;gap:.32em}
 .turns small{grid-column:1/-1;margin-bottom:.15em;text-align:center;font:var(--text)/1 Sign,Head;letter-spacing:.05em;text-transform:uppercase;color:#ffe0a2}
-.turns button{width:1.36em;height:1.36em;padding:0;display:grid;place-items:center;border:.09em solid #b0702f;border-radius:50%;background:#0a1c1f;font:var(--text)/1 Sign,Head;color:#ffe0a28c;cursor:pointer}
+.turns button{width:1.36em;height:1.36em;padding:0;display:grid;place-items:center;border:.09em solid #b0702f;border-radius:50%;background:#0a1c1f;font:var(--text)/1 Sign,Head;color:#ffe0a28c;cursor:pointer;transition:filter .14s,transform .15s,border-color .2s,color .2s}
 .turns button.acts{border-color:#ffc263;color:#ffedc4}
 .turns button[aria-pressed=true]{background:radial-gradient(#fffdf0,#ffdc8a);box-shadow:0 0 .6em .06em #ff971b;color:#2c160e}
 .nudgedKey{display:flex;align-items:center;justify-content:center;gap:.45em;height:2.1em;padding:0 .6em;border:0;background:var(--panelArt) center/100% 100% no-repeat;font:var(--text)/1 Sign,Head;color:#ffedc4;cursor:pointer}
 .nudgedKey .glyph{font-size:1.2em}
 .nudgedKey[aria-pressed=true]{filter:drop-shadow(0 0 .4em #ffb52e) brightness(1.25)}
-.nudgedKey:disabled{opacity:.45;cursor:default}
+.nudgedKey:disabled{filter:opacity(.45);cursor:default}
 .keys button:focus-visible,#sheet .close:focus-visible{border-radius:var(--round,.4em);outline:.14em solid #fff6c8;outline-offset:.1em}
 /* How a landing pays: the number on the wheel, then what each relic does to it */
 .receipt{display:grid;place-content:center;justify-items:center;gap:.6em;height:14.6em;padding:0 3em;flex:none}
