@@ -79,22 +79,31 @@ pub fn shape(role: &Role, luck: u64) -> Vec<u32>
 /// Where the streams for shapes begin, behind all that a deal draws from
 const SHAPES: u64 = 4000000;
 
-/// The recipe for a card that the page names by its run, its place, its rank, its stage and its rules
-pub fn answer(words: &[u64]) -> Vec<u32>
-    ensures { legal result ≡ true ⊎ result ≡ [] }
+/// What a card is about: its run, its number, its rank, its stage and its rules
+pub fn meaning(words: &[u64]) -> Option<Role>
+    ensures { (role : _) → result ≡ Some role → length words.now ≡ 21 }
 {
     if words.len() != 21 || words[1] >= 4096 || words[2] > 3 {
-        return Vec::new();
+        return None;
     }
     let mut parts = Vec::new();
     for k in 0..4 {
         let at = 5 + 4 * k;
         let (counts, does, size) = (words[at + 1], words[at + 2], words[at + 3]);
         if counts >= 64 || does >= 128 || size >= 65536 {
-            return Vec::new();
+            return None;
         }
         parts.push(Rule { needs: words[at], counts: counts as u8, does: does as u8, size: size as u16, by: 0 });
     }
-    let meaning = role(&parts, words[2] as u8, words[3] == 1, words[4] == 1);
-    shape(&meaning, stream(words[0], SHAPES + words[1]))
+    Some(role(&parts, words[2] as u8, words[3] == 1, words[4] == 1))
+}
+
+/// The recipe for such a card, and nothing for words that describe none
+pub fn answer(words: &[u64]) -> Vec<u32>
+    ensures { legal result ≡ true ⊎ result ≡ [] }
+{
+    match meaning(words) {
+        Some(role) => shape(&role, stream(words[0], SHAPES + words[1] % 4096)),
+        None => Vec::new(),
+    }
 }

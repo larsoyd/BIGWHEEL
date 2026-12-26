@@ -1,0 +1,35 @@
+// What a word can stand for. A word has one or more of these, and so has a card
+
+pub const PAIR: u32 = 1;
+pub const LOSS: u32 = 1 << 1;
+pub const DEATH: u32 = 1 << 2;
+pub const GOLD: u32 = 1 << 3;
+pub const HEART: u32 = 1 << 4;
+pub const ICE: u32 = 1 << 5;
+pub const NIGHT: u32 = 1 << 6;
+pub const COUNT: u32 = 1 << 7;
+pub const TIME: u32 = 1 << 8;
+pub const TOUCH: u32 = 1 << 9;
+pub const CHANGE: u32 = 1 << 10;
+pub const COIN: u32 = 1 << 11;
+pub const SEA: u32 = 1 << 12;
+pub const CITY: u32 = 1 << 13;
+pub const FIRE: u32 = 1 << 14;
+pub const RISE: u32 = 1 << 15;
+pub const ROUND: u32 = 1 << 16;
+pub const EYE: u32 = 1 << 17;
+pub const SHELTER: u32 = 1 << 18;
+pub const LUCK: u32 = 1 << 19;
+pub const WEIGHT: u32 = 1 << 20;
+pub const LOCK: u32 = 1 << 21;
+pub const THORN: u32 = 1 << 22;
+pub const DRAIN: u32 = 1 << 23;
+pub const WORKS: u32 = 1 << 24;
+pub const SPEED: u32 = 1 << 25;
+
+/// What a word names
+pub const THING: u8 = 0;
+pub const PERSON: u8 = 1;
+pub const PLACE: u8 = 2;
+pub const BEAST: u8 = 3;
+pub const NOTION: u8 = 4;

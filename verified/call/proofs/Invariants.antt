@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌≤◌
+from RattleGenerated.Prelude use bit_xor, ◌≡◌
+from Rattle.call.crate.given use last-given, owner-given
+from Rattle.call.specs use letters, stir
+
+abbrev pub owner {𝓁} : owner-given {𝓁, _}
+owner = record {
+  loop-c = λ now. stir now.sum (letters now.c-iterator) ≡ stir (bit_xor now.seed 14695981039346656037) (letters now.name.now);
+}
+
+abbrev pub last {𝓁} : last-given {𝓁, _}
+last = record {
+  loop-i = λ now. now.at ≤ now.i;
+}

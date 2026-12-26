@@ -246,7 +246,8 @@ fn wheelwork(kit: &mut Kit, inks: &Inks) -> Body {
     let arms = kit.some(4, 3);
     let holes = kit.round(hollow, arms, ZERO);
     let big = kit.cut(big, holes);
-    let trip = if many < few { many } else { few };
+    // one tooth less than a whole turn of the small wheel, so both swing back together
+    let trip = few - 1;
     let turn = kit.hinge(0, middle, 2, ZERO, N(3600 * trip / many));
     let big = kit.set(big, middle, (ZERO, ZERO, N(lean)));
     kit.show(big, inks.main, 30, turn);

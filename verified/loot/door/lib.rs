@@ -6,6 +6,8 @@ use std::cell::RefCell;
 const TELL: u64 = 40;
 // and the one for the recipe of its model
 const SHAPE: u64 = 41;
+// and the one for its name
+const CALL: u64 = 42;
 
 struct Desk {
     words: Vec<f64>,
@@ -38,6 +40,7 @@ pub extern "C" fn ask() -> usize {
         desk.words = match words.first() {
             Some(&TELL) => tell::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             Some(&SHAPE) => form::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&CALL) => call::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             _ => answer(&mut desk.table, &words).iter().map(|&n| n as f64).collect(),
         };
         desk.words.len()

@@ -1,0 +1,267 @@
+//! Gives a card its name, in words that stand for what it does
+#![targets("x86_64-linux")]
+#![total]
+
+mod lexicon;
+mod theme;
+
+use crate::lexicon::{Word, HEADS, LOOKS, NOUNS, ORDERS, PEOPLE, TAILS};
+use crate::theme::*;
+use form::{meaning, Role};
+use loot::{draw, stream};
+
+ghost { from Prim.Native.Nat use ◌<◌, ◌≤◌ };
+
+/// The most letters that a card has room for
+pub const ROOM: usize = 22;
+/// How many cards of a run have names to share out
+pub const SHARES: u64 = 128;
+const TRIES: u32 = 120000;
+/// Where the streams for names begin, behind those for shapes
+const NAMES: u64 = 5000000;
+
+/// What a card is about, from what it waits for, gives and costs
+fn themes(role: &Role) -> u32 {
+    let mut out = match role.cue {
+        1 => PAIR,
+        2 => LOSS,
+        3 => DEATH,
+        4 => match role.suit {
+            0 => GOLD,
+            1 => HEART,
+            2 => ICE,
+            _ => NIGHT,
+        },
+        5 => COUNT,
+        6 => TIME,
+        7 => TOUCH,
+        8 => CHANGE,
+        9 => COIN,
+        10 => SEA,
+        _ => 0,
+    };
+    for gain in [role.gain, role.also] {
+        out |= match gain {
+            1 => RISE,
+            2 => COIN,
+            3 => FIRE,
+            4 => SPEED,
+            5 => ROUND,
+            6 => EYE,
+            7 => SHELTER,
+            8 => LUCK,
+            _ => 0,
+        };
+    }
+    out |= match role.toll {
+        1 => WEIGHT,
+        2 => LOCK,
+        3 => THORN,
+        4 => DRAIN,
+        _ => 0,
+    };
+    out |= if role.stores { WORKS } else { 0 };
+    out | if role.sea { SEA } else { CITY }
+}
+
+/// A letter for the check of a name: small, or 0 for all that is no letter
+fn plain(c: u8) -> u8
+    ensures { result ≡ specs.plain c }
+{
+    if c >= 65 && c <= 90 { c + 32 } else if c >= 97 && c <= 122 { c } else { 0 }
+}
+
+/// Which card of a run may bear a name. Case, spaces and signs make no difference
+pub fn owner(seed: u64, name: &[u8]) -> u64
+    ensures few { result < 128 }
+    ensures same { result ≡ specs.owner seed name.now }
+{
+    let mut sum = seed ^ 14695981039346656037;
+    for &c in name {
+        let c = plain(c);
+        if c > 0 {
+            sum = (sum ^ c as u64).wrapping_mul(1099511628211);
+        }
+    }
+    (sum ^ (sum >> 29)).wrapping_mul(11400714819323198485) >> 57
+}
+
+/// Puts words together
+#[derive(Drop)]
+struct Pen {
+    luck: u64,
+    text: Vec<u8>,
+}
+
+impl Pen {
+    fn roll(&mut self, n: usize) -> usize
+        ensures { 0 < n → result < n }
+    {
+        if n == 0 { 0 } else { draw(&mut self.luck, n as u64) as usize }
+    }
+
+    fn say(&mut self, word: &str) {
+        for &c in word.as_bytes() {
+            self.text.push(c);
+        }
+    }
+
+    fn one(&mut self, list: &[&'static str]) {
+        let k = self.roll(list.len());
+        if k < list.len() {
+            self.say(list[k]);
+        }
+    }
+
+    /// A word that shares a meaning with the card, or any word after a few that don't
+    fn pick(&mut self, list: &[Word], themes: u32, kinds: u32) -> usize {
+        let mut last = 0;
+        for _ in 0..24 {
+            last = self.roll(list.len());
+            if last < list.len() {
+                let (_, kind, of) = list[last];
+                if of & themes != 0 && kind < 32 && kinds >> kind & 1 == 1 {
+                    return last;
+                }
+            }
+        }
+        last
+    }
+
+    fn word(&mut self, list: &[Word], themes: u32, kinds: u32) {
+        let k = self.pick(list, themes, kinds);
+        if k < list.len() {
+            self.say(list[k].0);
+        }
+    }
+
+    /// One word out of two, the second of which says more about the first
+    fn compound(&mut self, themes: u32) {
+        self.word(&HEADS, themes, 1);
+        self.word(&TAILS, themes, 15);
+    }
+}
+
+const ANY: u32 = 31;
+const SOLID: u32 = 1;
+const ALIVE: u32 = 10;
+const SOMEWHERE: u32 = 4;
+const IDEA: u32 = 16;
+
+fn write(pen: &mut Pen, kind: usize, themes: u32) {
+    match kind {
+        0 | 1 => pen.compound(themes),
+        2 => pen.word(&NOUNS, themes, ANY),
+        3 | 4 => {
+            pen.word(&LOOKS, themes, ANY);
+            pen.say(" ");
+            pen.word(&NOUNS, themes, SOLID | ALIVE);
+        }
+        5 | 6 => {
+            pen.word(&NOUNS, themes, ALIVE);
+            pen.say("'s ");
+            pen.word(&NOUNS, themes, SOLID | IDEA);
+        }
+        7 => {
+            pen.one(&PEOPLE);
+            pen.say("'s ");
+            pen.word(&NOUNS, themes, SOLID | IDEA);
+        }
+        8 => {
+            pen.word(&NOUNS, themes, IDEA);
+            pen.say(" ");
+            pen.word(&NOUNS, themes, SOLID);
+        }
+        9 | 10 => {
+            pen.word(&ORDERS, themes, ANY);
+            pen.say(" the ");
+            pen.word(&NOUNS, themes, SOLID | ALIVE | SOMEWHERE);
+        }
+        11 | 17 | 18 | 19 => {
+            pen.one(&["Under the ", "Behind the ", "Past the ", "Beneath the "]);
+            pen.word(&NOUNS, themes, SOLID | SOMEWHERE);
+        }
+        12 => {
+            pen.say("The ");
+            pen.word(&NOUNS, themes, ALIVE);
+        }
+        13 => {
+            pen.word(&NOUNS, themes, SOMEWHERE);
+            pen.say(" ");
+            pen.word(&NOUNS, themes, SOLID | IDEA);
+        }
+        14 => {
+            pen.word(&NOUNS, themes, SOLID);
+            pen.say(" of the ");
+            pen.word(&NOUNS, themes, ALIVE | SOMEWHERE);
+        }
+        15 => {
+            pen.word(&NOUNS, themes, SOLID | IDEA);
+            pen.say(" and ");
+            pen.word(&NOUNS, themes, SOLID | IDEA);
+        }
+        _ => {
+            pen.one(&["Old ", "Madame ", "Captain ", "Little ", "Saint "]);
+            pen.one(&PEOPLE);
+        }
+    }
+}
+
+/// Whether a name says the same thing twice, like a bell of bells
+fn doubled(name: &[u8]) -> bool {
+    let half = name.len() / 2;
+    let mut same = true;
+    for i in 0..half {
+        same = same & (plain(name[i]) == plain(name[name.len() - half + i]));
+    }
+    same
+}
+
+/// The last word of a name, which cards of a run should seldom share
+fn last(name: &[u8]) -> &[u8] {
+    let mut at = 0;
+    for i in 0..name.len() {
+        if name[i] == 32 {
+            at = i + 1;
+        }
+    }
+    &name[at..]
+}
+
+/// The name of card k. Two cards of a run never share one, whichever is named first
+pub fn name(role: &Role, seed: u64, k: u64, luck: u64) -> Option<Vec<u8>>
+    requires { k < 128 }
+    ensures own { (text : List ℕ) → result ≡ Some text → specs.owner seed text ≡ k }
+    ensures room { (text : List ℕ) → result ≡ Some text → length text ≤ 22 }
+{
+    let themes = themes(role);
+    let mut pen = Pen { luck: luck | 1, text: Vec::new() };
+    let mut kind = 0;
+    for i in 0..TRIES {
+        // short names come up more easily, so the kind is settled before the words
+        if i % 3000 == 0 {
+            kind = pen.roll(20);
+        }
+        pen.text = Vec::new();
+        // other cards may own all that a few meanings can say, and then any word will do
+        write(&mut pen, kind, if i < TRIES / 2 { themes } else { !0 });
+        if pen.text.len() <= ROOM && !doubled(&pen.text) && owner(seed, &pen.text) == k && owner(seed, last(&pen.text)) % 16 == k % 16 {
+            return Some(pen.text);
+        }
+    }
+    None
+}
+
+/// The name for a card that the page describes like one whose shape it wants. Nothing if it has none
+pub fn answer(words: &[u64]) -> Vec<u8> {
+    match meaning(words) {
+        Some(role) => {
+            let k = words[1] % SHARES;
+            match name(&role, words[0], k, stream(words[0], NAMES + k)) {
+                Some(text) => text,
+                None => Vec::new(),
+            }
+        }
+        None => Vec::new(),
+    }
+}
