@@ -1,0 +1,111 @@
+-- Whatever a write does, the player gets the old position or the new one
+
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleGenerated.Prelude use List, None, Option, Some, [], cond, eqb, inl, inr, refl, ◌≡◌, ◌≢◌, ◌⊎◌, ◌∷◌
+from std.Path use ap, ◌∙◌
+from Rattle.vault.specs use Disk, Place, Try, act, after, end, newest, place, put, shown, todo
+
+-- Holds for any disk at all, and for a write that is refused, done or torn
+pub old_or_new : (d : Disk) (t : Try) → (shown (after d t) ≡ shown d) ⊎ (shown (after d t) ≡ Some t.value)
+old_or_new d t = grind_qf
+
+-- One of the positions that a page wanted to keep
+abbrev pub Wanted : Option ℕ → List Try → Type 0
+Wanted v [] = ⊥
+Wanted v (t ∷ more) = (v ≡ Some t.value) ⊎ Wanted v more
+
+-- The page may stop after any write. Nothing older than the start of the list ever comes back
+pub no_way_back : (d : Disk) (tries : List Try) → (shown (end d tries) ≡ shown d) ⊎ Wanted (shown (end d tries)) tries
+no_way_back d [] = inl refl
+no_way_back d (t ∷ more) = elim (no_way_back (after d t) more) [
+    inl same ↦ elim (old_or_new d t) [ inl old ↦ inl (same ∙ old) | inr new ↦ inr (inl (same ∙ new)) ]
+  | inr later ↦ inr (inr later) ]
+
+-- A page that says it is done has its position on the disk
+pub done_is_kept : (d : Disk) (t : Try) → t.mine ≢ 0 → todo d t ≡ 0 → shown d ≡ Some t.value
+done_is_kept d t mine done = grind_qf
+
+-- A page that missed what another one wrote changes nothing
+pub stale_writes_nothing : (d : Disk) (t : Try) → t.mine ≡ 0 → after d t ≡ d
+stale_writes_nothing d t old = grind_qf
+
+-- An original that can't be read stays where it is until a copy of it was put aside
+pub original_stays : (d : Disk) (t : Try) → d.main.kind ≡ 1 → d.kept ≡ 0 → (after d t).main ≡ d.main
+original_stays d t broken alone = grind_qf
+
+pub aside_when_written : (d : Disk) (t : Try) → d.kept ≡ 0 → (after d t).kept ≢ 0 → t.how ≡ 1
+aside_when_written d t alone now = grind_qf
+
+-- One step of a page whose writes are all done, from each thing that it may have to do
+stays_done : (d : Disk) (t : Try) → todo d t ≡ 0 → after d t ≡ d
+stays_done d t done = grind_qf
+
+copied : (d : Disk) (t : Try) → t.mine ≢ 0 → t.how ≡ 1 → todo d t ≡ 2
+    → ((after d t).main ≡ d.spare) × ((after d t).spare ≡ d.spare) × (d.spare.kind ≡ 2)
+copied d t mine fine two = grind_qf
+
+copy_ends : (d : Disk) (t : Try) → t.mine ≢ 0 → t.how ≡ 1 → todo d t ≡ 2 → d.spare.value ≡ t.value → todo (after d t) t ≡ 0
+copy_ends d t mine fine two its = grind_qf
+
+copy_goes_on : (d : Disk) (t : Try) → t.mine ≢ 0 → t.how ≡ 1 → todo d t ≡ 2
+    → (todo (after d t) t ≡ 0) ⊎ (todo (after d t) t ≡ 1)
+copy_goes_on d t mine fine two = grind_qf
+
+written : (d : Disk) (t : Try) → t.mine ≢ 0 → t.how ≡ 1 → t.print ≢ d.main.print → todo d t ≡ 1
+    → (todo (after d t) t ≡ 2) × ((after d t).spare.value ≡ t.value)
+written d t mine fine fresh one = grind_qf
+
+put_aside : (d : Disk) (t : Try) → t.mine ≢ 0 → t.how ≡ 1 → todo d t ≡ 3
+    → ((todo (after d t) t ≡ 1) ⊎ (todo (after d t) t ≡ 2)) × ((after d t).main ≡ d.main) × ((after d t).spare ≡ d.spare)
+put_aside d t mine fine three = grind_qf
+
+four_kinds : (d : Disk) (t : Try) → t.mine ≢ 0 → (todo d t ≡ 0) ⊎ (todo d t ≡ 1) ⊎ (todo d t ≡ 2) ⊎ (todo d t ≡ 3)
+four_kinds d t mine = grind_qf
+
+abbrev again : ℕ → Disk → Try → Disk
+again zero d t = d
+again (suc n) d t = again n (after d t) t
+
+rest_done : (n : ℕ) (d : Disk) (t : Try) → todo d t ≡ 0 → todo (again n d t) t ≡ 0
+rest_done zero d t done = done
+rest_done (suc n) d t done = rest_done n (after d t) t (rw (stays_done d t done) done)
+
+from_one : (n : ℕ) (d : Disk) (t : Try) → t.mine ≢ 0 → t.how ≡ 1 → t.print ≢ d.main.print → todo d t ≡ 1
+    → todo (again (suc (suc n)) d t) t ≡ 0
+from_one n d t mine fine fresh one =
+    let next = written d t mine fine fresh one in
+    rest_done n (after (after d t) t) t (copy_ends (after d t) t mine fine next.0 next.1)
+
+from_two : (d : Disk) (t : Try) → t.mine ≢ 0 → t.how ≡ 1 → t.print ≢ d.spare.print → todo d t ≡ 2
+    → todo (again 3 d t) t ≡ 0
+from_two d t mine fine new two = elim (copy_goes_on d t mine fine two) [
+    inl done ↦ rest_done 2 (after d t) t done
+  | inr one ↦ from_one 0 (after d t) t mine fine (λ same. new (same ∙ ap (λ p. p.print) (copied d t mine fine two).0)) one ]
+
+-- When every write is done, four of them are enough
+pub settles : (d : Disk) (t : Try) → t.mine ≢ 0 → t.how ≡ 1 → t.print ≢ d.main.print → t.print ≢ d.spare.print
+    → todo (after (after (after (after d t) t) t) t) t ≡ 0
+settles d t mine fine fresh new = elim (four_kinds d t mine) [
+    inl done ↦ rest_done 4 d t done
+  | inr more ↦ later more ]
+  where
+    aside : todo d t ≡ 3 → todo (again 4 d t) t ≡ 0
+    aside three =
+        let next = put_aside d t mine fine three in
+        elim next.0 [
+            inl one ↦ from_one 1 (after d t) t mine fine (λ same. fresh (same ∙ ap (λ p. p.print) next.1)) one
+          | inr two ↦ from_two (after d t) t mine fine (λ same. new (same ∙ ap (λ p. p.print) next.2)) two ]
+    later : (todo d t ≡ 1) ⊎ (todo d t ≡ 2) ⊎ (todo d t ≡ 3) → todo (again 4 d t) t ≡ 0
+    later (inl one) = from_one 2 d t mine fine fresh one
+    later (inr (inl two)) = three_then_rest two
+      where
+        three_then_rest : todo d t ≡ 2 → todo (again 4 d t) t ≡ 0
+        three_then_rest two = elim (copy_goes_on d t mine fine two) [
+            inl done ↦ rest_done 3 (after d t) t done
+          | inr one ↦ from_one 1 (after d t) t mine fine (λ same. new (same ∙ ap (λ p. p.print) (copied d t mine fine two).0)) one ]
+    later (inr (inr three)) = aside three
+
+-- An older version of the game writes the main place alone, and that is what comes back
+pub older_game : (d : Disk) (p : Place) → p.kind ≡ 2 → p.print ≢ d.spare.from_
+    → shown (record { main = p; spare = d.spare; kept = d.kept }) ≡ Some p.value
+older_game d p usable other = grind_qf

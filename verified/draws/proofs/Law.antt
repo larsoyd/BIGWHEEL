@@ -1,0 +1,246 @@
+-- Every result of a draw comes from the same number of word lists
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, ltb, refl, true, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.Nat use add-mul, div-add-mod', mod-eq_of_lt, mod-lt, mul-add-mod_self_right, mul_assoc, mul_comm
+from std.Path use ap, sym, ◌∙◌
+from Rattle.draws.specs use Sizes, Within, drawn, enough, fit, lists, results, same, weight
+from Rattle.loot.specs use summed
+
+pub summed_same : (n : ℕ) (g h : ℕ → ℕ) → ((i : ℕ) → i < n → g i ≡ h i) → summed n g ≡ summed n h
+summed_same zero g h alike = refl
+summed_same (suc n) g h alike = grind_qf (summed_same n g h (λ i low. alike i (omega low)), alike n omega)
+
+pub summed_flat : (n c : ℕ) → summed n (λ _. c) ≡ n * c
+summed_flat zero c = omega
+summed_flat (suc n) c = grind (summed_flat n c)
+
+pub summed_scaled : (n : ℕ) (h : ℕ → ℕ) (c : ℕ) → summed n (λ i. c * h i) ≡ c * summed n h
+summed_scaled zero h c = omega
+summed_scaled (suc n) h c = grind (summed_scaled n h c)
+
+pub summed_split : (n m : ℕ) (h : ℕ → ℕ) → summed (n + m) h ≡ summed n h + summed m (λ i. h (n + i))
+summed_split n zero h = grind
+summed_split n (suc m) h =
+    let next : n + suc m ≡ suc (n + m) = omega in
+    ap (λ k. summed k h) next ∙ grind (summed_split n m h)
+
+-- So many full rounds of n words meet every number so many times
+pub rounds : (q n : ℕ) (g : ℕ → ℕ) → 0 < n → summed (q * n) (λ w. g (w % n)) ≡ q * summed n g
+rounds zero n g some =
+    let none : zero * n ≡ 0 = omega in
+    ap (λ k. summed k (λ w. g (w % n))) none ∙ omega
+rounds (suc q) n g some =
+    let size : suc q * n ≡ q * n + n = omega in
+    let last : summed n (λ i. g ((q * n + i) % n)) ≡ summed n g =
+      summed_same n (λ i. g ((q * n + i) % n)) g
+        (λ i low. ap g (mul-add-mod_self_right q n i ∙ mod-eq_of_lt low)) in
+    ap (λ k. summed k (λ w. g (w % n))) size ∙ summed_split (q * n) n (λ w. g (w % n))
+    ∙ omega (rounds q n g some, last)
+
+-- The numbers that all words give one after the other, with what a word that fits nothing leaves
+one_word :
+    (all n : ℕ) (g : ℕ → ℕ) (x : ℕ) → 0 < n
+    → summed all (λ w. cond (ltb w (all / n * n)) (g (w % n)) x) ≡ all / n * summed n g + all % n * x
+one_word all n g x some =
+    let even = all / n * n in
+    let size : all ≡ even + all % n = sym (div-add-mod' all n) in
+    let fits : summed even (λ w. cond (ltb w even) (g (w % n)) x) ≡ summed even (λ w. g (w % n)) =
+      summed_same even (λ w. cond (ltb w even) (g (w % n)) x) (λ w. g (w % n)) (λ w low. grind_qf only (low)) in
+    let misses : summed (all % n) (λ i. cond (ltb (even + i) even) (g ((even + i) % n)) x) ≡ all % n * x =
+      summed_same (all % n) (λ i. cond (ltb (even + i) even) (g ((even + i) % n)) x) (λ _. x) (λ i low. grind_qf only (low))
+      ∙ summed_flat (all % n) x in
+    ap (λ k. summed k (λ w. cond (ltb w even) (g (w % n)) x)) size
+    ∙ summed_split even (all % n) (λ w. cond (ltb w even) (g (w % n)) x)
+    ∙ omega (fits ∙ rounds (all / n) n g some, misses)
+
+-- What a result scores, written along the words
+scored : (all : ℕ) → (sizes words : List ℕ) → (List ℕ → ℕ) → ℕ
+scored all [] words h = h []
+scored all (n ∷ rest) [] h = 0
+scored all (n ∷ rest) (word ∷ more) h =
+    cond (ltb word (all / n * n)) (scored all rest more (λ ks. h (word % n ∷ ks))) (scored all (n ∷ rest) more h)
+
+scored_is :
+    (all : ℕ) (sizes words : List ℕ) (h : List ℕ → ℕ)
+    → scored all sizes words h ≡ cond (enough all sizes words) (h (drawn all sizes words)) 0
+unfolding scored
+scored_is all [] words h = refl
+scored_is all (n ∷ rest) [] h = grind_qf
+scored_is all (n ∷ rest) (word ∷ more) h =
+    go (ltb word (all / n * n)) refl (scored_is all rest more (λ ks. h (word % n ∷ ks))) (scored_is all (n ∷ rest) more h)
+  where
+    go :
+        (c : Bool) → ltb word (all / n * n) ≡ c
+        → scored all rest more (λ ks. h (word % n ∷ ks))
+          ≡ cond (enough all rest more) (h (word % n ∷ drawn all rest more)) 0
+        → scored all (n ∷ rest) more h ≡ cond (enough all (n ∷ rest) more) (h (drawn all (n ∷ rest) more)) 0
+        → scored all (n ∷ rest) (word ∷ more) h
+          ≡ cond (enough all (n ∷ rest) (word ∷ more)) (h (drawn all (n ∷ rest) (word ∷ more))) 0
+    go true is hit miss =
+        let found : drawn all (n ∷ rest) (word ∷ more) ≡ word % n ∷ drawn all rest more = grind_qf only (is) in
+        let left : scored all (n ∷ rest) (word ∷ more) h ≡ scored all rest more (λ ks. h (word % n ∷ ks)) = grind_qf only (is) in
+        let long : eqb (suc (length (drawn all rest more))) (suc (length rest)) ≡ enough all rest more = grind in
+        left ∙ hit
+        ∙ sym (ap (λ ks. cond (eqb (length ks) (suc (length rest))) (h ks) 0) found
+          ∙ ap (λ c. cond c (h (word % n ∷ drawn all rest more)) 0) long)
+    go false is hit miss =
+        let found : drawn all (n ∷ rest) (word ∷ more) ≡ drawn all (n ∷ rest) more = grind_qf only (is) in
+        let left : scored all (n ∷ rest) (word ∷ more) h ≡ scored all (n ∷ rest) more h = grind_qf only (is) in
+        left ∙ miss ∙ sym (ap (λ ks. cond (eqb (length ks) (suc (length rest))) (h ks) 0) found)
+
+lists_flat : (all many c : ℕ) → lists all many (λ _. c) ≡ all ^ many * c
+lists_flat all zero c = grind
+lists_flat all (suc many) c =
+    ap (λ k. summed all (λ _. k)) (lists_flat all many c) ∙ summed_flat all (all ^ many * c)
+    ∙ grind (mul_assoc all (all ^ many) c, mul_comm all (all ^ many))
+
+lists_same :
+    (all many : ℕ) (g h : List ℕ → ℕ) → ((words : List ℕ) → g words ≡ h words) → lists all many g ≡ lists all many h
+lists_same all zero g h alike = alike []
+lists_same all (suc many) g h alike =
+    summed_same all (λ w. lists all many (λ ws. g (w ∷ ws))) (λ w. lists all many (λ ws. h (w ∷ ws)))
+      (λ w _. lists_same all many (λ ws. g (w ∷ ws)) (λ ws. h (w ∷ ws)) (λ ws. alike (w ∷ ws)))
+
+lists_choice :
+    (all many : ℕ) (c : Bool) (g h : List ℕ → ℕ)
+    → lists all many (λ ws. cond c (g ws) (h ws)) ≡ cond c (lists all many g) (lists all many h)
+lists_choice all many true g h = refl
+lists_choice all many false g h = refl
+
+fair_scores :
+    (all many : ℕ) (sizes : List ℕ) (h : List ℕ → ℕ) → Sizes sizes
+    → lists all many (λ words. scored all sizes words h) ≡ weight all many sizes * results sizes h
+unfolding scored
+fair_scores all many [] h some = lists_flat all many (h [])
+fair_scores all zero (n ∷ rest) h some = omega
+fair_scores all (suc many) (n ∷ rest) h some =
+    let on : ℕ → ℕ = λ k. lists all many (λ ws. scored all rest ws (λ ks. h (k ∷ ks))) in
+    let again : ℕ = lists all many (λ ws. scored all (n ∷ rest) ws h) in
+    let each : summed all (λ w. lists all many (λ ws. scored all (n ∷ rest) (w ∷ ws) h))
+      ≡ summed all (λ w. cond (ltb w (all / n * n)) (on (w % n)) again) =
+      summed_same all (λ w. lists all many (λ ws. scored all (n ∷ rest) (w ∷ ws) h))
+        (λ w. cond (ltb w (all / n * n)) (on (w % n)) again)
+        (λ w _. lists_choice all many (ltb w (all / n * n)) (λ ws. scored all rest ws (λ ks. h (w % n ∷ ks)))
+          (λ ws. scored all (n ∷ rest) ws h)) in
+    let first : summed n on ≡ weight all many rest * results (n ∷ rest) h =
+      summed_same n on (λ k. weight all many rest * results rest (λ ks. h (k ∷ ks)))
+        (λ k _. fair_scores all many rest (λ ks. h (k ∷ ks)) some.1)
+      ∙ summed_scaled n (λ k. results rest (λ ks. h (k ∷ ks))) (weight all many rest) in
+    let later : again ≡ weight all many (n ∷ rest) * results (n ∷ rest) h = fair_scores all many (n ∷ rest) h some in
+    each ∙ one_word all n on again some.0
+    ∙ ap (λ s. all / n * s + all % n * again) first
+    ∙ ap (λ s. all / n * (weight all many rest * results (n ∷ rest) h) + all % n * s) later
+    ∙ grind
+      ( mul_assoc (all / n) (weight all many rest) (results (n ∷ rest) h)
+      , mul_assoc (all % n) (weight all many (n ∷ rest)) (results (n ∷ rest) h)
+      , add-mul (all / n * weight all many rest) (all % n * weight all many (n ∷ rest)) (results (n ∷ rest) h))
+
+-- Whatever is counted of the numbers drawn, over all lists of words, is a plain count over all results
+pub fair :
+    (all many : ℕ) (sizes : List ℕ) (h : List ℕ → ℕ) → Sizes sizes
+    → lists all many (λ words. cond (enough all sizes words) (h (drawn all sizes words)) 0)
+      ≡ weight all many sizes * results sizes h
+fair all many sizes h some =
+    sym (lists_same all many (λ words. scored all sizes words h)
+      (λ words. cond (enough all sizes words) (h (drawn all sizes words)) 0) (λ words. scored_is all sizes words h))
+    ∙ fair_scores all many sizes h some
+
+pub summed_pick : (n k c : ℕ) → k < n → summed n (λ i. cond (eqb i k) c 0) ≡ c
+summed_pick zero k c low = absurd (omega low)
+summed_pick (suc n) k c low = split omega (λ below. summed_pick n k c below)
+  where
+    split : (k < n) ⊎ (k ≡ n) → (k < n → summed n (λ i. cond (eqb i k) c 0) ≡ c) → summed (suc n) (λ i. cond (eqb i k) c 0) ≡ c
+    split (inl below) before = grind_qf (before below, below)
+    split (inr end) before =
+        let none : summed n (λ i. cond (eqb i k) c 0) ≡ n * 0 =
+          summed_same n (λ i. cond (eqb i k) c 0) (λ _. 0) (λ i under. grind_qf (under, end)) ∙ summed_flat n 0 in
+        grind_qf (none, end)
+
+no_result : (sizes : List ℕ) → results sizes (λ _. 0) ≡ 0
+no_result [] = refl
+no_result (n ∷ rest) =
+    summed_same n (λ _. results rest (λ _. 0)) (λ _. 0) (λ _ _. no_result rest) ∙ summed_flat n 0 ∙ omega
+
+one_result : (sizes ks : List ℕ) → Within sizes ks → results sizes (λ found. cond (same found ks) 1 0) ≡ 1
+one_result [] [] within = refl
+one_result [] (k ∷ ks) within = absurd within
+one_result (n ∷ rest) [] within = absurd within
+one_result (n ∷ rest) (k ∷ ks) within =
+    summed_same n (λ i. results rest (λ more. cond (eqb i k && same more ks) 1 0)) (λ i. cond (eqb i k) 1 0)
+      (λ i _. row (eqb i k) (one_result rest ks within.1))
+    ∙ summed_pick n k 1 within.0
+  where
+    row : (c : Bool) → results rest (λ more. cond (same more ks) 1 0) ≡ 1
+        → results rest (λ more. cond (c && same more ks) 1 0) ≡ cond c 1 0
+    row true one = one
+    row false one = no_result rest
+
+same_long : (sizes found ks : List ℕ) → Within sizes ks → same found ks ≡ true → length found ≡ length sizes
+same_long [] [] [] within is = refl
+same_long [] (x ∷ found) [] within is = absurd (grind_qf only (is))
+same_long [] found (k ∷ ks) within is = absurd within
+same_long (n ∷ rest) found [] within is = absurd within
+same_long (n ∷ rest) [] (k ∷ ks) within is = absurd (grind_qf only (is))
+same_long (n ∷ rest) (x ∷ found) (k ∷ ks) within is =
+    ap (λ i. suc i) (same_long rest found ks within.1 (grind_qf only (is)))
+
+-- Equally many lists of words lead to each result that has one number below each size
+pub even_chances :
+    (all many : ℕ) (sizes ks : List ℕ) → Sizes sizes → Within sizes ks
+    → lists all many (λ words. cond (same (drawn all sizes words) ks) 1 0) ≡ weight all many sizes
+even_chances all many sizes ks some within =
+    lists_same all many (λ words. cond (same (drawn all sizes words) ks) 1 0)
+      (λ words. cond (enough all sizes words) (cond (same (drawn all sizes words) ks) 1 0) 0)
+      (λ words. whole (drawn all sizes words) (same (drawn all sizes words) ks) (same_long sizes (drawn all sizes words) ks within))
+    ∙ fair all many sizes (λ found. cond (same found ks) 1 0) some
+    ∙ ap (λ s. weight all many sizes * s) (one_result sizes ks within) ∙ omega
+  where
+    whole :
+        (found : List ℕ) (c : Bool) → (c ≡ true → length found ≡ length sizes)
+        → ◌≡◌ {A = ℕ} (cond c 1 0) (cond (eqb (length found) (length sizes)) (cond c 1 0) 0)
+    whole found true long = grind (long refl)
+    whole found false long = grind
+
+-- The words may all be ones that fit nothing, and only then is there no number
+pub none_fits :
+    (all many n : ℕ) → 0 < n → lists all many (λ words. cond (enough all [ n ] words) 0 1) ≡ (all % n) ^ many
+none_fits all zero n some = omega
+none_fits all (suc many) n some =
+    let left : ℕ = lists all many (λ words. cond (enough all [ n ] words) 0 1) in
+    summed_same all (λ w. lists all many (λ ws. cond (enough all [ n ] (w ∷ ws)) 0 1)) (λ w. cond (ltb w (all / n * n)) 0 left)
+      (λ w _. turn w (ltb w (all / n * n)) refl)
+    ∙ one_word all n (λ _. 0) left some
+    ∙ ap (λ s. all / n * s + all % n * left) (summed_flat n 0)
+    ∙ ap (λ s. all / n * (n * 0) + all % n * s) (none_fits all many n some)
+    ∙ omega (mul_comm (all % n) ((all % n) ^ many))
+  where
+    turn :
+        (w : ℕ) (c : Bool) → ltb w (all / n * n) ≡ c
+        → lists all many (λ ws. cond (enough all [ n ] (w ∷ ws)) 0 1)
+          ≡ cond c 0 (lists all many (λ ws. cond (enough all [ n ] ws) 0 1))
+    turn w true is =
+        lists_same all many (λ ws. cond (enough all [ n ] (w ∷ ws)) 0 1) (λ _. 0) (λ ws. grind_qf only (is))
+        ∙ lists_flat all many 0 ∙ omega
+    turn w false is =
+        lists_same all many (λ ws. cond (enough all [ n ] (w ∷ ws)) 0 1) (λ ws. cond (enough all [ n ] ws) 0 1)
+          (λ ws. grind_qf only (is))
+
+-- Drawing the numbers one by one, each from as many words as it takes, is drawing them all at once
+pub one_by_one :
+    (all n k word : ℕ) (rest misses more : List ℕ) → drawn all [ n ] misses ≡ [] → fit all word n ≡ Some k
+    → drawn all (n ∷ rest) (misses ++ word ∷ more) ≡ k ∷ drawn all rest more
+one_by_one all n k word rest [] more none fits = grind_qf only (fits)
+one_by_one all n k word rest (miss ∷ misses) more none fits =
+    split (ltb miss (all / n * n)) refl (one_by_one all n k word rest misses more)
+  where
+    split :
+        (c : Bool) → ltb miss (all / n * n) ≡ c
+        → (drawn all [ n ] misses ≡ [] → fit all word n ≡ Some k → drawn all (n ∷ rest) (misses ++ word ∷ more) ≡ k ∷ drawn all rest more)
+        → drawn all (n ∷ rest) (miss ∷ misses ++ word ∷ more) ≡ k ∷ drawn all rest more
+    split true is later = absurd (grind_qf only (is, none))
+    split false is later =
+        let left : drawn all [ n ] misses ≡ [] = grind_qf only (is, none) in
+        let on : drawn all (n ∷ rest) (miss ∷ misses ++ word ∷ more) ≡ drawn all (n ∷ rest) (misses ++ word ∷ more) = grind_qf only (is) in
+        on ∙ later left fits

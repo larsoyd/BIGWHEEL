@@ -38,7 +38,7 @@ function validateGame(game) {
 }
 
 // Resolve only enumerated build artifacts. Never use URL text as a filesystem path.
-function assetHandler(root, manifest) {
+function assetHandler(root, manifest, keep) {
   const assets = new Map()
   for (const file of manifest) {
     if (file.split('/').some(s => !s || s.startsWith('.') || /[\\:\0]/.test(s))) throw Error('Invalid asset path')
@@ -46,6 +46,11 @@ function assetHandler(root, manifest) {
   }
   if (!assets.has('index.html')) throw Error('Missing index.html')
   return async request => {
+    // The page asks for its saves to be written to the disk
+    if (keep && request.method==='POST' && request.url===origin+'keep') {
+      keep()
+      return new Response(null, {status:204})
+    }
     if (!['GET','HEAD'].includes(request.method)) return new Response(null, {status:405})
     let key
     try {

@@ -1,0 +1,51 @@
+-- What the rules get to see of a run when it is played or looked at
+
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use Bool, List, [], cond, eqb, false, leb, length, ltb, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ⊤
+from native.List use get_or, set
+
+-- Moves of a run and views of it. All others name no run or ask for cards that its seed deals
+abbrev pub plays : ℕ → Bool
+plays what = leb 10 what && leb what 21
+
+-- Those that answer with the run itself
+abbrev pub moves : ℕ → Bool
+moves what = leb 10 what && leb what 16 || eqb what 20
+
+abbrev pub hide : List ℕ → List ℕ
+hide words =
+    cond (ltb 5 (length words) && plays (get_or words 0 0) && leb (get_or words 5 0) 9007199254740991) (set words 5 0) words
+
+abbrev pub seal : (words said : List ℕ) → List ℕ
+seal words said = cond (ltb 5 (length words) && moves (get_or words 0 0)) (set said 0 (get_or words 5 0)) said
+
+-- What the page gets for a question, whatever the rules behind it are
+abbrev pub asked : (List ℕ → List ℕ) → List ℕ → List ℕ
+asked rules words = seal words (rules (hide words))
+
+pub record Order : Type 0 where
+  pub what : ℕ
+  pub a : ℕ
+  pub b : ℕ
+  pub die : ℕ
+  pub pick : ℕ
+  pub cards : List ℕ
+
+abbrev pub question : Order → (seed : ℕ) → (run : List ℕ) → List ℕ
+question o seed run = o.what ∷ o.a ∷ o.b ∷ o.die ∷ o.pick ∷ seed ∷ (run ++ o.cards)
+
+abbrev pub after : (now said : List ℕ) → List ℕ
+after now [] = now
+after now (seed ∷ run) = run
+
+-- All that a list of orders shows: each view, and what each move leaves except for the seed
+abbrev pub shown : (List ℕ → List ℕ) → (seed : ℕ) → (run : List ℕ) → List Order → List (List ℕ)
+shown rules seed run [] = []
+shown rules seed run (o ∷ more) =
+    let said = asked rules (question o seed run) in
+    let next = after run said in
+    cond (moves o.what) (next ∷ shown rules seed next more) (said ∷ shown rules seed run more)
+
+abbrev pub Played : List Order → Type 0
+Played [] = ⊤
+Played (o ∷ more) = (plays o.what ≡ true) × Played more

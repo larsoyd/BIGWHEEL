@@ -1,0 +1,211 @@
+-- How often a spin stops on each wedge, and how often it finds each hidden bonus
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, eqb, false, length, ltb, min, not, refl, take, true, ◌||◌, ◌∷◌, ◌≡◌
+from native.List use get_or, get_or-take, lengths
+from native.Nat use mod-eq_of_lt, mul_assoc, mul_comm
+from std.Path use ap, sym, ◌∙◌
+from Rattle.draws.crate.proofs.Law use fair, rounds, summed_flat, summed_same, summed_scaled, summed_split
+from Rattle.draws.specs use better, dice, drawn, enough, lists, throw_of, weight
+from Rattle.loot.specs.Play use fallen, surprise
+from Rattle.loot.specs use fall, fall_from, summed, total
+from Rattle.loot.types use board-Floor as Floor, play-Play as Play, play-Throw as Throw, rule-Rule as Rule
+
+summed_front : (n : ℕ) (h : ℕ → ℕ) → summed (suc n) h ≡ h 0 + summed n (λ i. h (suc i))
+summed_front zero h = grind_qf
+summed_front (suc n) h = grind_qf (summed_front n h)
+
+total_summed : (list : List ℕ) → total list ≡ summed (length list) (λ i. get_or list i 0)
+total_summed [] = refl
+total_summed (x ∷ rest) =
+    grind_qf (total_summed rest, summed_front (length rest) (λ i. get_or (x ∷ rest) i 0))
+
+-- Every wedge comes up as often as it has parts, and what is left over is the last wedge's
+falls :
+    (xs : List ℕ) (last i : ℕ) (h : ℕ → ℕ)
+    → summed (total xs + last) (λ a. h (fall_from a i xs))
+      ≡ summed (length xs) (λ j. get_or xs j 0 * h (i + j)) + last * h (i + length xs)
+falls [] last i h =
+    let none : 0 + last ≡ last = omega in
+    let same : i + 0 ≡ i = omega in
+    ap (λ n. summed n (λ _. h i)) none ∙ summed_flat last (h i) ∙ sym (omega (ap (λ k. last * h k) same))
+falls (x ∷ xs) last i h =
+    let all = total xs + last in
+    let size = length xs in
+    let here : summed x (λ a. h (fall_from a i (x ∷ xs))) ≡ x * h i =
+      summed_same x (λ a. h (fall_from a i (x ∷ xs))) (λ _. h i) (λ a low. ap h (stops a low)) ∙ summed_flat x (h i) in
+    let past : summed all (λ a. h (fall_from (x + a) i (x ∷ xs))) ≡ summed all (λ a. h (fall_from a (suc i) xs)) =
+      summed_same all (λ a. h (fall_from (x + a) i (x ∷ xs))) (λ a. h (fall_from a (suc i) xs)) (λ a _. ap h (goes_on a)) in
+    let front : summed (suc size) (λ j. get_or (x ∷ xs) j 0 * h (i + j))
+      ≡ x * h (i + 0) + summed size (λ j. get_or xs j 0 * h (i + suc j)) =
+      summed_front size (λ j. get_or (x ∷ xs) j 0 * h (i + j)) in
+    let shift : summed size (λ j. get_or xs j 0 * h (i + suc j)) ≡ summed size (λ j. get_or xs j 0 * h (suc i + j)) =
+      summed_same size (λ j. get_or xs j 0 * h (i + suc j)) (λ j. get_or xs j 0 * h (suc i + j))
+        (λ j _. ap (λ k. get_or xs j 0 * h k) omega) in
+    let sizes : x + total xs + last ≡ x + all = omega in
+    let ends : last * h (i + suc size) ≡ last * h (suc i + size) = ap (λ k. last * h k) omega in
+    let starts : x * h (i + 0) ≡ x * h i = ap (λ k. x * h k) omega in
+    ap (λ n. summed n (λ a. h (fall_from a i (x ∷ xs)))) sizes ∙ summed_split x all (λ a. h (fall_from a i (x ∷ xs)))
+    ∙ omega (here, past, falls xs last (suc i) h, front, shift, ends, starts)
+  where
+    stops : (a : ℕ) → a < x → fall_from a i (x ∷ xs) ≡ i
+    stops a low = grind_qf only (low)
+    goes_on : (a : ℕ) → fall_from (x + a) i (x ∷ xs) ≡ fall_from a (suc i) xs
+    goes_on a =
+        let less : ltb (x + a) x ≡ false = grind_qf in
+        let left : x + a - x ≡ a = omega in
+        ap (λ c. cond c i (fall_from (x + a - x) (suc i) xs)) less ∙ ap (λ n. fall_from n (suc i) xs) left
+
+mod _ (f : Floor) (size : length f.odds ≡ 16) (sum : total f.odds ≡ f.parts) where
+  -- A sum over all parts of the wheel is one over its wedges
+  pub over_wedges : (h : ℕ → ℕ) → summed f.parts (λ a. h (fall f a)) ≡ summed 16 (λ i. get_or f.odds i 0 * h i)
+  over_wedges h =
+      let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
+      let first = take 15 f.odds in
+      let long : length first ≡ 15 = grind only (lengths, size) in
+      let heads : summed 15 (λ i. get_or first i 0) ≡ summed 15 odds =
+        summed_same 15 (λ i. get_or first i 0) odds (λ i low. get_or-take 15 f.odds i 0 low) in
+      let parts : total first + odds 15 ≡ f.parts =
+        omega
+          ( total_summed first ∙ ap (λ n. summed n (λ i. get_or first i 0)) long ∙ heads
+          , total_summed f.odds ∙ ap (λ n. summed n odds) size, sum) in
+      let whole : (a : ℕ) → a < f.parts → a % f.parts ≡ a = λ a low. mod-eq_of_lt low in
+      let same : summed f.parts (λ a. h (fall f a)) ≡ summed f.parts (λ a. h (fall_from a 0 first)) =
+        summed_same f.parts (λ a. h (fall f a)) (λ a. h (fall_from a 0 first))
+          (λ a low. ap (λ n. h (fall_from n 0 first)) (whole a low)) in
+      let each : summed 15 (λ i. get_or first i 0 * h (0 + i)) ≡ summed 15 (λ i. odds i * h i) =
+        summed_same 15 (λ i. get_or first i 0 * h (0 + i)) (λ i. odds i * h i)
+          (λ i low. ap (λ n. n * h (0 + i)) (get_or-take 15 f.odds i 0 low) ∙ ap (λ k. odds i * h k) omega) in
+      same ∙ ap (λ n. summed n (λ a. h (fall_from a 0 first))) (sym parts) ∙ falls first (odds 15) 0 h
+      ∙ ap (λ n. summed n (λ i. get_or first i 0 * h (0 + i)) + odds 15 * h (0 + n)) long
+      ∙ omega (each)
+
+  mod _ (p : Play) (rules : List Rule) (pick : ℕ) (some : 0 < f.parts) (unseen : p.fate ≡ 0) (h : ℕ → ℕ) (all many : ℕ) where
+    abbrev odds : ℕ → ℕ
+    odds i = get_or f.odds i 0
+
+    -- What h says of the wedge, over all lists of words that suffice for the dice of a spin
+    abbrev pub spins : ℕ
+    spins =
+        lists all many
+          (λ words. cond (enough all (dice f) words) (h (fallen f p rules pick (throw_of (drawn all (dice f) words)))) 0)
+
+    by_dice :
+        spins
+          ≡ weight all many (dice f)
+            * summed f.parts (λ a. summed f.parts (λ b. summed 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ])))))
+    by_dice = fair all many (dice f) (λ ks. h (fallen f p rules pick (throw_of ks))) (some, (some, (omega, tt)))
+
+    falls_once :
+        (not f.twice || ltb 0 p.now.turn) ≡ true → (a b d : ℕ) → fallen f p rules pick (throw_of [ a, b, d ]) ≡ fall f a
+    unfolding fallen
+    falls_once plain a b d = grind_qf only (unseen, plain)
+
+    falls_twice :
+        (not f.twice || ltb 0 p.now.turn) ≡ false → (a b d : ℕ)
+        → fallen f p rules pick (throw_of [ a, b, d ]) ≡ better f p rules pick (fall f a) (fall f b)
+    unfolding fallen
+    falls_twice double a b d = grind_qf only (unseen, double)
+
+    -- A wedge comes up in proportion to the parts that it takes
+    pub wedge_law :
+        (not f.twice || ltb 0 p.now.turn) ≡ true
+        → spins ≡ weight all many (dice f) * (256 * f.parts * summed 16 (λ i. odds i * h i))
+    wedge_law plain =
+        by_dice
+        ∙ ap (λ s. weight all many (dice f) * s)
+          (summed_same f.parts (λ a. summed f.parts (λ b. summed 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ])))))
+              (λ a. 256 * f.parts * h (fall f a)) (λ a _. row a)
+            ∙ summed_scaled f.parts (λ a. h (fall f a)) (256 * f.parts)
+            ∙ ap (λ s. 256 * f.parts * s) (over_wedges h))
+      where
+        faces : (a b : ℕ) → summed 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ]))) ≡ 256 * h (fall f a)
+        faces a b =
+            summed_same 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ]))) (λ _. h (fall f a))
+              (λ d _. ap h (falls_once plain a b d))
+            ∙ summed_flat 256 (h (fall f a))
+        row :
+            (a : ℕ)
+            → summed f.parts (λ b. summed 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ]))))
+              ≡ 256 * f.parts * h (fall f a)
+        row a =
+            summed_same f.parts (λ b. summed 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ]))))
+              (λ _. 256 * h (fall f a)) (λ b _. faces a b)
+            ∙ summed_flat f.parts (256 * h (fall f a))
+            ∙ sym (mul_assoc f.parts 256 (h (fall f a))) ∙ ap (λ n. n * h (fall f a)) (mul_comm f.parts 256)
+
+    -- Where the first spin falls twice, a pair of wedges comes up by the product of their parts
+    pub pair_law :
+        (not f.twice || ltb 0 p.now.turn) ≡ false
+        → spins ≡ weight all many (dice f)
+            * (256 * summed 16 (λ i. odds i * summed 16 (λ j. odds j * h (better f p rules pick i j))))
+    pair_law double =
+        by_dice
+        ∙ ap (λ s. weight all many (dice f) * s)
+          (summed_same f.parts (λ a. summed f.parts (λ b. summed 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ])))))
+              (λ a. 256 * beyond (fall f a)) (λ a _. row a)
+            ∙ summed_scaled f.parts (λ a. beyond (fall f a)) 256
+            ∙ ap (λ s. 256 * s) (over_wedges beyond))
+      where
+        beyond : ℕ → ℕ
+        beyond i = summed 16 (λ j. odds j * h (better f p rules pick i j))
+        faces :
+            (a b : ℕ)
+            → summed 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ])))
+              ≡ 256 * h (better f p rules pick (fall f a) (fall f b))
+        faces a b =
+            summed_same 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ])))
+              (λ _. h (better f p rules pick (fall f a) (fall f b))) (λ d _. ap h (falls_twice double a b d))
+            ∙ summed_flat 256 (h (better f p rules pick (fall f a) (fall f b)))
+        row :
+            (a : ℕ)
+            → summed f.parts (λ b. summed 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ]))))
+              ≡ 256 * beyond (fall f a)
+        row a =
+            summed_same f.parts (λ b. summed 256 (λ d. h (fallen f p rules pick (throw_of [ a, b, d ]))))
+              (λ b. 256 * h (better f p rules pick (fall f a) (fall f b))) (λ b _. faces a b)
+            ∙ summed_scaled f.parts (λ b. h (better f p rules pick (fall f a) (fall f b))) 256
+            ∙ ap (λ s. 256 * s) (over_wedges (λ j. h (better f p rules pick (fall f a) j)))
+
+-- What one of 32 faces finds
+face_of : (last quick : Bool) (r : ℕ) → ℕ
+face_of last quick r = cond quick 1 (cond (ltb r 18) 2 (cond (ltb r 26) 1 (cond last 3 2)))
+
+faces_sum :
+    (last quick : Bool) (h : ℕ → ℕ)
+    → summed 32 (λ r. h (face_of last quick r)) ≡ cond quick (32 * h 1) (18 * h 2 + 8 * h 1 + 6 * h (cond last 3 2))
+unfolding face_of
+faces_sum last true h = summed_flat 32 (h 1)
+faces_sum last false h =
+    summed_split 26 6 (λ r. h (face_of last false r))
+    ∙ omega
+      ( summed_split 18 8 (λ r. h (face_of last false r))
+      , summed_same 18 (λ r. h (face_of last false r)) (λ _. h 2) (λ r low. grind_qf only (low)) ∙ summed_flat 18 (h 2)
+      , summed_same 8 (λ r. h (face_of last false (18 + r))) (λ _. h 1) (λ r low. grind_qf only (low)) ∙ summed_flat 8 (h 1)
+      , summed_same 6 (λ r. h (face_of last false (26 + r))) (λ _. h (cond last 3 2)) (λ r low. grind_qf only (low))
+        ∙ summed_flat 6 (h (cond last 3 2)))
+
+-- Every step finds a bonus on 32 faces: a spin where none is left or a relic says so,
+-- else 18 nudges, 8 spins and 6 rerolls, which are nudges on the last floor
+pub bonus_law :
+    (site left wide : ℕ) (spins : Bool) (h : ℕ → ℕ)
+    → summed 256 (λ die. h (surprise site left die wide spins))
+      ≡ (8 - (1 + min wide 3)) * (32 * h 0)
+        + (1 + min wide 3)
+          * cond (spins || eqb left 0) (32 * h 1) (18 * h 2 + 8 * h 1 + 6 * h (cond (ltb (site % 6) 5) 3 2))
+unfolding face_of
+bonus_law site left wide spins h =
+    let w = min wide 3 in
+    let quick = spins || eqb left 0 in
+    let last = ltb (site % 6) 5 in
+    let g : ℕ → ℕ = λ die. h (surprise site left die wide spins) in
+    let size : 256 ≡ (1 + w) * 32 + (8 - (1 + w)) * 32 = omega in
+    let found : summed ((1 + w) * 32) g ≡ (1 + w) * summed 32 (λ r. h (face_of last quick r)) =
+      summed_same ((1 + w) * 32) g (λ die. h (face_of last quick (die % 32))) (λ die low. grind_qf only (low))
+      ∙ rounds (1 + w) 32 (λ r. h (face_of last quick r)) omega in
+    let missed : summed ((8 - (1 + w)) * 32) (λ i. g ((1 + w) * 32 + i)) ≡ (8 - (1 + w)) * 32 * h 0 =
+      summed_same ((8 - (1 + w)) * 32) (λ i. g ((1 + w) * 32 + i)) (λ _. h 0) (λ i low. grind_qf only (low))
+      ∙ summed_flat ((8 - (1 + w)) * 32) (h 0) in
+    ap (λ n. summed n g) size ∙ summed_split ((1 + w) * 32) ((8 - (1 + w)) * 32) g
+    ∙ omega (found, missed, ap (λ s. (1 + w) * s) (faces_sum last quick h), mul_assoc (8 - (1 + w)) 32 (h 0))

@@ -47,10 +47,14 @@ if(part===0){
  one.clear(2)
  assert.deepEqual((await Promise.all(slow)).map(a=>a.length>0),[true,false,true])
  const under=one.wait([orders.card,...base(),11,4]),behind=one.wait([orders.card,...base(),11,5])
+ const crew=threads.length
  one.clear()
- assert.deepEqual((await Promise.all([under,behind])).map(a=>a.length>0),[true,false],'a question under way is not dropped')
+ assert.equal(one.busy,0)
+ assert.deepEqual((await Promise.all([under,behind])).map(a=>a.length>0),[false,false],'a question under way is dropped as well')
+ assert.deepEqual(await one.wait([orders.card,...base(),11,6]),ask(orders.card,base(),11,6))
+ assert.equal(threads.length,crew+1,'the worker that was busy with it makes room for a new one')
  // a worker that breaks costs its question, not the others
- const frail=solver({size:1,spawn:()=>{const w=spawn();const send=w.postMessage;w.postMessage=d=>Array.isArray(d)&&d[3]===13?w.onerror(new Error('broken')):send(d);return w}})
+ const frail=solver({size:1,spawn:()=>{const w=spawn();const send=w.postMessage;w.postMessage=d=>Array.isArray(d)&&d[1][3]===13?w.onerror(new Error('broken')):send(d);return w}})
  await frail.wait([orders.card,...base(),12,3])
  const staff=threads.length,[bad,good]=await Promise.all([frail.wait([orders.card,...base(),13,1]),frail.wait([orders.card,...base(),12,4])])
  assert.deepEqual(bad,[]);assert.deepEqual(good,ask(orders.card,base(),12,4))

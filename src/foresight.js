@@ -3,7 +3,8 @@ import {base,known,sheet} from './dealt.js'
 // Asks the solver ahead for the next packs, the odds with each card and what cards do together
 const zeros=names=>Object.fromEntries(names.map(name=>[name,0]))
 const still={now:zeros(fields.moment),before:zeros(fields.moment),...zeros(fields.play)}
-const [NOW,SOON,LATER,LAST]=[0,1,2,3]
+// The next run matters on every floor, all else only on the one that asked
+const [FIRST,NOW,SOON,LATER,LAST]=[-1,0,1,2,3]
 const COMMON=70,PACK=2,LAST_SITE=11
 // What a floor starts with only matters to rules that count it, so all else is left out of a question
 const counted={rerolls:18,surplus:20,nudges:21,spins:22,golds:23,escapes:24,nudged:25,matches:26}
@@ -72,7 +73,7 @@ export function foresight(mind){
    const {build}=read(s.run),entry=coming(s),hands=[blank,...s.choices.map(known)].map(card=>[...build,card])
    await Promise.all([...hands.map(cards=>oddsWords(entry,cards)),...hands.slice(1).map(cards=>worthWords(entry,cards))].map(words=>mind.wait(words,NOW)))
   },
-  run:seed=>mind.wait(deal(seed),NOW),
+  run:seed=>mind.wait(deal(seed),FIRST),
   // Everything that the player may want to see next, in the order in which it is needed
   prepare(s){
    const r=read(s.run)

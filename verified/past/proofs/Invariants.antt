@@ -1,0 +1,18 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use length, ◌++◌, ◌≡◌
+from Rattle.past.crate.given use answer-given, drawn-given, near-given
+from Rattle.past.specs use answer as answered, drawn as found, near as nearest
+
+abbrev pub near {𝓁} : near-given {𝓁, _}
+near = record { loop-m = λ now. nearest now.best now.goal now.m-iterator ≡ nearest 0 now.goal now.marks.now; }
+
+abbrev pub drawn {𝓁} : drawn-given {𝓁, _}
+drawn = record {
+  loop-rest = λ now. found now.want.now now.rest.now ≡ found now.want.now now.tape.now;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub answer {𝓁} : answer-given {𝓁, _}
+answer = record { loop-w = λ now. now.out ++ now.w-iterator ≡ answered now.said.now; }

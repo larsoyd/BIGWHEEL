@@ -1,0 +1,59 @@
+-- What the size and the stamp of a text find out
+
+from Prim.Native.Nat use ℕ, suc, zero, ◌%◌, ◌*◌, ◌+◌, ◌<◌
+from native.Nat use mod-add-mod, mod-mul-mod, mul-add-mod_self_right, add-mod, mod-eq_of_lt, mod-lt, mod-mod
+from native.List use elements, lengths
+from RattleGenerated.Prelude use Bool, List, [], cond, eqb, false, length, refl, take, true, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌
+from std.Path use ap, sym, ◌∙◌
+from Rattle.vault.specs use stamp, whole
+
+-- A text that was cut off anywhere is refused, whatever it says
+pub cut_is_refused : (format number from_ own n : ℕ) (text : List ℕ) → n < length text
+    → whole (format ∷ number ∷ from_ ∷ length text ∷ own ∷ take n text) ≡ false
+cut_is_refused format number from_ own n text short = grind (lengths)
+
+pub sealed_is_whole : (number from_ : ℕ) (text : List ℕ)
+    → whole (1 ∷ number ∷ from_ ∷ length text ∷ stamp 0 (1 ∷ number ∷ from_ ∷ text) ∷ text) ≡ true
+sealed_is_whole number from_ text = grind
+
+-- A step of the stamp loses nothing: it can be undone
+same_before : (a b w : ℕ) → a < 281474976710656 → b < 281474976710656
+    → (a * 28411 + w % 281474976710656) % 281474976710656 ≡ (b * 28411 + w % 281474976710656) % 281474976710656 → a ≡ b
+same_before a b w low small same = omega
+
+same_word : (a w v : ℕ)
+    → (a * 28411 + w % 281474976710656) % 281474976710656 ≡ (a * 28411 + v % 281474976710656) % 281474976710656
+    → w % 281474976710656 ≡ v % 281474976710656
+same_word a w v same = omega
+
+low : (sum : ℕ) (text : List ℕ) → sum < 281474976710656 → stamp sum text < 281474976710656
+low sum [] small = small
+low sum (w ∷ text) small = low ((sum * 28411 + w % 281474976710656) % 281474976710656) text omega
+
+-- Two sums that differ stay apart, whatever follows
+apart : (a b : ℕ) (text : List ℕ) → a < 281474976710656 → b < 281474976710656 → stamp a text ≡ stamp b text → a ≡ b
+apart a b [] _ _ same = same
+apart a b (w ∷ text) small little same =
+    same_before a b w small little
+      (apart ((a * 28411 + w % 281474976710656) % 281474976710656) ((b * 28411 + w % 281474976710656) % 281474976710656) text omega omega same)
+
+one_word : (sum a b : ℕ) (before behind : List ℕ) → stamp sum (before ++ a ∷ behind) ≡ stamp sum (before ++ b ∷ behind)
+    → a % 281474976710656 ≡ b % 281474976710656
+one_word sum a b [] behind same =
+    same_word sum a b (apart ((sum * 28411 + a % 281474976710656) % 281474976710656) ((sum * 28411 + b % 281474976710656) % 281474976710656) behind omega omega same)
+one_word sum a b (w ∷ before) behind same = one_word ((sum * 28411 + w % 281474976710656) % 281474976710656) a b before behind same
+
+own_stamp : (format number from_ size own : ℕ) (text : List ℕ) → whole (format ∷ number ∷ from_ ∷ size ∷ own ∷ text) ≡ true
+    → stamp 0 (format ∷ number ∷ from_ ∷ text) ≡ own
+own_stamp format number from_ size own text fine = grind
+
+-- Of two texts that differ in one character, at most one is whole
+pub one_change_is_found : (number from_ size own a b : ℕ) (before behind : List ℕ)
+    → a < 65536 → b < 65536
+    → whole (1 ∷ number ∷ from_ ∷ size ∷ own ∷ (before ++ a ∷ behind)) ≡ true
+    → whole (1 ∷ number ∷ from_ ∷ size ∷ own ∷ (before ++ b ∷ behind)) ≡ true → a ≡ b
+one_change_is_found number from_ size own a b before behind small little one two =
+    let same : a % 281474976710656 ≡ b % 281474976710656 =
+        one_word 0 a b (1 ∷ number ∷ from_ ∷ before) behind
+          (own_stamp 1 number from_ size own (before ++ a ∷ behind) one ∙ sym (own_stamp 1 number from_ size own (before ++ b ∷ behind) two)) in
+    omega

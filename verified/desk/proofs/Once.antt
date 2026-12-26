@@ -1,0 +1,248 @@
+-- Whatever happens in whatever order, a ticket counts once, and never after it was dropped
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, eqb, false, inl, inr, length, not, refl, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.desk.specs use
+    Desk, Event, Legal, after, answered, asked, counts, end, free, holds, position, says, settled, without
+
+later : (last : ℕ) (list : List ℕ) → Legal last list → Legal (last + 1) list
+later last [] legal = tt
+later last (x ∷ rest) legal = (omega (legal.0), later last rest legal.1)
+
+fewer : (t last : ℕ) (list : List ℕ) → Legal last list → Legal last (without t list)
+fewer t last [] legal = tt
+fewer t last (x ∷ rest) legal = keep (eqb x t) (fewer t last rest legal.1)
+  where
+    keep : (c : Bool) → Legal last (without t rest) → Legal last (cond c [] [ x ] ++ without t rest)
+    keep true less = less
+    keep false less = (legal.0, less)
+
+gone : (t : ℕ) (list : List ℕ) → holds t (without t list) ≡ false
+gone t [] = refl
+gone t (x ∷ rest) = go (eqb x t) refl (gone t rest)
+  where
+    go : (c : Bool) → eqb x t ≡ c → holds t (without t rest) ≡ false → holds t (cond c [] [ x ] ++ without t rest) ≡ false
+    go true is less = less
+    go false is less = grind_qf only (is, less)
+
+still : (t u : ℕ) (list : List ℕ) → holds t list ≡ false → holds t (without u list) ≡ false
+still t u [] none = refl
+still t u (x ∷ rest) none = go (eqb x u) (still t u rest (grind_qf only (none)))
+  where
+    go : (c : Bool) → holds t (without u rest) ≡ false → holds t (cond c [] [ x ] ++ without u rest) ≡ false
+    go true less = less
+    go false less = grind_qf only (none, less)
+
+new_only : (t : ℕ) (d : Desk) → t ≤ d.last → holds t d.open_ ≡ false → holds t ((d.last + 1) ∷ d.open_) ≡ false
+new_only t d old none = grind_qf (old, none)
+
+-- A desk stays legal
+pub legal_after : (room : ℕ) (d : Desk) (e : Event) → Legal d.last d.open_ → Legal (after room d e).last (after room d e).open_
+legal_after room d e legal = go (eqb e.what 0) (free room d) (eqb e.what 3)
+  where
+    next : (asks some all : Bool) → Desk
+    next asks some all =
+        cond asks (cond some (record { last = d.last + 1; open_ = (d.last + 1) ∷ d.open_ }) d)
+          (record { last = d.last; open_ = cond all [] (without e.ticket d.open_) })
+    go : (asks some all : Bool) → Legal (next asks some all).last (next asks some all).open_
+    go true true all = (omega, later d.last d.open_ legal)
+    go true false all = legal
+    go false some true = tt
+    go false some false = fewer e.ticket d.last d.open_ legal
+
+closed :
+    (t room : ℕ) (d : Desk) (e : Event) → t ≤ d.last → holds t d.open_ ≡ false
+    → (t ≤ (after room d e).last) × (holds t (after room d e).open_ ≡ false)
+closed t room d e old none = go (eqb e.what 0) (free room d) (eqb e.what 3)
+  where
+    next : (asks some all : Bool) → Desk
+    next asks some all =
+        cond asks (cond some (record { last = d.last + 1; open_ = (d.last + 1) ∷ d.open_ }) d)
+          (record { last = d.last; open_ = cond all [] (without e.ticket d.open_) })
+    go : (asks some all : Bool) → (t ≤ (next asks some all).last) × (holds t (next asks some all).open_ ≡ false)
+    go true true all = (omega, new_only t d old none)
+    go true false all = (old, none)
+    go false some true = (old, refl)
+    go false some false = (old, still t e.ticket d.open_ none)
+
+-- A ticket that was given out and is not open never counts again
+pub never_again :
+    (t room : ℕ) (d : Desk) (events : List Event) → t ≤ d.last → holds t d.open_ ≡ false → answered t room d events ≡ 0
+never_again t room d [] old none = refl
+never_again t room d (e ∷ more) old none =
+    let on = closed t room d e old none in
+    let rest : answered t room (after room d e) more ≡ 0 = never_again t room (after room d e) more on.0 on.1 in
+    grind_qf only (rest, none)
+
+given : (t last : ℕ) (list : List ℕ) → Legal last list → holds t list ≡ true → t ≤ last
+given t last [] legal is = absurd (grind_qf only (is))
+given t last (x ∷ rest) legal is = go (eqb x t) refl (given t last rest legal.1)
+  where
+    go : (c : Bool) → eqb x t ≡ c → (holds t rest ≡ true → t ≤ last) → t ≤ last
+    go true same later = grind_qf (same, legal.0)
+    go false other later = later (grind_qf only (other, is))
+
+-- An answer or a drop takes the ticket off the desk
+pub taken : (room : ℕ) (d : Desk) (e : Event) → eqb e.what 0 ≡ false → eqb e.what 3 ≡ false
+    → after room d e ≡ record { last = d.last; open_ = without e.ticket d.open_ }
+taken room d e asks all =
+    ap (λ c. cond c (cond (free room d) (record { last = d.last + 1; open_ = (d.last + 1) ∷ d.open_ }) d)
+      (record { last = d.last; open_ = cond (eqb e.what 3) [] (without e.ticket d.open_) })) asks
+    ∙ ap (λ c. record { last = d.last; open_ = cond c [] (without e.ticket d.open_) }) all
+
+-- So a ticket counts at most once
+pub once : (t room : ℕ) (d : Desk) (events : List Event) → Legal d.last d.open_ → answered t room d events ≤ 1
+once t room d [] legal = omega
+once t room d (e ∷ more) legal =
+    go (counts room d e && eqb e.ticket t) refl (once t room (after room d e) more (legal_after room d e legal))
+  where
+    go :
+        (c : Bool) → (counts room d e && eqb e.ticket t) ≡ c → answered t room (after room d e) more ≤ 1
+        → cond c 1 0 + answered t room (after room d e) more ≤ 1
+    go false is rest = rest_only rest
+      where
+        rest_only : answered t room (after room d e) more ≤ 1 → 0 + answered t room (after room d e) more ≤ 1
+        rest_only rest = omega
+    go true is rest =
+        let same : e.ticket ≡ t = grind_qf only (is) in
+        let had : holds e.ticket d.open_ ≡ true = grind_qf only (is) in
+        let now : after room d e ≡ record { last = d.last; open_ = without e.ticket d.open_ } =
+          taken room d e (grind_qf only (is)) (grind_qf only (is)) in
+        let old : t ≤ (after room d e).last =
+          subst (λ n. n ≤ (after room d e).last) same
+            (subst (λ (k : Desk). e.ticket ≤ k.last) (sym now) (given e.ticket d.last d.open_ legal had)) in
+        let none : holds t (after room d e).open_ ≡ false =
+          subst (λ n. holds n (after room d e).open_ ≡ false) same
+            (subst (λ (k : Desk). holds e.ticket k.open_ ≡ false) (sym now) (gone e.ticket d.open_)) in
+        omega (never_again t room (after room d e) more old none)
+
+unmoved : (t : ℕ) (list : List ℕ) → holds t list ≡ false → without t list ≡ list
+unmoved t [] none = refl
+unmoved t (x ∷ rest) none = go (eqb x t) refl (unmoved t rest (grind_qf only (none)))
+  where
+    go : (c : Bool) → eqb x t ≡ c → without t rest ≡ rest → cond c [] [ x ] ++ without t rest ≡ x ∷ rest
+    go true is less = absurd (grind_qf only (is, none))
+    go false is less = ap (λ list. x ∷ list) less
+
+shorter : (t : ℕ) (list : List ℕ) → length (without t list) ≤ length list
+shorter t [] = omega
+shorter t (x ∷ rest) = go (eqb x t) (shorter t rest)
+  where
+    go : (c : Bool) → length (without t rest) ≤ length rest → length (cond c [] [ x ] ++ without t rest) ≤ suc (length rest)
+    go true less = omega
+    go false less = omega
+
+one_less : (t : ℕ) (list : List ℕ) → holds t list ≡ true → 1 + length (without t list) ≤ length list
+one_less t [] is = absurd (grind_qf only (is))
+one_less t (x ∷ rest) is = go (eqb x t) refl (shorter t rest) (one_less t rest)
+  where
+    go :
+        (c : Bool) → eqb x t ≡ c → length (without t rest) ≤ length rest
+        → (holds t rest ≡ true → 1 + length (without t rest) ≤ length rest)
+        → 1 + length (cond c [] [ x ] ++ without t rest) ≤ suc (length rest)
+    go true same less later = omega
+    go false other less later = omega (later (grind_qf only (other, is)))
+
+-- An answer that comes twice, too late or to a ticket that nobody has changes nothing
+pub stale : (room : ℕ) (d : Desk) (e : Event) → eqb e.what 0 ≡ false → eqb e.what 3 ≡ false → holds e.ticket d.open_ ≡ false
+    → after room d e ≡ d
+stale room d e asks all none =
+    taken room d e asks all ∙ ap (λ list. let k : Desk = record { last = d.last; open_ = list } in k) (unmoved e.ticket d.open_ none)
+
+-- so it can be left out of any history, whatever comes after it
+pub skipped :
+    {P : Type 0} (change : ℕ → P → P) (room : ℕ) (d : Desk) (e : Event) (more : List Event) (p : P)
+    → eqb e.what 0 ≡ false → eqb e.what 3 ≡ false → holds e.ticket d.open_ ≡ false
+    → position change room d (e ∷ more) p ≡ position change room d more p
+skipped change room d e more p asks all none =
+    let quiet : counts room d e ≡ false = grind_qf only (none) in
+    ap (λ c. position change room (after room d e) more (cond c (change e.ticket p) p)) quiet
+    ∙ ap (λ k. position change room k more p) (stale room d e asks all none)
+
+-- Without an answer that counts the position is what it was
+pub untouched :
+    {P : Type 0} (change : ℕ → P → P) (room : ℕ) (d : Desk) (events : List Event) (p : P)
+    → settled room d events ≡ 0 → position change room d events p ≡ p
+untouched change room d [] p none = refl
+untouched change room d (e ∷ more) p none =
+    let quiet : counts room d e ≡ false = grind_qf only (none) in
+    let rest : settled room (after room d e) more ≡ 0 = omega (none) in
+    ap (λ c. position change room (after room d e) more (cond c (change e.ticket p) p)) quiet
+    ∙ untouched change room (after room d e) more p rest
+
+balance :
+    (room : ℕ) (d : Desk) (e : Event)
+    → cond (counts room d e) 1 0 + length (after room d e).open_ ≤ length d.open_ + cond (eqb e.what 0 && free room d) 1 0
+balance room d e =
+    go (eqb e.what 0) refl (free room d) (eqb e.what 3) refl (holds e.ticket d.open_) refl
+  where
+    go :
+        (asks : Bool) → eqb e.what 0 ≡ asks → (some : Bool) → (all : Bool) → eqb e.what 3 ≡ all
+        → (had : Bool) → holds e.ticket d.open_ ≡ had
+        → cond (eqb e.what 1 && had) 1 0
+          + length (cond asks (cond some (record { last = d.last + 1; open_ = (d.last + 1) ∷ d.open_ }) d)
+            (record { last = d.last; open_ = cond all [] (without e.ticket d.open_) })).open_
+          ≤ length d.open_ + cond (asks && some) 1 0
+    go true zero_ true all a had h = grind_qf only (zero_)
+    go true zero_ false all a had h = grind_qf only (zero_)
+    go false zero_ some true a had h = grind_qf only (a)
+    go false zero_ some false a true h = grind_qf (one_less e.ticket d.open_ h)
+    go false zero_ some false a false h = grind_qf (shorter e.ticket d.open_)
+
+grown : (room : ℕ) (d : Desk) (e : Event) → length d.open_ ≤ room → length (after room d e).open_ ≤ room
+grown room d e fits = go (eqb e.what 0) (free room d) refl (eqb e.what 3)
+  where
+    go :
+        (asks some : Bool) → free room d ≡ some → (all : Bool)
+        → length (cond asks (cond some (record { last = d.last + 1; open_ = (d.last + 1) ∷ d.open_ }) d)
+          (record { last = d.last; open_ = cond all [] (without e.ticket d.open_) })).open_ ≤ room
+    go true true is all = grind_qf only (is)
+    go true false is all = fits
+    go false some is true = omega
+    go false some is false = omega (fits, shorter e.ticket d.open_)
+
+-- There are no more answers that count than there were questions, and never too many open ones
+pub no_more :
+    (room : ℕ) (d : Desk) (events : List Event)
+    → settled room d events + length (end room d events).open_ ≤ length d.open_ + asked room d events
+no_more room d [] = omega
+no_more room d (e ∷ more) = omega (balance room d e, no_more room (after room d e) more)
+
+pub roomy : (room : ℕ) (d : Desk) (events : List Event) → length d.open_ ≤ room → length (end room d events).open_ ≤ room
+roomy room d [] fits = fits
+roomy room d (e ∷ more) fits = roomy room (after room d e) more (grown room d e fits)
+
+swapped : (t u : ℕ) (list : List ℕ) → without t (without u list) ≡ without u (without t list)
+swapped t u [] = refl
+swapped t u (x ∷ rest) = go (eqb x t) refl (eqb x u) refl (swapped t u rest)
+  where
+    go :
+        (c : Bool) → eqb x t ≡ c → (k : Bool) → eqb x u ≡ k → without t (without u rest) ≡ without u (without t rest)
+        → without t (cond k [] [ x ] ++ without u rest) ≡ without u (cond c [] [ x ] ++ without t rest)
+    go true a true b less = less
+    go true a false b less = grind_qf only (a, less)
+    go false a true b less = grind_qf only (b, less)
+    go false a false b less = grind_qf only (a, b, less)
+
+abbrev reply : ℕ → Event
+reply t = record { what = 1; ticket = t }
+
+-- Answers may come in any order: the desk is the same after them
+pub any_order :
+    (room t u : ℕ) (d : Desk) → end room d [ reply t, reply u ] ≡ end room d [ reply u, reply t ]
+any_order room t u d = ap (λ list. let k : Desk = record { last = d.last; open_ = list } in k) (swapped u t d.open_)
+
+other : (t u : ℕ) (list : List ℕ) → t ≢ u → holds t (without u list) ≡ holds t list
+other t u [] far = refl
+other t u (x ∷ rest) far = go (eqb x u) refl (other t u rest far)
+  where
+    go : (c : Bool) → eqb x u ≡ c → holds t (without u rest) ≡ holds t rest → holds t (cond c [] [ x ] ++ without u rest) ≡ holds t (x ∷ rest)
+    go true is less = grind_qf (is, less, far)
+    go false is less = grind_qf only (less)
+
+-- and each of them counts as it would have counted alone
+pub any_order_counts :
+    (room t u : ℕ) (d : Desk) → t ≢ u → counts room (after room d (reply u)) (reply t) ≡ counts room d (reply t)
+any_order_counts room t u d far = other t u d.open_ far

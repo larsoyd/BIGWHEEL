@@ -1,0 +1,76 @@
+-- A desk of tickets, and what a whole list of events does to it
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from RattleGenerated.Prelude use Bool, List, [], cond, eqb, false, length, ltb, not, ⊤, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌
+
+pub record Desk : Type 0 where
+  pub last : ℕ
+  pub open_ : List ℕ
+
+-- What happens: 0 asks, 1 answers a ticket, 2 drops one and 3 drops all
+pub record Event : Type 0 where
+  pub what : ℕ
+  pub ticket : ℕ
+
+abbrev pub holds : ℕ → List ℕ → Bool
+holds t [] = false
+holds t (x ∷ rest) = eqb x t || holds t rest
+
+abbrev pub without : ℕ → List ℕ → List ℕ
+without t [] = []
+without t (x ∷ rest) = cond (eqb x t) [] [ x ] ++ without t rest
+
+abbrev pub free : (room : ℕ) → Desk → Bool
+free room d = ltb (length d.open_) room && ltb d.last 9007199254740991
+
+abbrev pub after : (room : ℕ) → Desk → Event → Desk
+after room d e =
+    cond (eqb e.what 0) (cond (free room d) (record { last = d.last + 1; open_ = (d.last + 1) ∷ d.open_ }) d)
+      (record { last = d.last; open_ = cond (eqb e.what 3) [] (without e.ticket d.open_) })
+
+abbrev pub says : (room : ℕ) → Desk → Event → ℕ
+says room d e =
+    cond (eqb e.what 0) (cond (free room d) (d.last + 1) 0)
+      (cond (not (eqb e.what 3) && holds e.ticket d.open_) 1 0)
+
+abbrev pub written : (said : ℕ) → Desk → List ℕ
+written said d = said ∷ d.last ∷ d.open_
+
+abbrev pub answer : List ℕ → List ℕ
+answer (what ∷ ticket ∷ room ∷ last ∷ open_) =
+    let d : Desk = record { last = last; open_ = open_ } in
+    let e : Event = record { what = what; ticket = ticket } in
+    written (says room d e) (after room d e)
+answer _ = []
+
+-- Whether this event is an answer that counts, and to which ticket
+abbrev pub counts : (room : ℕ) → Desk → Event → Bool
+counts room d e = eqb e.what 1 && holds e.ticket d.open_
+
+abbrev pub end : (room : ℕ) → Desk → List Event → Desk
+end room d [] = d
+end room d (e ∷ more) = end room (after room d e) more
+
+-- How many answers to one ticket count, and how many count in all
+abbrev pub answered : (t room : ℕ) → Desk → List Event → ℕ
+answered t room d [] = 0
+answered t room d (e ∷ more) = cond (counts room d e && eqb e.ticket t) 1 0 + answered t room (after room d e) more
+
+abbrev pub settled : (room : ℕ) → Desk → List Event → ℕ
+settled room d [] = 0
+settled room d (e ∷ more) = cond (counts room d e) 1 0 + settled room (after room d e) more
+
+abbrev pub asked : (room : ℕ) → Desk → List Event → ℕ
+asked room d [] = 0
+asked room d (e ∷ more) = cond (eqb e.what 0 && free room d) 1 0 + asked room (after room d e) more
+
+-- Only an answer that counts changes the position, whatever a position is
+abbrev pub position : {P : Type 0} → (change : ℕ → P → P) → (room : ℕ) → Desk → List Event → P → P
+position change room d [] p = p
+position change room d (e ∷ more) p =
+    position change room (after room d e) more (cond (counts room d e) (change e.ticket p) p)
+
+-- No open ticket is newer than the last one
+abbrev pub Legal : ℕ → List ℕ → Type 0
+Legal last [] = ⊤
+Legal last (x ∷ rest) = (x ≤ last) × Legal last rest

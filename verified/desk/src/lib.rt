@@ -1,0 +1,61 @@
+//! Who still waits for an answer. Every question gets a ticket, and a ticket is good for one answer.
+#![targets("x86_64-linux")]
+#![total]
+
+/// The last ticket that a page can count to
+const MOST: u64 = 9007199254740991;
+const ASK: u64 = 0;
+const CLEAR: u64 = 3;
+
+fn holds(open: &[u64], ticket: u64) -> bool
+    ensures { result ≡ specs.holds ticket open.now }
+{
+    for &t in open {
+        if t == ticket {
+            return true;
+        }
+    }
+    false
+}
+
+/// Takes what happens, a ticket, the room for open questions, the last ticket and the open ones.
+/// It gives 1 for an answer or a drop that counts, or the new ticket, then the desk as it is now
+pub fn answer(said: &[u64]) -> Vec<u64>
+    ensures { result ≡ specs.answer said.now }
+{
+    let mut out = Vec::new();
+    if said.len() < 4 {
+        return out;
+    }
+    let what = said[0];
+    let ticket = said[1];
+    let last = said[3];
+    let open = &said[4..];
+    if what == ASK {
+        if open.len() as u64 >= said[2] || last >= MOST {
+            out.push(0);
+            out.push(last);
+        } else {
+            out.push(last + 1);
+            out.push(last + 1);
+            out.push(last + 1);
+        }
+        for &t in open {
+            out.push(t);
+        }
+        return out;
+    }
+    if what == CLEAR {
+        out.push(0);
+        out.push(last);
+        return out;
+    }
+    out.push(if holds(open, ticket) { 1 } else { 0 });
+    out.push(last);
+    for &t in open {
+        if t != ticket {
+            out.push(t);
+        }
+    }
+    out
+}
