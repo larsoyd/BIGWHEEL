@@ -183,6 +183,7 @@ pub fn haft(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
         }
         _ => {
             // a sceptre with a sign or a skull
+            kit.see(SCEPTRE);
             if kit.chance(30) {
                 skull(kit, 8, inks.dark, N(300), (ZERO, high + N(250), ZERO));
                 up = high + N(500);

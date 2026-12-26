@@ -4,7 +4,7 @@ use crate::kit::{At, Kit, HERE, ZERO};
 use crate::marks::{DIAMOND, HEART, SPADE, STEM};
 use crate::num::N;
 use crate::role::Role;
-use crate::sight::{BADGE, CASE, COGS, DIAL, HEART as HEART_SEEN, JEWEL, ORB, SPADE as SPADE_SEEN, STAR, SWING, VESSEL};
+use crate::sight::{BADGE, CASE, COGS, DIAL, HEART as HEART_SEEN, JEWEL, ORB, STAR, SWING, VESSEL};
 use crate::tools;
 
 /// The inks of a model, by the part that they play
@@ -333,7 +333,7 @@ fn crest(kit: &mut Kit, inks: &Inks, role: &Role) -> Body {
     let front = emblem(kit, sort, points, size.cent(83), -d, d);
     kit.show(back, inks.trim, 30, 0);
     kit.show(front, inks.main, 30, 0);
-    kit.see(BADGE | [STAR, HEART_SEEN, JEWEL, SPADE_SEEN, STAR, 0][sort as usize % 6]);
+    kit.see(BADGE | [STAR, HEART_SEEN, JEWEL, 0, STAR, 0][sort as usize % 6]);
     Body {
         front: (ZERO, ZERO, d),
         face: size.cent(42),

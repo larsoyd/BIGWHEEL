@@ -188,7 +188,8 @@ pub fn meaning(words: &[u64]) -> Option<Role>
 
 /// How such a card looks, and nothing for words that describe none
 pub fn look(words: &[u64]) -> Option<(Role, Look)>
-    ensures { (role : _) (look : _) → result ≡ Some (role, look) → legal look.words ≡ true }
+    ensures sound { (role : _) (look : _) → result ≡ Some (role, look) → legal look.words ≡ true }
+    ensures whole { (found : _) → result ≡ Some found → length words.now ≡ 21 }
 {
     match meaning(words) {
         Some(role) => {

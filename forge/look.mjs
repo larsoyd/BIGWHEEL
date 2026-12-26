@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {ask} from '../src/engine.js'
 import {model,picture} from '../src/modeler.js'
 import {held,stance} from '../src/rig.js'
-import {orders,readCards,seenWords,shapeWords} from '../src/wire.js'
+import {nameWords,orders,readCards,seenWords,shapeWords} from '../src/wire.js'
 import {png} from './png.mjs'
 const [,,out,which='1',asked=40,side=192,share=.5]=process.argv.map((x,i)=>i>3?Number(x):x)
 if(!out)throw Error('usage: node forge/look.mjs OUT.png [first seed | first seed:THING | seed/card,seed/card...] [cards] [side] [share]')
@@ -26,7 +26,7 @@ for(let i=0;i<count;i++){
  const [seed,k]=picks[i],card=deal(seed,k),{rank,parts}=card
  const words=ask(shapeWords(seed,card)),began=performance.now(),made=model(words)
  times.push(performance.now()-began)
- console.log('[look] at='+i+' seed='+seed+' k='+k+' rank='+rank+' does='+parts.map(p=>p.does)+' needs='+parts.map(p=>p.needs)+' solids='+words[6]+' parts='+words[7]+' joints='+words[8]+' shows='+shows(ask(seenWords(seed,card)))+
+ console.log('[look] at='+i+' name="'+String.fromCharCode(...ask(nameWords(seed,card)))+'" seed='+seed+' k='+k+' rank='+rank+' does='+parts.map(p=>p.does)+' needs='+parts.map(p=>p.needs)+' solids='+words[6]+' parts='+words[7]+' joints='+words[8]+' shows='+shows(ask(seenWords(seed,card)))+
   (made.refused?' refused='+made.refused+' solid='+made.at:' corners='+made.meshes.reduce((n,m)=>n+m.vertices,0)+' mended='+made.mended+' ms='+times.at(-1).toFixed(1)))
  if(made.refused)continue
  const dots=picture(stance(made,made.rig.map(()=>share),held(words)[2]),inks,side),x0=i%across*side,y0=Math.floor(i/across)*side

@@ -11,7 +11,7 @@ fn above(at: At, y: N) -> At {
 
 /// One of the four signs, standing out from a plate
 pub fn suit(kit: &mut Kit, k: u8, size: N, at: At) -> u32 {
-    kit.see([sight::STAR, sight::HEART, sight::JEWEL, sight::SPADE][k as usize % 4]);
+    kit.see([sight::STAR, sight::HEART, sight::JEWEL, 0][k as usize % 4]);
     let (back, front, soft) = (N(-40), N(46), N(16));
     let mark = match k {
         0 => kit.star(5, size.cent(46), size, back, front, soft),

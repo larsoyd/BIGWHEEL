@@ -5,9 +5,10 @@
 mod lexicon;
 mod theme;
 
-use crate::lexicon::{Word, HEADS, LOOKS, NOUNS, ORDERS, PEOPLE, TAILS};
+use crate::lexicon::{Word, HEADS, LOOKS, NOUNS, ORDERS, PEOPLE, TAILS, TITLES, WHERE};
 use crate::theme::*;
-use form::{meaning, Role};
+use form::sight::{COIN as COIN_SEEN, FLAME, HEART as HEART_SEEN, JEWEL, STAR, WINGS};
+use form::{look, Look, Role};
 use loot::{draw, stream};
 
 ghost { from Prim.Native.Nat use ◌<◌, ◌≤◌ };
@@ -16,7 +17,12 @@ ghost { from Prim.Native.Nat use ◌<◌, ◌≤◌ };
 pub const ROOM: usize = 22;
 /// How many cards of a run have names to share out
 pub const SHARES: u64 = 128;
-const TRIES: u32 = 120000;
+/// What is only a detail of a relic that is something else besides
+const DETAILS: u64 = FLAME | JEWEL | HEART_SEEN | STAR | COIN_SEEN | WINGS;
+
+/// How many kinds of names are tried, and how many names of each
+const ROUNDS: u32 = 120;
+const TRIES: u32 = 2500;
 /// Where the streams for names begin, behind those for shapes
 const NAMES: u64 = 5000000;
 
@@ -86,125 +92,171 @@ pub fn owner(seed: u64, name: &[u8]) -> u64
     (sum ^ (sum >> 29)).wrapping_mul(11400714819323198485) >> 57
 }
 
-/// Puts words together
+/// What a name goes by: the meanings of the card, what its model is and what else is on it
 #[derive(Drop)]
-struct Pen {
-    luck: u64,
-    text: Vec<u8>,
+struct Card {
+    themes: u32,
+    lead: u64,
+    extra: u64,
 }
 
-impl Pen {
-    fn roll(&mut self, n: usize) -> usize
-        ensures { 0 < n → result < n }
-    {
-        if n == 0 { 0 } else { draw(&mut self.luck, n as u64) as usize }
-    }
-
-    fn say(&mut self, word: &str) {
-        for &c in word.as_bytes() {
-            self.text.push(c);
+/// The words that fit. A thing has to be on the model, and what fits in two ways comes up twice
+fn fitting(list: &[Word], kinds: u32, themes: u32, seen: u64) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    for &(word, kind, of, shows) in list {
+        if kind >= 32 || (kinds >> kind) & 1 == 0 {
+            continue;
+        }
+        let (meant, there) = (of & themes != 0, shows & seen != 0);
+        let bound = shows != 0 || ((kind == THING || (kind == BEAST && kinds & SELF != 0)) && kinds != LOOK);
+        if there || (meant && !bound) {
+            out.push(word);
+        }
+        if there && meant {
+            out.push(word);
         }
     }
+    out
+}
 
-    fn one(&mut self, list: &[&'static str]) {
-        let k = self.roll(list.len());
-        if k < list.len() {
-            self.say(list[k]);
-        }
+fn these(words: &[&'static str]) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    for &word in words {
+        out.push(word);
     }
-
-    /// A word that shares a meaning with the card, or any word after a few that don't
-    fn pick(&mut self, list: &[Word], themes: u32, kinds: u32) -> usize {
-        let mut last = 0;
-        for _ in 0..24 {
-            last = self.roll(list.len());
-            if last < list.len() {
-                let (_, kind, of) = list[last];
-                if of & themes != 0 && kind < 32 && kinds >> kind & 1 == 1 {
-                    return last;
-                }
-            }
-        }
-        last
-    }
-
-    fn word(&mut self, list: &[Word], themes: u32, kinds: u32) {
-        let k = self.pick(list, themes, kinds);
-        if k < list.len() {
-            self.say(list[k].0);
-        }
-    }
-
-    /// One word out of two, the second of which says more about the first
-    fn compound(&mut self, themes: u32) {
-        self.word(&HEADS, themes, 1);
-        self.word(&TAILS, themes, 15);
-    }
+    out
 }
 
 const ANY: u32 = 31;
-const SOLID: u32 = 1;
+const THINGS: u32 = 9;
+const PERSONS: u32 = 2;
 const ALIVE: u32 = 10;
 const SOMEWHERE: u32 = 4;
 const IDEA: u32 = 16;
+/// Heads, orders and looks say nothing of a thing by themselves
+const LOOK: u32 = 1 << 31 | ANY;
+/// Set for the word that says what the card is
+const SELF: u32 = 1 << 30;
+const KINDS: u64 = 58;
 
-fn write(pen: &mut Pen, kind: usize, themes: u32) {
-    match kind {
-        0 | 1 => pen.compound(themes),
-        2 => pen.word(&NOUNS, themes, ANY),
-        3 | 4 => {
-            pen.word(&LOOKS, themes, ANY);
-            pen.say(" ");
-            pen.word(&NOUNS, themes, SOLID | ALIVE);
+/// The parts of a name of one kind, each with the words that may stand there.
+/// Of two words that are not on the model only one goes by what the card means
+fn plan(kind: u64, card: &Card, turn: bool) -> Vec<Vec<&'static str>> {
+    let (lead, all) = (card.lead, card.lead | card.extra);
+    // every card has a stage, so its words would come up too often if they always counted
+    let own = card.themes & !(SEA | CITY);
+    let themes = if turn && own != 0 { own } else { card.themes };
+    let (one, other) = if turn { (themes, !0) } else { (!0, themes) };
+    let first = |kinds: u32| fitting(&NOUNS, kinds | SELF, themes, lead);
+    let whose = || fitting(&NOUNS, ALIVE, themes, all);
+    let looks = |themes: u32| fitting(&LOOKS, LOOK, themes, all);
+    let people = |themes: u32| fitting(&NOUNS, PERSONS | SELF, themes, 0);
+    let mut out = Vec::new();
+    // words in one are few, so they come up half as often as the other kinds
+    match if kind == 0 && turn { 1 } else { kind } {
+        0 => {
+            out.push(fitting(&HEADS, LOOK, !0, 0));
+            out.push(fitting(&TAILS, ANY | SELF, themes, lead));
         }
-        5 | 6 => {
-            pen.word(&NOUNS, themes, ALIVE);
-            pen.say("'s ");
-            pen.word(&NOUNS, themes, SOLID | IDEA);
+        // names that say what the relic is
+        1..=8 => {
+            out.push(looks(themes));
+            out.push(these(&[" "]));
+            out.push(first(THINGS));
         }
-        7 => {
-            pen.one(&PEOPLE);
-            pen.say("'s ");
-            pen.word(&NOUNS, themes, SOLID | IDEA);
+        9..=12 => {
+            out.push(whose());
+            out.push(these(&["'s "]));
+            out.push(first(THINGS));
         }
-        8 => {
-            pen.word(&NOUNS, themes, IDEA);
-            pen.say(" ");
-            pen.word(&NOUNS, themes, SOLID);
+        13..=16 | 51 => {
+            out.push(these(&PEOPLE));
+            out.push(these(&["'s "]));
+            out.push(first(THINGS));
         }
-        9 | 10 => {
-            pen.word(&ORDERS, themes, ANY);
-            pen.say(" the ");
-            pen.word(&NOUNS, themes, SOLID | ALIVE | SOMEWHERE);
+        17 | 18 => {
+            out.push(first(IDEA));
+            out.push(these(&[" "]));
+            out.push(first(THINGS));
         }
-        11 | 17 | 18 | 19 => {
-            pen.one(&["Under the ", "Behind the ", "Past the ", "Beneath the "]);
-            pen.word(&NOUNS, themes, SOLID | SOMEWHERE);
+        19 | 20 => {
+            out.push(first(SOMEWHERE));
+            out.push(these(&[" "]));
+            out.push(first(THINGS));
         }
-        12 => {
-            pen.say("The ");
-            pen.word(&NOUNS, themes, ALIVE);
+        21..=23 | 41 => {
+            out.push(first(THINGS));
+            out.push(these(&[" of the "]));
+            out.push(first(PERSONS | SOMEWHERE));
         }
-        13 => {
-            pen.word(&NOUNS, themes, SOMEWHERE);
-            pen.say(" ");
-            pen.word(&NOUNS, themes, SOLID | IDEA);
+        24 | 25 => {
+            out.push(first(THINGS));
+            out.push(these(&[" of "]));
+            out.push(first(IDEA));
         }
-        14 => {
-            pen.word(&NOUNS, themes, SOLID);
-            pen.say(" of the ");
-            pen.word(&NOUNS, themes, ALIVE | SOMEWHERE);
+        // names of somebody or something to do with it
+        26..=31 => {
+            out.push(first(THINGS));
+            out.push(these(&[" "]));
+            out.push(first(PERSONS));
         }
-        15 => {
-            pen.word(&NOUNS, themes, SOLID | IDEA);
-            pen.say(" and ");
-            pen.word(&NOUNS, themes, SOLID | IDEA);
+        32..=36 | 56 => {
+            out.push(first(THINGS));
+            out.push(these(&[" "]));
+            out.push(first(IDEA));
+        }
+        37 => {
+            out.push(first(THINGS | PERSONS));
+            out.push(these(&[" and "]));
+            out.push(fitting(&NOUNS, THINGS | SELF, themes, card.extra));
+        }
+        38..=40 => {
+            out.push(fitting(&ORDERS, LOOK, one, 0));
+            out.push(these(&[" the "]));
+            out.push(if turn { people(other) } else { first(THINGS | PERSONS) });
+        }
+        // names that leave the relic to the eye
+        42..=45 => {
+            out.push(looks(one));
+            out.push(these(&[" "]));
+            out.push(people(other));
+        }
+        46..=50 => {
+            out.push(these(&PEOPLE));
+            out.push(these(&["'s "]));
+            out.push(first(IDEA));
+        }
+        52 | 53 => {
+            out.push(whose());
+            out.push(these(&["'s "]));
+            out.push(first(IDEA));
+        }
+        54 | 55 => {
+            out.push(fitting(&NOUNS, SOMEWHERE, one, 0));
+            out.push(these(&[" "]));
+            out.push(people(other));
         }
         _ => {
-            pen.one(&["Old ", "Madame ", "Captain ", "Little ", "Saint "]);
-            pen.one(&PEOPLE);
+            out.push(these(if turn { &TITLES } else { &WHERE }));
+            out.push(if turn { these(&PEOPLE) } else { fitting(&NOUNS, THINGS | SOMEWHERE | SELF, !0, lead) });
         }
     }
+    out
+}
+
+/// One name after a plan. A part without words leaves nothing of it
+fn write(luck: &mut u64, plan: &Vec<Vec<&'static str>>) -> Vec<u8> {
+    let mut text = Vec::new();
+    for words in plan {
+        let k = if words.len() == 0 { 0 } else { draw(luck, words.len() as u64) as usize };
+        if k >= words.len() {
+            return Vec::new();
+        }
+        for &c in words[k].as_bytes() {
+            text.push(c);
+        }
+    }
+    text
 }
 
 /// Whether a name says the same thing twice, like a bell of bells
@@ -229,24 +281,29 @@ fn last(name: &[u8]) -> &[u8] {
 }
 
 /// The name of card k. Two cards of a run never share one, whichever is named first
-pub fn name(role: &Role, seed: u64, k: u64, luck: u64) -> Option<Vec<u8>>
+pub fn name(role: &Role, look: &Look, seed: u64, k: u64, luck: u64) -> Option<Vec<u8>>
     requires { k < 128 }
     ensures own { (text : List ℕ) → result ≡ Some text → specs.owner seed text ≡ k }
     ensures room { (text : List ℕ) → result ≡ Some text → length text ≤ 22 }
 {
-    let themes = themes(role);
-    let mut pen = Pen { luck: luck | 1, text: Vec::new() };
-    let mut kind = 0;
-    for i in 0..TRIES {
-        // short names come up more easily, so the kind is settled before the words
-        if i % 3000 == 0 {
-            kind = pen.roll(20);
+    let mut luck = luck | 1;
+    let mut card = Card { themes: themes(role), lead: if look.lead & !DETAILS != 0 { look.lead & !DETAILS } else { look.lead }, extra: look.extra | (look.lead & DETAILS) };
+    for round in 0..ROUNDS {
+        // other cards may own all that a few meanings can say, and then any of them will do
+        if round == ROUNDS / 2 {
+            card.themes = !0;
         }
-        pen.text = Vec::new();
-        // other cards may own all that a few meanings can say, and then any word will do
-        write(&mut pen, kind, if i < TRIES / 2 { themes } else { !0 });
-        if pen.text.len() <= ROOM && !doubled(&pen.text) && owner(seed, &pen.text) == k && owner(seed, last(&pen.text)) % 16 == k % 16 {
-            return Some(pen.text);
+        // short names come up more easily, so the kind is settled before the words
+        let turn = draw(&mut luck, 2) == 1;
+        let plan = plan(draw(&mut luck, KINDS), &card, turn);
+        for _ in 0..TRIES {
+            let text = write(&mut luck, &plan);
+            if text.len() == 0 {
+                break;
+            }
+            if text.len() <= ROOM && !doubled(&text) && owner(seed, &text) == k && owner(seed, last(&text)) % 16 == k % 16 {
+                return Some(text);
+            }
         }
     }
     None
@@ -254,10 +311,10 @@ pub fn name(role: &Role, seed: u64, k: u64, luck: u64) -> Option<Vec<u8>>
 
 /// The name for a card that the page describes like one whose shape it wants. Nothing if it has none
 pub fn answer(words: &[u64]) -> Vec<u8> {
-    match meaning(words) {
-        Some(role) => {
+    match look(words) {
+        Some((role, look)) => {
             let k = words[1] % SHARES;
-            match name(&role, words[0], k, stream(words[0], NAMES + k)) {
+            match name(&role, &look, words[0], k, stream(words[0], NAMES + k)) {
                 Some(text) => text,
                 None => Vec::new(),
             }
