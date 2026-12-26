@@ -6,14 +6,14 @@ from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.proofs.Banks use holding, land_same
 from Rattle.loot.crate.proofs.Caps use land_low
 from Rattle.loot.crate.proofs.Leads use arrives_is, lands_is, way_is, way_lands
-from Rattle.loot.specs use Leads, arrives, land, lands, leave, limit, ways, worth
+from Rattle.loot.specs use Leads, arrives, land, lands, leave, limit, ways, worth_by
 from Rattle.loot.types use
-    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Way as Way, pay-Outcome as Outcome,
-    rule-Rule as Rule
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Table as Table, odds-Way as Way,
+    pay-Outcome as Outcome, rule-Rule as Rule
 
 mod _
-    (f : Floor) (rules : List Rule) (cells : List ℕ) (m : Moment) (l : Landing) (w : Way) (bank first : ℕ)
-    (empty : m.bank ≡ 0) (leads : Leads f rules cells (land f m rules l) (leave f m l (land f m rules l)) w)
+    (f : Floor) (rules : List Rule) (table : Table) (m : Moment) (l : Landing) (w : Way) (bank first : ℕ)
+    (empty : m.bank ≡ 0) (leads : Leads f rules table (land f m rules l) (leave f m l (land f m rules l)) w)
     where
   -- A relic can add what the first landing paid
   abbrev pub both_paid : (both : Bool) → Outcome → Outcome
@@ -22,9 +22,9 @@ mod _
   abbrev pub both_way : (both : Bool) → Way
   both_way both = cond both (record w { points = min (w.points + first) limit }) w
 
-  from_empty : Leads f rules cells (land f m rules l) (leave f (holding m 0) l (land f m rules l)) w
+  from_empty : Leads f rules table (land f m rules l) (leave f (holding m 0) l (land f m rules l)) w
   from_empty =
-      subst (λ n. Leads f rules cells (land f m rules l) (leave f (holding m n) l (land f m rules l)) w) empty leads
+      subst (λ n. Leads f rules table (land f m rules l) (leave f (holding m n) l (land f m rules l)) w) empty leads
 
   pays : w.points ≡ (land f m rules l).points
   pays = ap (λ w'. w'.points) leads.0
@@ -40,21 +40,21 @@ mod _
 
   pub nudge_worth :
       (both : Bool)
-      → arrives cells f.goal (ways f (m.turn + 1)) (both_way both) bank
-      ≡ worth f rules (11 - m.turn) (leave f (holding m bank) l (both_paid both (land f (holding m bank) rules l)))
+      → arrives table f.goal (ways f (m.turn + 1)) (both_way both) bank
+      ≡ worth_by f rules table.grain (11 - m.turn) (leave f (holding m bank) l (both_paid both (land f (holding m bank) rules l)))
   nudge_worth true =
-      arrives_is f rules cells m l (land f m rules l) w (min (w.points + first) limit) bank from_empty more
-      ∙ ap (λ o. worth f rules (11 - m.turn) (leave f (holding m bank) l o)) same
+      arrives_is f rules table m l (land f m rules l) w (min (w.points + first) limit) bank from_empty more
+      ∙ ap (λ o. worth_by f rules table.grain (11 - m.turn) (leave f (holding m bank) l o)) same
   nudge_worth false =
-      way_is f rules cells m l (land f m rules l) w bank empty leads
-      ∙ ap (λ o. worth f rules (11 - m.turn) (leave f (holding m bank) l o)) (sym (land_same f m rules bank l))
+      way_is f rules table m l (land f m rules l) w bank empty leads
+      ∙ ap (λ o. worth_by f rules table.grain (11 - m.turn) (leave f (holding m bank) l o)) (sym (land_same f m rules bank l))
 
   pub nudge_bank :
       (both : Bool)
       → lands (both_way both) bank ≡ (leave f (holding m bank) l (both_paid both (land f (holding m bank) rules l))).bank
   nudge_bank true =
-      lands_is f rules cells m l (land f m rules l) w (min (w.points + first) limit) bank from_empty more
+      lands_is f rules table m l (land f m rules l) w (min (w.points + first) limit) bank from_empty more
       ∙ ap (λ o. (leave f (holding m bank) l o).bank) same
   nudge_bank false =
-      way_lands f rules cells m l (land f m rules l) w bank empty leads
+      way_lands f rules table m l (land f m rules l) w bank empty leads
       ∙ ap (λ o. (leave f (holding m bank) l o).bank) (sym (land_same f m rules bank l))

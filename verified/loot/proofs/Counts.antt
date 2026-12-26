@@ -21,7 +21,7 @@ from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, play-Play as Play,
     play-Throw as Throw, rule-Rule as Rule
 
-summed_split : (n m : ℕ) (h : ℕ → ℕ) → summed (n + m) h ≡ summed n h + summed m (λ i. h (n + i))
+pub summed_split : (n m : ℕ) (h : ℕ → ℕ) → summed (n + m) h ≡ summed n h + summed m (λ i. h (n + i))
 summed_split n zero h = grind
 summed_split n (suc m) h =
     let next : n + suc m ≡ suc (n + m) = omega in

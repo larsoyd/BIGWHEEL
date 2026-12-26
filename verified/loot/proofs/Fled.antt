@@ -13,8 +13,8 @@ from Rattle.loot.specs use
     has, held_to, land, leads, leave, limit, matches, mood, moved, on, paid, seen_as, settled, tallied, totals_as,
     wanted, whole
 from Rattle.loot.types use
-    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Way as Way, pay-Outcome as Outcome,
-    rule-Rule as Rule
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Table as Table, odds-Way as Way,
+    pay-Outcome as Outcome, rule-Rule as Rule
 
 neither : (a b : Bool) → (a || b) ≡ false → (a ≡ false) × (b ≡ false)
 neither false b is = (refl, is)
@@ -145,12 +145,12 @@ mod _ (f : Floor) (m : Moment) (rules : List Rule) (deaf : wanted rules 43 ≡ f
 
 -- So one row serves for a nudge from beside and for one off a skull
 pub moved_either :
-    (f : Floor) (rules : List Rule) (cells : List ℕ) (m : Moment) (view x : ℕ) (w : Way) → wanted rules 43 ≡ false
-    → Moved f rules cells m view x false w → Moved f rules cells m view x true w
-moved_either f rules cells m view x w deaf known =
+    (f : Floor) (rules : List Rule) (table : Table) (m : Moment) (view x : ℕ) (w : Way) → wanted rules 43 ≡ false
+    → Moved f rules table m view x false w → Moved f rules table m view x true w
+moved_either f rules table m view x w deaf known =
     let from = record m { nudges = m.nudges - 1 } in
     let l = seen_as f rules m view x true false in
     let same = land_same f from rules deaf l in
-    subst (λ o. Leads f rules cells o (leave f from (flee f from rules deaf l true) o) w) (sym same)
-      (subst (λ next. Leads f rules cells (land f from rules l) next w)
+    subst (λ o. Leads f rules table o (leave f from (flee f from rules deaf l true) o) w) (sym same)
+      (subst (λ next. Leads f rules table (land f from rules l) next w)
         (sym (leave_same f from rules deaf l (land f from rules l))) known)

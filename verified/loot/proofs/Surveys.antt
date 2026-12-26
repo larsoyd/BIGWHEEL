@@ -10,7 +10,7 @@ from Rattle.loot.specs use
     ways
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Board as Board, odds-Spot as Spot,
-    odds-Way as Way, pay-Outcome as Outcome, rule-Rule as Rule
+    odds-Table as Table, odds-Way as Way, pay-Outcome as Outcome, rule-Rule as Rule
 
 -- What holds of every element, and of a new one for its place, holds of the list with the new one
 pub spread :
@@ -32,8 +32,8 @@ mod _
   spent = record m { nudges = m.nudges - 1 }
 
   -- A row that a landing leads to holds no more ways than there are
-  told_bound : (cells : List ℕ) (l : Landing) (s : Spot) → Told f rules cells m l s → Bound cells f.goal (ways f (m.turn + 1)) s.way
-  told_bound cells l s told = go (dead l) (eqb m.ward 0) told
+  told_bound : (table : Table) (l : Landing) (s : Spot) → Told f rules table m l s → Bound table f.goal (ways f (m.turn + 1)) s.way
+  told_bound table l s told = go (dead l) (eqb m.ward 0) told
     where
       warded : Moment
       warded = record m { ward = m.ward - 1 }
@@ -43,20 +43,20 @@ mod _
           (sunk bare : Bool)
           → cond (sunk && bare) (s ≡ record { way = shut_way; at = l.wedge; shut = l.skulls })
             (let next = leave f (cond sunk warded m) l o in
-              Leads f rules cells o next s.way × (s.at ≡ o.wedge) × (s.shut ≡ cond sunk l.skulls (skulls f next)))
-          → Bound cells f.goal (ways f (m.turn + 1)) s.way
+              Leads f rules table o next s.way × (s.at ≡ o.wedge) × (s.shut ≡ cond sunk l.skulls (skulls f next)))
+          → Bound table f.goal (ways f (m.turn + 1)) s.way
       go true true is =
-          subst (λ s'. Bound cells f.goal (ways f (m.turn + 1)) s'.way) (sym is) (omega, λ _ _ some. absurd (omega some))
-      go true false known = leads_bound f rules cells warded l o s.way size sum early known.0
-      go false true known = leads_bound f rules cells m l o s.way size sum early known.0
-      go false false known = leads_bound f rules cells m l o s.way size sum early known.0
+          subst (λ s'. Bound table f.goal (ways f (m.turn + 1)) s'.way) (sym is) (omega, λ _ _ some. absurd (omega some))
+      go true false known = leads_bound f rules table warded l o s.way size sum early known.0
+      go false true known = leads_bound f rules table m l o s.way size sum early known.0
+      go false false known = leads_bound f rules table m l o s.way size sum early known.0
 
   -- A landing by a nudge is never sunk
   pub moved_told :
-      (cells : List ℕ) (x : ℕ) (fled : Bool) (s : Spot) → Told f rules cells spent (seen_as f rules m view x true fled) s
-      → Moved f rules cells m view x fled s.way
+      (table : Table) (x : ℕ) (fled : Bool) (s : Spot) → Told f rules table spent (seen_as f rules m view x true fled) s
+      → Moved f rules table m view x fled s.way
   unfolding struck
-  moved_told cells x fled s told = (subst by (nudged_lives (has l.skulls l.wedge)) told).0
+  moved_told table x fled s told = (subst by (nudged_lives (has l.skulls l.wedge)) told).0
     where
       l : Landing
       l = seen_as f rules m view x true fled
@@ -68,38 +68,38 @@ mod _
           let o = cond sunk (saved f l.wedge rules) (land f spent rules l) in
           let next = leave f (cond sunk (record spent { ward = m.ward - 1 }) spent) l o in
           cond (sunk && eqb m.ward 0) (s ≡ record { way = shut_way; at = l.wedge; shut = l.skulls })
-            (Leads f rules cells o next s.way × (s.at ≡ o.wedge) × (s.shut ≡ cond sunk l.skulls (skulls f next)))
+            (Leads f rules table o next s.way × (s.at ≡ o.wedge) × (s.shut ≡ cond sunk l.skulls (skulls f next)))
 
   moved_bound :
-      (cells : List ℕ) (x : ℕ) (fled : Bool) (w : Way) → Moved f rules cells m view x fled w
-      → Bound cells f.goal (ways f (m.turn + 1)) w
-  moved_bound cells x fled w known =
+      (table : Table) (x : ℕ) (fled : Bool) (w : Way) → Moved f rules table m view x fled w
+      → Bound table f.goal (ways f (m.turn + 1)) w
+  moved_bound table x fled w known =
       let l = seen_as f rules m view x true fled in
-      leads_bound f rules cells spent l (land f spent rules l) w size sum early known
+      leads_bound f rules table spent l (land f spent rules l) w size sum early known
 
   mod _
-      (cells : List ℕ) (b : Board) (x : ℕ) (s : Spot) (stays : x < length b.stay) (known : Laid f rules cells m view x b)
-      (told : Told f rules cells m (seen_as f rules m view x false false) s)
+      (table : Table) (b : Board) (x : ℕ) (s : Spot) (stays : x < length b.stay) (known : Laid f rules table m view x b)
+      (told : Told f rules table m (seen_as f rules m view x false false) s)
       where
-    stay_sound : (i : ℕ) → Bound cells f.goal (ways f (m.turn + 1)) (get_or (set b.stay x s) i shut_spot).way
+    stay_sound : (i : ℕ) → Bound table f.goal (ways f (m.turn + 1)) (get_or (set b.stay x s) i shut_spot).way
     stay_sound i =
-        spread shut_spot (λ _ s'. Bound cells f.goal (ways f (m.turn + 1)) s'.way) b.stay x s stays
-          (told_bound cells (seen_as f rules m view x false false) s told) i (λ _. known.0.0 i)
+        spread shut_spot (λ _ s'. Bound table f.goal (ways f (m.turn + 1)) s'.way) b.stay x s stays
+          (told_bound table (seen_as f rules m view x false false) s told) i (λ _. known.0.0 i)
 
-    stay_told : (i : ℕ) → i < suc x → Told f rules cells m (seen_as f rules m view i false false) (get_or (set b.stay x s) i shut_spot)
+    stay_told : (i : ℕ) → i < suc x → Told f rules table m (seen_as f rules m view i false false) (get_or (set b.stay x s) i shut_spot)
     stay_told i low =
-        spread shut_spot (λ i s'. Told f rules cells m (seen_as f rules m view i false false) s') b.stay x s stays told i
+        spread shut_spot (λ i s'. Told f rules table m (seen_as f rules m view i false false) s') b.stay x s stays told i
           (elim [ inl before ↦ known.1 i before | inr past ↦ absurd (omega (low, past)) ])
 
     -- Without a nudge in hand only the landing itself counts
-    pub laid_still : m.nudges ≡ 0 → Laid f rules cells m view (suc x) (record b { stay = set b.stay x s })
+    pub laid_still : m.nudges ≡ 0 → Laid f rules table m view (suc x) (record b { stay = set b.stay x s })
     laid_still none =
         ((stay_sound, known.0.1, known.0.2), stay_told, λ some. absurd (omega (none, some)))
 
     pub laid_on :
-        (two three : Way) → x < length b.moved → x < length b.fled → 0 < m.nudges → Moved f rules cells m view x false two
-        → Moved f rules cells m view x true three
-        → Laid f rules cells m view (suc x) (record b {
+        (two three : Way) → x < length b.moved → x < length b.fled → 0 < m.nudges → Moved f rules table m view x false two
+        → Moved f rules table m view x true three
+        → Laid f rules table m view (suc x) (record b {
             stay = set b.stay x s;
             moved = set b.moved x two;
             fled = set b.fled x three;
@@ -107,14 +107,14 @@ mod _
     laid_on two three moves flees some first second =
         ( ( stay_sound
           , λ i.
-              spread shut_way (λ _ w. Bound cells f.goal (ways f (m.turn + 1)) w) b.moved x two moves
-                (moved_bound cells x false two first) i (λ _. known.0.1 i)
+              spread shut_way (λ _ w. Bound table f.goal (ways f (m.turn + 1)) w) b.moved x two moves
+                (moved_bound table x false two first) i (λ _. known.0.1 i)
           , λ i.
-              spread shut_way (λ _ w. Bound cells f.goal (ways f (m.turn + 1)) w) b.fled x three flees
-                (moved_bound cells x true three second) i (λ _. known.0.2 i))
+              spread shut_way (λ _ w. Bound table f.goal (ways f (m.turn + 1)) w) b.fled x three flees
+                (moved_bound table x true three second) i (λ _. known.0.2 i))
         , stay_told
         , λ _ i low.
-            ( spread shut_way (λ i w. Moved f rules cells m view i false w) b.moved x two moves first i
+            ( spread shut_way (λ i w. Moved f rules table m view i false w) b.moved x two moves first i
               (elim [ inl before ↦ (known.2 some i before).0 | inr past ↦ absurd (omega (low, past)) ])
-            , spread shut_way (λ i w. Moved f rules cells m view i true w) b.fled x three flees second i
+            , spread shut_way (λ i w. Moved f rules table m view i true w) b.fled x three flees second i
               (elim [ inl before ↦ (known.2 some i before).1 | inr past ↦ absurd (omega (low, past)) ])))

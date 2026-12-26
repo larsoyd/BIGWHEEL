@@ -1,13 +1,13 @@
 -- A run as a list of numbers, and the runs that such a list can hold
 
-from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌≤◌
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], cond, drop, eqb, length, ltb, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], cond, drop, eqb, length, ltb, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
 from native.List use get_elem?
 from Rattle.loot.specs.Play use held
 from Rattle.loot.types use
-    board-Entry as Entry, field-Moment as Moment, play-Play as Play, rule-Rule as Rule, run-Card as Card, run-Run as
-    Run, wire-Cursor as Cursor
+    board-Entry as Entry, field-Moment as Moment, odds-Worth as Worth, play-Play as Play, rule-Rule as Rule,
+    run-Card as Card, run-Run as Run, wire-Cursor as Cursor
 
 -- A cursor that has met nothing wrong, with these numbers still ahead of it
 abbrev pub At : (words : List ℕ) → Cursor → (ahead : List ℕ) → Type 0
@@ -15,6 +15,21 @@ At words c ahead = (c.sound ≡ true) × (drop c.at words ≡ ahead)
 
 abbrev pub flag_of : Bool → ℕ
 flag_of on = cond on 1 0
+
+-- A count in words of 48 bits, the lowest first, and what such words come to
+abbrev pub count_words : ℕ → List ℕ
+count_words n =
+    [ n % 281474976710656, n / 281474976710656 % 281474976710656, n / 281474976710656 / 281474976710656 ]
+
+abbrev pub count_of : List ℕ → ℕ
+count_of [] = 0
+count_of (word ∷ rest) = word + 281474976710656 * count_of rest
+
+-- One exact count, both ends of one, or no answer
+abbrev pub worth_words : Option Worth → List ℕ
+worth_words None = [ 3 ]
+worth_words (Some w) =
+    cond (eqb w.low w.high) 1 2 ∷ (count_words w.low ++ (count_words w.high ++ count_words w.all))
 
 abbrev pub moment_words : Moment → List ℕ
 moment_words m =

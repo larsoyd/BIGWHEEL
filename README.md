@@ -119,6 +119,8 @@ The game runs its rules from the folder `verified`. They are written in [Rattle]
 | Every dealt card is legal and as strong as its rarity asks | `loot/src/deal.rt` |
 | The odds of a floor are a plain count of the ways to play it | `loot/proofs/Counts.antt` |
 | No way to play beats the odds shown, and one way reaches them | `loot/proofs/Plans.antt` |
+| Where a floor is too large to count, the true count lies between two ends, and a finer count never moves them apart | `loot/proofs/Spans.antt` |
+| A count of any size reaches the page whole | `loot/proofs/Answers.antt` |
 | A Legendary never lowers a payout and never takes a spin, nudge or reroll | `loot/proofs/Legends.antt` |
 | Payouts, banks and all other numbers of a run stay in range | `loot/src` |
 | A saved run comes back unchanged, and no question can break the rules | `loot/proofs/Words.antt` |

@@ -12,6 +12,8 @@ pub mod Count
 pub mod Plans
 pub mod Words
 pub mod Share
+pub mod Game
+pub mod Fare
 pub from Rule use *
 pub from Board use *
 unfoldable pub from Field use *
@@ -26,4 +28,6 @@ unfoldable pub from Count use *
 unfoldable pub from Plans use *
 pub from Words use *
 pub from Share use *
+unfoldable pub from Game use *
+unfoldable pub from Fare use *
 pub mod Saves

@@ -1,0 +1,625 @@
+-- What a floor is worth, where one roll is taken apart into the wheel and the die
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, max, min, not, refl, true, ◌&&◌, ◌||◌,
+    ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from native.Nat use add-mul-div_left, add-mul-mod_self_left, div-eq_of_lt, mod-eq_of_lt, mul-le-mul, mul_assoc, mul_comm, mul-pos
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Counts use summed_flat, summed_split
+from Rattle.loot.crate.proofs.Sums use summed_same, summed_scaled
+from Rattle.loot.crate.proofs.Banks use leave_turn
+from Rattle.loot.crate.proofs.Games use
+    best_way, near_below, near_high, near_low, no_way_beats, one_answer, one_way_gets, rounded_scaled, steady, worth_is
+from Rattle.loot.specs use
+    Calm, Way_to_play, any_move, asked, best_move, best_worth, blanked, chances, dice, due, face_of, faced, faces, fall, fallen, fare, fare_of, foreseen, near_worth, worth_of, finished, has, held,
+    landing, leave, led, look, may_pick, move_worth, nudge, nudge_landing, nudge_moment, nudge_outcome, nudge_play,
+    nudge_start, on_skull, only_if, prize, reachable, rests, rounded, settle, skulls, spin, spin_landed, spin_landing,
+    spin_lost, spin_outcome, spin_start, spins_at, still, stops, struck, summed, surprise, tier, to_come, turned, veiled, view
+from Rattle.loot.types use
+    board-Floor as Floor, fare-Prize as Prize, field-Moment as Moment, pay-Outcome as Outcome,
+    play-Play as Play, play-Throw as Throw, rule-Rule as Rule
+
+-- Counting through n times m things is counting through m rows of n
+rows : (n m : ℕ) (h : ℕ → ℕ → ℕ) → 0 < n
+    → summed (n * m) (λ i. h (i % n) (i / n)) ≡ summed m (λ row. summed n (λ i. h i row))
+rows n zero h some = ap (λ k. summed k (λ i. h (i % n) (i / n))) {x = n * 0} {y = 0} omega
+rows n (suc m) h some =
+    let size : n * suc m ≡ n * m + n = grind in
+    let last : summed n (λ i. h ((n * m + i) % n) ((n * m + i) / n)) ≡ summed n (λ i. h i m) =
+      summed_same n (λ i. h ((n * m + i) % n) ((n * m + i) / n)) (λ i. h i m)
+        (λ i low.
+          let turn : n * m + i ≡ i + n * m = omega in
+          let place : (n * m + i) % n ≡ i = ap (λ k. k % n) turn ∙ add-mul-mod_self_left i n m ∙ mod-eq_of_lt low in
+          let row : (n * m + i) / n ≡ m =
+            ap (λ k. k / n) turn ∙ add-mul-div_left i m some ∙ ap (λ k. k + m) (div-eq_of_lt low) ∙ omega in
+          ap (λ k. h k ((n * m + i) / n)) place ∙ ap (h i) row) in
+    ap (λ k. summed k (λ i. h (i % n) (i / n))) size ∙ summed_split (n * m) n (λ i. h (i % n) (i / n))
+    ∙ omega (rows n m h some, last)
+
+-- A roll is a face of the die and two parts of the wheel
+pub rolls : (parts : ℕ) (h : (face roll again : ℕ) → ℕ) → 0 < parts
+    → summed (256 * (parts * parts)) (λ r. h (r % 256) (r / 256 % parts) (r / 256 / parts))
+      ≡ summed parts (λ again. summed parts (λ roll. summed 256 (λ face. h face roll again)))
+rolls parts h some =
+    rows 256 (parts * parts) (λ face k. h face (k % parts) (k / parts)) omega
+    ∙ rows parts parts (λ roll again. summed 256 (λ face. h face roll again)) some
+
+-- Faces that find the same count together
+pub kinds : (times : ℕ) (g : ℕ → ℕ) → 1 ≤ times → times ≤ 4
+    → summed 256 (λ face. g (cond (leb (32 * times) face) 0 (cond (ltb (face % 32) 18) 1 (cond (ltb (face % 32) 26) 2 3))))
+      ≡ (256 - 32 * times) * g 0 + 18 * times * g 1 + 8 * times * g 2 + 6 * times * g 3
+kinds times g low high =
+    let kind : ℕ → ℕ = kind_of in
+    let all : ℕ → ℕ = λ face. g (cond (leb (32 * times) face) 0 (kind (face % 32))) in
+    let size : 32 * times + (256 - 32 * times) ≡ 256 = omega (high) in
+    let rest : summed (256 - 32 * times) (λ i. all (32 * times + i)) ≡ (256 - 32 * times) * g 0 =
+      summed_same (256 - 32 * times) (λ i. all (32 * times + i)) (λ _. g 0)
+        (λ i _.
+          let past : leb (32 * times) (32 * times + i) ≡ true = grind in
+          ap (λ c. g (cond c 0 (kind ((32 * times + i) % 32)))) past)
+      ∙ summed_flat (256 - 32 * times) (g 0) in
+    let front : summed (32 * times) all ≡ summed (32 * times) (λ i. g (kind (i % 32))) =
+      summed_same (32 * times) all (λ i. g (kind (i % 32)))
+        (λ i less.
+          let before : leb (32 * times) i ≡ false = grind (less) in
+          ap (λ c. g (cond c 0 (kind (i % 32)))) before) in
+    let one : summed 32 (λ i. g (kind i)) ≡ 18 * g 1 + 8 * g 2 + 6 * g 3 =
+      summed_split 26 6 (λ i. g (kind i))
+      ∙ ap (λ n. n + summed 6 (λ i. g (kind (26 + i)))) (summed_split 18 8 (λ i. g (kind i)))
+      ∙ omega
+        ( summed_same 18 (λ i. g (kind i)) (λ _. g 1) (λ i less. ap g (first i less)) ∙ summed_flat 18 (g 1)
+        , summed_same 8 (λ i. g (kind (18 + i))) (λ _. g 2) (λ i less. ap g (second i less)) ∙ summed_flat 8 (g 2)
+        , summed_same 6 (λ i. g (kind (26 + i))) (λ _. g 3) (λ i less. ap g (third i less)) ∙ summed_flat 6 (g 3)) in
+    let many : summed (32 * times) (λ i. g (kind (i % 32))) ≡ times * (18 * g 1 + 8 * g 2 + 6 * g 3) =
+      rows 32 times (λ i _. g (kind i)) omega ∙ summed_flat times (summed 32 (λ i. g (kind i))) ∙ ap (λ n. times * n) one in
+    ap (λ n. summed n all) (sym size) ∙ summed_split (32 * times) (256 - 32 * times) all
+    ∙ grind only (rest, front ∙ many)
+  where
+    kind_of : ℕ → ℕ
+    kind_of i = cond (ltb i 18) 1 (cond (ltb i 26) 2 3)
+    first : (i : ℕ) → i < 18 → kind_of i ≡ 1
+    first i less = grind (less)
+    second : (i : ℕ) → i < 8 → kind_of (18 + i) ≡ 2
+    second i less = grind (less)
+    third : (i : ℕ) → i < 6 → kind_of (26 + i) ≡ 3
+    third i less = grind (less)
+
+-- What a move that the game allows leads to
+given : (c : Bool) (o : Option Play) (q : Play) → only_if c o ≡ Some q → (c ≡ true) × (o ≡ Some q)
+given true o q is = (refl, is)
+given false o q is = absurd (grind_qf (is))
+
+led_by : (c : Bool) (q r : Play) → only_if c (Some q) ≡ Some r → (c ≡ true) × (q ≡ r)
+led_by true q r is = (refl, grind_qf (is))
+led_by false q r is = absurd (grind_qf (is))
+
+mod _ (f : Floor) (rules : List Rule) (z : Prize) (p : Play) where
+  pub spin_falls : (pick : ℕ) (throw : Throw) (q : Play) → p.rest ≡ 0 → p.now.turn < 12 → spin f p rules pick throw ≡ Some q
+      → to_come f rules z q < to_come f rules z p
+  unfolding spin settle
+  spin_falls pick throw q calm early is =
+      let made = led_by _ _ q is in
+      let turn : q.now.turn ≡ p.now.turn + 1 =
+        ap (λ r. r.now.turn) (sym made.1)
+        ∙ leave_turn f (spin_start f p rules pick throw) (spin_landing f p rules pick throw) (spin_outcome f p rules pick throw)
+        ∙ by_ward (on_skull f p rules pick throw && not (on_skull f p rules pick throw && eqb p.now.ward 0)) in
+      let pushed : q.pushed ≡ 0 = ap (λ r. r.pushed) (sym made.1) in
+      let fate : q.fate ≡ 0 = ap (λ r. r.fate) (sym made.1) in
+      grind_qf only (turn, pushed, fate, calm, early)
+    where
+      by_ward : (c : Bool) → (cond c (record p.now { ward = p.now.ward - 1 }) p.now).turn + 1 ≡ p.now.turn + 1
+      by_ward true = refl
+      by_ward false = refl
+
+  by_spin : (pick : ℕ) (throw : Throw) (q : Play)
+      → only_if (eqb p.rest 0 && ltb p.now.turn 12) (spin f p rules pick throw) ≡ Some q
+      → to_come f rules z q < to_come f rules z p
+  by_spin pick throw q is =
+      let open_ = given (eqb p.rest 0 && ltb p.now.turn 12) (spin f p rules pick throw) q is in
+      spin_falls pick throw q (grind_qf only (open_.0)) (grind_qf only (open_.0)) open_.1
+
+  pub nudge_falls :
+      (right : Bool) (by : ℕ) (q : Play) → 0 < p.rest → p.now.turn ≡ p.before.turn + 1 → nudge f p rules right by ≡ Some q
+      → 1 ≤ by → to_come f rules z q < to_come f rules z p
+  unfolding nudge settle reachable
+  nudge_falls right by q landed turned is one =
+      let made = led_by _ _ q is in
+      let turn : q.now.turn ≡ p.before.turn + 1 =
+        ap (λ r. r.now.turn) (sym made.1)
+        ∙ leave_turn f (nudge_start f p rules right by) (nudge_landing f p rules right by) (nudge_outcome f p rules right by) in
+      let pushed : q.pushed ≡ by = ap (λ r. r.pushed) (sym made.1) in
+      let fate : q.fate ≡ 0 = ap (λ r. r.fate) (sym made.1) in
+      let rest : q.rest ≡ p.rest = ap (λ r. r.rest) (sym made.1) in
+      let more : (p.pushed < by) × (p.pushed ≤ 1) = grind_qf only (made.0, one) in
+      grind_qf only (turn, pushed, fate, rest, more, turned, landed)
+
+  pub look_falls : (roll : ℕ) (q : Play) → p.rest ≡ 0 → look f p rules roll ≡ Some q → to_come f rules z q < to_come f rules z p
+  unfolding look
+  look_falls roll q calm is =
+      let made = led_by _ _ q is in
+      let turn : q.now.turn ≡ p.now.turn = ap (λ r. r.now.turn) (sym made.1) in
+      let rest : q.rest ≡ 0 = ap (λ r. r.rest) (sym made.1) in
+      let fate : 0 < q.fate = grind_qf only (ap (λ r. r.fate) (sym made.1)) in
+      let none : p.fate ≡ 0 = grind_qf only (made.0) in
+      grind_qf only (turn, rest, fate, none, calm)
+
+  keep_falls : (q : Play) → 0 < p.rest → Some (rests p.now (still p.found)) ≡ Some q → to_come f rules z q < to_come f rules z p
+  keep_falls q landed is =
+      let same : rests p.now (still p.found) ≡ q = grind_qf (is) in
+      subst (λ r. to_come f rules z r < to_come f rules z p) same (grind_qf only (landed))
+
+pub floor_falls :
+    (f : Floor) (rules : List Rule) (z : Prize) (p : Play) (move roll : ℕ) (q : Play) → any_move f rules p move roll ≡ Some q
+    → to_come f rules z q < to_come f rules z p
+floor_falls f rules z p zero roll q is = by_spin f rules z p 0 (dice f roll) q is
+floor_falls f rules z p (suc zero) roll q is = by_spin f rules z p 1 (dice f roll) q is
+floor_falls f rules z p (suc (suc zero)) roll q is = by_spin f rules z p 2 (dice f roll) q is
+floor_falls f rules z p (suc (suc (suc zero))) roll q is =
+    let open_ = given (eqb p.rest 0) (look f p rules (dice f roll).roll) q is in
+    look_falls f rules z p (dice f roll).roll q (grind_qf only (open_.0)) open_.1
+floor_falls f rules z p (suc (suc (suc (suc zero)))) roll q is =
+    let open_ = given (ltb 0 p.rest && eqb p.phase 0) (Some (rests p.now (still p.found))) q is in
+    keep_falls f rules z p q (grind_qf only (open_.0)) open_.1
+floor_falls f rules z p (suc (suc (suc (suc (suc k))))) roll q is =
+    let open_ =
+      given (ltb 0 p.rest && eqb p.now.turn (p.before.turn + 1)) (nudge f p rules (eqb (k % 2) 1) (k / 2 + 1)) q is in
+    nudge_falls f rules z p (eqb (k % 2) 1) (k / 2 + 1) q (grind_qf only (open_.0)) (grind_qf only (open_.0)) open_.1 omega
+
+mod _ (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) (some : 0 < f.parts) where
+  many : 0 < chances f
+  many = mul-pos {m = 256} omega (mul-pos some some)
+
+  pub fare_is : (p : Play) → fare f rules z up p ≡ max (stops f rules z p) (best_move 9 (move_worth f rules z up p))
+  unfolding fare
+  fare_is p =
+      worth_is (chances f) 9 (any_move f rules) (stops f rules z) many (to_come f rules z) (floor_falls f rules z) up p
+
+  -- A move that leads to one place, or to none, whatever the roll
+  pub sure_move : (p : Play) (move : ℕ) (o : Option Play) → ((roll : ℕ) → any_move f rules p move roll ≡ o)
+      → move_worth f rules z up p move ≡ led (fare f rules z up) o
+  sure_move p move o same =
+      ap (λ sum. rounded up sum (chances f))
+        (summed_same (chances f) (λ roll. led (fare f rules z up) (any_move f rules p move roll))
+          (λ _. led (fare f rules z up) o) (λ roll _. ap (led (fare f rules z up)) (same roll)))
+      ∙ one_answer (chances f) 9 (any_move f rules) (stops f rules z) many up (led (fare f rules z up) o)
+
+  pub look_worth : (p : Play) → p.rest ≡ 0
+      → move_worth f rules z up p 3 ≡ rounded up (summed f.parts (λ a. led (fare f rules z up) (look f p rules a))) f.parts
+  look_worth p calm =
+      let g : ℕ → ℕ = λ a. led (fare f rules z up) (look f p rules a) in
+      let open_ : eqb p.rest 0 ≡ true = grind_qf only (calm) in
+      let inner : (again : ℕ) → summed f.parts (λ a. summed 256 (λ _. g a)) ≡ summed f.parts g * 256 =
+        λ again.
+          summed_same f.parts (λ a. summed 256 (λ _. g a)) (λ a. g a * 256) (λ a _. summed_flat 256 (g a) ∙ mul_comm 256 (g a))
+          ∙ summed_scaled f.parts g 256 in
+      let sum : summed (chances f) (λ roll. led (fare f rules z up) (any_move f rules p 3 roll))
+        ≡ 256 * f.parts * summed f.parts g =
+        summed_same (chances f) (λ roll. led (fare f rules z up) (any_move f rules p 3 roll)) (λ roll. g (roll / 256 % f.parts))
+          (λ roll _. ap (λ c. led (fare f rules z up) (only_if c (look f p rules (roll / 256 % f.parts)))) open_)
+        ∙ rolls f.parts (λ _ a _. g a) some
+        ∙ summed_same f.parts (λ again. summed f.parts (λ a. summed 256 (λ _. g a))) (λ _. summed f.parts g * 256)
+            (λ again _. inner again)
+        ∙ summed_flat f.parts (summed f.parts g * 256) ∙ turn_round f.parts (summed f.parts g) in
+      ap (λ sum. rounded up sum (chances f)) sum
+      ∙ ap (λ n. rounded up (256 * f.parts * summed f.parts g) n) (sym (mul_assoc 256 f.parts f.parts))
+      ∙ rounded_scaled up (256 * f.parts) (summed f.parts g) f.parts (mul-pos {m = 256} omega some) some
+    where
+      turn_round : (a b : ℕ) → a * (b * 256) ≡ 256 * a * b
+      turn_round a b = grind
+
+  -- Faces of the die that find the same lead to the same place
+  mod _ (p : Play) (pick : ℕ) where
+    abbrev wide : ℕ
+    wide = asked rules 52 0
+
+    abbrev only_spins : Bool
+    only_spins = ltb 0 (asked rules 53 0)
+
+    abbrev lands : (roll again face : ℕ) → Option Play
+    lands roll again face = spin f p rules pick (record { roll = roll; again = again; die = face })
+
+    -- A spin by the wedge that it falls on, and by what it finds hidden there
+    mod _ (wedge : ℕ) where
+      abbrev by_skull : Bool
+      by_skull = has (skulls f p.now) wedge
+
+      abbrev by_lost : Bool
+      by_lost = by_skull && eqb p.now.ward 0
+
+      abbrev by_struck : Outcome
+      by_struck = struck f p.now rules (landing f p pick wedge)
+
+      abbrev by_outcome : Outcome
+      by_outcome = cond by_lost (blanked by_struck) by_struck
+
+      abbrev by_start : Moment
+      by_start = cond (by_skull && not by_lost) (record p.now { ward = p.now.ward - 1 }) p.now
+
+      abbrev by_plain : Moment
+      by_plain = leave f by_start (landing f p pick wedge) by_outcome
+
+      abbrev by_found : (uncovers : Bool) → (bonus : ℕ) → Play
+      by_found uncovers bonus =
+          let found = cond uncovers bonus p.found in
+          let found_turn = cond uncovers (cond (ltb 0 found) by_plain.turn 0) p.found_turn in
+          record {
+            now = settle f found found_turn by_start (landing f p pick wedge) by_outcome;
+            before = p.now;
+            pick = pick;
+            fell = wedge;
+            wedge = by_outcome.wedge;
+            origin = p.wedge;
+            stood = by_outcome.wedge;
+            rest = cond by_lost 2 (cond by_skull 3 1);
+            phase = 0;
+            pushed = 0;
+            right = p.right;
+            shut = cond by_skull (skulls f p.now) (skulls f by_plain);
+            first = by_outcome.points;
+            fate = 0;
+            found = found;
+            found_turn = found_turn;
+          }
+
+      abbrev by_finding : (uncovers : Bool) → (bonus : ℕ) → Option Play
+      by_finding uncovers bonus =
+          cond (eqb p.phase 0 && ltb 0 p.now.left && may_pick f p.now pick && not (veiled f p rules))
+            (Some (record (by_found uncovers bonus) { phase = due f (by_found uncovers bonus) rules })) None
+
+      abbrev by_face : (face : ℕ) → Option Play
+      by_face face =
+          by_finding (not by_skull && eqb p.found 0) (surprise f.site by_plain.left face wide only_spins)
+
+    lands_is : (roll again face : ℕ)
+        → lands roll again face ≡ by_face (fallen f p rules pick (record { roll = roll; again = again; die = face })) face
+    unfolding spin
+    lands_is roll again face = refl
+
+    abbrev kind_of : (face : ℕ) → ℕ
+    kind_of face =
+        cond (leb (32 * (1 + min wide 3)) face) 0 (cond (ltb (face % 32) 18) 1 (cond (ltb (face % 32) 26) 2 3))
+
+    abbrev gives : (roll again face : ℕ) → ℕ
+    gives roll again face = led (fare f rules z up) (lands roll again face)
+
+    never : (c : Bool) → (c && false) ≡ false
+    never true = refl
+    never false = refl
+
+    abbrev falls_on : (roll again face : ℕ) → ℕ
+    falls_on roll again face = fallen f p rules pick (record { roll = roll; again = again; die = face })
+
+    -- The wedge hangs on the wheel alone, and only on the parts that count
+    face_free : (roll again one two : ℕ) → falls_on roll again one ≡ falls_on roll again two
+    unfolding fallen
+    face_free roll again one two = refl
+
+    fated : 0 < p.fate → (roll again roll' again' face : ℕ) → falls_on roll again face ≡ falls_on roll' again' face
+    unfolding fallen
+    fated known roll again roll' again' face =
+        let is : ltb 0 p.fate ≡ true = grind_qf only (known) in
+        rw is refl
+
+    falls_once : (not f.twice || ltb 0 p.now.turn) ≡ true → (roll again again' face : ℕ)
+        → falls_on roll again face ≡ falls_on roll again' face
+    unfolding fallen
+    falls_once once roll again again' face = rw once refl
+
+    same_wedge : (roll again roll' again' face : ℕ) → falls_on roll again face ≡ falls_on roll' again' face
+        → lands roll again face ≡ lands roll' again' face
+    same_wedge roll again roll' again' face same =
+        lands_is roll again face ∙ ap (λ w. by_face w face) same ∙ sym (lands_is roll' again' face)
+
+    -- With the bonus found before, no face changes anything
+    none_hidden : eqb p.found 0 ≡ false → (roll again one two : ℕ) → lands roll again one ≡ lands roll again two
+    none_hidden old roll again one two =
+        let w = falls_on roll again one in
+        let shut_ : (not (by_skull w) && eqb p.found 0) ≡ false =
+          ap (λ c. not (by_skull w) && c) old ∙ never (not (by_skull w)) in
+        lands_is roll again one
+        ∙ ap (λ c. by_finding w c (surprise f.site (by_plain w).left one wide only_spins)) shut_
+        ∙ ap (λ c. by_finding w c (surprise f.site (by_plain w).left two wide only_spins)) (sym shut_)
+        ∙ ap (λ w. by_face w two) (face_free roll again one two) ∙ sym (lands_is roll again two)
+
+    same_find : (left face : ℕ)
+        → surprise f.site left face wide only_spins ≡ surprise f.site left (face_of (kind_of face)) wide only_spins
+    same_find left face = grind_qf
+
+    by_kind : (roll again face : ℕ) → lands roll again face ≡ lands roll again (face_of (kind_of face))
+    by_kind roll again face =
+        let w = falls_on roll again face in
+        lands_is roll again face
+        ∙ ap (by_finding w (not (by_skull w) && eqb p.found 0)) (same_find (by_plain w).left face)
+        ∙ ap (λ w. by_face w (face_of (kind_of face))) (face_free roll again face (face_of (kind_of face)))
+        ∙ sym (lands_is roll again (face_of (kind_of face)))
+
+    -- All faces of the die, by the kinds that the code goes through
+    pub all_faces : (roll again : ℕ) → summed 256 (gives roll again) ≡ faced f rules z up p pick roll again 4
+    all_faces roll again = by_old (eqb p.found 0) refl
+      where
+        by_old : (c : Bool) → eqb p.found 0 ≡ c → summed 256 (gives roll again) ≡ faced f rules z up p pick roll again 4
+        by_old true is =
+            summed_same 256 (gives roll again) (λ face. gives roll again (face_of (kind_of face)))
+              (λ face _. ap (led (fare f rules z up)) (by_kind roll again face))
+            ∙ kinds (1 + min wide 3) (λ k. gives roll again (face_of k)) omega omega
+            ∙ omega ∙ ap (λ c. summed 4 (λ k. get_or (faces c wide) k 0 * gives roll again (face_of k))) (sym is)
+        by_old false is =
+            summed_same 256 (gives roll again) (λ _. gives roll again 255)
+              (λ face _. ap (led (fare f rules z up)) (none_hidden is roll again face 255))
+            ∙ summed_flat 256 (gives roll again 255)
+            ∙ omega ∙ ap (λ c. summed 4 (λ k. get_or (faces c wide) k 0 * gives roll again (face_of k))) (sym is)
+
+    -- A sum over whole rolls is one over the two parts of the wheel
+    abbrev each : (roll again : ℕ) → ℕ
+    each roll again = faced f rules z up p pick roll again 4
+
+    whole_rolls :
+        summed (chances f) (λ r. gives (r / 256 % f.parts) (r / 256 / f.parts) (r % 256))
+        ≡ spins_at f rules z up p pick f.parts f.parts
+    whole_rolls =
+        rolls f.parts (λ face roll again. gives roll again face) some
+        ∙ summed_same f.parts (λ again. summed f.parts (λ roll. summed 256 (gives roll again)))
+            (λ again. summed f.parts (λ roll. each roll again))
+            (λ again _.
+              summed_same f.parts (λ roll. summed 256 (gives roll again)) (λ roll. each roll again)
+                (λ roll _. all_faces roll again))
+
+    each_same : (roll again roll' again' : ℕ) → ((face : ℕ) → lands roll again face ≡ lands roll' again' face)
+        → each roll again ≡ each roll' again'
+    each_same roll again roll' again' same =
+        summed_same 4 (λ k. get_or (faces (eqb p.found 0) wide) k 0 * gives roll again (face_of k))
+          (λ k. get_or (faces (eqb p.found 0) wide) k 0 * gives roll' again' (face_of k))
+          (λ k _. ap (λ o. get_or (faces (eqb p.found 0) wide) k 0 * led (fare f rules z up) o) (same (face_of k)))
+
+    abbrev share : (first second : ℕ) → ℕ
+    share first second = rounded up (spins_at f rules z up p pick first second) (256 * (first * second))
+
+    -- Parts that change nothing need not be counted
+    pub fated_share : 0 < p.fate → share 1 1 ≡ share f.parts f.parts
+    fated_share known =
+        let all : spins_at f rules z up p pick f.parts f.parts ≡ f.parts * f.parts * each 0 0 =
+          summed_same f.parts (λ again. summed f.parts (λ roll. each roll again)) (λ _. f.parts * each 0 0)
+            (λ again _.
+              summed_same f.parts (λ roll. each roll again) (λ _. each 0 0)
+                (λ roll _.
+                  each_same roll again 0 0
+                    (λ face. same_wedge roll again 0 0 face (fated known roll again 0 0 face)))
+              ∙ summed_flat f.parts (each 0 0))
+          ∙ summed_flat f.parts (f.parts * each 0 0) ∙ sym (mul_assoc f.parts f.parts (each 0 0)) in
+        sym
+          (ap (λ n. rounded up n (chances f)) (all ∙ ap (λ n. f.parts * f.parts * n) omega)
+          ∙ ap (λ n. rounded up (f.parts * f.parts * spins_at f rules z up p pick 1 1) n) (mul_comm 256 (f.parts * f.parts))
+          ∙ rounded_scaled up (f.parts * f.parts) (spins_at f rules z up p pick 1 1) 256 (mul-pos some some) omega)
+
+    pub single_share : (not f.twice || ltb 0 p.now.turn) ≡ true → share f.parts 1 ≡ share f.parts f.parts
+    single_share once =
+        let row = summed f.parts (λ roll. each roll 0) in
+        let all : spins_at f rules z up p pick f.parts f.parts ≡ f.parts * spins_at f rules z up p pick f.parts 1 =
+          summed_same f.parts (λ again. summed f.parts (λ roll. each roll again)) (λ _. row)
+            (λ again _.
+              summed_same f.parts (λ roll. each roll again) (λ roll. each roll 0)
+                (λ roll _.
+                  each_same roll again roll 0
+                    (λ face. same_wedge roll again roll 0 face (falls_once once roll again 0 face))))
+          ∙ summed_flat f.parts row ∙ ap (λ n. f.parts * n) omega in
+        sym
+          (ap (λ n. rounded up n (chances f)) all
+          ∙ ap (λ n. rounded up (f.parts * spins_at f rules z up p pick f.parts 1) n) (sizes f.parts)
+          ∙ rounded_scaled up f.parts (spins_at f rules z up p pick f.parts 1) (256 * (f.parts * 1)) some
+              (omega some))
+      where
+        sizes : (n : ℕ) → 256 * (n * n) ≡ n * (256 * (n * 1))
+        sizes n = grind
+
+pub pick_worth :
+    (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) (some : 0 < f.parts) (p : Play) (pick : ℕ) → pick < 3
+    → p.rest ≡ 0 → p.now.turn < 12
+    → move_worth f rules z up p pick ≡ rounded up (spins_at f rules z up p pick f.parts f.parts) (chances f)
+pick_worth f rules z up some p pick low calm early =
+    ap (λ n. rounded up n (chances f))
+      (summed_same (chances f) (λ r. led (fare f rules z up) (any_move f rules p pick r))
+        (λ r. gives f rules z up some p pick (r / 256 % f.parts) (r / 256 / f.parts) (r % 256))
+        (λ r _. ap (led (fare f rules z up)) (open_ pick low r))
+      ∙ whole_rolls f rules z up some p pick)
+  where
+    allowed : (eqb p.rest 0 && ltb p.now.turn 12) ≡ true
+    allowed = grind_qf only (calm, early)
+    open_ : (pick : ℕ) → pick < 3 → (r : ℕ)
+        → any_move f rules p pick r ≡ lands f rules z up some p pick (r / 256 % f.parts) (r / 256 / f.parts) (r % 256)
+    open_ zero low r = ap (λ c. only_if c (spin f p rules 0 (dice f r))) allowed
+    open_ (suc zero) low r = ap (λ c. only_if c (spin f p rules 1 (dice f r))) allowed
+    open_ (suc (suc zero)) low r = ap (λ c. only_if c (spin f p rules 2 (dice f r))) allowed
+    open_ (suc (suc (suc k))) low r = absurd (omega low)
+
+mod _ (f : Floor) (rules : List Rule) (z : Prize) (p : Play) where
+  pub spin_rests : (pick : ℕ) (throw : Throw) (q : Play) → spin f p rules pick throw ≡ Some q → 0 < q.rest
+  unfolding spin
+  spin_rests pick throw q is =
+      let made = led_by _ _ q is in
+      let rest : q.rest ≡ cond (spin_lost f p rules pick throw) 2 (cond (on_skull f p rules pick throw) 3 1) =
+        ap (λ r. r.rest) (sym made.1) in
+      omega (rest, some_rest (spin_lost f p rules pick throw) (on_skull f p rules pick throw))
+    where
+      some_rest : (a b : Bool) → 0 < cond a 2 (cond b 3 1)
+      some_rest true b = omega
+      some_rest false true = omega
+      some_rest false false = omega
+
+  pub look_calm : (roll : ℕ) (q : Play) → Calm f rules z p → p.rest ≡ 0 → look f p rules roll ≡ Some q → Calm f rules z q
+  unfolding look
+  look_calm roll q calm none is _ =
+      let made = led_by _ _ q is in
+      subst (λ r. r ≡ record (rests r.now r.found) { fate = r.fate }) made.1
+        (ap (λ r. record r { fate = fall f roll + 1; rest = 0 }) (calm none))
+
+  look_shut : (roll : ℕ) → veiled f p rules ≡ false → look f p rules roll ≡ None
+  unfolding look
+  look_shut roll shut_ = ap (λ c. cond c (Some (record p { fate = fall f roll + 1; rest = 0 })) None) shut_
+
+  spin_shut : (pick : ℕ) (throw : Throw) → (eqb p.phase 0 && ltb 0 p.now.left) ≡ false → spin f p rules pick throw ≡ None
+  unfolding spin
+  spin_shut pick throw shut_ =
+      ap (λ c. cond c (Some (record (spin_landed f p rules pick throw) { phase = due f (spin_landed f p rules pick throw) rules })) None)
+        (closed (eqb p.phase 0) (ltb 0 p.now.left) (may_pick f p.now pick) (not (veiled f p rules)) shut_)
+    where
+      closed : (a b c d : Bool) → (a && b) ≡ false → (a && b && c && d) ≡ false
+      closed a b c d is = grind_qf only (is)
+
+either : (c : Bool) → only_if c None ≡ None
+either true = refl
+either false = refl
+
+-- What each move is worth from a landing, and before a spin
+mod _ (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) (some : 0 < f.parts) (p : Play) where
+  abbrev gets : ℕ → ℕ
+  gets = move_worth f rules z up p
+
+  abbrev after : Option Play → ℕ
+  after = led (fare f rules z up)
+
+  landed_low : 0 < p.rest → (move : ℕ) → move < 4 → gets move ≡ 0
+  landed_low rest move low = sure_move f rules z up some p move None (none move low)
+    where
+      off : eqb p.rest 0 ≡ false
+      off = grind_qf only (rest)
+      none : (move : ℕ) → move < 4 → (roll : ℕ) → any_move f rules p move roll ≡ None
+      none zero low roll = ap (λ c. only_if (c && ltb p.now.turn 12) (spin f p rules 0 (dice f roll))) off
+      none (suc zero) low roll = ap (λ c. only_if (c && ltb p.now.turn 12) (spin f p rules 1 (dice f roll))) off
+      none (suc (suc zero)) low roll = ap (λ c. only_if (c && ltb p.now.turn 12) (spin f p rules 2 (dice f roll))) off
+      none (suc (suc (suc zero))) low roll = ap (λ c. only_if c (look f p rules (dice f roll).roll)) off
+      none (suc (suc (suc (suc k)))) low roll = absurd (omega low)
+
+  pub keep_worth : 0 < p.rest
+      → best_move 5 gets ≡ cond (eqb p.phase 0) (fare f rules z up (rests p.now (still p.found))) 0
+  keep_worth rest =
+      let on : ltb 0 p.rest ≡ true = grind_qf only (rest) in
+      let kept = sure_move f rules z up some p 4 (only_if (eqb p.phase 0) (Some (rests p.now (still p.found))))
+        (λ roll. ap (λ c. only_if (c && eqb p.phase 0) (Some (rests p.now (still p.found)))) on) in
+      omega
+        ( landed_low rest 0 omega, landed_low rest 1 omega, landed_low rest 2 omega, landed_low rest 3 omega, kept
+        , by_phase (eqb p.phase 0) (rests p.now (still p.found)))
+    where
+      by_phase : (c : Bool) (q : Play) → after (only_if c (Some q)) ≡ cond c (fare f rules z up q) 0
+      by_phase true q = refl
+      by_phase false q = refl
+
+  pub nudge_worth : 0 < p.rest → p.now.turn ≡ p.before.turn + 1 → (k : ℕ)
+      → gets (5 + k) ≡ after (nudge f p rules (eqb (k % 2) 1) (k / 2 + 1))
+  nudge_worth rest turn k =
+      let on : (ltb 0 p.rest && eqb p.now.turn (p.before.turn + 1)) ≡ true = grind_qf only (rest, turn) in
+      let next : 5 + k ≡ suc (suc (suc (suc (suc k)))) = omega in
+      ap gets next
+      ∙ sure_move f rules z up some p (suc (suc (suc (suc (suc k))))) (nudge f p rules (eqb (k % 2) 1) (k / 2 + 1))
+          (λ roll. ap (λ c. only_if c (nudge f p rules (eqb (k % 2) 1) (k / 2 + 1))) on)
+
+  rested_high : p.rest ≡ 0 → (k : ℕ) → gets (suc (suc (suc (suc k)))) ≡ 0
+  rested_high rest k = sure_move f rules z up some p (suc (suc (suc (suc k)))) None (none k)
+    where
+      off : ltb 0 p.rest ≡ false
+      off = grind_qf only (rest)
+      none : (k roll : ℕ) → any_move f rules p (suc (suc (suc (suc k)))) roll ≡ None
+      none zero roll = ap (λ c. only_if (c && eqb p.phase 0) (Some (rests p.now (still p.found)))) off
+      none (suc k) roll =
+          ap (λ c. only_if (c && eqb p.now.turn (p.before.turn + 1)) (nudge f p rules (eqb (k % 2) 1) (k / 2 + 1))) off
+
+  pub no_look : veiled f p rules ≡ false → gets 3 ≡ 0
+  no_look shut_ =
+      sure_move f rules z up some p 3 None
+        (λ roll. ap (only_if (eqb p.rest 0)) (look_shut f rules z p (dice f roll).roll shut_) ∙ either (eqb p.rest 0))
+
+  -- Before a spin the best is to stop, to look ahead or one of the three picks
+  pub rested_worth : p.rest ≡ 0 → fare f rules z up p ≡ max (max (stops f rules z p) (gets 3)) (best_move 3 gets)
+  rested_worth rest =
+      fare_is f rules z up some p
+      ∙ omega (rested_high rest 0, rested_high rest 1, rested_high rest 2, rested_high rest 3, rested_high rest 4)
+
+  -- With no spin left there is only what the floor is worth now
+  pub over_worth : p.rest ≡ 0 → ((not (eqb p.phase 0) || eqb p.now.left 0) || leb 12 p.now.turn) ≡ true
+      → p.now.left + p.now.turn ≤ 12 → fare f rules z up p ≡ stops f rules z p
+  over_worth rest over time =
+      let closed : (eqb p.phase 0 && ltb 0 p.now.left) ≡ false = grind_qf only (over, time) in
+      let seen : veiled f p rules ≡ false =
+        shut_look (eqb p.phase 0) (ltb 0 p.now.left) (eqb p.fate 0) (foreseen f p.now (view f p.now.bank) rules) closed in
+      let last : gets 3 ≡ 0 = no_look seen in
+      rested_worth rest ∙ omega (no_pick closed 0 omega, no_pick closed 1 omega, no_pick closed 2 omega, last)
+    where
+      shut_look : (a b c d : Bool) → (a && b) ≡ false → (a && b && c && d) ≡ false
+      shut_look a b c d is = grind_qf only (is)
+      open_ : Bool
+      open_ = eqb p.rest 0 && ltb p.now.turn 12
+      no_pick : (eqb p.phase 0 && ltb 0 p.now.left) ≡ false → (pick : ℕ) → pick < 3 → gets pick ≡ 0
+      no_pick closed pick low = sure_move f rules z up some p pick None (none pick low)
+        where
+          none : (pick : ℕ) → pick < 3 → (roll : ℕ) → any_move f rules p pick roll ≡ None
+          none zero low roll = ap (only_if open_) (spin_shut f rules z p 0 (dice f roll) closed) ∙ either open_
+          none (suc zero) low roll = ap (only_if open_) (spin_shut f rules z p 1 (dice f roll) closed) ∙ either open_
+          none (suc (suc zero)) low roll = ap (only_if open_) (spin_shut f rules z p 2 (dice f roll) closed) ∙ either open_
+          none (suc (suc (suc k))) low roll = absurd (omega low)
+
+-- No floor is worth more than twice what is certain
+pub prize_low :
+    (z : Prize) → ((i : ℕ) → (get_or z.plain i 0 ≤ 1099511627776) × (get_or z.found i 0 ≤ 1099511627776))
+    → z.chip ≤ 1048576 → (bank found : ℕ) → prize z bank found ≤ 2199023255552
+prize_low z small cheap bank found =
+    let most : min bank 1048576 ≤ 1048576 = omega in
+    let tenth : z.chip * min bank 1048576 ≤ 1048576 * 1048576 = mul-le-mul cheap most in
+    omega (by_found (eqb found 3) (tier z bank), tenth)
+  where
+    by_found : (c : Bool) (i : ℕ) → get_or (cond c z.found z.plain) i 0 ≤ 1099511627776
+    by_found true i = (small i).1
+    by_found false i = (small i).0
+
+pub fare_low :
+    (f : Floor) (rules : List Rule) (z : Prize) (up : Bool) → 0 < f.parts
+    → ((i : ℕ) → (get_or z.plain i 0 ≤ 1099511627776) × (get_or z.found i 0 ≤ 1099511627776))
+    → (z.chip ≤ 1048576) × (z.lost ≤ 1099511627776) → (p : Play) → fare f rules z up p ≤ 2199023255552
+unfolding fare
+fare_low f rules z up some small few p =
+    near_below (chances f) 9 (any_move f rules) (stops f rules z) (many f rules z up some) 2199023255552
+      (λ q. by_end (finished f rules q) (eqb q.phase 6) (prize z q.now.bank q.found)
+        (prize_low z small few.0 q.now.bank q.found)) up
+      (to_come f rules z p) p
+  where
+    by_end : (c d : Bool) (n : ℕ) → n ≤ 2199023255552 → cond c n (cond d z.lost 0) ≤ 2199023255552
+    by_end true d n low = low
+    by_end false true n low = omega (few.1)
+    by_end false false n low = omega
+
+-- The rounded shares hold the exact worth between them, no play beats it and one gets it
+mod _ (f : Floor) (rules : List Rule) (z : Prize) (some : 0 < f.parts) (p : Play) where
+  long_enough : (up : Bool) (n : ℕ) → to_come f rules z p ≤ n
+      → fare f rules z up p ≡ near_worth (chances f) 9 (any_move f rules) (stops f rules z) up n p
+  unfolding fare
+  long_enough up n long =
+      steady (chances f) 9 (any_move f rules) (stops f rules z) (many f rules z up some) (to_come f rules z)
+        (floor_falls f rules z) up (to_come f rules z p) n p omega long
+
+  pub fare_under : (n : ℕ) → to_come f rules z p ≤ n → fare f rules z false p * chances f ^ n ≤ fare_of f rules z n p
+  unfolding fare_of
+  fare_under n long =
+      subst (λ x. x * chances f ^ n ≤ best_worth (chances f) 9 (any_move f rules) (stops f rules z) n p)
+        (sym (long_enough false n long))
+        (near_low (chances f) 9 (any_move f rules) (stops f rules z) (many f rules z false some) n p)
+
+  pub fare_over : (n : ℕ) → to_come f rules z p ≤ n → fare_of f rules z n p ≤ fare f rules z true p * chances f ^ n
+  unfolding fare_of
+  fare_over n long =
+      subst (λ x. best_worth (chances f) 9 (any_move f rules) (stops f rules z) n p ≤ x * chances f ^ n)
+        (sym (long_enough true n long))
+        (near_high (chances f) 9 (any_move f rules) (stops f rules z) (many f rules z true some) n p)
+
+  pub no_play_beats : (way : Way_to_play Play) (n : ℕ)
+      → worth_of (chances f) 9 (any_move f rules) (stops f rules z) way [] n p ≤ fare_of f rules z n p
+  unfolding fare_of
+  no_play_beats way n =
+      no_way_beats (chances f) 9 (any_move f rules) (stops f rules z) (many f rules z true some) way [] n p
+
+  pub one_play_gets : (n : ℕ)
+      → (way : Way_to_play Play)
+        × (worth_of (chances f) 9 (any_move f rules) (stops f rules z) way [] n p ≡ fare_of f rules z n p)
+  unfolding fare_of
+  one_play_gets n =
+      ( best_way (chances f) 9 (any_move f rules) (stops f rules z) (many f rules z true some) n
+      , one_way_gets (chances f) 9 (any_move f rules) (stops f rules z) (many f rules z true some) n p)

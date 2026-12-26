@@ -500,6 +500,22 @@ pub fn prospect(t: &mut Table, e: &Entry, build: &[Card]) -> Option<u64>
     chance(t, &f, &m, &rules)
 }
 
+/// The same as whole counts, from the start of the floor or from a later moment of it
+pub fn appraise(t: &mut Table, e: &Entry, build: &[Card], now: Option<Moment>, shift: u32) -> Option<Worth>
+    requires { length build.now ≤ 32 × shift ≤ 14 }
+{
+    let rules = rules(build, e.coin);
+    let mut e = *e;
+    e.held = owned(build);
+    e.scars = scars(build);
+    let f = floor(&e, &rules);
+    let m = match now {
+        Some(m) => m,
+        None => first(&f, &rules),
+    };
+    weigh(t, &f, &m, &rules, shift)
+}
+
 fn with(build: &[Card], card: &Card) -> Vec<Card>
     ensures { result ≡ build.now ++ [ card.now ] }
 {
@@ -511,11 +527,17 @@ fn with(build: &[Card], card: &Card) -> Vec<Card>
     out
 }
 
-fn forged(t: &mut Table, seed: u64, coin: u64, k: u8, base: &[u64; 2]) -> Option<Card>
+/// Relic k of a run. One that was made before need not be made again
+fn forged(t: &mut Table, seed: u64, coin: u64, k: u8, base: &[u64; 2], known: &[Option<Card>]) -> Option<Card>
     requires { k ≤ 111 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
 {
     if coin == 1 {
         return Some(older(k % 45));
+    }
+    if (k as usize) < known.len() {
+        if let Some(card) = known[k as usize] {
+            return Some(card);
+        }
     }
     card(t, seed, k, base)
 }
@@ -633,7 +655,16 @@ fn lot(r: &mut u64, d: &Deck, least: u8) -> Option<u8>
 }
 
 /// One card of a pack: the first under the cap, or else the one that goes past it the least
-fn dealt(t: &mut Table, run: &Run, d: &mut Deck, r: &mut u64, base: &[u64; 2], now: Option<u64>, least: u8) -> Option<Card>
+fn dealt(
+    t: &mut Table,
+    run: &Run,
+    d: &mut Deck,
+    r: &mut u64,
+    base: &[u64; 2],
+    now: Option<u64>,
+    least: u8,
+    known: &[Option<Card>],
+) -> Option<Card>
     requires { least ≤ 3 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
     requires small { (p : ℕ) → now ≡ Some p → p ≤ 1000000 }
 {
@@ -645,7 +676,7 @@ fn dealt(t: &mut Table, run: &Run, d: &mut Deck, r: &mut u64, base: &[u64; 2], n
             return best;
         };
         remove(d, k);
-        if let Some(card) = forged(t, run.seed, d.coin, k, base) {
+        if let Some(card) = forged(t, run.seed, d.coin, k, base, known) {
             let past = match now {
                 None => 0,
                 Some(p) => match prospect(t, &e, &with(&run.build, &card)) {
@@ -665,8 +696,16 @@ fn dealt(t: &mut Table, run: &Run, d: &mut Deck, r: &mut u64, base: &[u64; 2], n
     best
 }
 
-/// Draws the cards of a pack
-pub fn pack(t: &mut Table, run: &Run, base: &[u64; 2], least: u8, rolled: u8, shown: &[u8]) -> Option<Vec<Card>>
+/// Draws the cards of a pack. Relics of the run that were made before are taken as they are
+pub fn pack(
+    t: &mut Table,
+    run: &Run,
+    base: &[u64; 2],
+    least: u8,
+    rolled: u8,
+    shown: &[u8],
+    known: &[Option<Card>],
+) -> Option<Vec<Card>>
     requires { least ≤ 3 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
     ensures small { (cards : List types.run-Card) → result ≡ Some cards → 2 ≤ length cards × length cards ≤ 4 }
 {
@@ -678,10 +717,10 @@ pub fn pack(t: &mut Table, run: &Run, base: &[u64; 2], least: u8, rolled: u8, sh
     let mut cards = Vec::new();
     // the last card holds the guarantee, and the others don't depend on it
     for j in 1..n {
-        cards.push(dealt(t, run, &mut d, &mut stream(run.seed, at + j as u64), base, now, 0)?);
+        cards.push(dealt(t, run, &mut d, &mut stream(run.seed, at + j as u64), base, now, 0, known)?);
     }
     let mut r = stream(run.seed, at + 4 + 4 * least as u64);
-    cards.push(dealt(t, run, &mut d, &mut r, base, now, least)?);
+    cards.push(dealt(t, run, &mut d, &mut r, base, now, least, known)?);
     let from = draw(&mut stream(run.seed, at + 19), n as u64) as usize;
     let mut out = Vec::new();
     for k in 0..n as usize {

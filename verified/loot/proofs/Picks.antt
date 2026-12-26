@@ -25,7 +25,7 @@ from Rattle.loot.crate.proofs.Sums use
 from Rattle.loot.crate.proofs.Table use from_blank, read_of, step, wide
 from Rattle.loot.crate.proofs.Ways use arrives_low, raised_low
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
-from Rattle.loot.types use board-Floor as Floor, odds-Board as Board, odds-Spot as Spot
+from Rattle.loot.types use board-Floor as Floor, odds-Board as Board, odds-Spot as Spot, odds-Table as Table
 from Rattle.loot.specs use
     Added, Best, Bound, Sound, arrives, best_pick, better_of, chosen_by, climbed, may_pick, shut_spot, summed, tried_by,
     ways
@@ -39,19 +39,19 @@ odds-climb-rise-requires-clause-unnamed-1 known =
 
 -- After the plain landing no bank has more ways than there are
 rise_low :
-    (cells : List ℕ) (f : Floor) (all : ℕ) (b : Board) (x : ℕ) (spot : Spot) (old new : List ℕ)
-    → Sound cells f.goal all b → get_elem? b.stay x ≡ Some spot → length new ≡ f.goal → ((k : ℕ) → get_or old k 0 ≤ all)
-    → ((k : ℕ) → k < f.goal → get_or new k 0 ≡ max (get_or old k 0) (arrives cells f.goal all spot.way k)) → (k : ℕ)
+    (table : Table) (f : Floor) (all : ℕ) (b : Board) (x : ℕ) (spot : Spot) (old new : List ℕ)
+    → Sound table f.goal all b → get_elem? b.stay x ≡ Some spot → length new ≡ f.goal → ((k : ℕ) → get_or old k 0 ≤ all)
+    → ((k : ℕ) → k < f.goal → get_or new k 0 ≡ max (get_or old k 0) (arrives table f.goal all spot.way k)) → (k : ℕ)
     → get_or new k 0 ≤ all
-rise_low cells f all b x spot old new sound read size before is =
+rise_low table f all b x spot old new sound read size before is =
     let same = read_of shut_spot b.stay x spot read in
-    let bound : Bound cells f.goal all spot.way = subst (λ s. Bound cells f.goal all s.way) same (sound.0 x) in
-    raised_low old new (arrives cells f.goal all spot.way) f.goal all size before
-      (λ k. arrives_low cells f.goal all spot.way k bound) is
+    let bound : Bound table f.goal all spot.way = subst (λ s. Bound table f.goal all s.way) same (sound.0 x) in
+    raised_low old new (arrives table f.goal all spot.way) f.goal all size before
+      (λ k. arrives_low table f.goal all spot.way k bound) is
 
 pub odds-climb-side-requires-clause-low {𝓁} : odds-climb-side-requires-clause-low-goal {𝓁}
 odds-climb-side-requires-clause-low known =
-    rise_low known.args.cells.now known.args.f.now known.args.all known.args.b.now known.args.x known.element-b-stay.value
+    rise_low known.args.t.now known.args.f.now known.args.all known.args.b.now known.args.x known.element-b-stay.value
       known.args.top.old known.borrow-rise.new known.requires.unnamed-1.2 known.element-b-stay.is
       (known.borrow-rise.length ∙ known.requires.unnamed-1.1) known.requires.low known.rise.ensures.value
 
@@ -63,7 +63,7 @@ odds-climb-returns-clause-low known k =
             subst (λ list. get_or list k 0 ≤ known.args.all) (sym way.top-is) (way.side-then-nudges.ensures.low k)
         | inr way ↦
             subst (λ list. get_or list k 0 ≤ known.args.all) (sym way.top-is)
-              (rise_low known.args.cells.now known.args.f.now known.args.all known.args.b.now known.args.x
+              (rise_low known.args.t.now known.args.f.now known.args.all known.args.b.now known.args.x
                 known.element-b-stay.value known.args.top.old known.borrow-rise.new known.requires.unnamed-1.2
                 known.element-b-stay.is (known.borrow-rise.length ∙ known.requires.unnamed-1.1) known.requires.low
                 known.rise.ensures.value k)
@@ -108,7 +108,7 @@ odds-tried-loop-i-preserved known =
     let all = known.args.all in
     let i = known.loop-i.i in
     let odds : ℕ → ℕ = λ i. get_or known.args.odds.now i 0 in
-    let best : ℕ → ℕ → ℕ = λ i. climbed known.args.cells.now f all known.args.b.now (16 * known.args.p + i) in
+    let best : ℕ → ℕ → ℕ = λ i. climbed known.args.t.now f all known.args.b.now (16 * known.args.p + i) in
     let n : odds i ≡ known.element-odds.value = read_is known.args.odds.now i known.element-odds.value known.element-odds.is in
     step (λ n. Added f.goal all odds best n known.if-odds-gt0.sum) i 16 _ known.loop-i-test.is (omega (wide known.target))
       (elim known.if-odds-gt0.branch
@@ -138,7 +138,7 @@ odds-tried-returns-clause-unnamed-2 known =
     let value : ℕ → ℕ → ℕ =
       λ k i.
         get_or known.args.odds.now i 0
-        * climbed known.args.cells.now known.args.f.now known.args.all known.args.b.now (16 * known.args.p + i) k in
+        * climbed known.args.t.now known.args.f.now known.args.all known.args.b.now (16 * known.args.p + i) k in
     let ends : known.loop-i.i ≡ 16 = omega in
     λ k below. known.loop-i.invariant.1 k below ∙ ap (λ n. summed n (value k)) ends
 
@@ -159,7 +159,7 @@ odds-chosen-loop-p-preserved known =
     let all = known.args.all in
     let p = known.loop-p.p in
     let allowed = may_pick f known.args.m.now in
-    let value : ℕ → ℕ → ℕ = λ p. climbed known.args.cells.now f all known.args.b.now (16 * p + known.loop-i.i) in
+    let value : ℕ → ℕ → ℕ = λ p. climbed known.args.t.now f all known.args.b.now (16 * p + known.loop-i.i) in
     let Good : List ℕ → Type 0 = λ top. Best f.goal allowed value (suc p) top × ((k : ℕ) → get_or top k 0 ≤ all) in
     step (λ n. Best f.goal allowed value n known.if-open.top × ((k : ℕ) → get_or known.if-open.top k 0 ≤ all)) p 3 _
       known.loop-p-test.is omega
@@ -201,7 +201,7 @@ odds-chosen-loop-i-preserved known =
     let i = known.loop-i.i in
     let odds : ℕ → ℕ = λ i. get_or f.odds i 0 in
     let best : ℕ → ℕ → ℕ =
-      λ i k. best_pick (may_pick f known.args.m.now) (λ p. climbed known.args.cells.now f all known.args.b.now (16 * p + i) k) 3 in
+      λ i k. best_pick (may_pick f known.args.m.now) (λ p. climbed known.args.t.now f all known.args.b.now (16 * p + i) k) 3 in
     let n : odds i ≡ known.element-f-odds.value = read_is f.odds i known.element-f-odds.value known.element-f-odds.is in
     let top : known.loop-p.top ≡ known.deref.result.now = sym known.deref.ensures.value in
     let old = known.deref_mut-2.ensures.before in
@@ -214,7 +214,7 @@ odds-chosen-loop-i-preserved known =
           ap (λ list. get_or list k 0) (sym top) ∙ known.loop-p.invariant.0.1 k below
           ∙ ap
             (best_pick (may_pick f known.args.m.now)
-              (λ p. climbed known.args.cells.now f all known.args.b.now (16 * p + i) k)) picks)
+              (λ p. climbed known.args.t.now f all known.args.b.now (16 * p + i) k)) picks)
         (λ k. subst (λ list. get_or list k 0 ≤ all) top (known.loop-p.invariant.1 k))
         (λ k.
           ap (λ list. get_or list k 0) (sym new) ∙ known.gather.ensures.value k
@@ -227,7 +227,7 @@ odds-chosen-returns-clause-unnamed-2 known =
       λ k i.
         get_or f.odds i 0
         * best_pick (may_pick f known.args.m.now)
-          (λ p. climbed known.args.cells.now f known.args.all known.args.b.now (16 * p + i) k) 3 in
+          (λ p. climbed known.args.t.now f known.args.all known.args.b.now (16 * p + i) k) 3 in
     let ends : known.loop-i.i ≡ 16 = omega in
     λ k below. known.loop-i.invariant.1 k below ∙ ap (λ n. summed n (value k)) ends
 
@@ -372,7 +372,7 @@ odds-judge-tried-sum-requires-clause-fits known = go (f.twice && eqb turn 0) ref
           ∙ summed_pairs odds 16 f.parts whole in
         let first : (f.twice ≡ true) × (turn ≡ 0) = grind is in
         omega
-          ( pairs_fit f known.ranges.f-invariant.shares.1 (known.requires.unnamed-1.1 first.0), ap (λ s. s * all) same
+          ( pairs_fit f known.ranges.f-invariant.shares.1 (known.requires.unnamed-1.1 first.1 first.0), ap (λ s. s * all) same
           , ap (λ n. f.parts * f.parts * n) (known.requires.all ∙ ap (λ n. ways f (n + 1)) first.1))
 
 pub odds-judge-returns-then-peek-clause-unnamed-2 {𝓁} : odds-judge-returns-then-peek-clause-unnamed-2-goal {𝓁}
@@ -380,8 +380,8 @@ odds-judge-returns-then-peek-clause-unnamed-2 known k below =
     let f = known.args.f.now in
     let m = known.args.m.now in
     let b = known.args.b.now in
-    let one : ℕ = summed 16 (λ i. get_or f.odds i 0 * chosen_by known.args.cells.now f m known.args.all b i k) in
-    let other : ℕ = best_pick (may_pick f m) (λ pick. tried_by known.args.cells.now f m known.args.all b pick k) 3 in
+    let one : ℕ = summed 16 (λ i. get_or f.odds i 0 * chosen_by known.args.t.now f m known.args.all b i k) in
+    let other : ℕ = best_pick (may_pick f m) (λ pick. tried_by known.args.t.now f m known.args.all b pick k) 3 in
     known.chosen.ensures.unnamed-2 k below ∙ sym (ap (λ seen. cond seen one other) known.if-peek.is)
 
 pub odds-judge-loop-p-preserved {𝓁} : odds-judge-loop-p-preserved-goal {𝓁}
@@ -390,7 +390,7 @@ odds-judge-loop-p-preserved known =
     let b = known.args.b.now in
     let p = known.loop-p.p in
     let allowed = may_pick f known.args.m.now in
-    let value = tried_by known.args.cells.now f known.args.m.now known.args.all b in
+    let value = tried_by known.args.t.now f known.args.m.now known.args.all b in
     step (λ n. Best f.goal allowed value n known.if-open.best) p 3 _ known.loop-p-test.is omega
       (elim known.if-open.branch
         [ inl way ↦
@@ -404,7 +404,7 @@ odds-judge-loop-p-preserved known =
                   way.lift.ensures.value k ∙ ap (λ list. max (get_or list k 0) (get_or way.deref.result.now k 0)) old
                   ∙ ap (max (get_or known.loop-p.best k 0))
                     (ap (λ list. get_or list k 0) sum ∙ way.tried-sum.ensures.unnamed-2 k below
-                    ∙ way.shares-odds.ensures.value (λ x. climbed known.args.cells.now f known.args.all b (16 * p + x) k))))
+                    ∙ way.shares-odds.ensures.value (λ x. climbed known.args.t.now f known.args.all b (16 * p + x) k))))
         | inr way ↦
             subst (Best f.goal allowed value (suc p)) (sym way.best-is)
               (best_past f.goal allowed value p known.loop-p.best known.loop-p.invariant
@@ -416,7 +416,7 @@ odds-judge-returns-clause-unnamed-2 known k below =
     let f = known.args.f.now in
     let m = known.args.m.now in
     let b = known.args.b.now in
-    let one : ℕ = summed 16 (λ i. get_or f.odds i 0 * chosen_by known.args.cells.now f m known.args.all b i k) in
-    let best : ℕ → ℕ = best_pick (may_pick f m) (λ pick. tried_by known.args.cells.now f m known.args.all b pick k) in
+    let one : ℕ = summed 16 (λ i. get_or f.odds i 0 * chosen_by known.args.t.now f m known.args.all b i k) in
+    let best : ℕ → ℕ = best_pick (may_pick f m) (λ pick. tried_by known.args.t.now f m known.args.all b pick k) in
     let picks : known.loop-p.p ≡ 3 = omega in
     known.loop-p.invariant.1 k below ∙ ap best picks ∙ sym (ap (λ seen. cond seen one (best 3)) known.if-peek.is)

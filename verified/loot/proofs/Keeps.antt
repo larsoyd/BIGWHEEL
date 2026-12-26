@@ -1,38 +1,57 @@
 -- What is known of a table still holds once more rows are in it
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌≤◌, ◌<◌
 from RattleGenerated.Prelude use Bool, List, cond, eqb, false, leb, length, refl, true, ◌&&◌, ◌++◌, ◌||◌, ◌≡◌
 from native.List use elements, get_or, lengths
 from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.proofs.Grains use bank_in
 from Rattle.loot.specs use
-    Bound, Kept, Laid, Leads, Moved, Solved, Sound, Told, dead, land, leave, seen_as, shut_spot, shut_way, struck, ways
+    Bound, Kept, Laid, Leads, Moved, Solved, Sound, Told, dead, land, leave, packs, place, seen_as, shut_spot, shut_way,
+    struck, unit, value_by, ways
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Board as Board, odds-Spot as Spot,
-    odds-Way as Way, pay-Outcome as Outcome, rule-Rule as Rule
+    odds-Table as Table, odds-Way as Way, pay-Outcome as Outcome, rule-Rule as Rule
 
-pub kept_same : (cells : List ℕ) → Kept cells cells
-kept_same cells = (omega, λ i _. refl)
+pub kept_same : (t : Table) → Kept t t
+kept_same t = (refl, omega, λ i _. refl)
 
-pub kept_on : (one two three : List ℕ) → Kept one two → Kept two three → Kept one three
+pub kept_on : (one two three : Table) → Kept one two → Kept two three → Kept one three
 kept_on one two three first second =
-    (omega (first.0, second.0), λ i low. second.1 i (omega (low, first.0)) ∙ first.1 i low)
+    ( second.0 ∙ first.0
+    , omega (first.1, second.1)
+    , λ i low. second.2 i (omega (low, first.1)) ∙ first.2 i low)
 
-pub kept_more : (cells row : List ℕ) → Kept cells (cells ++ row)
-kept_more cells row = (grind (lengths), λ i low. grind (elements, lengths))
+pub kept_more : (old new : Table) (row : List ℕ) → new.grain ≡ old.grain → new.cells ≡ old.cells ++ row → Kept old new
+kept_more old new row same more =
+    ( same
+    , subst (λ list. length old.cells ≤ length list) (sym more) (grind (lengths))
+    , λ i low. ap (λ list. get_or list i 0) more ∙ grind (elements, lengths))
 
-pub cell_in : (row goal bank size : ℕ) → 0 < row → row * goal ≤ size → bank < goal → (row - 1) * goal + bank < size
-cell_in zero goal bank size some fits low = absurd (omega some)
-cell_in (suc r) goal bank size some fits low =
-    let same : (suc r - 1) * goal ≡ r * goal = ap (λ n. n * goal) omega in
+cell_in : (row many at size : ℕ) → 0 < row → row * many ≤ size → at < many → (row - 1) * many + at < size
+cell_in zero many at size some fits low = absurd (omega some)
+cell_in (suc r) many at size some fits low =
+    let same : (suc r - 1) * many ≡ r * many = ap (λ n. n * many) omega in
     omega (fits, low, same)
 
-mod _ (old new : List ℕ) (kept : Kept old new) where
+mod _ (old new : Table) (kept : Kept old new) where
+  cell_kept :
+      (goal row bank : ℕ) → 0 < row → row * packs old.grain goal ≤ length old.cells → bank < goal
+      → get_or new.cells (place new goal row bank) 0 ≡ get_or old.cells (place old goal row bank) 0
+  cell_kept goal row bank some fits low =
+      ap (λ g. get_or new.cells ((row - 1) * packs g goal + bank / unit g) 0) kept.0
+      ∙ kept.2 (place old goal row bank)
+        (cell_in row (packs old.grain goal) (bank / unit old.grain) (length old.cells) some fits
+          (bank_in old.grain goal bank low))
+
+  fits_kept : (goal row : ℕ) → row * packs old.grain goal ≤ length old.cells → row * packs new.grain goal ≤ length new.cells
+  fits_kept goal row fits =
+      subst (λ g. row * packs g goal ≤ length new.cells) (sym kept.0) (omega (fits, kept.1))
+
   pub bound_kept : (goal all : ℕ) (w : Way) → Bound old goal all w → Bound new goal all w
   bound_kept goal all w known =
-      ( omega (known.0, kept.0)
+      ( fits_kept goal w.row known.0
       , λ bank low some.
-          subst (λ n. n ≤ all) (sym (kept.1 ((w.row - 1) * goal + bank) (cell_in w.row goal bank (length old) some known.0 low)))
-            (known.1 bank low some))
+          subst (λ n. n ≤ all) (sym (cell_kept goal w.row bank some known.0 low)) (known.1 bank low some))
 
   pub sound_kept : (goal all : ℕ) (b : Board) → Sound old goal all b → Sound new goal all b
   sound_kept goal all b known =
@@ -44,9 +63,10 @@ mod _ (old new : List ℕ) (kept : Kept old new) where
     pub solved_kept : (m : Moment) (row : ℕ) → Solved f rules old m row → Solved f rules new m row
     solved_kept m row known =
         ( known.0
-        , omega (known.1, kept.0)
+        , fits_kept f.goal row known.1
         , λ bank low.
-            kept.1 ((row - 1) * f.goal + bank) (cell_in row f.goal bank (length old) known.0 known.1 low) ∙ known.2 bank low)
+            cell_kept f.goal row bank known.0 known.1 low ∙ known.2 bank low
+            ∙ ap (λ g. value_by f rules g (record m { bank = bank })) (sym kept.0))
 
     other_kept : {A B C : Type 0} (c : Bool) → (B → C) → cond c A B → cond c A C
     other_kept true go known = known
