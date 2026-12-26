@@ -5,7 +5,7 @@
 mod lexicon;
 mod theme;
 
-use crate::lexicon::{Word, HEADS, LOOKS, NOUNS, ORDERS, PEOPLE, TAILS, TITLES, WHERE};
+use crate::lexicon::{Word, HEADS, LOOKS, NOUNS, ORDERS, PEOPLE, TAILS, TITLES, WAYS, WHERE};
 use crate::theme::*;
 use form::sight::{COIN as COIN_SEEN, FLAME, HEART as HEART_SEEN, JEWEL, STAR, WINGS};
 use form::{look, Look, Role};
@@ -15,8 +15,11 @@ ghost { from Prim.Native.Nat use ◌<◌, ◌≤◌ };
 
 /// The most letters that a card has room for
 pub const ROOM: usize = 22;
-/// How many cards of a run have names to share out
+/// How many cards of a run have names to share out, the last ones for routes and dealers
 pub const SHARES: u64 = 128;
+const HOUSE: u64 = 112;
+/// The lane of a dealer, behind the two of the routes
+const DEALER: u64 = 2;
 /// What is only a detail of a relic that is something else besides
 const DETAILS: u64 = FLAME | JEWEL | HEART_SEEN | STAR | COIN_SEEN | WINGS;
 
@@ -94,6 +97,26 @@ pub fn owner(seed: u64, name: &[u8]) -> u64
         }
     }
     (sum ^ (sum >> 29)).wrapping_mul(11400714819323198485) >> 57
+}
+
+/// Which floor and lane may bear a name of the house, by the same check with another start
+fn nook(seed: u64, name: &[u8]) -> u64
+    ensures few { result < 128 }
+    ensures same { result ≡ specs.nook seed name.now }
+{
+    owner(seed ^ 6148914691236517205, name)
+}
+
+/// Whether a card may bear a name
+fn bears(seed: u64, k: u64, name: &[u8]) -> bool
+    requires { k < 4096 }
+    ensures { result ≡ specs.bears seed k name.now }
+{
+    let own = k % SHARES;
+    if own < HOUSE {
+        return owner(seed, name) == own;
+    }
+    owner(seed, name) >= HOUSE && nook(seed, name) == k / SHARES * 4 + (own - HOUSE) / 4
 }
 
 /// What a name goes by: the meanings of the card, what its model is and what else is on it
@@ -248,6 +271,95 @@ fn plan(kind: u64, card: &Card, turn: bool) -> Vec<Vec<&'static str>> {
     out
 }
 
+const WAY_KINDS: u64 = 36;
+
+/// The parts of a name for a route: a way with what lies on it, what it is like or whose it is
+fn way(kind: u64, card: &Card, turn: bool) -> Vec<Vec<&'static str>> {
+    let all = card.lead | card.extra;
+    let own = card.themes & !(SEA | CITY);
+    let themes = if turn && own != 0 { own } else { card.themes };
+    let ways = || fitting(&WAYS, LOOK, card.themes, 0);
+    let mut out = Vec::new();
+    match kind {
+        // what stands on the gate, before a way or a place
+        0..=18 => {
+            out.push(fitting(&NOUNS, THINGS | SELF, 0, card.lead));
+            out.push(these(&[" "]));
+            out.push(if turn { fitting(&NOUNS, SOMEWHERE, card.themes, 0) } else { ways() });
+        }
+        19..=24 => {
+            out.push(fitting(&LOOKS, LOOK, themes, all));
+            out.push(these(&[" "]));
+            out.push(ways());
+        }
+        25..=28 => {
+            out.push(fitting(&NOUNS, ALIVE, themes, all));
+            out.push(these(&["'s "]));
+            out.push(ways());
+        }
+        29 | 30 => {
+            out.push(these(&PEOPLE));
+            out.push(these(&["'s "]));
+            out.push(ways());
+        }
+        31 | 32 => {
+            out.push(fitting(&NOUNS, IDEA, own, 0));
+            out.push(these(&[" "]));
+            out.push(ways());
+        }
+        33 => {
+            out.push(ways());
+            out.push(these(&[" of "]));
+            out.push(fitting(&NOUNS, IDEA, own, 0));
+        }
+        _ => {
+            out.push(fitting(&NOUNS, SOMEWHERE, themes, 0));
+            out.push(these(&[" "]));
+            out.push(ways());
+        }
+    }
+    out
+}
+
+const CREW_KINDS: u64 = 20;
+
+/// The parts of a name for a dealer, most of them after the head
+fn person(kind: u64, card: &Card, turn: bool) -> Vec<Vec<&'static str>> {
+    let own = card.themes & !(SEA | CITY);
+    let themes = if turn && own != 0 { own } else { card.themes };
+    let head = || fitting(&NOUNS, THINGS | SELF, 0, card.lead);
+    let trade = || fitting(&NOUNS, PERSONS | SELF, themes, 0);
+    let mut out = Vec::new();
+    match kind {
+        0..=5 => {
+            out.push(these(&TITLES));
+            out.push(head());
+        }
+        6..=11 => {
+            out.push(these(&PEOPLE));
+            out.push(these(&[" "]));
+            out.push(head());
+        }
+        12..=15 => {
+            out.push(these(&PEOPLE));
+            out.push(these(&[" the "]));
+            out.push(trade());
+        }
+        16 | 17 => {
+            out.push(head());
+            out.push(these(&[" the "]));
+            out.push(trade());
+        }
+        _ => {
+            out.push(these(&["The "]));
+            out.push(fitting(&LOOKS, LOOK, themes, card.lead));
+            out.push(these(&[" "]));
+            out.push(trade());
+        }
+    }
+    out
+}
+
 /// One name after a plan. A part without words leaves nothing of it
 fn write(luck: &mut u64, plan: &Vec<Vec<&'static str>>) -> Vec<u8> {
     let mut text = Vec::new();
@@ -286,8 +398,8 @@ fn last(name: &[u8]) -> &[u8] {
 
 /// The name of card k. Two cards of a run never share one, whichever is named first
 pub fn name(role: &Role, look: &Look, seed: u64, k: u64, luck: u64) -> Option<Vec<u8>>
-    requires { k < 128 }
-    ensures own { (text : List ℕ) → result ≡ Some text → specs.owner seed text ≡ k }
+    requires { k < 4096 }
+    ensures own { (text : List ℕ) → result ≡ Some text → specs.bears seed k text ≡ true }
     ensures room { (text : List ℕ) → result ≡ Some text → length text ≤ 22 }
 {
     let mut luck = luck | 1;
@@ -299,13 +411,22 @@ pub fn name(role: &Role, look: &Look, seed: u64, k: u64, luck: u64) -> Option<Ve
         }
         // short names come up more easily, so the kind is settled before the words
         let turn = draw(&mut luck, 2) == 1;
-        let plan = plan(draw(&mut luck, KINDS), &card, turn);
+        let plan = if k % SHARES < HOUSE {
+            plan(draw(&mut luck, KINDS), &card, turn)
+        } else if (k % SHARES - HOUSE) / 4 == DEALER {
+            person(draw(&mut luck, CREW_KINDS), &card, turn)
+        } else {
+            way(draw(&mut luck, WAY_KINDS), &card, turn)
+        };
         for _ in 0..TRIES {
             let text = write(&mut luck, &plan);
             if text.len() == 0 {
                 break;
             }
-            if text.len() <= ROOM && !doubled(&text) && owner(seed, &text) == k && owner(seed, last(&text)) % 16 == k % 16 {
+            // the two routes of a floor differ in their last word too
+            let ends = owner(seed, last(&text));
+            let apart = if k % SHARES < HOUSE { ends % 16 == k % 16 } else { ends % 2 == k / 4 % 2 };
+            if text.len() <= ROOM && !doubled(&text) && bears(seed, k, &text) && apart {
                 return Some(text);
             }
         }
@@ -317,8 +438,8 @@ pub fn name(role: &Role, look: &Look, seed: u64, k: u64, luck: u64) -> Option<Ve
 pub fn answer(words: &[u64]) -> Vec<u8> {
     match look(words) {
         Some((role, look)) => {
-            let k = words[1] % SHARES;
-            match name(&role, &look, words[0], k, stream(words[0], NAMES + k)) {
+            let k = words[1] % 4096;
+            match name(&role, &look, words[0], k, stream(words[0], NAMES + if k % SHARES < HOUSE { k % SHARES } else { k })) {
                 Some(text) => text,
                 None => Vec::new(),
             }

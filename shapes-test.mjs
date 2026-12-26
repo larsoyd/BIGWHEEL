@@ -1,11 +1,11 @@
 // The shapes that the rules give to cards: built as written, in one piece, and as varied as the cards
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
 import {ask} from './src/engine.js'
 import {SPARE} from './src/foundry.js'
 import {model} from './src/modeler.js'
 import {cardWords,orders,readCards,seenWords,shapeWords} from './src/wire.js'
 import {sights} from './names.mjs'
+import {adrift} from './solids.mjs'
 // The last two parts take the cards that newer runs invent
 const base=ask(orders.base),CARDS=200,PART=Number(process.argv[2]??0),NEW=PART>2
 // a few numbers of a run have no card, a deal passes them over
@@ -41,15 +41,8 @@ for(let i=0;i<CARDS;i++){
  assert(m.meshes.length>=2&&m.meshes.every(mesh=>mesh.volume>0),name+' parts='+m.meshes.length)
  assert(m.meshes.reduce((n,mesh)=>n+mesh.vertices,0)<9000,name+' is too fine for a card')
  // from the first part a chain of neighbours leads to every other, so nothing floats beside the model
- const boxes=m.meshes.map(mesh=>{
-  const low=new Vector3(9,9,9),high=low.clone().negate(),row=m.packed.subarray(mesh.from/2,mesh.from/2+7*mesh.vertices)
-  for(let v=0;v<row.length;v+=7){const p=new Vector3(row[v],row[v+1],row[v+2]).divideScalar(14000);low.min(p);high.max(p)}
-  return {low,high}
- })
- const apart=(a,b)=>new Vector3(...[0,1,2].map(c=>Math.max(0,a.low.getComponent(c)-b.high.getComponent(c),b.low.getComponent(c)-a.high.getComponent(c)))).length()
- const held=new Set([0])
- for(const j of held)for(const n of boxes.keys())if(apart(boxes[j],boxes[n])<.05)held.add(n)
- if(held.size<boxes.length)few.push(name+' parts='+[...boxes.keys()].filter(n=>!held.has(n)))
+ const loose=adrift(m)
+ if(loose.length)few.push(name+' parts='+loose)
  joints+=m.rig.length>0
  seen.set(words.slice(9).join(),name)
  kinds.add(words.slice(6,9).join())

@@ -371,6 +371,11 @@ fn pips(kit: &mut Kit, n: i64, half: N) -> u32 {
     kit.group(&all)
 }
 
+/// The ink of a face. Dark and brown ones are left out, they would make a cruel caricature
+pub fn pale(ink: u32) -> u32 {
+    if ink == 2 || ink == 9 || ink == 16 { 8 } else { ink }
+}
+
 /// A mask with cut out eyes
 pub fn mask(kit: &mut Kit, inks: &Inks) -> Body {
     let (wide, high) = (kit.between(400, 500), kit.between(330, 560));
@@ -382,6 +387,7 @@ pub fn mask(kit: &mut Kit, inks: &Inks) -> Body {
     let eyes = kit.group(&[eye, other]);
     let shell = kit.cut(face, eyes);
     let half = kit.chance(55);
+    let skin = pale(inks.main);
     let shell = if half {
         // one for a ball, that leaves the mouth free
         let chin = kit.ball(wide.cent(86), high, N(400), 32);
@@ -390,7 +396,7 @@ pub fn mask(kit: &mut Kit, inks: &Inks) -> Body {
     } else {
         shell
     };
-    kit.show(shell, inks.main, 40, 0);
+    kit.show(shell, skin, 40, 0);
     let ring = kit.hoop(N(100), N(16), 28);
     let ring = kit.stretch(ring, N(10) * N((wide.cent(30)).0), N(10) * (high.cent(18) + N(20)), N(1000));
     let ring = kit.set(ring, (wide.cent(40), high.cent(16), N(132)), (ZERO, N(180), slant));
@@ -657,8 +663,9 @@ pub fn hourglass(kit: &mut Kit, inks: &Inks) -> Body {
         face: ZERO,
         top: (ZERO, high + N(76), ZERO),
         crown: r.cent(66),
+        // nothing holds on to its thin middle
         side: (r + N(90), ZERO, ZERO),
-        wide: true,
+        wide: false,
         foot: (ZERO, -high - N(80), ZERO),
         stance: plate,
         back: -r,

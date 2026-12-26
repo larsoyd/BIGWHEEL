@@ -16,8 +16,8 @@ export const cells=(names,from)=>names.map(name=>+(from[name]??0))
 const none=[1,0,0,0]
 export const cardWords=c=>[c.k,c.rank,c.face,...Array.from({length:4},(_,i)=>c.parts[i]?cells(rule,c.parts[i]):none).flat()]
 // The questions for the recipe of a card's model and for its name
-const deep=k=>k>=36&&k<45||k>=54&&k<72
-const about=(seed,c)=>[seed,c.k,c.rank,+deep(c.k),+(c.k>=100),...cardWords(c).slice(3)]
+const deep=k=>k>=36&&k<45||k>=54&&k<72||k>=6*128
+const about=(seed,c)=>[seed,c.k,c.rank,+deep(c.k),+(c.k>=100&&c.k<112),...cardWords(c).slice(3)]
 export const shapeWords=(seed,c)=>[orders.shape,...about(seed,c)]
 export const nameWords=(seed,c)=>[orders.call,...about(seed,c)]
 export const seenWords=(seed,c)=>[orders.seen,...about(seed,c)]

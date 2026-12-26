@@ -17,7 +17,7 @@ fn eye(kit: &mut Kit, inks: &Inks, r: N, (x, y, z): At) {
 }
 
 /// Two eyes side by side
-fn eyes(kit: &mut Kit, inks: &Inks, r: N, gap: N, (x, y, z): At) {
+pub fn eyes(kit: &mut Kit, inks: &Inks, r: N, gap: N, (x, y, z): At) {
     eye(kit, inks, r, (x - gap, y, z));
     eye(kit, inks, r, (x + gap, y, z));
 }

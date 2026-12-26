@@ -23,11 +23,13 @@ pub struct Kit {
     /// The size in thousandths and the place of what is built now
     pub scale: N,
     pub away: At,
+    /// The joint that all of it hangs on that asks for none
+    pub hold: u32,
 }
 
 impl Kit {
     pub fn new(luck: u64) -> Kit {
-        Kit { luck, steps: Vec::new(), parts: Vec::new(), joints: Vec::new(), solids: 0, shown: 0, moving: 0, seen: 0, scale: N(1000), away: HERE }
+        Kit { luck, steps: Vec::new(), parts: Vec::new(), joints: Vec::new(), solids: 0, shown: 0, moving: 0, seen: 0, scale: N(1000), away: HERE, hold: 0 }
     }
 
     pub fn roll(&mut self, n: u64) -> u64
@@ -253,11 +255,12 @@ impl Kit {
         self.parts.push(solid);
         self.parts.push(ink);
         self.parts.push(crease);
-        self.parts.push(joint);
+        self.parts.push(if joint == 0 { self.hold } else { joint });
         self.shown = self.shown.wrapping_add(1);
     }
 
     fn joint(&mut self, parent: u32, slides: u32, (x, y, z): At, axis: u32, low: u32, high: u32) -> u32 {
+        let parent = if parent == 0 { self.hold } else { parent };
         for n in [parent, slides, x.place(), y.place(), z.place(), axis, low, high] {
             self.joints.push(n);
         }

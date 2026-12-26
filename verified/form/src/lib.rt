@@ -5,6 +5,7 @@
 mod beast;
 mod body;
 mod craft;
+mod figure;
 mod fitting;
 mod kit;
 mod marks;
@@ -15,8 +16,8 @@ mod tools;
 
 pub use crate::role::{role, Role};
 
-use crate::body::{body, lead, rider, Body, Inks};
-use crate::kit::{Kit, HERE, ZERO};
+use crate::body::{body, lead, rider, stand, Body, Inks};
+use crate::kit::{Kit, ZERO};
 use crate::num::N;
 use crate::role::STEAM;
 use loot::{stream, Rule};
@@ -77,23 +78,11 @@ const BARE: u8 = 2;
 /// Stands a second thing on the first, about half its size
 fn mount(kit: &mut Kit, inks: &Inks, role: &Role, first: u64, body: &Body) {
     let k = rider(kit, first);
-    let luck = kit.roll(1 << 40) | 1;
-    // once on its own, to learn where its foot is
-    let mut trial = Kit::new(luck);
-    let foot = body::body(&mut trial, k, inks, role).foot;
     let scale = N((body.crown * N(3)).0);
     let scale = if scale < N(380) { N(380) } else if scale > N(500) { N(500) } else { scale };
-    let by = |a: N| N((a * scale).0 / 1000);
-    let own = kit.luck;
-    kit.luck = luck;
-    kit.scale = scale;
-    kit.away = (body.top.0 - by(foot.0), body.top.1 - by(foot.1) - N(14), body.top.2 - by(foot.2));
     // it wears the colours the other way round
     let turned = Inks { main: inks.second, second: inks.main, ..*inks };
-    body::body(kit, k, &turned, role);
-    kit.luck = own;
-    kit.scale = N(1000);
-    kit.away = HERE;
+    stand(kit, &turned, role, k, scale, (body.top.0, body.top.1 - N(14), body.top.2));
 }
 
 /// Adds a few things that say more about the card. A rare one has room for more of them
@@ -155,6 +144,36 @@ fn model(role: &Role, luck: u64, load: u8) -> Look {
     Look { words, lead, extra: kit.seen & !lead }
 }
 
+/// One try at a gate or at a dealer. What stands on the one or is the head of the other comes first
+fn house(role: &Role, luck: u64, person: bool) -> Look {
+    let mut kit = Kit::new(luck | 1);
+    let kit = &mut kit;
+    let inks = inks(kit, role.sea);
+    let round = if person {
+        figure::dealer(kit, &inks, role)
+    } else {
+        let k = lead(kit, role);
+        figure::gate(kit, &inks, role, k)
+    };
+    let lead = kit.seen;
+    let yaw = if kit.chance(50) { kit.between(-200, -90) } else { kit.between(90, 200) };
+    Look { words: kit.finish(N(60), yaw, ZERO, N(90)), lead, extra: round & !lead }
+}
+
+/// The model of a route or a dealer, from the first of a few numbers that comes to something
+fn housed(role: &Role, seed: u64, own: u64) -> Look
+    requires { own < 4096 }
+    ensures { legal result.words ≡ true }
+{
+    for n in 0..8 {
+        let look = house(role, stream(seed, HOUSES + 8 * own + n), own % CARDS >= DEALER);
+        if fit(&look.words) {
+            return look;
+        }
+    }
+    shape(role, stream(seed, SHAPES + own))
+}
+
 /// The model of a card, from what it does and a number of its own
 pub fn shape(role: &Role, luck: u64) -> Look
     ensures { legal result.words ≡ true }
@@ -170,6 +189,11 @@ pub fn shape(role: &Role, luck: u64) -> Look
 
 /// Where the streams for shapes begin, behind all that a deal draws from
 const SHAPES: u64 = 4000000;
+const HOUSES: u64 = 4500000;
+/// A run's numbers come round once for each floor, the last ones for its routes and dealer
+const CARDS: u64 = 128;
+const ROUTE: u64 = 112;
+const DEALER: u64 = 120;
 
 /// What a card is about: its run, its number, its rank, its stage and its rules
 pub fn meaning(words: &[u64]) -> Option<Role>
@@ -197,7 +221,8 @@ pub fn look(words: &[u64]) -> Option<(Role, Look)>
 {
     match meaning(words) {
         Some(role) => {
-            let look = shape(&role, stream(words[0], SHAPES + words[1] % 4096));
+            let own = words[1] % 4096;
+            let look = if own % CARDS >= ROUTE { housed(&role, words[0], own) } else { shape(&role, stream(words[0], SHAPES + own)) };
             Some((role, look))
         }
         None => None,

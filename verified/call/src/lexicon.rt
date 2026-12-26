@@ -993,6 +993,42 @@ pub const ORDERS: [Word; 142] = [
     ("Ship", THING, CARGO | SEA, 0), ("Stock", THING, CARGO | COIN, 0),
 ];
 
+/// What leads somewhere, for the routes between two floors
+pub const WAYS: [Word; 85] = [
+    ("Street", PLACE, CITY, 0), ("Avenue", PLACE, CITY, 0), ("Lane", PLACE, CITY | SPEED, 0),
+    ("Row", PLACE, CITY | COUNT, 0), ("Boulevard", PLACE, CITY | SPEED, 0), ("Alley", PLACE, CITY | NIGHT | THORN, 0),
+    ("Stairs", PLACE, CITY | RISE, 0), ("Staircase", PLACE, CITY | RISE, 0),
+    ("Escalator", PLACE, CITY | RISE | WORKS, 0), ("Corridor", PLACE, CITY | LOCK, 0), ("Hallway", PLACE, CITY, 0),
+    ("Passage", PLACE, CITY | SEA, 0), ("Detour", PLACE, CHANGE | CITY, 0), ("Shortcut", PLACE, SPEED | TIME, 0),
+    ("Bypass", PLACE, SPEED | CITY, 0), ("Crossing", PLACE, CHANGE | PAIR | SEA, 0),
+    ("Junction", PLACE, CHANGE | WORKS | CITY, 0), ("Turnstile", PLACE, COUNT | COIN | CITY, 0),
+    ("Tunnel", PLACE, NIGHT | CITY, 0), ("Underpass", PLACE, CITY | NIGHT, 0), ("Overpass", PLACE, CITY | RISE, 0),
+    ("Viaduct", PLACE, RISE | WEIGHT, 0), ("Catwalk", PLACE, RISE | THORN | CITY, 0),
+    ("Ramp", PLACE, RISE | SPEED | CARGO, 0), ("Loop", PLACE, ROUND | CITY, 0), ("Circle", PLACE, ROUND | CITY, 0),
+    ("Turn", PLACE, ROUND | CHANGE, 0), ("Track", PLACE, SPEED | WORKS, 0), ("Line", PLACE, SPEED | COUNT, 0),
+    ("Parade", PLACE, COUNT | CITY, 0), ("Promenade", PLACE, PAIR | HEART | CITY, 0),
+    ("Terrace", PLACE, CITY | EYE, 0), ("Slope", PLACE, WEIGHT | LOSS, 0), ("Descent", PLACE, LOSS | DRAIN | SEA, 0),
+    ("Climb", PLACE, RISE | WEIGHT, 0), ("Ladder", PLACE, RISE | COUNT | SEA, 0),
+    ("Rampart", PLACE, SHELTER | THORN, 0), ("Cloister", PLACE, SHELTER | TIME, 0), ("Mile", PLACE, TIME | COUNT, 0),
+    ("Walk", PLACE, CITY | TIME, 0), ("Gate", PLACE, LOCK | CITY, 0), ("Doorway", PLACE, LOCK | SHELTER, 0),
+    ("Strait", PLACE, SEA, 0), ("Narrows", PLACE, SEA | THORN, 0), ("Channel", PLACE, SEA | DRAIN, 0),
+    ("Canal", PLACE, SEA | DRAIN, 0), ("Causeway", PLACE, SEA | SHELTER, 0), ("Ferry", PLACE, SEA | COIN, 0),
+    ("Gangway", PLACE, SEA | CARGO, 0), ("Jetty", PLACE, SEA | CARGO, 0), ("Pier", PLACE, SEA | CITY, 0),
+    ("Quay", PLACE, SEA | CARGO, 0), ("Wharf", PLACE, SEA | CARGO, 0), ("Dock", PLACE, SEA | CARGO, 0),
+    ("Locks", PLACE, SEA | LOCK, 0), ("Sluice", PLACE, SEA | DRAIN, 0), ("Current", PLACE, SEA | SPEED, 0),
+    ("Undertow", PLACE, SEA | LOSS | DRAIN, 0), ("Rapids", PLACE, SEA | SPEED | THORN, 0),
+    ("Shoals", PLACE, SEA | THORN | LUCK, 0), ("Shallows", PLACE, SEA | LUCK, 0), ("Reef", PLACE, SEA | THORN, 0),
+    ("Trench", PLACE, SEA | WEIGHT | NIGHT, 0), ("Drift", PLACE, SEA | ICE | LOSS, 0),
+    ("Bend", PLACE, SEA | CHANGE, 0), ("Cove", PLACE, SEA | SHELTER, 0), ("Inlet", PLACE, SEA, 0),
+    ("Deep", PLACE, SEA | NIGHT | WEIGHT, 0), ("Tideway", PLACE, SEA | TIME, 0), ("Slipway", PLACE, SEA | WORKS, 0),
+    ("Bridge", PLACE, SEA | CITY, 0), ("Flue", PLACE, STEAM | FIRE, 0), ("Vents", PLACE, STEAM, 0),
+    ("Chute", PLACE, CARGO | SPEED | LOSS, 0), ("Pipeline", PLACE, STEAM | WORKS, 0),
+    ("Skyway", PLACE, RISE | SPEED, 0), ("Gauntlet", PLACE, THORN | DEATH, 0), ("Gamble", PLACE, LUCK | COIN, 0),
+    ("Toll Road", PLACE, COIN | WEIGHT, 0), ("Gold Road", PLACE, GOLD, 0), ("Sunset Strip", PLACE, CITY | GOLD, 0),
+    ("Back Road", PLACE, NIGHT | CHANGE, 0), ("Last Mile", PLACE, DEATH | TIME, 0), ("Rose Walk", PLACE, HEART, 0),
+    ("Frostway", PLACE, ICE, 0),
+];
+
 pub const PEOPLE: [&str; 287] = [
     "Orsola", "Perrin", "Quill", "Mabel", "Ignatius", "Odette", "Barnaby", "Cordelia", "Silas", "Winifred", "Lazlo",
     "Philippa", "Mortimer", "Delphine", "Augustin", "Hester", "Benedict", "Rosalind", "Caspian", "Marguerite",
