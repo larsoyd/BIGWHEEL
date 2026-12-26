@@ -1,0 +1,33 @@
+/// Who may move each thing. A ticket is a number that was never given before
+#[derive(Drop)]
+pub struct Deeds {
+    pub last: u64,
+    pub held: Vec<u64>,
+}
+
+/// Takes a thing from whoever had it
+pub fn claim(deeds: &mut Deeds, thing: usize) -> Option<u64>
+    ensures { (result, deeds.new) ≡ specs.claim deeds.old thing }
+{
+    if thing >= deeds.held.len() || deeds.last >= 9007199254740991 {
+        return None;
+    }
+    deeds.last += 1;
+    deeds.held[thing] = deeds.last;
+    Some(deeds.last)
+}
+
+pub fn holds(deeds: &Deeds, thing: usize, ticket: u64) -> bool
+    ensures { result ≡ specs.holds deeds.now thing ticket }
+{
+    ticket != 0 && thing < deeds.held.len() && deeds.held[thing] == ticket
+}
+
+/// Lets a thing go, which only its owner can do
+pub fn release(deeds: &mut Deeds, thing: usize, ticket: u64)
+    ensures { deeds.new ≡ specs.release deeds.old thing ticket }
+{
+    if holds(deeds, thing, ticket) {
+        deeds.held[thing] = 0;
+    }
+}

@@ -1,4 +1,7 @@
 import {dealPlan} from './deal.js'
+import {after,beside,clip,cue,move,through,timeline,wait as pause} from './flow.js'
+import {curve,shown} from './curve.js'
+import {caption} from './glide.js'
 const clamp=x=>Math.max(0,Math.min(1,x))
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
 const tau=Math.PI*2
@@ -55,52 +58,60 @@ export function goldBurst(c,cx,cy,r,time,w,h){
  }
  c.restore()
 }
+// Where a card lies once it's dealt, and the names of what moves until then
+const flat={across:0,rise:0,bob:0,tilt:0,grow:1,flip:0,arrive:1,fire:0,shine:0}
+const HURRY=.16,FADE=.12,AFTER=.65,LAG=.4
 // Turns the cards of a hand over one by one. Early ones can be taken while the rest is dealt,
 // laid ones lie face up at once, and a pack that waits is dealt when it is told to begin
-export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,early=false,laid=false,calm=false,wait=false,placed=wait,hint='',turned=()=>{},done=()=>{}}={}){
- const plan=dealPlan(hand,fast,soft,calm),{cards,scale}=plan,middle=(hand.length-1)/2
+export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,early=false,laid=false,calm=false,wait=false,placed=wait,lying=[],hint='',turned=()=>{},done=()=>{}}={}){
+ const plan=dealPlan(hand,fast,soft,calm),{cards,scale}=plan,middle=(hand.length-1)/2,length=plan.unlock+AFTER
  const board=root.querySelector('.hand'),veil=document.getElementById('flare')
  const flares=soft?[]:cards.filter(card=>card.gold)
  const slots=Array.from(board.children)
  const buttons=slots.map(node=>node.querySelector('.face'))
- const up=new Set()
- let finished=false,last=0,stopped=false,frame=0,begun=false,clock=null,origin=0
- function cancel(){
-  stopped=true;cancelAnimationFrame(frame);veil.hidden=true
-  audio.start()?.endDeal()
+ // cards that waited face down were still moving, and come to rest before they are turned
+ const lags=lying.map(([place,speed])=>curve(0,[place,speed,0],LAG,0))
+ let finished=false,gone=false,story=null,last=0,lead=0
+ const tell=(run,...words)=>{if(!gone)run(...words)}
+ // Where a card is at a time of the deal
+ function pose({i,charge,gold,hit},time){
+  const age=(time-hit)/scale,off=i-middle
+  const arrive=placed?1:ease((time/scale-.098*i)/.39)
+  const focus=gold?ease((time-charge)/(.592*scale))*(1-ease((age-.65)/.559)):0
+  const bump=ease((age+.11)/.211)*(1-ease((age-.095)/.287))
+  return {across:-off*(1-arrive)*105,rise:(1-arrive)*-11-3.46*focus-1.6*bump,bob:lags[i]?shown(lags[i],time+lead)[0]:0,tilt:off*11*(1-arrive),grow:1+.059*bump+.088*focus,
+   flip:(ease((age+.213)/.43)-1)*180,arrive,fire:focus,shine:bump}
+ }
+ const writes=slots.map((node,i)=>({across,rise,bob,tilt,grow,flip,arrive,fire,shine})=>{
+  const turn=node.firstElementChild
+  node.style.opacity=arrive
+  node.style.zIndex=String(fire>.01?5:i+1)
+  if(!soft){
+   node.style.transform='translate3d('+across+'%,'+rise+'%,0) rotate('+tilt+'deg) scale('+grow+')'
+   turn.style.transform='rotateY('+flip+'deg)'+(bob?' translateY('+bob.toFixed(2)+'px)':'')
+  }else turn.style.transform=flip>=-90?'rotateY(0deg)':'rotateY(180deg)'
+  node.style.setProperty('--fire',fire.toFixed(3))
+  node.style.setProperty('--shine',shine.toFixed(3))
+ })
+ function up({id,i}){
+  slots[i].classList.add('up');buttons[i].removeAttribute('aria-hidden');tell(turned,id)
  }
  function unlock(){
-  if(finished)return
   finished=true
   for(const button of buttons)button.disabled=preview
   const help=root.querySelector('.dealhint')
-  if(help)help.textContent=hint
+  if(help)caption(help,hint)
   board.classList.add('dealt')
-  done()
+  tell(done)
  }
- function draw(forced=false){
-  if(stopped)return
-  const time=forced?plan.unlock+2:begun?Math.max(last,clock?.()??performance.now()/1000-origin):0
+ function rest(){
+  if(gone)return
+  veil.hidden=true;board.classList.add('still')
+  for(const node of slots)node.style.removeProperty('transform'),node.style.removeProperty('z-index')
+ }
+ function draw(time){
   last=time
-  for(const {id,i,charge,gold,hit} of cards){
-   const age=(time-hit)/scale,k=slots[i],turn=k.firstElementChild,off=i-middle
-   const arrive=placed?1:ease((time/scale-.098*i)/.39)
-   const t=ease((age+.213)/.43)
-   const focus=gold?ease((time-charge)/(.592*scale))*(1-ease((age-.65)/.559)):0
-   const bump=ease((age+.11)/.211)*(1-ease((age-.095)/.287))
-   k.style.opacity=arrive
-   k.style.zIndex=String(focus>.01?5:i+1)
-   if(!soft){
-    k.style.transform='translate3d('+(-off*(1-arrive)*105)+'%,'+((1-arrive)*-11-3.46*focus-1.6*bump)+'%,0) rotate('+(off*11*(1-arrive))+'deg) scale('+(1+.059*bump+.088*focus)+')'
-    turn.style.transform='rotateY('+((1-t)*-180)+'deg)'
-   }else turn.style.transform=t>=.5?'rotateY(0deg)':'rotateY(180deg)'
-   if(t>=.5&&!up.has(i)){
-    up.add(i);k.classList.add('up');buttons[i].removeAttribute('aria-hidden');turned(id)
-   }
-   if(early&&t===1)buttons[i].disabled=false
-   k.style.setProperty('--fire',focus.toFixed(3))
-   k.style.setProperty('--shine',bump.toFixed(3))
-  }
+  for(const card of cards)writes[card.i](pose(card,time))
   // Finish every card transform before measuring. Ordinary deals never
   // need a full-screen drawing surface, even on high-DPI displays.
   let active=false
@@ -119,24 +130,40 @@ export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,ea
    goldBurst(c,box.left+box.width*.5,box.top+box.height*.5,box.width*.9,age,w,h)
   }
   veil.hidden=!active
-  if(time>=plan.unlock)unlock()
-  if(!begun&&!forced)return
-  if(time<plan.unlock+.65)frame=requestAnimationFrame(()=>draw())
-  else {
-   veil.hidden=true;board.classList.add('still')
-   for(const k of slots)k.style.removeProperty('transform'),k.style.removeProperty('z-index')
-  }
  }
  function begin(){
-  if(begun||stopped||finished)return
-  begun=true
-  clock=laid?null:audio.start()?.deal(plan);origin=performance.now()/1000
-  draw(laid)
+  if(story||gone)return
+  if(laid){
+   for(const card of cards)writes[card.i](flat),up(card)
+   unlock();rest();story={over:true}
+   return
+  }
+  // the sounds are told their times ahead, and a clock of sound goes by steps that would be seen
+  lead=audio.start()?.deal(plan)??0
+  const at=(when,run)=>after(pause(lead+when),cue(run))
+  story=timeline(beside(clip(lead+length,u=>draw(u*(lead+length)-lead)),at(plan.unlock,unlock),after(pause(lead+length),cue(rest,false)),
+   ...cards.flatMap(card=>[at(card.hit+.002*scale,()=>up(card)),...early?[at(card.hit+.217*scale,()=>{if(!finished)buttons[card.i].disabled=false})]:[]])))
  }
- if(wait)draw()
- else begin()
- return {cancel,begin,get ready(){return finished},skip(){
+ // The burst of a golden card fades by itself when its deal is cut short
+ const quench=()=>{if(!veil.hidden)move(veil,{seen:0},{span:FADE,done(){veil.hidden=true;move(veil,{seen:1},{span:0})}})}
+ draw(0)
+ if(!wait)begin()
+ return {begin,get ready(){return finished},cancel(){
+  gone=true
+  if(!veil.hidden)quench()
+  story?.drop?.()
+  audio.start()?.endDeal()
+ },skip(){
   if(finished)return
-  cancelAnimationFrame(frame);draw(true);audio.start()?.endDeal();audio.ui('deal',.26)
+  // each card goes on from where it is shown to where it will lie
+  const now=last,before=cards.map(card=>[pose(card,now),pose(card,now+.001)]),burst=!veil.hidden
+  if(story)story.skip()
+  else{story={over:true};for(const card of cards)up(card);unlock()}
+  veil.hidden=!burst;quench()
+  for(const [i,[was,soon]] of before.entries()){
+   through(slots[i],writes[i])
+   move(slots[i],flat,{span:HURRY,pose:Object.fromEntries(Object.keys(flat).map(lane=>[lane,[was[lane],(soon[lane]-was[lane])*1000,0]])),done(){through(slots[i]);if(i===slots.length-1)rest()}})
+  }
+  audio.start()?.endDeal();audio.ui('deal',.26)
  }}
 }

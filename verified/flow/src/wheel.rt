@@ -1,0 +1,38 @@
+/// The wedges of the wheel, and the parts that each of them is counted in
+pub const WEDGES: u64 = 16;
+pub const PART: u64 = 1000000;
+
+/// How many pins have gone past the pointer since the wheel stood at its first wedge
+fn gone(turned: u64) -> u64
+    requires { turned ≤ 2 ^ 62 }
+    ensures { result ≡ specs.gone turned }
+{
+    (turned + PART / 2) / PART
+}
+
+/// The wedge that the pointer shows
+pub fn under(turned: u64) -> u64
+    requires { turned ≤ 2 ^ 62 }
+    ensures { result ≡ specs.under turned }
+{
+    gone(turned) % WEDGES
+}
+
+/// The pins that pass the pointer on the way from one place to a later one
+pub fn pins(start: u64, end: u64) -> u64
+    requires { start ≤ end }
+    requires { end ≤ 2 ^ 62 }
+    ensures { result ≡ specs.pins start end }
+{
+    gone(end) - gone(start)
+}
+
+/// How many wedges the wheel turns from one to another, after so many whole turns
+pub fn travel(start: u64, goal: u64, turns: u64) -> u64
+    requires { start < 16 }
+    requires { goal < 16 }
+    requires { turns ≤ 1000 }
+    ensures { result ≡ specs.travel start goal turns }
+{
+    turns * WEDGES + (goal + WEDGES - start) % WEDGES
+}

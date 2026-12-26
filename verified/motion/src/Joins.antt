@@ -1,0 +1,71 @@
+-- One curve taken over by the next, over the real numbers and in real time.
+-- The new one starts from what is shown, so place, speed and force have no break
+
+from mathlib.Algebra.Arithmetic.NatCast use #◌
+from mathlib.Algebra.GroupWithZero.Basic use pow-ne-zero
+from mathlib.Algebra.GroupWithZero.Defs use mul-div_cancel_right₀
+from mathlib.Analysis.Calculus.Deriv.Basic use HasDerivAt
+from mathlib.Base.Notation use ◌≢◌
+from mathlib.Basic.Real.Basic use ℝ
+from mathlib.Instances.Analysis use all_analysis
+from mathlib.Prelude.Base use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^ₙ◌, ◌≡◌, ◌≤◌, -◌
+from mathlib.SolverAdapter.Calls use by_default, by_field, by_ring, terms
+from mathlib.SolverAdapter.Search.Analysis use derivatives
+from mathlib.SolverAdapter.Search.DerivativesWithin use deriv_after, has_deriv
+from motion.Curve use at, at1, at2, moves, pushes
+from std.Path use ap, sym, ◌∙◌
+mod Real where
+  pub from mathlib.Analysis.Complex.Exponential.Real use exp, exp-add, exp-zero
+
+-- A curve to a goal: from a place with a speed and a force, in a span, since a moment
+abbrev pub place : (goal p v f span since t : ℝ) → ℝ
+place goal p v f span since t = goal + at (p - goal) (v * span) (f * span ^ₙ 2 / # 2) ((t - since) / span)
+
+abbrev pub speed : (goal p v f span since t : ℝ) → ℝ
+speed goal p v f span since t = at1 (p - goal) (v * span) (f * span ^ₙ 2 / # 2) ((t - since) / span) / span
+
+abbrev pub force : (goal p v f span since t : ℝ) → ℝ
+force goal p v f span since t = at2 (p - goal) (v * span) (f * span ^ₙ 2 / # 2) ((t - since) / span) / span ^ₙ 2
+
+-- What a new curve shows in its first moment is what it was given
+pub joins : (goal p v f span since : ℝ) → place goal p v f span since since ≡ p
+joins goal p v f span since = by_field (reify terms) tt
+
+pub joins1 : (goal p v f span since : ℝ) → span ≢ 𝟘 → speed goal p v f span since since ≡ v
+joins1 goal p v f span since real =
+    let same : speed goal p v f span since since ≡ v * span / span = by_field (reify terms) tt in
+    same ∙ mul-div_cancel_right₀ v real
+
+pub joins2 : (goal p v f span since : ℝ) → span ≢ 𝟘 → force goal p v f span since since ≡ f
+joins2 goal p v f span since real =
+    let same : force goal p v f span since since ≡ f * span ^ₙ 2 / span ^ₙ 2 = by_field (reify terms) tt in
+    same ∙ mul-div_cancel_right₀ f (pow-ne-zero 2 real)
+
+-- Speed and force are the slopes in real time, for any span
+pub place_moves : (goal p v f span since t : ℝ) → HasDerivAt (λ (y : ℝ). place goal p v f span since y) (speed goal p v f span since t) t
+place_moves goal p v f span since t =
+    has_deriv (search (deriv_after (moves (p - goal) (v * span) (f * span ^ₙ 2 / # 2) ((t - since) / span)), derivatives)) (by_field (reify terms) tt)
+
+pub speed_moves : (goal p v f span since t : ℝ) → HasDerivAt (λ (y : ℝ). speed goal p v f span since y) (force goal p v f span since t) t
+speed_moves goal p v f span since t =
+    has_deriv (search (deriv_after (pushes (p - goal) (v * span) (f * span ^ₙ 2 / # 2) ((t - since) / span)), derivatives)) (by_field (reify terms) tt)
+
+-- What the page follows by a share of time: two steps are one, however the time is cut
+abbrev pub follow : (goal x rate t : ℝ) → ℝ
+follow goal x rate t = goal + (x - goal) * Real.exp (- (rate * t))
+
+pub follows : (goal x rate s t : ℝ) → follow goal (follow goal x rate s) rate t ≡ follow goal x rate (s + t)
+follows goal x rate s t =
+    let parts : - (rate * (s + t)) ≡ - (rate * s) + - (rate * t) = by_ring (reify terms) tt in
+    let whole : Real.exp (- (rate * (s + t))) ≡ Real.exp (- (rate * s)) * Real.exp (- (rate * t))
+          = ap Real.exp parts ∙ Real.exp-add (- (rate * s)) (- (rate * t)) in
+    let steps : follow goal (follow goal x rate s) rate t ≡ goal + (x - goal) * (Real.exp (- (rate * s)) * Real.exp (- (rate * t)))
+          = by_ring (reify terms) tt in
+    steps ∙ sym (ap (λ (k : ℝ). goal + (x - goal) * k) whole)
+
+-- And it starts from what is there
+pub follow_from : (goal x rate : ℝ) → follow goal x rate 𝟘 ≡ x
+follow_from goal x rate =
+    let none : - (rate * 𝟘) ≡ 𝟘 = by_ring (reify terms) tt in
+    let one : Real.exp (- (rate * 𝟘)) ≡ 𝟙 = ap Real.exp none ∙ Real.exp-zero in
+    ap (λ (k : ℝ). goal + (x - goal) * k) one ∙ by_ring (reify terms) tt

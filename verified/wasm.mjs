@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {decisions,emitted} from './emitted.mjs'
 import {open} from './module.mjs'
-import {crates,files,histories,labs,mark,measures,plain} from './sources.mjs'
+import {crates,files,flows,histories,labs,mark,measures,plain} from './sources.mjs'
 const NAMED='link-arg=--strip-debug'
 // The bytes of a module. Further flags are for trials, the game never gets those
 export function compile(list,...flags){
@@ -26,7 +26,7 @@ export function compile(list,...flags){
  }finally{rmSync(work,{recursive:true,force:true})}
 }
 export const compiler=()=>execFileSync('rustc',['--version'],{encoding:'utf8'}).trim()
-export const modules=[[crates,'src/rules.js'],[measures,'verified/look/rules.js'],[histories,'verified/past/rules.js'],[labs,'verified/lab/rules.js']]
+export const modules=[[crates,'src/rules.js'],[flows,'src/timing.js'],[measures,'verified/look/rules.js'],[histories,'verified/past/rules.js'],[labs,'verified/lab/rules.js']]
 function build(list,target){
  const began=performance.now(),bytes=compile(list)
  new WebAssembly.Module(bytes)
@@ -48,7 +48,8 @@ export function places(bytes){
  }))
 }
 if(process.argv[1]===import.meta.filename){
- for(const [list,target] of modules)build(list,target)
+ const only=process.argv[2]??''
+ for(const [list,target] of modules)if(target.includes(only))build(list,target)
  const bytes=Buffer.from((await import('../src/rules.js')).default,'base64url')
  writeFileSync(new URL('gate/proofs/Emitted.antt',import.meta.url),emitted(bytes,places(bytes)))
 }

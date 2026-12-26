@@ -106,6 +106,26 @@ node perf/look.mjs perf-results/site size=3440x1440 hands=1-12
 
 Opens the pack, inventory, gallery and dialog pages and measures the ink of every text, plate and picture. The proved rules in `verified/look` then say what leaves its frame, comes too close, is off centre, uneven or hard to read. `hands` plays random runs, where the long texts are. `only` names scenes and `shots` keeps pictures of pages with a fault. `look-test.mjs` breaks each rule once without a browser. The check says nothing about taste.
 
+## Movements that break, jump or hang on the frame rate
+
+```console
+node perf/flow/lab.mjs perf-results/site perf-results/flow only=take,twice hz=240,60,24,any,dropped,hidden
+node perf/flow/landing.mjs perf-results/site perf-results/landing
+node perf/flow/landing.mjs perf-results/site perf-results/clicks clicks
+node perf/flow/faults.mjs perf-results/faults
+```
+
+These turn the clock of the page by hand, so none of them measures speed. The lab plays the scenes of `perf/flow/scenes.mjs`, follows every part from frame to frame and writes the traces and a sheet of pictures. It fails when a part flashes, vanishes, jumps, stalls, loses its speed, returns to its origin or changes its layer, unless the scene names that cut. The first rate in `hz` is judged by itself. The others have to show the same way at the same times, and may be late by one frame of their own.
+
+| Rate | Frames |
+| --- | --- |
+| a number | that many a second |
+| `any` | 4 to 63 ms each, never the same |
+| `dropped` | 180 a second, and one in three comes one to six frames late |
+| `hidden` | 60 a second, and the page is hidden for five seconds after every 17th |
+
+The landing check reads the wedge under the pointer from pictures of the wheel and compares it with the saved run, while tabs are hidden, frames freeze, the window changes its size and keys are pressed. `flat` does it without WebGL. `clicks` takes a picture whenever a pin is heard. `faults.mjs` plants the faults of `perf/flow/planted.mjs` into copies of the source, one at a time, and fails when one is not named or the untouched copy is not clean.
+
 ## Neon Artifacts
 
 During a run, **Relics → Artifacts** opens the nine-piece collection. Select a piece to see its animation and activation condition. Hidden rewards use Nudge, Spin and Reroll. Supernova, Black Hole, Aurora, Arc Flash, Showtime and Skeleton Crew are medals for the pairs of cards that help each other the most. In runs from older saves they still belong to six fixed pairs of relics. In the collection grid, the game draws compact animation sheets. Individual pieces and reward toasts use the shared 3D icon renderer when available. Reduced motion holds a still pose.

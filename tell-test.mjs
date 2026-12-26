@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
-const {ask,dealt,glyph,glyphOf,line,legible,orders,readCards}=await bundled(`export * as dealt from './src/dealt.js'
+const {ask,dealt,glyph,glyphOf,line,lines,legible,orders,readCards}=await bundled(`export * as dealt from './src/dealt.js'
  export {ask} from './src/engine.js'
  export {orders,readCards} from './src/wire.js'
  export {glyph,glyphOf} from './src/glyphs.js'
- export {line,legible} from './src/words.js'`)
+ export {line,lines,legible} from './src/words.js'`)
 const effects=new Map()
 const part=+(process.argv[2]??0)
 for(let seed=1+part*20;seed<=20+part*20;seed++){
@@ -24,8 +24,10 @@ for(let i=0;i<110;i++){
  for(const p of readCards([1,...words])[0].parts)effects.set([p.needs,p.counts,p.does,p.size].join(),p)
 }
 assert(invented>106,invented+' of 110 cards')
-const opens=2**29
-for(const [does,most] of [[73,9],[74,4],[75,6],[76,9],[77,3],[78,6]])for(let size=does===77?0:1;size<=most;size++)effects.set([opens,0,does,size].join(),{needs:opens,counts:0,does,size})
+const opens=2**29,routes=[]
+for(let i=0;i<8;i++)routes.push(...readCards(ask(orders.routes,400+part*100+i,1+(part*3+i*4)%11)).flatMap(c=>c.parts))
+for(const p of routes)effects.set([p.needs,p.counts,p.does,p.size].join(),p)
+for(const [does,most] of [[73,9],[74,4],[75,6],[76,9],[77,3],[78,6],[97,6]])for(let size=does===77?0:1;size<=most;size++)effects.set([opens,0,does,size].join(),{needs:opens,counts:0,does,size})
 for(const does of [96,97,98,99,100,101,102,103])for(const k of [1,2,3,9,12,44,45,46,47,48,49,50,51,52])for(const size of [1,2])effects.set([2**k,0,does,size].join(),{needs:2**k,counts:0,does,size})
 for(const does of [1,2,3,4])for(const counts of [27,28,29])effects.set([2**49+2,counts,does,3].join(),{needs:2**49+2,counts,does,size:3})
 assert(effects.size>700,effects.size+' effects')
@@ -50,6 +52,14 @@ for(const [key,p] of effects){
  if(facts.length>1)assert(/^Some |^(Heart|Diamond|Spade|Gold) matches| (boost|weaken)s? (some|heart|diamond|spade|gold matches)|^See the result/.test(head),where)
  met.add(p.does)
 }
+// what a floor brings along is said about that floor and the pack after it, never about all of them
+const ofFloor=[[47,1,'The card that the next pack guarantees is one rarity higher.'],[48,1,'You need 20% fewer chips for a better next pack.'],[49,1,'The next pack has one card more to pick from.'],
+ [51,1,'Epic and Legendary cards show up twice as often in the next pack.'],[64,15,'You need 15% more chips to clear this floor.'],[65,1,'This floor has one skull more on the wheel.'],[97,3,'This floor loads 3 crates into the hold as it opens.']]
+for(const [does,size,want] of ofFloor)assert.equal(lines([{needs:opens,counts:0,does,size}],false,true)[0].text,want)
+assert(routes.length>50,routes.length+' rules of floors')
+for(const {text} of lines(routes,false,true))assert(!/every floor|\ba floor|packs?\b(?<!next pack)|{relic}/i.test(text),text)
+// an open valve comes behind what else a rule asks for
+assert.equal(line({needs:2**44+2**18,counts:27,does:4,size:2}).say[0],'When you match twice in a row with the valve open,')
 // what a damaged save may hold is refused and never breaks the page
 for(const [needs,counts,does,size] of [[0,0,1,2],[2**44,0,104,2],[2**52,30,1,2],[2,99,1,2],[2,0,60,1],[2**29,0,1,2],[2**29+2,0,5,1],[1,0,41,3],[2**17,0,43,2],[2,0,0,0],[2**44,0,41,3]])
  assert.equal(legible({needs,counts,does,size}),does>40&&does<44,[needs,counts,does,size].join())

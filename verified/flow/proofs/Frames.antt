@@ -1,0 +1,100 @@
+-- One look at the end sees what many looks on the way see, and every play ends with nothing lost
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.flow.crate.proofs.Plays use ready_within
+from Rattle.flow.crate.proofs.Ticks use
+    arrived_later, arrived_same, arrived_stays, came_parts, moved_parts, passed_from, passed_more, passed_parts, passed_same, place_parts, place_within
+from Rattle.flow.specs use arrived, asked, came, closed, closes, count, goal, moved, musts, order, passed, place, ready, sound
+from Rattle.flow.types use play-Cue as Cue, play-Play as Play
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, drop, eqb, false, inl, inr, leb, length, ltb, max, min, not, refl, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌, ⊤
+from native.List use get_elem?
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- Asks for nothing but the place at this moment
+abbrev pub look : Play → List Cue → ℕ → Play × List ℕ
+look p cues now = order p cues 0 now
+
+abbrev pub ending : Play → List Cue → ℕ → Play × List ℕ
+ending p cues now = (closed (moved p cues now) cues, came p cues now ++ musts (drop (passed p cues now) cues) (passed p cues now))
+
+pub chosen : {A : Type 0} {b : Bool} (x y : A) → b ≡ true → cond b x y ≡ x
+chosen x y is = ap (λ c. cond c x y) is
+
+pub refused : {A : Type 0} {b : Bool} (x y : A) → b ≡ false → cond b x y ≡ y
+refused x y is = ap (λ c. cond c x y) is
+
+pub look_over : (p : Play) (cues : List Cue) (now : ℕ) → p.over ≡ true → look p cues now ≡ (p, [])
+look_over p cues now over = chosen (p, []) _ over
+
+pub look_there : (p : Play) (cues : List Cue) (now : ℕ) → p.over ≡ false → arrived p now ≡ true → look p cues now ≡ ending p cues now
+look_there p cues now over there = refused (p, []) _ over ∙ chosen (ending p cues now) _ there
+
+pub look_under : (p : Play) (cues : List Cue) (now : ℕ) → p.over ≡ false → arrived p now ≡ false → look p cues now ≡ (moved p cues now, came p cues now)
+look_under p cues now over under = refused (p, []) _ over ∙ refused (ending p cues now) _ under
+
+-- Two looks give what the last one alone gives
+abbrev pub Same : Play → List Cue → (m now : ℕ) → Type 0
+Same p cues m now = ((look (look p cues m).0 cues now).0 ≡ (look p cues now).0)
+    × ((look p cues m).1 ++ (look (look p cues m).0 cues now).1 ≡ (look p cues now).1)
+
+pub two_looks : (p : Play) (cues : List Cue) (m now : ℕ) → p.at ≤ p.end → m ≤ now → Same p cues m now
+two_looks p cues m now inside before = go p.over (arrived p m) (arrived p now) refl refl refl
+  where
+    go : (over early late : Bool) → p.over ≡ over → arrived p m ≡ early → arrived p now ≡ late → Same p cues m now
+    go true early late over _ _ =
+        let one = look_over p cues m over in
+        let two = look_over p cues now over in
+        subst (λ r. ((look r.0 cues now).0 ≡ (look p cues now).0) × (r.1 ++ (look r.0 cues now).1 ≡ (look p cues now).1)) (sym one) (refl, refl)
+    go false true false over early late = absurd (grind only (arrived_later p m now inside before early, late))
+    go false true true over early late =
+        let one = look_there p cues m over early in
+        let two = look_there p cues now over late in
+        let stays = arrived_stays p m now inside before early in
+        let next_is = passed_same p cues m now stays in
+        let same : ending p cues now ≡ ending p cues m
+              = ap (λ a. (record p { at = a; since = 0; next = length cues; over = true }, count p.next (passed p cues now - p.next) ++ musts (drop (passed p cues now) cues) (passed p cues now))) stays
+              ∙ ap (λ n. (closed (moved p cues m) cues, count p.next (n - p.next) ++ musts (drop n cues) n)) next_is in
+        let last = look_over (closed (moved p cues m) cues) cues now refl in
+        subst (λ r. ((look r.0 cues now).0 ≡ (look p cues now).0) × (r.1 ++ (look r.0 cues now).1 ≡ (look p cues now).1)) (sym one)
+          (ap (λ r. r.0) (last) ∙ ap (λ r. r.0) (sym same ∙ sym two),
+            ap (λ r. (ending p cues m).1 ++ r.1) last ∙ append-nil (ending p cues m).1 ∙ ap (λ r. r.1) (sym same ∙ sym two))
+    go false false true over early late =
+        let one = look_under p cues m over early in
+        let two = look_there p cues now over late in
+        let next = look_there (moved p cues m) cues now over (arrived_same p cues m now before ∙ late) in
+        subst (λ r. ((look r.0 cues now).0 ≡ (look p cues now).0) × (r.1 ++ (look r.0 cues now).1 ≡ (look p cues now).1)) (sym one)
+          (ap (λ r. r.0) next ∙ ap (λ q. closed q cues) (moved_parts p cues m now before) ∙ ap (λ r. r.0) (sym two),
+            ap (λ r. came p cues m ++ r.1) next
+              ∙ sym (append_assoc (came p cues m) (came (moved p cues m) cues now) _)
+              ∙ ap (λ l. l ++ musts (drop (passed (moved p cues m) cues now) cues) (passed (moved p cues m) cues now)) (came_parts p cues m now before)
+              ∙ ap (λ n. came p cues now ++ musts (drop n cues) n) (passed_parts p cues m now before)
+              ∙ ap (λ r. r.1) (sym two))
+    go false false false over early late =
+        let one = look_under p cues m over early in
+        let two = look_under p cues now over late in
+        let next = look_under (moved p cues m) cues now over (arrived_same p cues m now before ∙ late) in
+        subst (λ r. ((look r.0 cues now).0 ≡ (look p cues now).0) × (r.1 ++ (look r.0 cues now).1 ≡ (look p cues now).1)) (sym one)
+          (ap (λ r. r.0) next ∙ moved_parts p cues m now before ∙ ap (λ r. r.0) (sym two),
+            ap (λ r. came p cues m ++ r.1) next ∙ came_parts p cues m now before ∙ ap (λ r. r.1) (sym two))
+
+-- Any number of looks, at moments that never go back, the last one now
+abbrev pub looks : Play → List Cue → List ℕ → (now : ℕ) → Play × List ℕ
+looks p cues [] now = look p cues now
+looks p cues (m ∷ times) now = ((looks (look p cues m).0 cues times now).0, (look p cues m).1 ++ (looks (look p cues m).0 cues times now).1)
+
+abbrev pub Before : List ℕ → ℕ → Type 0
+Before [] _ = ⊤
+Before (m ∷ times) now = (m ≤ now) × Before times now
+
+pub look_inside : (p : Play) (cues : List Cue) (what now : ℕ) → p.at ≤ p.end → (order p cues what now).0.at ≤ (order p cues what now).0.end
+look_inside p cues what now inside = grind_qf (place_within p now inside)
+
+pub any_looks : (p : Play) (cues : List Cue) (times : List ℕ) (now : ℕ) → p.at ≤ p.end → Before times now
+    → ((looks p cues times now).0 ≡ (look p cues now).0) × ((looks p cues times now).1 ≡ (look p cues now).1)
+any_looks p cues [] now _ _ = (refl, refl)
+any_looks p cues (m ∷ times) now inside before =
+    let rest = any_looks (look p cues m).0 cues times now (look_inside p cues 0 m inside) before.1 in
+    let two = two_looks p cues m now inside before.0 in
+    (rest.0 ∙ two.0, ap (λ l. (look p cues m).1 ++ l) rest.1 ∙ two.1)

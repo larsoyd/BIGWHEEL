@@ -6,23 +6,23 @@ from Rattle.gate.specs.Machine use
     Code, add, block, done, get, give, is_zero, keep, leave, less, no_less, or, other, put, rem, same, select, shl, shr,
     stop, sub, then
 
--- function 41
+-- function 42
 abbrev pub place : Code
 place = block (then (get 1) (then is_zero (leave 0 (block (then (get 0) (then (put 4294967296) (then (put 4294967296) (then (get 1) (then rem (then sub (then no_less (leave 0 (then (get 0) (then (get 1) (then rem (then (keep 1) done)))))))))))) (then (get 1) give))))) stop
 
--- function 42
+-- function 43
 abbrev pub seed : Code
 seed = then (get 1) (then (put 14) (then shr (then (get 0) (then (put 18) (then shl (then add (then (put 1) (then add done))))))))
 
--- function 43
+-- function 44
 abbrev pub plays : Code
 plays = then (get 0) (then (put 18446744073709551606) (then add (then (put 12) (then less done))))
 
--- function 44
+-- function 45
 abbrev pub moves : Code
 moves = then (get 0) (then (put 20) (then same (then (get 0) (then (put 18446744073709551606) (then add (then (put 7) (then less (then or done))))))))
 
--- function 133
+-- function 141
 abbrev pub newest : Code
 newest = block (then (get 0) (then (put 2) (then other (leave 0 (then (put 2) (then (put 1) (then (get 2) (then (put 2) (then same (then select (then (put 1) (then (get 1) (then (get 3) (then other (then select (then (put 1) (then (get 1) (then (get 4) (then same (then select give)))))))))))))))))))) (then (put 2) (then (put 0) (then (get 2) (then (put 2) (then same (then select done))))))
 

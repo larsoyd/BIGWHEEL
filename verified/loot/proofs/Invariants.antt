@@ -22,6 +22,7 @@ from Rattle.loot.crate.given use
 from Rattle.loot.crate.given use
     run-lot-given, run-owned-given, run-pack-given, run-pool-given, run-ranks-given, run-rarity-given, run-rules-given,
     run-scars-given, run-styles-given, run-take-given, invent-flow-given, invent-memory-given, run-group-given, run-hand-given, run-with-given
+from Rattle.loot.crate.given use route-settled-given
 from Rattle.loot.crate.given use
     fare-ahead-given, fare-ahead-size-type, fare-faced-given, fare-faced-size-type, fare-fare-given, fare-fare-size-type,
     fare-spun-given, fare-spun-size-type, fare-write-given, fare-written-given
@@ -372,6 +373,12 @@ run-styles = record { loop-j = λ now. length now.out ≤ 3; }
 
 abbrev pub invent-memory {𝓁} : invent-memory-given {𝓁, _}
 invent-memory = record { loop-r = λ now. ⊤; loop-k = λ now. now.k ≤ 13; }
+
+abbrev pub route-settled {𝓁} : route-settled-given {𝓁, _}
+route-settled = record {
+  loop-low = λ now. (1 ≤ now.low) × (now.low ≤ now.high) × (now.high ≤ 12);
+  loop-low-measure = λ now. now.high - now.low;
+}
 
 abbrev pub invent-flow {𝓁} : invent-flow-given {𝓁, _}
 invent-flow = record { loop-r = λ now. now.last < 16; }

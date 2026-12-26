@@ -8,7 +8,7 @@ const rule='needs counts does size'.split(' ')
 export const fields={moment,play,entry,tail}
 export const phases=['ready','chance','escape','clear','passage','won','lost']
 export const stages=['style','floor','pack','route']
-export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,shares:9,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21,chart:22,recipe:23,worth:24,cast:25,sail:26,tries:27,tell:40,shape:41,call:42,seen:43,draw:50,seed:51,desk:52,vault:53,version:60}
+export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,shares:9,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21,chart:22,recipe:23,worth:24,cast:25,sail:26,tries:27,routes:28,ideas:29,tell:40,shape:41,call:42,seen:43,draw:50,seed:51,desk:52,vault:53,version:60}
 
 const row=(names,next)=>Object.fromEntries(names.map(name=>[name,next()]))
 const cards=next=>Array.from({length:next()},()=>({k:next(),rank:next(),face:next(),parts:Array.from({length:4},()=>row(rule,next)).filter(p=>p.does)}))
@@ -16,8 +16,8 @@ export const cells=(names,from)=>names.map(name=>+(from[name]??0))
 const none=[1,0,0,0]
 export const cardWords=c=>[c.k,c.rank,c.face,...Array.from({length:4},(_,i)=>c.parts[i]?cells(rule,c.parts[i]):none).flat()]
 // The questions for the recipe of a card's model and for its name
-const deep=k=>k>=36&&k<45||k>=54&&k<72
-const about=(seed,c)=>[seed,c.k,c.rank,+deep(c.k),+(c.k>=100),...cardWords(c).slice(3)]
+const deep=k=>k>=36&&k<45||k>=54&&k<72||k>=6*128
+const about=(seed,c)=>[seed,c.k,c.rank,+deep(c.k),+(c.k>=100&&c.k<112),...cardWords(c).slice(3)]
 export const shapeWords=(seed,c)=>[orders.shape,...about(seed,c)]
 export const nameWords=(seed,c)=>[orders.call,...about(seed,c)]
 export const seenWords=(seed,c)=>[orders.seen,...about(seed,c)]

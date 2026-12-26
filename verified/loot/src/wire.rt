@@ -7,6 +7,7 @@ use crate::field::*;
 use crate::odds::*;
 use crate::pay::*;
 use crate::play::*;
+use crate::route::*;
 use crate::rule::*;
 use crate::run::*;
 use crate::share::*;
@@ -463,6 +464,24 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
                 }
             }
             if what == 27 {
+                for n in tries {
+                    out.push(n);
+                }
+            }
+        }
+        return out;
+    }
+    if (what == 28) | (what == 29) {
+        // the routes to a floor, which the seed alone settles, or how many ideas each one took
+        let seed = next(words, c, FORTUNE);
+        let site = byte(words, c, 11);
+        let mut out = Vec::new();
+        if c.sound {
+            let mut tries = [0; 7];
+            let cards = routes(t, seed, site, &mut tries);
+            if what == 28 {
+                write_cards(&mut out, &cards);
+            } else {
                 for n in tries {
                     out.push(n);
                 }

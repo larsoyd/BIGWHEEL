@@ -495,6 +495,31 @@ fn second_part(r: &mut u64, t: &Taste, first: &Rule, rank: u8) -> Rule
 /// Floors that an even match wins about half the time: a site, an add and a multiplier
 const TRIALS: [[u8; 3]; 6] = [[1, 0, 0], [4, 3, 2], [8, 9, 3], [6, 5, 3], [8, 9, 3], [11, 14, 5]];
 
+/// How a floor starts for somebody who has done neither well nor badly so far
+pub fn even(site: u8) -> Entry
+    requires { site < 12 }
+    ensures { result ≡ specs.trial_entry site }
+{
+    let at = site as u64;
+    Entry {
+        site,
+        coin: 25,
+        aim: goal(site, 25),
+        mild: false,
+        held: site,
+        scars: site / 2,
+        rerolls: 1,
+        surplus: 8,
+        nudges: 1,
+        spins: 1,
+        golds: at / 2,
+        escapes: at / 4,
+        nudged: at,
+        matches: 2 * at,
+        hold: 0,
+    }
+}
+
 /// The chance to clear a trial floor with nothing but plain help and this relic
 pub fn trial(t: &mut Table, k: usize, relic: &Relic) -> Option<u64>
     ensures { (n : ℕ) → result ≡ Some n → n ≡ specs.trial k relic.now }
@@ -511,25 +536,7 @@ pub fn trial(t: &mut Table, k: usize, relic: &Relic) -> Option<u64>
     };
     // an empty pick between the two, so that no relic changes the filler
     let rules = prepare(&[filler, Relic { parts: [NOTHING; 4] }, *relic]);
-    let at = site as u64;
-    let e = Entry {
-        site,
-        coin: 25,
-        aim: goal(site, 25),
-        mild: false,
-        held: site,
-        scars: site / 2,
-        rerolls: 1,
-        surplus: 8,
-        nudges: 1,
-        spins: 1,
-        golds: at / 2,
-        escapes: at / 4,
-        nudged: at,
-        matches: 2 * at,
-        hold: 0,
-    };
-    let f = floor(&e, &rules);
+    let f = floor(&even(site), &rules);
     let m = first(&f, &rules);
     chance(t, &f, &m, &rules)
 }

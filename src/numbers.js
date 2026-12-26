@@ -99,7 +99,7 @@ export function globePass(){
  const sphere=new T.Mesh(new T.SphereGeometry(1,96,64),sphereMat)
  face.add(sphere)
  const rows=Array.from({length:16},()=>[digitMat,shadow].map(material=>{let m=new T.Mesh(digits[0],material);group.add(m);return m}))
- return (c,sequence,t,i,type=false)=>{
+ const paint=(c,sequence,t,i,type=false)=>{
   if(type){
    digitMat.uniforms.time.value=t;digitMat.uniforms.tint.value.setScalar(i)
    rows.forEach(([obj,dim],j)=>{
@@ -122,4 +122,6 @@ export function globePass(){
   }
   c.drawImage(canvas,-1.29,-1.29,2.58,2.58)
  }
+ paint.lost=()=>gl.isContextLost()
+ return paint
 }

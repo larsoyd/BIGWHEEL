@@ -1,0 +1,16 @@
+-- Who may move a thing: the last one who claimed it, until it lets go
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from RattleGenerated.Prelude use Bool, None, Option, Some, cond, eqb, leb, length, ltb, not, ◌&&◌, ◌||◌
+from native.List use get_or, set
+from Rattle.flow.types use deed-Deeds as Deeds
+
+abbrev pub claim : Deeds → (thing : ℕ) → Option ℕ × Deeds
+claim d thing = cond (leb (length d.held) thing || leb 9007199254740991 d.last) (None, d)
+    (Some (d.last + 1), record { last = d.last + 1; held = set d.held thing (d.last + 1) })
+
+abbrev pub holds : Deeds → (thing ticket : ℕ) → Bool
+holds d thing ticket = not (eqb ticket 0) && (ltb thing (length d.held) && eqb (get_or d.held thing 0) ticket)
+
+abbrev pub release : Deeds → (thing ticket : ℕ) → Deeds
+release d thing ticket = cond (holds d thing ticket) (record d { held = set d.held thing 0 }) d

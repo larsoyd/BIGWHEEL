@@ -8,6 +8,7 @@ use crate::invent::*;
 use crate::odds::*;
 use crate::pay::*;
 use crate::play::*;
+use crate::route::*;
 use crate::rule::*;
 
 /// A relic or playstyle of a run, or one of the rules that a floor brings along
@@ -762,6 +763,37 @@ pub fn pack(
         out.push(cards[(from + k) % n as usize]);
     }
     Some(out)
+}
+
+fn bare(relic: &Relic) -> bool {
+    let [a, b, c, d] = &relic.parts;
+    (a.does == 0) & (b.does == 0) & (c.does == 0) & (d.does == 0)
+}
+
+/// The routes to a floor: a steady one and a bold one, or the dealer who waits at the end of a stage.
+/// Each has four numbers for its cards, and the first one is always there
+pub fn routes(t: &mut Table, seed: u64, site: u8, tries: &mut Odds) -> Vec<Card>
+    requires { site < 12 }
+{
+    let last = (site == 5) | (site == 11);
+    let mut out = Vec::new();
+    for lane in 0..3 {
+        if (lane == 2) == last {
+            let made = course(t, seed, site, lane, tries);
+            let rank = if lane == 2 { 3 } else { 2 * lane };
+            match made {
+                Some(c) => for i in 0..4 {
+                    if !bare(&c[i]) {
+                        out.push(Card { k: HOUSE + 4 * lane + i as u8, rank, face: 0, relic: c[i] });
+                    }
+                },
+                None => if lane != 1 {
+                    out.push(Card { k: HOUSE + 4 * lane, rank, face: 0, relic: BLANK });
+                },
+            }
+        }
+    }
+    out
 }
 
 fn housed(cards: &[Card]) -> bool {

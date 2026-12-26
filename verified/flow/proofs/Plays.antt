@@ -1,0 +1,28 @@
+-- Numbers and cues, one at a time
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_at
+from Rattle.flow.specs use count, musts, ready
+from Rattle.flow.types use play-Cue as Cue
+from RattleGenerated.Prelude use List, Some, [], cond, drop, false, leb, length, refl, true, ◌++◌, ◌∷◌, ◌≡◌
+from native.List use get_elem?
+from std.Path use ap, sym, ◌∙◌
+
+pub count_step : (i due : ℕ) → i < due → count i (due - i) ≡ i ∷ count (i + 1) (due - (i + 1))
+count_step i due before =
+    let left : due - i ≡ suc (due - (i + 1)) = omega in
+    let next : suc i ≡ i + 1 = omega in
+    ap (count i) left ∙ ap (λ k. i ∷ count k (due - (i + 1))) next
+
+pub count_none : (i due : ℕ) → due ≤ i → count i (due - i) ≡ []
+count_none i due past = let none : due - i ≡ 0 = omega in ap (count i) none
+
+pub musts_step : (cues : List Cue) (i : ℕ) {c : Cue} → get_elem? cues i ≡ Some c
+    → musts (drop i cues) i ≡ cond c.must (i ∷ []) [] ++ musts (drop (i + 1) cues) (i + 1)
+musts_step cues i {c} is =
+    let next : suc i ≡ i + 1 = omega in
+    ap (λ l. musts l i) (drop_at cues i is) ∙ ap (λ k. cond c.must (i ∷ []) [] ++ musts (drop k cues) k) next
+
+pub ready_within : (cues : List Cue) (at : ℕ) → ready cues at ≤ length cues
+ready_within [] _ = omega
+ready_within (c ∷ cues) at = grind (ready_within cues at)

@@ -12,7 +12,7 @@ import {orders} from '../src/wire.js'
 const again=', run: node verified/prove.mjs bazel build',proved=JSON.parse(readFileSync(new URL('proved.json',import.meta.url)))
 const part=process.argv[2]
 if(part!==undefined){
- const total={},own=TALKS.map((one,i)=>[one,proved.talks[i]]).filter((_,i)=>i%6===+part)
+ const total={},own=TALKS.map((one,i)=>[one,proved.talks[i]]).filter((_,i)=>i%8===+part)
  assert.equal(TALKS.length,proved.talks.length)
  let asked=0
  for(const [one,{input,told,asked:times,...noted}] of own){
@@ -79,6 +79,6 @@ if(part!==undefined){
 
  // Page and worker hear the rules through the same voice. The other two run the modeler
  const src=new URL('../src/',import.meta.url),makers=readdirSync(src).flatMap(name=>name.endsWith('.js')?(readFileSync(new URL(name,src),'utf8').match(/(?:voice\()?new WebAssembly\.Instance/g)??[]).map(call=>[name,call.startsWith('voice(')]):[])
- assert.deepEqual(makers,[['engine.js',true],['foundry.js',false],['modeler.js',false],['solver.js',true]])
+ assert.deepEqual(makers,[['engine.js',true],['flow.js',true],['foundry.js',false],['modeler.js',false],['solver.js',true]])
  console.log('[proved] crates='+Object.keys(now).length+' modules='+Object.keys(proved.modules).length+' decisions='+Object.keys(proved.decisions).length+' references='+references.length)
 }

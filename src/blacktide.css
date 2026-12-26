@@ -2,6 +2,8 @@
 #game.blacktide #sky{background:#041328 url('SKIN_blacktide') center/cover no-repeat;filter:none;transform:none;opacity:1}
 #game.blacktide.kraken #sky{background-image:url('SKIN_kraken')}
 #voyageTitle,#seaKey{display:none}
+#seaKey{opacity:0;transition:opacity .24s,display .24s allow-discrete}
+@starting-style{:is(.blacktide,.marked) #seaKey{opacity:0}}
 #game.blacktide #sky:after{background:radial-gradient(ellipse at 50% 50%,#040c28ac 0%,#02091842 54%,transparent 80%),linear-gradient(transparent 69%,#040e215e)}
 .blacktide #wheel{--rim:#18fff8}
 .blacktide .rays{background:repeating-conic-gradient(transparent 0deg 5deg,#56fffcb0 6deg,#fffbabcc 7deg,transparent 9deg)}
@@ -23,11 +25,11 @@
 #game.blacktide[data-lobby=home] #brand{width:54em}
 .blacktide #stats #bank{font-size:2.48em}
 .blacktide #stats #goal{font-size:2.29em}
-.blacktide #stats #fill{background:linear-gradient(#b1ffee,#03bfb9);box-shadow:0 0 1em #4dfbf9}
+.blacktide #stats #fill{--top:#b1ffee;--low:#03bfb9;box-shadow:0 0 1em #4dfbf9}
 .blacktide #stats .runTitle,.blacktide #suithint{color:#aaffef}
 .blacktide #danger,.blacktide #suitTitle{filter:drop-shadow(0 .12em .21em #001324)}
 :is(.blacktide,.marked) #seaKey{
- position:absolute;bottom:calc(100% + 1.25em);display:flex;justify-content:center;align-items:center;width:100%;height:10.5em;
+ opacity:1;position:absolute;bottom:calc(100% + 1.25em);display:flex;justify-content:center;align-items:center;width:100%;height:10.5em;
  gap:.5em;padding:.7em 1.3em 2.1em;color:#fff5d9;background:var(--panelArt) center/100% 100% no-repeat;
  filter:drop-shadow(0 .45em .35em #0009158a)
 }
@@ -38,8 +40,7 @@
 .seaGuide .art{width:4.15em;height:4.15em}
 #tide{
  position:fixed;inset:0;z-index:20;pointer-events:auto;
- background:radial-gradient(ellipse at 50% 48%,#006777 0%,#00314c 48%,#032039 80%);
- transform:translateY(128%)
+ background:radial-gradient(ellipse at 50% 48%,#006777 0%,#00314c 48%,#032039 80%)
 }
 #tide svg{position:absolute;width:100%;height:27%;left:0;bottom:99.8%;display:block}
 #tide svg:last-child{bottom:auto;top:99.8%;transform:rotate(180deg)}
@@ -47,15 +48,13 @@
  background:radial-gradient(ellipse 56% 90% at center,#021728f5 5%,#02152ecf 55%,#02193342 98%);
  backdrop-filter:none;padding:0
 }
-#game:has(#modal.crossing) :is(#brand,#wheel,#left,#right,#console,.tools,#cash,#danger,#lights,.rays,#skyFX,#effects){visibility:hidden}
+#game:has(#modal.crossing:not([hidden])) :is(#brand,#wheel,#left,#right,#console,.tools,#cash,#danger,#lights,.rays,#skyFX,#effects){visibility:hidden}
 #modal.crossing #sheet{
  font-size:calc(min(.55vw,1dvh)*var(--fit,1));width:178em;max-height:98dvh;
  border:0;background:none;border-image:none;filter:none;
  color:#fff3c6;border-radius:0;text-shadow:0 .15em .4em #001125
 }
 #modal.crossing #sheet .leaf{padding:1.6em 1em 1.4em}
-/* The tide is the transition here */
-#modal.crossing:not([hidden]),#modal.crossing:not([hidden]) #sheet{transition:none}
 #modal.crossing #sheet h3{color:#89fff1;letter-spacing:.12em}
 #modal.crossing .arrival{flex:none;width:39em;align-self:center}
 #landfall{width:100%;aspect-ratio:1000/756;margin:0 auto 1.2em}
@@ -72,7 +71,8 @@
  display:grid;place-items:center;background:var(--push) center/100% 100% no-repeat;
  font:2.56em/1 Head;letter-spacing:.05em;text-transform:uppercase;color:#fff1b9;text-shadow:0 .1em #750810
 }
-.face:disabled .claim{visibility:hidden}
+.claim{transition:opacity .16s,visibility .16s}
+.face:disabled .claim{visibility:hidden;opacity:0}
 #modal.crossing #sheet .face:focus-visible{outline-color:#84fff4}
 #modal.crossing #sheet .nextfloor{color:#85fff2}
 #game:not(.soft) #modal.crossing .arrival{animation:arrive .75s ease-out both}

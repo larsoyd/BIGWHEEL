@@ -130,7 +130,7 @@ function crafted(roll){
   }
  }
 }
-// Voyages with a valve, crates, a dealer and routes, move by move. The rules of the routes are made up
+// Voyages with a valve, crates, a dealer and routes, move by move. Half of the routes are made up
 function sailed(roll){
  const {effects,some,upto,part}=maker(roll),plain=d.base(),floors=effects.filter(n=>n>63),rule=(does,size,needs=1)=>({needs,counts:0,does,size})
  // pressure, a valve and a contract, then a dealer with two moves, then anything made for floors
@@ -142,11 +142,11 @@ function sailed(roll){
  let run=[]
  for(let moves=0;moves<240;moves++){
   if(!run.length||read(run).play.phase>4)run=ask(orders.sail,1+roll(LAST),plain)
-  const {stage,offers,play:{phase}}=read(run),act=(name,a=0,b=0,die=255,pick=0,cards=[])=>ask(orders[name],a,b,die,pick,run,cards)
+  const {seed,stage,offers,entry,play:{phase}}=read(run),act=(name,a=0,b=0,die=255,pick=0,cards=[])=>ask(orders[name],a,b,die,pick,run,cards)
   for(const name of ['story','report','sane'])act(name)
   if(moves%40===20)about(run,4,roll)
   if(offers.length)run=act('take',roll(offers.length))
-  else if(stage===3)run=act('offer',0,0,255,0,listWords([112,116].flatMap(lane)))
+  else if(stage===3){ask(orders.ideas,seed,entry.site+1);run=act('offer',0,0,255,0,roll(2)?ask(orders.routes,seed,entry.site+1):listWords([112,116].flatMap(lane)))}
   else if(phase>2)run=act('offer',0,0,255,0,ask(orders.pack,plain,0,0,run))
   else{
    const home=act('cash'),worth=words=>{const {play}=read(words);return play.phase>5?-1:play.now.bank+(play.phase>2?1e9:0)}

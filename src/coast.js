@@ -1,5 +1,6 @@
 import {harbor} from './harbor.js'
 import {isolated} from './visualRandom.js'
+import {move} from './flow.js'
 import * as T from 'three'
 import city from '../art/City.bin'
 import palms from '../art/Palms.bin'
@@ -47,6 +48,7 @@ export function waterfront(host){
  let last=-2,resize=true,dead=false,port,previous=-1
  addEventListener('resize',()=>resize=true)
  canvas.addEventListener('webglcontextlost',()=>{dead=true;canvas.remove()})
+ canvas.addEventListener('webglcontextrestored',()=>{dead=false;resize=true;previous=-2;move(canvas,{seen:1},{from:{seen:0},span:.3,delay:.05})})
  renderer.setClearColor(0,0)
  function paint(t,m,soft,index=-1,heat=0,beat=0){
   const changed=index!==previous

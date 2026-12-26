@@ -1,0 +1,93 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Routes ⦃this_target : ThisTarget⦄ where
+
+-- A crew under a course plays the floor that the specification names
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌/◌, ◌<◌
+from RattleGenerated.Prelude use List, Some, [], cond, eqb, inl, inr, length, refl, ◌++◌, ◌∷◌, ◌≡◌
+from native.List use get_elem?, get_or, replicate
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.loot.crate.needs use
+    route-passage-returns-goal, route-swapped-invariant_of-rest-goal
+from Rattle.loot.crate.proofs.Deals use four_lines, no_line
+from Rattle.loot.crate.proofs.Tunes use line_set
+from Rattle.loot.crate.proofs.Table use read_of
+from Rattle.loot.specs use Lines, nothing
+from Rattle.loot.specs use crews, first, floor, help, helped_by, no_relic, passage, passage_with, prepare, trial_entry, value, ways
+from Rattle.loot.types use board-Entry as Entry, board-Floor as Floor, deal-Relic as Relic, field-Moment as Moment, rule-Rule as Rule
+
+pub four_of :
+    {A : Type 0} (xs : List A) (a b c d : A) → length xs ≡ 4 → get_elem? xs 0 ≡ Some a → get_elem? xs 1 ≡ Some b
+    → get_elem? xs 2 ≡ Some c → get_elem? xs 3 ≡ Some d → [ a, b, c, d ] ≡ xs
+four_of xs a b c d long one two three four = grind
+
+under_is :
+    (site : ℕ) (crew : Relic) (course : List Relic) (e : Entry) (rules : List Rule) (f : Floor) (m : Moment) (n : ℕ)
+    → e ≡ trial_entry site → rules ≡ prepare ([ crew, no_relic ] ++ course) → f ≡ floor e rules → m ≡ first f rules
+    → n ≡ value f rules m * 1000000 / ways f 0 → n ≡ passage_with site crew course
+unfolding passage_with
+under_is site crew course e rules f m n e_is rules_is f_is m_is is =
+    is ∙ ap (λ x. value f rules x * 1000000 / ways f 0) m_is
+      ∙ ap (λ x. value x rules (first x rules) * 1000000 / ways x 0) f_is
+      ∙ ap (λ x. value (floor x rules) rules (first (floor x rules) rules) * 1000000 / ways (floor x rules) 0) e_is
+      ∙ ap (λ x. value (floor (trial_entry site) x) x (first (floor (trial_entry site) x) x) * 1000000
+        / ways (floor (trial_entry site) x) 0) rules_is
+
+pub route-passage-returns {𝓁} : route-passage-returns-goal {𝓁}
+route-passage-returns known n some =
+    let site = known.args.site in
+    let crew = known.args.crew in
+    let course = known.args.course.now in
+    let rules = known.prepare-rules.result in
+    let f = known.floor-f.result in
+    let m = known.first-m.result in
+    let e = known.even.result in
+    let row = known.element-value.value in
+    let a = known.element-course.value in
+    let b = known.element-course-2.value in
+    let c = known.element-course-3.value in
+    let d = known.element-course-4.value in
+    let aid = help known.element-value-5.value known.element-value-6.value known.element-value-7.value in
+    let table : row ≡ get_or crews site [] = sym (read_of [] crews site row known.element-value.is) in
+    let add = known.element-value-2.value in
+    let plus = known.element-value-3.value in
+    let hit = known.element-value-4.value in
+    let one : get_or row 0 0 ≡ add = read_of 0 row 0 add known.element-value-2.is in
+    let two : get_or row 1 0 ≡ plus = read_of 0 row 1 plus known.element-value-3.is in
+    let three : get_or row 2 0 ≡ hit = read_of 0 row 2 hit known.element-value-4.is in
+    let aided : aid ≡ helped_by crew row =
+      elim known.if-crew-eq0.branch
+        [ inl way ↦
+          let x : known.element-value-5.value ≡ add = grind (known.element-value-5.is, way.value-is) in
+          let y : known.element-value-6.value ≡ plus = grind (known.element-value-6.is, way.value-is) in
+          let z : known.element-value-7.value ≡ 0 = grind (known.element-value-7.is, way.value-is) in
+          ap (λ v. help v known.element-value-6.value known.element-value-7.value) (x ∙ sym one)
+            ∙ ap (λ v. help (get_or row 0 0) v known.element-value-7.value) (y ∙ sym two)
+            ∙ ap (λ v. help (get_or row 0 0) (get_or row 1 0) v) z
+            ∙ grind only (way.if-crew-eq0.is)
+        | inr way ↦
+          let x : known.element-value-5.value ≡ 0 = grind (known.element-value-5.is, way.value-is) in
+          let y : known.element-value-6.value ≡ 0 = grind (known.element-value-6.is, way.value-is) in
+          let z : known.element-value-7.value ≡ hit = grind (known.element-value-7.is, way.value-is) in
+          ap (λ v. help v known.element-value-6.value known.element-value-7.value) x
+            ∙ ap (λ v. help 0 v known.element-value-7.value) y
+            ∙ ap (λ v. help 0 0 v) (z ∙ sym three)
+            ∙ grind only (way.if-crew-eq0.is)
+        ] in
+    let list : [ a, b, c, d ] ≡ course =
+      four_of course a b c d known.ranges.course-length known.element-course.is known.element-course-2.is
+        known.element-course-3.is known.element-course-4.is in
+    let made : rules ≡ prepare ([ aid, no_relic ] ++ course) =
+      known.prepare-rules.ensures.value ∙ ap (λ x. prepare ([ aid, no_relic ] ++ x)) list in
+    under_is site aid course e rules f m n known.even.ensures.value made
+        (known.floor-f.ensures.value ∙ ap (floor e) known.deref.ensures.value)
+        (known.first-m.ensures.value ∙ ap (first f) known.deref-2.ensures.value)
+        (known.chance.ensures.value n some ∙ ap (λ x. value f x m * 1000000 / ways f 0) known.deref-3.ensures.value)
+      ∙ ap (λ x. passage_with site x course) aided
+      ∙ ap (λ x. passage_with site (helped_by crew x) course) table
+
+pub route-swapped-invariant_of-rest {𝓁} : route-swapped-invariant_of-rest-goal {𝓁}
+route-swapped-invariant_of-rest known =
+    record {
+      lines = line_set known.args.card.now.parts known.args.part known.args.line known.ranges.card-invariant.lines known.requires.1;
+    }

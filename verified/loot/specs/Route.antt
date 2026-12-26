@@ -1,0 +1,59 @@
+-- How a floor plays under rules of its own, for two crews that know nothing of them
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use List, [], cond, eqb, ◌++◌, ◌∷◌
+from native.List use get_or
+from Rattle.loot.specs.Board use floor
+from Rattle.loot.specs.Deal use no_relic, nothing, prepare, trial_entry
+from Rattle.loot.specs.Odds use value, ways
+from Rattle.loot.specs.Pay use first
+from Rattle.loot.types use deal-Relic as Relic, route-Lane as Lane
+
+-- An add, a multiplier and a multiplier for matches that make each floor an even match
+abbrev pub crews : List (List ℕ)
+crews =
+    [ [ 1, 0, 1 ], [ 1, 0, 1 ], [ 1, 1, 6 ], [ 1, 2, 9 ], [ 2, 3, 15 ], [ 6, 2, 23 ], [ 6, 2, 16 ], [ 4, 3, 8 ], [ 9, 3, 24 ]
+    , [ 10, 4, 17 ], [ 14, 4, 22 ], [ 16, 5, 23 ] ]
+
+abbrev pub help : (add plus hit : ℕ) → Relic
+help add plus hit = record {
+  parts =
+    [ record { needs = 1; counts = 0; does = 1; size = add; by = 0 }
+    , record { needs = 1; counts = 0; does = 2; size = plus; by = 0 }
+    , record { needs = 2; counts = 0; does = 2; size = hit; by = 0 }
+    , nothing
+    ];
+}
+
+abbrev pub helped_by : (crew : ℕ) → List ℕ → Relic
+helped_by crew row = cond (eqb crew 0) (help (get_or row 0 0) (get_or row 1 0) 0) (help 0 0 (get_or row 2 0))
+
+unfoldable pub passage_with : (site : ℕ) → Relic → List Relic → ℕ
+passage_with site crew course =
+    let rules = prepare ([ crew, no_relic ] ++ course) in
+    let f = floor (trial_entry site) rules in
+    value f rules (first f rules) * 1000000 / ways f 0
+
+-- The exact chance that a crew clears a floor under a course, in millionths and rounded down
+abbrev pub passage : (site crew : ℕ) → List Relic → ℕ
+passage site crew course = passage_with site (helped_by crew (get_or crews site [])) course
+
+abbrev pub calm : List Relic
+calm = [ no_relic, no_relic, no_relic, no_relic ]
+
+abbrev pub both_on : (site : ℕ) → List Relic → ℕ
+both_on site course = passage site 0 course + passage site 1 course
+
+-- What each kind of route may cost and give
+abbrev pub lane_of : (lane : ℕ) → Lane
+lane_of lane =
+    cond (eqb lane 0) (record { low = 40000; toll = 0; gain = 200000; worst = 60000 })
+      (record { low = 440000; toll = cond (eqb lane 1) 100000 60000; gain = 0; worst = 260000 })
+
+-- No crew loses more than the lane allows, and both together stay between its two limits
+abbrev pub Passable : (site : ℕ) → Lane → List Relic → Type 0
+Passable site lane course =
+    (passage site 0 calm ≤ passage site 0 course + lane.worst)
+    × (passage site 1 calm ≤ passage site 1 course + lane.worst)
+    × (both_on site calm ≤ both_on site course + lane.low)
+    × (both_on site course + lane.toll ≤ both_on site calm + lane.gain)

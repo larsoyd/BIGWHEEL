@@ -1,0 +1,195 @@
+-- A cue comes once and in order, and one that must come is never lost
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, drop_at
+from Rattle.flow.crate.proofs.Frames use chosen, ending, refused
+from Rattle.flow.crate.proofs.Plays use musts_step, ready_within
+from Rattle.flow.crate.proofs.Ticks use passed_from, place_within
+from Rattle.flow.specs use arrived, asked, came, closed, closes, count, goal, moved, musts, order, passed, place, ready, sound
+from Rattle.flow.types use play-Cue as Cue, play-Play as Play
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, drop, eqb, false, inl, inr, leb, length, ltb, max, min, not, refl, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use drop_of_length-le, get_elem?, length-drop
+from native.Nat use le_refl
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- Strictly rising numbers, none before the first bound and none from the second one on
+abbrev pub Rising : (from to : ℕ) → List ℕ → Type 0
+Rising from to [] = from ≤ to
+Rising from to (i ∷ list) = (from ≤ i) × Rising (suc i) to list
+
+abbrev pub In : ℕ → List ℕ → Type 0
+In i [] = ⊥
+In i (j ∷ list) = (i ≡ j) ⊎ In i list
+
+pub rising_from : (low from to : ℕ) (list : List ℕ) → low ≤ from → Rising from to list → Rising low to list
+rising_from low from to [] below up = omega (below, up)
+rising_from low from to (i ∷ list) below up = (omega (below, up.0), up.1)
+
+pub rising_all : (from to : ℕ) (list : List ℕ) → Rising from to list → from ≤ to
+rising_all from to [] up = up
+rising_all from to (i ∷ list) up = omega (up.0, rising_all (suc i) to list up.1)
+
+pub rising_both : (a b c : ℕ) (one two : List ℕ) → Rising a b one → Rising b c two → Rising a c (one ++ two)
+rising_both a b c [] two up next = rising_from a b c two up next
+rising_both a b c (i ∷ one) two up next = (up.0, rising_both (suc i) b c one two up.1 next)
+
+pub rising_count : (from many to : ℕ) → from + many ≡ to → Rising from to (count from many)
+rising_count from zero to sum = omega sum
+rising_count from (suc many) to sum = (le_refl from, rising_count (suc from) many to (omega sum))
+
+pub in_left : (i : ℕ) (one two : List ℕ) → In i one → In i (one ++ two)
+in_left i [] two here = absurd here
+in_left i (j ∷ one) two (inl same) = inl same
+in_left i (j ∷ one) two (inr later) = inr (in_left i one two later)
+
+pub in_right : (i : ℕ) (one two : List ℕ) → In i two → In i (one ++ two)
+in_right i [] two here = here
+in_right i (j ∷ one) two here = inr (in_right i one two here)
+
+pub in_count : (i from many : ℕ) → from ≤ i → i < from + many → In i (count from many)
+in_count i from zero low high = absurd (omega (low, high))
+in_count i from (suc many) low high =
+    let ways : (i ≡ from) ⊎ (suc from ≤ i) = omega low in
+    elim ways [ inl same ↦ inl same | inr later ↦ inr (in_count i (suc from) many later (omega high)) ]
+
+pub first_rising : (b : Bool) (i to : ℕ) (list : List ℕ) → Rising (suc i) to list → Rising i to (cond b (i ∷ []) [] ++ list)
+first_rising true i to list up = (le_refl i, up)
+first_rising false i to list up = rising_from i (suc i) to list omega up
+
+pub musts_rising : (cues : List Cue) (i : ℕ) → Rising i (i + length cues) (musts cues i)
+musts_rising [] i = omega
+musts_rising (c ∷ cues) i =
+    let sum : suc i + length cues ≡ i + suc (length cues) = omega in
+    first_rising c.must i (i + suc (length cues)) (musts cues (suc i)) (subst (λ n. Rising (suc i) n (musts cues (suc i))) sum (musts_rising cues (suc i)))
+
+pub musts_has : (cues : List Cue) (i j : ℕ) {c : Cue} → get_elem? cues j ≡ Some c → c.must ≡ true → In (i + j) (musts cues i)
+musts_has [] i j is must = absurd (grind only is)
+musts_has (d ∷ cues) i zero {c} is must =
+    let same : d.must ≡ true = grind only (is, must) in
+    let here : i + 0 ≡ i = omega in
+    subst (λ b. In (i + 0) (cond b (i ∷ []) [] ++ musts cues (suc i))) (sym same) (inl here)
+musts_has (d ∷ cues) i (suc j) is must =
+    let place_is : suc i + j ≡ i + suc j = omega in
+    in_right (i + suc j) (cond d.must (i ∷ []) []) (musts cues (suc i))
+      (subst (λ n. In n (musts cues (suc i))) place_is (musts_has cues (suc i) j is must))
+
+-- The cues that must come and lie between two numbers are all in the list
+abbrev pub Kept : List Cue → (from to : ℕ) → List ℕ → Type 0
+Kept cues from to list = (i : ℕ) (c : Cue) → from ≤ i → i < to → get_elem? cues i ≡ Some c → c.must ≡ true → In i list
+
+abbrev pub Healthy : List Cue → Play → Type 0
+Healthy cues p = sound cues p × (p.over ≡ true → p.next ≡ length cues)
+
+abbrev pub Step : List Cue → Play → Play × List ℕ → Type 0
+Step cues p r = Rising p.next r.0.next r.1 × Kept cues p.next r.0.next r.1 × Healthy cues r.0
+
+pub came_step : (p : Play) (cues : List Cue) (now : ℕ) → Rising p.next (passed p cues now) (came p cues now) × Kept cues p.next (passed p cues now) (came p cues now)
+came_step p cues now =
+    let low = passed_from p cues now in
+    (rising_count p.next (passed p cues now - p.next) (passed p cues now) (omega low),
+      λ i c from to _ _. in_count i p.next (passed p cues now - p.next) from (omega (from, to)))
+
+pub passed_within : (p : Play) (cues : List Cue) (now : ℕ) → p.next ≤ length cues → passed p cues now ≤ length cues
+passed_within p cues now inside = grind_qf (ready_within cues (place p now))
+
+pub rest_step : (cues : List Cue) (from : ℕ) → from ≤ length cues
+    → Rising from (length cues) (musts (drop from cues) from) × Kept cues from (length cues) (musts (drop from cues) from)
+rest_step cues from inside =
+    let sum : from + length (drop from cues) ≡ length cues = omega (length-drop from cues, inside) in
+    (subst (λ n. Rising from n (musts (drop from cues) from)) sum (musts_rising (drop from cues) from),
+      λ i c low high is must.
+        let j : from + (i - from) ≡ i = omega low in
+        subst (λ n. In n (musts (drop from cues) from)) j
+          (musts_has (drop from cues) from (i - from) (at_drop cues from (i - from) ∙ ap (get_elem? cues) j ∙ is) must))
+  where
+    at_drop : (l : List Cue) (a b : ℕ) → get_elem? (drop a l) b ≡ get_elem? l (a + b)
+    at_drop l zero b = let sum : b ≡ 0 + b = omega in ap (get_elem? l) sum
+    at_drop [] (suc a) b = refl
+    at_drop (c ∷ l) (suc a) b = let sum : suc (a + b) ≡ suc a + b = omega in at_drop l a b ∙ ap (get_elem? (c ∷ l)) sum
+
+pub both_step : (cues : List Cue) (a b c : ℕ) (one two : List ℕ) → Rising a b one × Kept cues a b one → Rising b c two × Kept cues b c two
+    → Rising a c (one ++ two) × Kept cues a c (one ++ two)
+both_step cues a b c one two first next =
+    (rising_both a b c one two first.0 next.0,
+      λ i k low high is must.
+        let ways : (i < b) ⊎ (b ≤ i) = omega in
+        elim ways [
+          | inl early ↦ in_left i one two (first.1 i k low early is must)
+          | inr late ↦ in_right i one two (next.1 i k late high is must)
+        ])
+
+pub no_step : (cues : List Cue) (n : ℕ) → Rising n n [] × Kept cues n n []
+no_step cues n = (le_refl n, λ i c low high _ _. absurd (omega (low, high)))
+
+pub three : {A B C : Type 0} → A × B → C → A × B × C
+three both c = (both.0, both.1, c)
+
+-- One order: the cues rise from mark to mark, and none that must come is missing
+pub one_order : (p : Play) (cues : List Cue) (what now : ℕ) → Healthy cues p → Step cues p (order p cues what now)
+one_order p cues what now (sane, done) = go p.over (arrived p now) (closes what) refl refl refl
+  where
+    q : Play
+    q = moved p cues now
+    inside : passed p cues now ≤ length cues
+    inside = passed_within p cues now sane.1
+    at_in : place p now ≤ p.end
+    at_in = place_within p now sane.0
+    whole : Rising p.next (length cues) (came p cues now ++ musts (drop (passed p cues now) cues) (passed p cues now))
+        × Kept cues p.next (length cues) (came p cues now ++ musts (drop (passed p cues now) cues) (passed p cues now))
+    whole = both_step cues p.next (passed p cues now) (length cues) (came p cues now) (musts (drop (passed p cues now) cues) (passed p cues now))
+      (came_step p cues now) (rest_step cues (passed p cues now) inside)
+    goal_in : goal p ≤ p.end
+    goal_in = grind_qf
+    rest : List ℕ
+    rest = came p cues now ++ musts (drop (passed p cues now) cues) (passed p cues now)
+    go : (over there last : Bool) → p.over ≡ over → arrived p now ≡ there → closes what ≡ last → Step cues p (order p cues what now)
+    go true there last over _ _ =
+        subst (λ r. Step cues p r) (sym (chosen (p, []) _ over)) (three (no_step cues p.next) (sane, done))
+    go false true last over there _ =
+        subst (λ r. Step cues p r) (sym (refused (p, []) _ over ∙ chosen (closed q cues, rest) _ there))
+          (three whole ((at_in, le_refl (length cues), sane.2), λ _. refl))
+    go false false true over there last =
+        subst (λ r. Step cues p r) (sym (refused (p, []) _ over ∙ refused (closed q cues, rest) _ there ∙ chosen (closed (asked what q) cues, rest) _ last))
+          (three whole ((grind_qf (at_in, goal_in), le_refl (length cues), sane.2), λ _. refl))
+    go false false false over there last =
+        subst (λ r. Step cues p r) (sym (refused (p, []) _ over ∙ refused (closed q cues, rest) _ there ∙ refused (closed (asked what q) cues, rest) _ last))
+          (three (came_step p cues now) ((grind_qf (at_in, last), inside, sane.2), λ o. absurd (grind only (o, over))))
+
+-- A whole life: any orders at any moments
+abbrev pub life : Play → List Cue → List (ℕ × ℕ) → Play × List ℕ
+life p cues [] = (p, [])
+life p cues (o ∷ orders) =
+    ((life (order p cues o.0 o.1).0 cues orders).0, (order p cues o.0 o.1).1 ++ (life (order p cues o.0 o.1).0 cues orders).1)
+
+pub any_life : (p : Play) (cues : List Cue) (orders : List (ℕ × ℕ)) → Healthy cues p → Step cues p (life p cues orders)
+any_life p cues [] well = three (no_step cues p.next) well
+any_life p cues (o ∷ orders) well =
+    let first = one_order p cues o.0 o.1 well in
+    let rest = any_life (order p cues o.0 o.1).0 cues orders first.2 in
+    three (both_step cues p.next (order p cues o.0 o.1).0.next (life p cues (o ∷ orders)).0.next (order p cues o.0 o.1).1
+        (life (order p cues o.0 o.1).0 cues orders).1 (first.0, first.1) (rest.0, rest.1)) rest.2
+
+-- Who starts at the first cue and is over has shown every cue that must come
+pub none_lost : (p : Play) (cues : List Cue) (orders : List (ℕ × ℕ)) → Healthy cues p → p.next ≡ 0 → (life p cues orders).0.over ≡ true
+    → (i : ℕ) (c : Cue) → get_elem? cues i ≡ Some c → c.must ≡ true → In i (life p cues orders).1
+none_lost p cues orders well first over i c is must =
+    let all = any_life p cues orders well in
+    all.1 i c (omega first) (omega (at_bound cues i is, all.2.1 over)) is must
+
+-- Every player gets there, at the latest when the clock has gone on by what is left
+pub gets_there : (p : Play) (cues : List Cue) (now : ℕ) → p.held ≡ false → p.over ≡ false → p.at ≤ p.end → p.since + p.end ≤ now
+    → (order p cues 0 now).0.over ≡ true
+gets_there p cues now going live inside late =
+    let there : arrived p now ≡ true = grind_qf in
+    ap (λ r. r.0.over) (refused (p, []) _ live ∙ chosen (ending p cues now) _ there)
+
+-- To turn, to hold and to go on never moves anything by itself
+pub no_jump : (p : Play) (cues : List Cue) (what now : ℕ) → closes what ≡ false → (order p cues what now).0.at ≡ place p now
+no_jump p cues what now stays = grind_qf
+
+-- To hold stops the time of a player, whatever the clock does
+pub held_still : (p : Play) (cues : List Cue) (now later : ℕ) → p.over ≡ false → arrived p now ≡ false
+    → place (order p cues 4 now).0 later ≡ place p now
+held_still p cues now later live under = grind_qf

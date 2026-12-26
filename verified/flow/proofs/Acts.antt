@@ -1,0 +1,74 @@
+-- Whatever is offered has a key, nothing counts twice, and who takes the same acts has the same run
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.flow.specs use again, card, digit, heard, offers, on, onward, table, taken, wheel
+from Rattle.flow.types use act-Sight as Sight
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, eqb, false, inl, inr, leb, ltb, not, refl, true, ◌%◌, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from std.Path use ap, sym, ◌∙◌
+
+abbrev pub key_of : (act : ℕ) → ℕ
+key_of act = cond (eqb act 1) 10 (cond (eqb act 2) 13 (cond (eqb act 3) 14 (cond (leb act 6) (act - 3)
+    (cond (eqb act 7) 15 (cond (eqb act 8) 10 (cond (eqb act 9) 11 (cond (leb act 18) 19 (cond (leb act 20) (act + 1) (act - 20)))))))))
+
+-- A mouse and a finger press the button of an act. This is the key that does the same
+pub has_a_key : (s : Sight) (act : ℕ) → s.cards ≤ 9 → taken s act ≡ true → heard s (key_of act) ≡ act
+has_a_key s act few offered = grind_qf
+
+-- What turns the wheel, changes the suit or leaves the floor
+abbrev pub on_wheel : (act : ℕ) → Bool
+on_wheel act = leb 1 act && leb act 7 || eqb act 19 || eqb act 20
+
+-- While the wheel turns or the first figures are counted none of these is taken, so a press that
+-- comes in twice counts once. Behind a page none is taken either
+pub shut : (s : Sight) (act : ℕ) → s.free ≡ false → on_wheel act ≡ true → taken s act ≡ false
+shut s act busy own = grind_qf
+
+pub covered : (s : Sight) (act : ℕ) → s.place ≢ 0 → on_wheel act ≡ true → taken s act ≡ false
+covered s act away own = grind_qf
+
+-- A card that can't be chosen yet is not taken, whoever asks for it
+pub face_down : (s : Sight) (act : ℕ) → 20 + s.cards < act → taken s act ≡ false
+face_down s act later = grind_qf
+
+-- One way to show a run, whatever it draws, plays or leaves out: what it shows of a run, and what
+-- becomes of it with an act that somebody asks for. Act 0 is a frame that goes by
+pub record Stage (Run Shown : Type 0) : Type 0 where
+  look : Run → Shown → Sight
+  goes : Run → Shown → ℕ → Shown
+
+abbrev pub after : {Run Shown : Type 0} → (Run → ℕ → Run) → Stage Run Shown → Run → Shown → List ℕ → Run
+after step on_stage run shown [] = run
+after step on_stage run shown (act ∷ rest) = cond (taken (on_stage.look run shown) act)
+    (after step on_stage (step run act) (on_stage.goes run shown act) rest)
+    (after step on_stage run (on_stage.goes run shown act) rest)
+
+abbrev pub took : {Run Shown : Type 0} → (Run → ℕ → Run) → Stage Run Shown → Run → Shown → List ℕ → List ℕ
+took step on_stage run shown [] = []
+took step on_stage run shown (act ∷ rest) = cond (taken (on_stage.look run shown) act)
+    (act ∷ took step on_stage (step run act) (on_stage.goes run shown act) rest)
+    (took step on_stage run (on_stage.goes run shown act) rest)
+
+abbrev pub replay : {Run : Type 0} → (Run → ℕ → Run) → Run → List ℕ → Run
+replay step run [] = run
+replay step run (act ∷ rest) = replay step (step run act) rest
+
+pub only_taken : {Run Shown : Type 0} (step : Run → ℕ → Run) (on_stage : Stage Run Shown) (run : Run) (shown : Shown) (acts : List ℕ)
+    → after step on_stage run shown acts ≡ replay step run (took step on_stage run shown acts)
+only_taken step on_stage run shown [] = refl
+only_taken step on_stage run shown (act ∷ rest) =
+    go (taken (on_stage.look run shown) act) (only_taken step on_stage (step run act) (on_stage.goes run shown act) rest)
+      (only_taken step on_stage run (on_stage.goes run shown act) rest)
+  where
+    go : (told : Bool)
+        → after step on_stage (step run act) (on_stage.goes run shown act) rest ≡ replay step (step run act) (took step on_stage (step run act) (on_stage.goes run shown act) rest)
+        → after step on_stage run (on_stage.goes run shown act) rest ≡ replay step run (took step on_stage run (on_stage.goes run shown act) rest)
+        → cond told (after step on_stage (step run act) (on_stage.goes run shown act) rest) (after step on_stage run (on_stage.goes run shown act) rest)
+        ≡ replay step run (cond told (act ∷ took step on_stage (step run act) (on_stage.goes run shown act) rest) (took step on_stage run (on_stage.goes run shown act) rest))
+    go true kept _ = kept
+    go false _ left = left
+
+-- By key or finger, with or without motion and sound, at any rate: the same acts give the same run
+pub same_run : {Run A B : Type 0} (step : Run → ℕ → Run) (one : Stage Run A) (other : Stage Run B) (run : Run) (a : A) (b : B) (xs ys : List ℕ)
+    → took step one run a xs ≡ took step other run b ys → after step one run a xs ≡ after step other run b ys
+same_run step one other run a b xs ys same = only_taken step one run a xs ∙ ap (replay step run) same ∙ sym (only_taken step other run b ys)

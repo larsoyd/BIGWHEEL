@@ -49,7 +49,9 @@
   }
   window.clearTimeout=id=>id<0?timers.delete(id):cancel(id)
  }
+ // The game counts a longer gap between two frames as one second
  function clock(ms){
+  while(ms-t>900)clock(t+900)
   for(const [id,event] of [...timers].sort((a,b)=>a[1].at-b[1].at)){
    if(event.at<=ms&&timers.delete(id)){t=event.at;event.run()}
   }
@@ -70,6 +72,8 @@
    glow:$('#lights').style.opacity,cut:!$('#cut').hidden,streams:!$('#haul').hidden}
  }
  const click=s=>$(s).click()
+ // The title opens once its wheel is there
+ raf(function open(){if(!$('[data-door=choose]')){clock(t);raf(open)}})
  window.bench={
   async start(){
    await settle()

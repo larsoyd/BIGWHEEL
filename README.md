@@ -42,7 +42,9 @@ Select a suit with 1, 2 or 3, then press Space or click Spin. A match starts at 
 
 **Hidden bonuses.** Each regular spin that avoids a skull has a 1 in 8 chance to reveal a bonus until you find one on that floor. You can pick up an extra nudge, a spin or a relic reroll. A last-spin reward always gives you another spin. On floor six, a reroll becomes a nudge. Changing wedges keeps your reward and never rolls a new one.
 
-You start each run with one reroll. Unused rerolls carry over between floors. Open Relics for the collection. M toggles audio. Escape opens settings for music, effects, faster spins and starting over.
+You start each run with one reroll. Unused rerolls carry over between floors. Open Relics for the collection. R deals a new pack or takes another life, I opens your relics and S your playstyle. M toggles audio. Escape opens settings for music, effects, faster spins and starting over.
+
+**Keys, mouse and touch play the same game.** Each button on the wheel's page has a key and the other way round. Space always spins. Tab moves between buttons and Enter presses the one in focus. A screen reader gets the sixteen wedges in order from the pointer, where the wheel stopped, what it paid, what is left and why something is not possible yet. On a touch screen the first tap on a card shows what it does with your build, the second takes it.
 
 You keep your playstyle for the whole run. Press S to read it again, and select the score to see the last payout. Runs saved before relics were dealt keep their old relics and playstyles until they end.
 

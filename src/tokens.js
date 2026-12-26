@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {step} from './motion.js'
 import {seats} from './dial.js'
+import {isMoving,move,through} from './flow.js'
 import atlas from '../art/inlay.webp'
 
 const inks=[['#ff7da6','#d1003e'],['#6fdcff','#0062bf'],['#c899ff','#5f0fbe'],['#ffe96b','#e08300'],['#46557f','#0b0f1f']]
@@ -80,6 +81,18 @@ function quads(all){
  g.setIndex(new T.BufferAttribute(index,1))
  return g
 }
+// The light on the wedge that is foreseen goes out there before it comes up on another
+export function beacon(){
+ const light={up:0};let at=0,want=0
+ through(light,({up})=>{light.up=up});move(light,{up:0},{span:0})
+ return i=>{
+  const was=isMoving(light)
+  if(!light.up&&i>=0)at=i
+  const next=+(i>=0&&i===at)
+  if(next!==want){want=next;move(light,{up:want},{span:.2})}
+  return {at,up:light.up,changed:was||isMoving(light)}
+ }
+}
 // What relics have changed on the wheel, and the wedge that one of them foresees
 export function tokens(rotor){
  const ink=new T.CanvasTexture(sheet())
@@ -88,17 +101,17 @@ export function tokens(rotor){
  const marks=new T.Mesh(quads([[0,sectors(0)]]),surface()),glow=new T.Mesh(quads([[0,sectors(1)]]),surface())
  for(const mesh of [marks,glow]){mesh.visible=false;rotor.add(mesh)}
  glow.position.z=.004
+ const seek=beacon()
  return {
-  ink,
+  ink,marks,
   lay(dial){
    const all=dial?Array.from({length:16},(_,i)=>pieces(dial,i).map(e=>[i,e])).flat():[]
    marks.visible=!!all.length
    if(all.length){marks.geometry.dispose();marks.geometry=quads(all)}
   },
   foresee(i,t){
-   const seen=i>=0,changed=glow.visible!==seen||seen&&glow.userData.at!==i
-   glow.visible=seen
-   if(seen){glow.userData.at=i;glow.rotation.z=-i*step;glow.material.opacity=.78+.22*Math.sin(t*5)}
+   const {at,up,changed}=seek(i)
+   glow.visible=up>0;glow.rotation.z=-at*step;glow.material.opacity=up*(.78+.22*Math.sin(t*5))
    return changed
   }
  }

@@ -1,0 +1,69 @@
+-- A shove swings the wheel past its goal and back, but never as far as the next pin
+
+from mathlib.Algebra.Arithmetic.NatCast use #◌
+from mathlib.Analysis.Complex.Trigonometric.Real use cos, cos-le-one, neg-one-le-cos
+from mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds.Real use one-sub-sq-div-two-le-cos
+from mathlib.Basic.Real.Basic use ℝ
+from mathlib.Instances.Ring use all_rings
+from mathlib.Order.Defs.LinearOrder use le_total
+from mathlib.Prelude.Base use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^ₙ◌, ◌≡◌, ◌≤◌, -◌, or_elim
+from mathlib.SolverAdapter.Calls use by_default, by_ring, found, linarith, over_field, terms, ◌✕◌, ◌⨾◌
+from motion.Easing use ease
+
+abbrev pub shove : ℝ → ℝ
+shove u = 𝟙 - (𝟙 - u) ^ₙ 3 * cos (# 4 * u)
+
+-- What a wheel has turned that goes so many wedges. A long shove mixes the swing with the quiet curve
+abbrev pub turned : (far swing u : ℝ) → ℝ
+turned far swing u = (far - swing) * ease u + swing * shove u
+
+pub ends_on_the_wedge : (far swing : ℝ) → turned far swing 𝟙 ≡ far
+ends_on_the_wedge far swing = by_ring (reify terms) tt
+
+-- It is as near to the goal as the cube of the time that is left
+cube : (rest : ℝ) → 𝟘 ≤ rest → 𝟘 ≤ rest ^ₙ 3
+cube rest some = linarith (over_field ℝ ⨾ (some ✕ some) ✕ some) (reify terms) found tt
+
+pub not_before : (u : ℝ) → u ≤ 𝟙 → 𝟙 - (𝟙 - u) ^ₙ 3 ≤ shove u
+not_before u in_time =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ in_time) (reify terms) found tt in
+    linarith (over_field ℝ ⨾ cube (𝟙 - u) left ✕ cos-le-one (# 4 * u)) (reify terms) found tt
+
+pub not_after : (u : ℝ) → u ≤ 𝟙 → shove u ≤ 𝟙 + (𝟙 - u) ^ₙ 3
+not_after u in_time =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ in_time) (reify terms) found tt in
+    linarith (over_field ℝ ⨾ cube (𝟙 - u) left ✕ neg-one-le-cos (# 4 * u)) (reify terms) found tt
+
+-- It swings over by less than an eighth of a wedge for each wedge that the swing carries
+early : (u c : ℝ) → 𝟘 ≤ u → u ≤ # 1 / # 2 → 𝟙 - (# 4 * u) ^ₙ 2 / # 2 ≤ c → 𝟙 - (𝟙 - u) ^ₙ 3 * c ≤ 𝟙 + # 1 / # 8
+early u c some half bound =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ half) (reify terms) found tt in
+    let off : 𝟘 ≤ # 1 / # 2 - u = linarith (over_field ℝ ⨾ half) (reify terms) found tt in
+    let two : 𝟘 ≤ (# 1 / # 2 - u) ^ₙ 2 = linarith (over_field ℝ ⨾ off ✕ off) (reify terms) found tt in
+    let three : 𝟘 ≤ (# 1 / # 2 - u) ^ₙ 3 = cube (# 1 / # 2 - u) off in
+    linarith
+      (over_field ℝ ⨾ cube (𝟙 - u) left ✕ bound ⨾ off ⨾ two ⨾ three ⨾ three ✕ some ⨾ (three ✕ off) ✕ some)
+      (reify terms) found tt
+
+late : (u c : ℝ) → # 1 / # 2 ≤ u → u ≤ 𝟙 → - 𝟙 ≤ c → 𝟙 - (𝟙 - u) ^ₙ 3 * c ≤ 𝟙 + # 1 / # 8
+late u c half in_time low =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ in_time) (reify terms) found tt in
+    linarith
+      (over_field ℝ ⨾ cube (𝟙 - u) left ✕ low ⨾ half ⨾ half ✕ left ⨾ (half ✕ left) ✕ left)
+      (reify terms) found tt
+
+pub barely_over : (u : ℝ) → 𝟘 ≤ u → u ≤ 𝟙 → shove u ≤ 𝟙 + # 1 / # 8
+barely_over u some in_time =
+    or_elim (le_total u (# 1 / # 2))
+      (λ half. early u (cos (# 4 * u)) some half one-sub-sq-div-two-le-cos)
+      (λ half. late u (cos (# 4 * u)) half in_time (neg-one-le-cos (# 4 * u)))
+
+-- A swing of at most three wedges stays off the pin, which is half a wedge away
+pub short_of_the_pin : (far swing u : ℝ) → 𝟘 ≤ u → u ≤ 𝟙 → 𝟘 ≤ swing → swing ≤ # 3 → swing ≤ far
+    → turned far swing u ≤ far + # 3 / # 8
+short_of_the_pin far swing u some in_time forth short within =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ in_time) (reify terms) found tt in
+    let quiet : ease u ≤ 𝟙
+          = linarith (over_field ℝ ⨾ cube (𝟙 - u) left ⨾ cube (𝟙 - u) left ✕ some) (reify terms) found tt in
+    let rest : 𝟘 ≤ far - swing = linarith (over_field ℝ ⨾ within) (reify terms) found tt in
+    linarith (over_field ℝ ⨾ rest ✕ quiet ⨾ forth ✕ barely_over u some in_time ⨾ short) (reify terms) found tt

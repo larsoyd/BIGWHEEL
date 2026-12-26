@@ -1,6 +1,6 @@
 // What the compiler for the page gets is the proved source without its contracts, token for token
 import assert from 'node:assert/strict'
-import {crates,files,histories,labs,measures,plain} from './sources.mjs'
+import {crates,files,flows,histories,labs,measures,plain} from './sources.mjs'
 
 const clauses=['requires','ensures','always','ghost']
 const lex=/\/\/[^\n]*|\/\*[^]*?\*\/|\s+|b?"(?:[^"\\]|\\.)*"|b?'(?:[^'\\]|\\.)'|'[a-z]\w*|\w+|[^]/y
@@ -45,7 +45,7 @@ const audit=(text,made=plain(text))=>assert.deepEqual(tokens(made,false),wanted(
 const foreign=/^(usize::(MAX|BITS)|isize|size_of|cfg|unsafe|extern|static|f32|f64|macro_rules|asm|include|transmute|to_ne_bytes|from_ne_bytes)$/
 const macros=new Set(['vec'])
 const tally={files:0,tokens:0,contracts:0}
-const sources=[...new Map([crates,measures,histories,labs].flat().filter(([,folder])=>folder.endsWith('src')))].flatMap(([,folder])=>files(folder).map(([name,text])=>[folder+'/'+name,text]))
+const sources=[...new Map([crates,flows,measures,histories,labs].flat().filter(([,folder])=>folder.endsWith('src')))].flatMap(([,folder])=>files(folder).map(([name,text])=>[folder+'/'+name,text]))
 for(const [name,text] of sources){
  audit(text)
  const kept=wanted(text)

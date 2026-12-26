@@ -437,3 +437,23 @@ pub fn body(kit: &mut Kit, k: u64, inks: &Inks, role: &Role) -> Body {
         _ => beast::sky(kit, inks),
     }
 }
+
+/// Stands a whole thing somewhere at another size, and says where that leaves its parts
+pub fn stand(kit: &mut Kit, inks: &Inks, role: &Role, k: u64, scale: N, (x, y, z): At) -> Body {
+    let luck = kit.roll(1 << 40) | 1;
+    // once on its own, to learn where its foot is
+    let mut trial = Kit::new(luck);
+    let foot = body(&mut trial, k, inks, role).foot;
+    let by = |a: N| N((a * scale).0 / 1000);
+    let own = kit.luck;
+    kit.luck = luck;
+    kit.scale = scale;
+    let (dx, dy, dz) = (x - by(foot.0), y - by(foot.1), z - by(foot.2));
+    kit.away = (dx, dy, dz);
+    let out = body(kit, k, inks, role);
+    kit.luck = own;
+    kit.scale = N(1000);
+    kit.away = HERE;
+    let at = |(x, y, z): At| (by(x) + dx, by(y) + dy, by(z) + dz);
+    Body { front: at(out.front), face: by(out.face), top: at(out.top), crown: by(out.crown), side: at(out.side), foot: (x, y, z), stance: by(out.stance), back: by(out.back) + dz, ..out }
+}

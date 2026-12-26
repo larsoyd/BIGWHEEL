@@ -1,0 +1,45 @@
+//! Reads questions and writes answers, each a count and then its words, the lowest byte first
+
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+use flow::{Deeds, answer};
+use std::io::{Read, Write};
+
+fn main() -> u8 {
+    let mut bytes = Vec::new();
+    if std::io::stdin().read_to_end(&mut bytes).is_err() || bytes.len() % 8 != 0 {
+        eprintln!("[flow] refused: reason=unreadable_input bytes={}", bytes.len());
+        return 2;
+    }
+    let mut deeds = Deeds { last: 0, held: vec![0; 256] };
+    let mut words = Vec::new();
+    let mut out: Vec<u8> = Vec::new();
+    let mut left = 0;
+    for chunk in bytes.chunks_exact(8) {
+        let word = u64::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7]]);
+        if left == 0 {
+            left = word;
+            words.clear();
+        } else {
+            words.push(word);
+            left -= 1;
+        }
+        if left == 0 {
+            let said = answer(&mut deeds, &words);
+            out.extend_from_slice(&(said.len() as u64).to_le_bytes());
+            for &word in &said {
+                out.extend_from_slice(&word.to_le_bytes());
+            }
+        }
+    }
+    if left != 0 {
+        eprintln!("[flow] refused: reason=partial_question missing={}", left);
+        return 2;
+    }
+    if std::io::stdout().write_all(&out).is_err() {
+        eprintln!("[flow] failed: reason=unwritable_output");
+        return 1;
+    }
+    0
+}

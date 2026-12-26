@@ -1,0 +1,114 @@
+-- The moments at which something comes don't hang on the frames
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.flow.crate.proofs.Endings use life
+from Rattle.flow.crate.proofs.Frames use chosen, look_there, look_under, refused
+from Rattle.flow.crate.proofs.Plays use count_none, ready_within
+from Rattle.flow.crate.proofs.Ticks use place_within
+from Rattle.flow.specs use arrived, came, count, due, goal, moved, order, orderly, passed, place, ready, stop
+from Rattle.flow.types use play-Cue as Cue, play-Play as Play
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, max, min, not, refl, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌, ⊤
+from native.List use get_elem?
+from native.Nat use le_refl
+from std.List use map
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub ready_before : (cues : List Cue) (n at : ℕ) {c : Cue} → get_elem? cues n ≡ Some c → at < c.at → ready cues at ≤ n
+ready_before [] n at _ _ = omega
+ready_before (d ∷ cues) zero at is later = grind only (is, later)
+ready_before (d ∷ cues) (suc n) at is later = grind (ready_before cues n at is later)
+
+pub none_behind : (cues : List Cue) (n last end : ℕ) {c : Cue} → orderly cues last end ≡ true → get_elem? cues n ≡ Some c → last ≤ c.at
+none_behind [] n last end _ is = absurd (grind only is)
+none_behind (d ∷ cues) zero last end order is = grind only (order, is)
+none_behind (d ∷ cues) (suc n) last end order is =
+    let rest : orderly cues d.at end ≡ true = grind only order in
+    let first : last ≤ d.at = grind only order in
+    omega (first, none_behind cues n d.at end rest is)
+
+pub ready_past : (cues : List Cue) (n last end at : ℕ) {c : Cue} → orderly cues last end ≡ true → get_elem? cues n ≡ Some c → c.at ≤ at → n < ready cues at
+ready_past [] n last end at _ is _ = absurd (grind only is)
+ready_past (d ∷ cues) zero last end at order is past = grind only (is, past)
+ready_past (d ∷ cues) (suc n) last end at {c} order is past =
+    let rest : orderly cues d.at end ≡ true = grind only order in
+    let first : d.at ≤ c.at = none_behind cues n d.at end rest is in
+    let later = ready_past cues n d.at end at rest is past in
+    grind only (first, past, later)
+
+pub far : (l : List Cue) (n : ℕ) → get_elem? l n ≡ None → length l ≤ n
+far [] n _ = omega
+far (d ∷ l) zero none = absurd (grind only none)
+far (d ∷ l) (suc n) none = grind (far l n none)
+
+-- Before that moment nothing is passed and the goal isn't reached
+abbrev pub Quiet : Play → List Cue → ℕ → Type 0
+Quiet p cues m = (passed p cues m ≡ p.next) × (arrived p m ≡ false) × (due (moved p cues m) cues ≡ due p cues)
+
+pub quiet_until : (p : Play) (cues : List Cue) (m t : ℕ) → p.at ≤ p.end → p.held ≡ false → p.over ≡ false → due p cues ≡ Some t
+    → p.since ≤ m → m < t → Quiet p cues m
+quiet_until p cues m t inside held over is from before = go p.back (get_elem? cues p.next) refl refl
+  where
+    go : (b : Bool) (c : Option Cue) → p.back ≡ b → get_elem? cues p.next ≡ c → Quiet p cues m
+    go true c back _ =
+        let when : t ≡ p.since + p.at = grind only (is, held, over, back) in
+        let same : passed p cues m ≡ p.next = grind only (held, back) in
+        (same, grind only (held, over, back, when, from, before), grind only (held, over, back, when, from, before, same))
+    go false None back next =
+        let when : t ≡ p.since + (p.end - p.at) = grind only (is, held, over, back, next) in
+        let at_is : place p m ≡ p.at + (m - p.since) = grind only (held, over, back, when, from, before, inside) in
+        let past : length cues ≤ p.next = far cues p.next next in
+        let same : passed p cues m ≡ p.next = grind only (held, back, ready_within cues (place p m), past) in
+        (same, grind only (held, back, at_is, when, from, before, inside), grind only (held, over, back, next, at_is, when, from, before, inside, same))
+    go false (Some c) back next =
+        let when : t ≡ p.since + (min p.end c.at - p.at) = grind only (is, held, over, back, next) in
+        let at_is : place p m ≡ p.at + (m - p.since) = grind only (held, over, back, when, from, before, inside) in
+        let early : place p m < c.at = grind only (at_is, when, from, before) in
+        let same : passed p cues m ≡ p.next = grind only (held, back, ready_before cues p.next (place p m) next early) in
+        (same, grind only (held, back, at_is, when, from, before, inside), grind only (held, over, back, next, at_is, when, from, before, inside, same))
+
+-- Frames that come before the moment, each not earlier than the last
+abbrev pub Before : (from t : ℕ) → List ℕ → Type 0
+Before _ _ [] = ⊤
+Before from t (m ∷ frames) = (from ≤ m) × (m < t) × Before m t frames
+
+abbrev pub looks : List ℕ → List (ℕ × ℕ)
+looks = map (λ m. (0, m))
+
+-- However many frames come before it, none brings a cue, and the moment stays the same
+pub same_moment : (p : Play) (cues : List Cue) (t : ℕ) (frames : List ℕ) → p.at ≤ p.end → p.over ≡ false → due p cues ≡ Some t → Before p.since t frames
+    → ((life p cues (looks frames)).1 ≡ []) × (due (life p cues (looks frames)).0 cues ≡ Some t)
+same_moment p cues t [] _ _ is _ = (refl, is)
+same_moment p cues t (m ∷ frames) inside over is before =
+    let held : p.held ≡ false = go p.held refl in
+    let quiet = quiet_until p cues m t inside held over is before.0 before.1 in
+    let none : came p cues m ≡ [] = ap (λ n. count p.next (n - p.next)) quiet.0 ∙ count_none p.next p.next (le_refl p.next) in
+    let one : order p cues 0 m ≡ (moved p cues m, []) = look_under p cues m over quiet.1 ∙ ap (λ l. (moved p cues m, l)) none in
+    let since_is : max p.since m ≡ m = omega before.0 in
+    let rest = same_moment (moved p cues m) cues t frames (place_within p m inside) over (quiet.2 ∙ is) (subst (λ s. Before s t frames) (sym since_is) before.2) in
+    subst (λ r. (r.1 ++ (life r.0 cues (looks frames)).1 ≡ []) × (due (life r.0 cues (looks frames)).0 cues ≡ Some t)) (sym one) rest
+  where
+    go : (h : Bool) → p.held ≡ h → p.held ≡ false
+    go false held = held
+    go true held = absurd (grind only (is, held))
+
+-- At that moment a cue comes or the player is over, so going from one to the next gets on
+pub something_comes : (p : Play) (cues : List Cue) (t : ℕ) → p.at ≤ p.end → p.over ≡ false → orderly cues 0 p.end ≡ true → due p cues ≡ Some t
+    → ((order p cues 0 t).0.over ≡ true) ⊎ (p.next < (order p cues 0 t).0.next)
+something_comes p cues t inside over order_is is = go p.held p.back (get_elem? cues p.next) (arrived p t) refl refl refl refl
+  where
+    go : (h b : Bool) (c : Option Cue) (there : Bool) → p.held ≡ h → p.back ≡ b → get_elem? cues p.next ≡ c → arrived p t ≡ there
+        → ((order p cues 0 t).0.over ≡ true) ⊎ (p.next < (order p cues 0 t).0.next)
+    go true b c there held _ _ _ = absurd (grind only (is, held))
+    go false b c true held _ _ there = inl (ap (λ r. r.0.over) (look_there p cues t over there))
+    go false true c false held back _ there =
+        let when : t ≡ p.since + p.at = grind only (is, held, over, back) in
+        absurd (grind only (held, over, back, when, there))
+    go false false None false held back next there =
+        let when : t ≡ p.since + (p.end - p.at) = grind only (is, held, over, back, next) in
+        absurd (grind only (held, over, back, when, there, inside))
+    go false false (Some c) false held back next there =
+        let when : t ≡ p.since + (min p.end c.at - p.at) = grind only (is, held, over, back, next) in
+        let low : c.at ≤ place p t = grind only (held, over, back, when, there, inside) in
+        let later = ready_past cues p.next 0 p.end (place p t) order_is next low in
+        inr (subst (λ r. p.next < r.0.next) (sym (look_under p cues t over there)) (grind only (held, back, later)))

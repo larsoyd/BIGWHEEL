@@ -2,20 +2,20 @@
 
 A move of the game passes through each of these steps. *Proved* means a checked statement about every case. *Validated* means that this very result of a build was checked against the statement, for every case. *Tested* means that it held in the cases that were run. *Trusted* means that nothing here checks it. *Unknown* means that it could be wrong without anybody noticing.
 
-`node verified/prove.mjs bazel build` takes every verdict below again and writes `verified/proved.json`: the sums of all sources and proofs, of the four modules and of the native program, what each module lets in and out, and what was asked. `npm test` refuses a tree that differs from that record.
+`node verified/prove.mjs bazel build` takes every verdict below again and writes `verified/proved.json`: the sums of all sources and proofs, of the five modules and of the native program, what each module lets in and out, and what was asked. `npm test` refuses a tree that differs from that record.
 
 ## From the rules to the page
 
 | Step | Status | What holds | What does not follow |
 |---|---|---|---|
 | The specifications say what the game should do | trusted | they are short and meant to be read | |
-| The rules in Rattle do what the specifications say | proved | all contracts of the 14 crates, for machine words of 64 bits and of 32 bits as in a browser | a crate promises only what its contracts say |
+| The rules in Rattle do what the specifications say | proved | all contracts of the 15 crates, for machine words of 64 bits and of 32 bits as in a browser. The clock (`verified/flow`) only for 64 bits | a crate promises only what its contracts say |
 | One interface, version 1 (`verified/gate`) | proved | fair numbers, seeds, tickets, saves and the version have exactly one right answer. A recipe is legal or missing. What plays or shows a run says whose seed it has | see the first gap below |
 | Reference questions (`verified/gate/specs/Reference.antt`) | proved | whatever keeps the contract gives these answers. The page and the native program are asked the same ones | |
 | A native program answers from its input (`verified/native`) | proved | whole questions get their answers in order, whatever the input is, and the program ends with 0, down to its x86-64 instructions | the machine model stands for the machine. The program may still run out of memory |
 | Contracts are taken out of the source for `rustc` | tested | a second reader goes over all files by tokens and finds that only contracts and marks are gone. It refuses what the two languages could read in two ways | that Rattle and Rust mean the same by the rest |
 | `rustc` makes a module of it | validated for five decisions | the instructions that place a word on a wedge, make a seed, tell which questions play and which show, and choose the newer save do what the specification says, for all numbers | the meaning of these 19 kinds of steps is written down in `verified/gate/specs/Machine.antt` and agrees with an engine in 2,572 trials |
-| | tested for all other rules | the module and the native program give the same answers to about 66,000 questions: from 12 runs of the rulesets 1 to 4, from 400 made-up runs with every effect that the rules allow, once and many times over, from voyages over 91 floors with a valve, crates, contracts, a dealer and routes, and from damaged questions. So does a build that stops where a number would overflow | an answer that was not asked for. Of 39 small faults put at random into the rules for `rustc`, the comparison found 35 |
+| | tested for all other rules | the module and the native program give the same answers to about 66,000 questions: from 12 runs of the rulesets 1 to 4, from 400 made-up runs with every effect that the rules allow, once and many times over, from voyages over 84 floors with a valve, crates, contracts, dealers and routes, dealt and made up, and from damaged questions. So does a build that stops where a number would overflow | an answer that was not asked for. Of 39 small faults put at random into the rules for `rustc`, the comparison found 35 |
 | The module as a file | validated | nothing is taken in, nothing starts by itself, and only `memory`, `room`, `ask` and `said` come out, with these types. It is the module that was compared, by its sum | |
 | The door between the page's numbers and words (`verified/loot/door`) | tested | whole numbers up to 2^53 pass unchanged, anything else becomes a word that every range refuses | |
 | The page writes, asks and reads (`src/engine.js`) | tested | also when the memory grows in the middle of a question. One voice serves the page and the worker, and no other file reaches the rules | |

@@ -1,0 +1,69 @@
+-- The wedge under the pointer is the one that was drawn, and each pin passes once
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.flow.specs use gone, pins, travel, under
+from RattleGenerated.Prelude use List, [], refl, ◌%◌, ◌∷◌, ◌≡◌, ⊤
+from std.Path use ap, sym, ◌∙◌
+
+-- A wheel that stands on a wedge, or anywhere within half a wedge of its middle, shows that wedge.
+-- The pin on the near side is still its own, the one on the far side is not
+pub safe : (turned wedge off : ℕ) → turned ≡ wedge * 1000000 → off < 500000 → under (turned + off) ≡ wedge % 16
+safe turned wedge off is near = let in_wedge : gone (turned + off) ≡ wedge = omega (is, near) in ap (λ g. g % 16) in_wedge
+
+pub safe_before : (turned wedge off : ℕ) → turned + off ≡ wedge * 1000000 → off ≤ 500000 → under turned ≡ wedge % 16
+safe_before turned wedge off is near = let in_wedge : gone turned ≡ wedge = omega (is, near) in ap (λ g. g % 16) in_wedge
+
+pub next_pin : (wedge : ℕ) → under (wedge * 1000000 + 500000) ≡ suc wedge % 16
+next_pin wedge = let on_next : gone (wedge * 1000000 + 500000) ≡ suc wedge = omega in ap (λ g. g % 16) on_next
+
+-- Whole turns change nothing
+pub around : (turned turns : ℕ) → under (turned + turns * 16000000) ≡ under turned
+around turned turns = grind
+
+-- From any wedge to any other, after any number of whole turns
+pub arrives : (start goal turns : ℕ) → start < 16 → goal < 16 → (start + travel start goal turns) % 16 ≡ goal
+arrives start goal turns from_wedge to_wedge = grind
+
+pub lands : (start goal turns : ℕ) → start < 16 → goal < 16 → under ((start + travel start goal turns) * 1000000) ≡ goal
+lands start goal turns from_wedge to_wedge =
+    safe_before ((start + travel start goal turns) * 1000000) (start + travel start goal turns) 0 omega omega
+      ∙ arrives start goal turns from_wedge to_wedge
+
+-- A shove turns the wheel the other way: from the goal it is as far back to the start
+pub shoved_back : (start goal : ℕ) → start < 16 → goal < 16 → (goal + travel goal start 0) % 16 ≡ start
+shoved_back start goal from_wedge to_wedge = arrives goal start 0 to_wedge from_wedge
+
+-- Whatever the frames were, a wheel at the end of its turn shows the wedge that was drawn
+pub rests : (shown : ℕ → ℕ) (length start goal turns : ℕ) → start < 16 → goal < 16
+    → ((time : ℕ) → length ≤ time → shown time ≡ (start + travel start goal turns) * 1000000)
+    → (time : ℕ) → length ≤ time → under (shown time) ≡ goal
+rests shown length start goal turns from_wedge to_wedge ends time late = ap under (ends time late) ∙ lands start goal turns from_wedge to_wedge
+
+-- The places of the wheel in the frames that were painted, each no earlier than the one before
+abbrev pub Onward : ℕ → List ℕ → Type 0
+Onward _ [] = ⊤
+Onward at (next ∷ rest) = (at ≤ next) × Onward next rest
+
+abbrev pub end : ℕ → List ℕ → ℕ
+end at [] = at
+end _ (next ∷ rest) = end next rest
+
+abbrev pub passed : ℕ → List ℕ → ℕ
+passed _ [] = 0
+passed at (next ∷ rest) = pins at next + passed next rest
+
+pub onward_end : (at : ℕ) (places : List ℕ) → Onward at places → at ≤ end at places
+onward_end _ [] _ = omega
+onward_end at (next ∷ rest) (step, more) = omega (step, onward_end next rest more)
+
+pub two_parts : (a b c : ℕ) → a ≤ b → b ≤ c → pins a b + pins b c ≡ pins a c
+two_parts a b c first second = omega (first, second)
+
+-- However the turn is cut into frames, each pin passes the pointer once
+pub each_pin_once : (at : ℕ) (places : List ℕ) → Onward at places → passed at places ≡ pins at (end at places)
+each_pin_once at [] _ = omega
+each_pin_once at (next ∷ rest) (step, more) =
+    ap (λ n. pins at next + n) (each_pin_once next rest more) ∙ two_parts at next (end next rest) step (onward_end next rest more)
+
+pub as_many_pins : (start wedges : ℕ) → pins (start * 1000000) ((start + wedges) * 1000000) ≡ wedges
+as_many_pins start wedges = omega

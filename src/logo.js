@@ -3,6 +3,7 @@ import pirateVert from './corsair.vert'
 import pirateFrag from './corsair.frag'
 import relief from '../art/corsair.webp'
 import {isolated} from './visualRandom.js'
+import {isMoving,move} from './flow.js'
 import * as T from 'three'
 import mesh from '../art/logo.bin'
 import vertexShader from './logo.vert'
@@ -63,6 +64,8 @@ export function logo(){
   }
   live.size=pirate=>renderer.setSize(pirate?1000:736,pirate?756:464,false)
   live.prepare=()=>pirates().compile()
+  const own=live
+  target.addEventListener('webglcontextrestored',()=>{live=own;live.size(wasSea);stamp=-1;face.prepend(target);move(target,{seen:1},{from:{seen:0},span:.15,delay:.05})})
  }
  function paint(t,dt,heat,win,soft,pirate=false,hero=null,hidden=false){
   const host=hero??document.getElementById('brand')
@@ -81,10 +84,12 @@ export function logo(){
   stamp=mark
   c.resetTransform()
   c.clearRect(0,0,canvas.width,canvas.height)
+  // the picture stays until the live one has come up behind it
+  const pictured=!live||isMoving(target)
   if(live)live(a,pirate)
-  else if(pirate)c.drawImage(seaFace,0,556,1000,200)
+  if(pictured&&pirate)c.drawImage(seaFace,0,556,1000,200)
   if(pirate){c.translate(40,0);c.scale(w/736,h/464)}
-  if(!live)c.drawImage(sheet,mark%8*448,Math.floor(mark%32/8)*282,448,282,0,0,736,464)
+  if(pictured)c.drawImage(sheet,mark%8*448,Math.floor(mark%32/8)*282,448,282,0,0,736,464)
   const amp=soft?0:win*.115+.04*heat
   face.style.transform='scale('+(1+amp)+')'
   if(soft)return

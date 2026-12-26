@@ -79,6 +79,7 @@ const always={
  74:n=>['Move 1 costs '+n,moved(1,n)],75:n=>['Move 2 costs '+n,moved(2,n)],76:n=>['Move 3 costs '+n,moved(3,n)],
  77:n=>[['Biggest move first','The dealer plays move 3 if the coins last for it, or else move 2 or move 1'],['Smallest move first','The dealer plays move 1 if the coins last for it, or else move 2 or move 3'],
   ['Moves in turn','The dealer goes through the moves in turn and skips those that the coins don’t last for'],['Saves up for the end','The dealer waits for the last 3 spins and then plays the highest move that the coins last for']][n],
+ 97:n=>['Start with '+plural(n,'crate'),'Every floor loads '+plural(n,'crate')+' into the hold as it opens'],
  78:n=>['A contract of '+plural(n,'step'),'The contract has '+plural(n,'step')+' and starts over once you complete it'],
  80:n=>['Numbers move','Every number sits '+plural(n,'wedge')+' further on, the suits stay where they are'],81:()=>['High and low swap','High numbers become low and low numbers become high'],
  82:n=>['Skulls move','The skulls move '+plural(n,'wedge')+' around the wheel on every spin']
@@ -121,7 +122,8 @@ function topic([first,second]){
  return first===1&&second>2&&second<7?['Gold','Heart','Diamond','Spade'][second-3]+' matches':first&&first<7&&first!==3?'Some '+lower(topics[first]):'Some spins'
 }
 // The moment in words. After a match or a miss a place follows without its verb
-function moment([first,...rest]){
+function moment(told){
+ const [first,...rest]=told.length>1&&told[0]===44?[...told.slice(1),44]:told
  const verb=first===1||first===2
  return [facts[first][0],...rest.map((k,i)=>verb&&!i&&facts[k][0].startsWith(LAND)?facts[k][0].slice(LAND.length):facts[k][1]??facts[k][0])].join(' ')
 }
@@ -149,9 +151,12 @@ export function named(text,other,style){
  const name=other||(style?'your first relic':'the relic before it')
  return text.replace(/^\{relic\}/,upper(name)).replace('{relic}',name)
 }
-export const lines=(parts,style)=>parts.map(p=>{
- const {sign,head,say}=line(p)
- return {sign,icon:glyphOf(p.does),head,say,text:named(say.join(' '),'',style)}
+// The rules of one floor speak of it alone, and what they do to a pack holds for the next one
+const here=text=>text.replace(/^Every floor /,'This floor ').replace(/ on every floor/,' on this floor').replace(' to clear a floor',' to clear this floor')
+ .replace(/^Every pack has/,'The next pack has').replace('that each pack guarantees','that the next pack guarantees').replace(' as often in packs',' as often in the next pack').replace('to be offered a better pack','for a better next pack')
+export const lines=(parts,style,floor)=>parts.map(p=>{
+ const {sign,head,say}=line(p),told=floor?say.map(here):say
+ return {sign,icon:glyphOf(p.does),head,say:told,text:named(told.join(' '),'',style)}
 })
 
 const nouns=('Deck Medal Gem Key Cocktail Star Bell Chip Crown Flame Heart Sapphire Spade Seven Die Ticket Bolt Rocket Planet Storm Watch Bullseye Rainbow Heartbreak '+

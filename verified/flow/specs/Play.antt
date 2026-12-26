@@ -1,0 +1,85 @@
+-- Each cue comes once, when the player passes it or when the player ends
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, leb, length, ltb, max, min, not, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌
+from Rattle.flow.types use play-Cue as Cue, play-Play as Play
+from native.List use get_elem?
+
+-- How many cues at the head of the list lie at this place or before it
+abbrev pub ready : List Cue → ℕ → ℕ
+ready [] _ = 0
+ready (c ∷ cues) at = cond (leb c.at at) (suc (ready cues at)) 0
+
+-- So many numbers from this one on
+abbrev pub count : (from many : ℕ) → List ℕ
+count from zero = []
+count from (suc many) = from ∷ count (suc from) many
+
+-- The cues that come on every way out, the first of the list has this number
+abbrev pub musts : List Cue → ℕ → List ℕ
+musts [] _ = []
+musts (c ∷ cues) i = cond c.must (i ∷ []) [] ++ musts cues (suc i)
+
+abbrev pub goal : Play → ℕ
+goal p = cond p.back 0 p.end
+
+abbrev pub place : Play → ℕ → ℕ
+place p now = cond (p.held || p.over) p.at (cond p.back (p.at - (now - p.since)) (min p.end (p.at + (now - p.since))))
+
+abbrev pub passed : Play → List Cue → ℕ → ℕ
+passed p cues now = cond (p.held || p.back) p.next (max p.next (ready cues (place p now)))
+
+-- The same player when the clock says now, before anything is asked of it
+abbrev pub moved : Play → List Cue → ℕ → Play
+moved p cues now = record p { at = place p now; since = max p.since now; next = passed p cues now }
+
+abbrev pub came : Play → List Cue → ℕ → List ℕ
+came p cues now = count p.next (passed p cues now - p.next)
+
+abbrev pub arrived : Play → ℕ → Bool
+arrived p now = not p.held && eqb (place p now) (goal p)
+
+-- 1 is to skip to the goal, 2 to end here, 3 to turn round, 4 to hold and 5 to go on
+abbrev pub closes : ℕ → Bool
+closes what = eqb what 1 || eqb what 2
+
+abbrev pub asked : ℕ → Play → Play
+asked what p = record p {
+    at = cond (eqb what 1) (goal p) p.at;
+    back = cond (eqb what 3) (not p.back) p.back;
+    held = cond (eqb what 4) true (cond (eqb what 5) false p.held);
+  }
+
+abbrev pub closed : Play → List Cue → Play
+closed p cues = record p { next = length cues; since = 0; over = true }
+
+abbrev pub order : Play → List Cue → (what now : ℕ) → Play × List ℕ
+order p cues what now =
+    let q : Play = moved p cues now in
+    cond p.over (p, [])
+      (cond (arrived p now) (closed q cues, came p cues now ++ musts (drop q.next cues) q.next)
+        (cond (closes what) (closed (asked what q) cues, came p cues now ++ musts (drop q.next cues) q.next)
+          (asked what q, came p cues now)))
+
+-- Where a player meets something next, a cue or its end
+abbrev pub stop : Play → List Cue → ℕ
+stop p cues = elim (get_elem? cues p.next) [ None ↦ p.end | Some c ↦ min p.end c.at ]
+
+-- The moment at which it gets there if nothing is asked of it before
+abbrev pub due : Play → List Cue → Option ℕ
+due p cues = cond (p.held || p.over) None (Some (p.since + cond p.back p.at (stop p cues - p.at)))
+
+-- In order, and none behind the end
+abbrev pub orderly : List Cue → (last end : ℕ) → Bool
+orderly [] _ _ = true
+orderly (c ∷ cues) last end = leb last c.at && leb c.at end && orderly cues c.at end
+
+abbrev pub fresh : (end now : ℕ) → Play
+fresh end now = record { at = 0; since = now; end = end; next = 0; back = false; held = false; over = false }
+
+abbrev pub begin : List Cue → (end now : ℕ) → Option Play
+begin cues end now = cond (orderly cues 0 end) (Some (fresh end now)) None
+
+abbrev pub sound : List Cue → Play → Type 0
+sound cues p = (p.at ≤ p.end) × (p.next ≤ length cues) × (p.end ≤ 1000000000000)

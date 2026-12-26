@@ -1,3 +1,4 @@
+import {travel} from './flow.js'
 export const step=Math.PI/8
 // the music beat never rests, so the wheel redraws once its lamps move a visible step
 export function pace(){
@@ -15,13 +16,28 @@ export function floorTempo({floor},fast=false,soft=false){
  const speed=1+.03*floor
  return {turns:fast?1:2,duration:(fast?1.19:2.56)/speed,revealRate:1+.015*floor}
 }
-export function motion(from,to,turns=3,duration=3.45){
- let span=turns*16+(to-from+16)%16
- let ticks=[]
- for(let j=.5;j<span;j++){
+// The pin lifts the pointer until it slips off, and then the pointer swings out
+const LIFT=.012,FLICK=.23
+export function flick(since,until){
+ const swing=FLICK*Math.exp(-since*16)*Math.cos(since*26)
+ return swing+(FLICK-swing)*Math.max(0,1-until/LIFT)
+}
+// A turn over so many wedges, and when each pin on the way passes the pointer
+function turn(span,duration,turned){
+ const ticks=[]
+ for(let j=.5;j<Math.abs(span);j++){
   let a=0,b=1
-  for(let k=0;k<19;k++){const m=(a+b)/2;if(ease(m)<j/span)a=m;else b=m}
+  for(let k=0;k<19;k++){const m=(a+b)/2;if(turned(m)<j)a=m;else b=m}
   ticks.push(b*duration)
  }
- return {span,ticks,duration}
+ return {span,ticks,duration,turned}
+}
+export function motion(from,to,turns=3,duration=3.45){
+ const span=travel(from,to,turns)
+ return turn(span,duration,u=>span*ease(u))
+}
+// A shove swings over its goal and back. A long one swings no further than one of three wedges
+export function push(from,to,way,duration){
+ const far=(way>0?travel(from,to):travel(to,from))||16,swing=Math.min(3,far)
+ return turn(way*far,duration,u=>(far-swing)*ease(u)+swing*(1-(1-u)**3*Math.cos(4*u)))
 }

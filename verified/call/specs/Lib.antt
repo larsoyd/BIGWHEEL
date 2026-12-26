@@ -1,9 +1,9 @@
 -- Who may bear a name: only its letters count, and every name has one owner among the cards of a run
 
-from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌%◌, ◌/◌, ◌^◌
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌%◌, ◌/◌, ◌^◌
 from RattleGenerated.Prelude use
-    Bool, List, [], bit_xor, cond, eqb, leb, refl, ◌&&◌, ◌∷◌, ◌≡◌, ◌≢◌
-from std.Path use ap, sym, ◌∙◌
+    Bool, List, [], bit_xor, cond, eqb, leb, ltb, true, ◌&&◌, ◌∷◌, ◌≡◌, ◌≢◌
+from std.Path use ap
 
 -- A letter in its small form, or 0
 abbrev pub plain : ℕ → ℕ
@@ -24,7 +24,31 @@ share sum = bit_xor sum (sum / 2 ^ 29) * 11400714819323198485 % 2 ^ 64 / 2 ^ 57
 abbrev pub owner : (seed : ℕ) → List ℕ → ℕ
 owner seed name = share (stir (bit_xor seed 14695981039346656037) (letters name))
 
--- Two cards of a run have names that also read differently
-pub apart : (seed i j : ℕ) (a b : List ℕ) → owner seed a ≡ i → owner seed b ≡ j → i ≢ j → letters a ≢ letters b
+-- The same check with another start tells the floors and lanes of the house apart
+abbrev pub nook : (seed : ℕ) → List ℕ → ℕ
+nook seed name = owner (bit_xor seed 6148914691236517205) name
+
+-- Of 128 numbers the first 112 are relics, the same on every floor, then each four are a lane
+abbrev pub bears : (seed k : ℕ) → List ℕ → Bool
+bears seed k name =
+    cond (ltb (k % 128) 112) (eqb (owner seed name) (k % 128))
+      (leb 112 (owner seed name) && eqb (nook seed name) (k / 128 * 4 + (k % 128 - 112) / 4))
+
+-- What a number stands for in a whole run
+abbrev pub place : ℕ → ℕ
+place k = cond (ltb (k % 128) 112) (k % 128) (112 + (k / 128 * 4 + (k % 128 - 112) / 4))
+
+-- Whoever bears a name has the place that its two checks say
+pub settle : (o n p m i j : ℕ) → o ≡ p → n ≡ m
+    → cond (ltb (i % 128) 112) (eqb o (i % 128)) (leb 112 o && eqb n (i / 128 * 4 + (i % 128 - 112) / 4)) ≡ true
+    → cond (ltb (j % 128) 112) (eqb p (j % 128)) (leb 112 p && eqb m (j / 128 * 4 + (j % 128 - 112) / 4)) ≡ true
+    → place i ≡ place j
+settle o n p m i j first second mine theirs = grind
+
+-- Two things of a run, relics, routes or dealers, have names that also read differently
+pub apart : (seed i j : ℕ) (a b : List ℕ) → bears seed i a ≡ true → bears seed j b ≡ true → place i ≢ place j → letters a ≢ letters b
 apart seed i j a b mine theirs differ same =
-    differ (sym mine ∙ ap (λ text. share (stir (bit_xor seed 14695981039346656037) text)) same ∙ theirs)
+    let first : owner seed a ≡ owner seed b = ap (λ text. share (stir (bit_xor seed 14695981039346656037) text)) same in
+    let second : nook seed a ≡ nook seed b =
+        ap (λ text. share (stir (bit_xor (bit_xor seed 6148914691236517205) 14695981039346656037) text)) same in
+    differ (settle (owner seed a) (nook seed a) (owner seed b) (nook seed b) i j first second mine theirs)

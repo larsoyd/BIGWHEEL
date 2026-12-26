@@ -271,7 +271,7 @@ export function audio(){
   spin,counter,cancelMeter,
   deal(plan){
    release(opening);release(rollup,.32)
-   const group=opening=channel(master),origin=ctx.currentTime+.033
+   const group=opening=channel(master),lead=.033,origin=ctx.currentTime+lead
    let gold=0
    for(const cue of plan.cues){
     const {sample,at,gain,rate,pan}=cue
@@ -280,7 +280,7 @@ export function audio(){
     shot('foil',voice,origin+at,gain,rate,pan,group)
     if(sample==='gold')shot('impact','prize',origin+at+.058,.18,1,0,group)
    }
-   return ()=>ctx.state==='running'?ctx.currentTime-origin:null
+   return lead
   },
   endDeal(){if(opening){release(opening,.435);opening=null}},
   collect(grants=[]){
@@ -292,12 +292,12 @@ export function audio(){
    for(const [j,g] of grants.entries())shot('chain',g.sample,t+g.at,.39,1+.045*j,0,group)
   },
   click(i=0){deck('pin'+(i%10),ctx.currentTime,.32,1.25);deck('chip',ctx.currentTime,.33,1.12+.05*i)},
-  nudge(dir){
+  nudge(dir,times){
    const t=ctx.currentTime
    aboard('helm',.44,1+.07*dir,dir*.32)
    shot('switch','nudge',t,.8,1+.03*dir,.2*dir)
    deck('pin0',t,.42,1,-.28*dir);deck('launch',t,.35,1.75)
-   deck('pin7',t+.17,.78,.91+dir*.1,.36*dir)
+   for(const s of times)deck('pin7',t+s,.78/Math.sqrt(times.length),.91+dir*.1,.36*dir)
   }
  }
  // Only score progression changes the arrangement. All players share one
