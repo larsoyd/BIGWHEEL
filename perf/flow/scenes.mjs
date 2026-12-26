@@ -1,5 +1,5 @@
 // What the lab plays, and the things whose way it follows
-import {aboard,cleared,dealtRelic,lost,relic,rule} from '../staged.mjs'
+import {aboard,cleared,dealtRelic,doomed,relic,rule} from '../staged.mjs'
 const deck=[3,8,12,20,30,36,40,55,60,64,70],some=(seed,n)=>deck.slice(0,n).map(k=>dealtRelic(seed,k))
 export const tracked=[
  ['wheel','#wheel'],['brand','#brand'],['left','#left'],['right','#right'],['tools','.tools'],['console','#console'],['sheet','#sheet'],['tide','#tide'],
@@ -18,9 +18,12 @@ export const sheets=['plate','slot','kept']
 const struck=['slot','kept'].map(name=>({name,kind:'size'})),lifted=[{name:'picture',kind:'pop',from:'art'},{name:'kept',kind:'pop',from:'picture',scale:1.4}]
 // The line under the cards says something else, in its place
 const said=[{name:'words',kind:'size'}]
+// the panel lies over the chips that fly into it, and its number grows
+const deposit=(after,until)=>[...['left','slot','kept','style','score'].map(name=>({name,kind:'layer',after,until})),{name:'score',kind:'size'}]
 const settled=['card','seat'].map(name=>({name,kind:'layer'})),jumps=['teleport','size','speed','stall','reset']
 const inside="!document.querySelector('#game').dataset.lobby&&!document.querySelector('#spin').disabled"
 const enter=async({click,until,run})=>{await click('[data-door=resume]');await until(inside);await run(1,false)}
+const end=doomed(aboard(14,3,some(14,2)))
 const packOf=n=>`document.querySelectorAll('.leaf:not(.past) .hand.still .face:enabled').length>=${n}`
 export const scenes={
  // from the title to the choice of a style, and with it into the game
@@ -88,7 +91,12 @@ export const scenes={
   await enter(t);await t.run(.2);await t.evaluate("window.cards=lab.scenes.map(gl=>gl.getExtension('WEBGL_lose_context'));for(const card of cards)card.loseContext()");await t.run(.8)
   await t.evaluate('for(const card of cards)card.restoreContext()');await t.run(1.2)
  }},
- spin:{cuts:[...struck,...['left','slot','kept','style','score'].map(name=>({name,kind:'layer',after:3,until:5})),{name:'score',kind:'size'}],state:()=>aboard(14,3,some(14,2)),async play(t){
+ // the last spin falls short, and the page that ends the run opens once it is counted
+ end:{waits:1,cuts:[...struck,...settled,...deposit(4,5.6)],wanted:['sheet'],state:()=>end.run,async play(t){
+  await enter(t);await t.evaluate('opening.stop('+end.stop+')');await t.key(' ');await t.run(8);await t.click('[data-action=home]');await t.run(.8)
+ }},
+ // the payout and its sound begin with the frame that meets the landing
+ spin:{waits:1,cuts:[...struck,...deposit(3,5)],state:()=>aboard(14,3,some(14,2)),async play(t){
   await enter(t);await t.evaluate('opening.stop(4)');await t.key(' ');await t.run(6)
  }}
 }

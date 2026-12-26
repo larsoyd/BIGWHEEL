@@ -25,9 +25,10 @@ export function reactions(audio,soft){
  let tone=0,last=-1,e=0,kicks=[],glow=.06
  let previousOpacity,previousPop,previousShift,away=[0,0],shake=[0,0]
  const ui=audio.ui
- function hit(amt=.5,tint=accents[e]){
+ // Late is how long ago the hit was, when a frame only meets it now
+ function hit(amt=.5,tint=accents[e],late=0){
   if(soft())return
-  kicks.push({at:now(),amp:amt,sign:kicks.length%2?-1:1})
+  kicks.push({at:now()-late,amp:amt,sign:kicks.length%2?-1:1})
   if(kicks.length>8)kicks.shift()
   stage.style.setProperty('--beam',tint)
  }

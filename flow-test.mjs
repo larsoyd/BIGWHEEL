@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {after,beside,calm,chaser,clip,cue,flip,frame,isCalm,isMoving,later,leave,move,now,pose,seen,settle,shownAt,spot,through,timeline,wait} from './src/flow.js'
+import {after,beside,calm,chaser,clip,cue,flip,frame,isCalm,isMoving,later,leave,move,now,playhead,pose,seen,settle,shownAt,spot,through,timeline,wait} from './src/flow.js'
 import {curve,shown} from './src/curve.js'
 import {veil} from './src/glide.js'
 import {box,lane,near,time,turn} from './perf/flow/boxes.mjs'
@@ -174,5 +174,24 @@ assert.throws(()=>timeline(wait(2e6)),/refused/)
  cover.down();turn(.6);assert(curtain.hidden&&cover.gone&&!curtain.classList.contains('leaving'));assert.equal(curtain.style.kept.size+page.style.kept.size,0)
  // behind the tide it is there at once, and a long page takes its time
  cover.up({span:0});assert.deepEqual(look(),[1,1]);cover.down();turn(.6);cover.up({span:.42,slow:true});turn(.05);assert(look()[0]<.05);turn(.5);assert.deepEqual(look(),[1,1])
+}
+{// what goes with a sound moves evenly, though the clock of the sound goes on in steps
+ const buffer=2048/48000
+ for(const hz of [24,60,180]){
+  const from=time.ms/1000+.019,sound=()=>Math.floor((time.ms/1000-from)/buffer)*buffer,at=playhead(sound),steps=[]
+  let last=at(),raw=sound(),uneven=0
+  for(let i=0;i<hz;i++){
+   time.ms+=1000/hz;frame(time.ms);const here=at(),heard=sound()
+   assert(here>=heard-1e-6,'behind the sound');assert(here<=time.ms/1000-from+1e-5,'ahead of the sound')
+   steps.push(here-last-1/hz);uneven=Math.max(uneven,Math.abs(heard-raw-1/hz))
+   last=here;raw=heard
+  }
+  assert(uneven>.004,hz+' Hz, the sound itself goes evenly here');assert(Math.min(...steps)>-3e-6,hz+' Hz, it waits')
+  // it catches up by one buffer in all, and after a fifth of a second by next to nothing at a time
+  assert(steps.reduce((sum,v)=>sum+v,0)<buffer);assert(Math.max(...steps.slice(hz/5))<buffer/20,hz+' Hz, it jumps by '+Math.max(...steps.slice(hz/5)))
+ }
+ // it goes on by itself while nothing is heard, and is with the sound again once that is back
+ let on=true,lost=0;const from=shownAt(),at=playhead(()=>on?shownAt()-from-lost:null);turn(.1);near(at(),.1,1e-5);on=false;turn(.1);near(at(),.2,1e-5);on=true;lost=.05;near(at(),.15,1e-5)
+ const silent=playhead();turn(.1);near(silent(),.1,1e-5);const none=playhead(()=>null);turn(.1);near(none(),.1,1e-5)
 }
 console.log('[flow] ok')

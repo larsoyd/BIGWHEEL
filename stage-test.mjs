@@ -122,4 +122,8 @@ const rest='translate(0%,0%) rotate(0rad) scale(1)'
  react.level(1);const [on,off]=tick();near(on,0,.002);near(off,full,.002);assert.equal(lamps()[0].style['--energy'],first);assert.notEqual(page.game.style['--energy'],first)
  follow(.15,tick);const [a,b]=tick();assert(a>0&&b>0);near(a+b,full,.02);react.level(2);const [c]=tick();near(c,a,.004);const second=page.game.style['--energy'];follow(.3,tick);assert.notEqual(page.game.style['--energy'],second);follow(1,tick);assert.equal(lamps().length,0);assert.equal(page.game.dataset.energy,2)
 }
+{// a hit shakes the wheel from its own moment on, not from the frame that met it
+ const shake=late=>{const react=reactions({ui(){},level(){}},()=>false);react.hit(1,'#fff',late);react.tick(flow.shownAt(),0,0);const first=page.wheel.style.translate;follow(4/60-late,()=>[0]);react.tick(flow.shownAt(),0,0);return [first,page.wheel.style.translate]}
+ const [still,own]=shake(0),[met,late]=shake(2/60);assert.equal(still,'');assert.notEqual(met,'','the frame that meets it shows where it is by then');assert.notEqual(own,'');assert.equal(late,own)
+}
 console.log('[stage] ok')

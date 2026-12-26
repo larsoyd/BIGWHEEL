@@ -23,6 +23,9 @@ for(const hz of RATES){
  // what waits for a painted frame first may be late by one more, and by no more than that
  const slow=by=>against(fine,trace(hz,undefined,longest*by),1).map(f=>f.name+' '+f.kind)
  assert.deepEqual(slow(1.8),[],hz+' Hz, two frames late');assert.deepEqual(slow(2.3+.02/longest),['ball:0 place'],hz+' Hz, too late after a painted frame')
+ // the browser starts what it moves itself a frame later, which counts for that thing alone
+ const asked=(by,own)=>against(fine,trace(hz,undefined,longest*by),0,own).map(f=>f.name+' '+f.kind)
+ assert.deepEqual(asked(1.8,['ball']),[],hz+' Hz, moved by the browser');assert.deepEqual(asked(2.3+.02/longest,['ball']),['ball:0 place'],hz+' Hz, too late for the browser');assert.deepEqual(asked(1.3+.02/longest,['lamp']),['ball:0 place'],hz+' Hz, another thing is late')
  // a share of the way for each frame gives another way at each rate
  const shared=(all,i,s,share)=>({...all,'ball:0':{...all['ball:0'],x:50+share}})
  if(hz!=='dropped')assert(against(trace(240,shared),trace(hz,shared)).some(f=>f.name==='ball:0'&&f.kind==='place'),hz+' Hz, a share for each frame')

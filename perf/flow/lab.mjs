@@ -78,7 +78,7 @@ try{
   for(const line of said.slice(0,6))console.log('  '+line.slice(0,400))
   // the first rate is the finest and judged by itself. The others have to follow it
   let broken=[]
-  try{broken=traces[name]?against(traces[name],{zero,frames},waits).filter(f=>hz!=='hidden'||!sheets.includes(f.name.split(':')[0])):faults({frames},cuts,wanted,aids,above)}catch(e){broken=[{kind:e.message}]}
+  try{broken=traces[name]?against(traces[name],{zero,frames},waits,sheets).filter(f=>hz!=='hidden'||!sheets.includes(f.name.split(':')[0])):faults({frames},cuts,wanted,aids,above)}catch(e){broken=[{kind:e.message}]}
   traces[name]??={zero,frames}
   for(const {name:what='',kind,at,by} of broken)console.log('  [detect] kind='+kind+' name='+what+' at='+at+' by='+by)
   failed+=broken.length>0||said.some(line=>line.startsWith('error'))

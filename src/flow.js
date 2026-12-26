@@ -40,6 +40,17 @@ export function calm(on){
  quiet=on
  if(on)for(const mover of [...moving])mover.settle()
 }
+// How far a sound is, by the clock of the frames. The clock of a sound goes on in steps of its
+// buffer and is late but never early, so the furthest that it was heard counts
+export function playhead(sound){
+ let ahead=-shownAt(),along=false
+ return ()=>{
+  const t=shownAt(),at=sound?.()??null
+  if(at!==null)ahead=along?Math.max(ahead,at-t):at-t
+  along=at!==null
+  return t+ahead
+ }
+}
 // A number that follows another one by the time that went by
 export function chaser(rate,value=0){
  return goal=>value=quiet?goal:follow(value,goal,rate,step)

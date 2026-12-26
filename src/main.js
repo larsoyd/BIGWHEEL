@@ -398,19 +398,19 @@ function payout(t,old,r,award,previewOnly=false){
  const hud=$('stats')
  flow.move(plate,{hit:0,focus:0,active:0},{span:0})
  hud.classList.remove('losing');hud.classList.add('counting');hud.classList.toggle('preview',previewOnly)
- const clock=audioBus.start()?.counter(plan,chain,show)
+ const clock=flow.playhead(audioBus.start()?.counter(plan,chain,show))
  // Auto-open the pack after the award is readable. Player inputs stay
  // unlocked from the very first tick exactly as they do for a regular win.
  const auto=['clear','passage','won'].includes(s.phase)
  const tail=auto&&marks.length?Math.max(room,marks[0].at+marks.reduce((v,m)=>v+m.span,0)-plan.end-.14):room
- anim={old,plan,chain,t,clock,marks,lamps,goal,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+tail,room}
+ anim={old,plan,chain,clock,marks,lamps,goal,previewOnly,victory,previous:energy(s,old),stop:chain.length+plan.end+tail,room}
  anim.light=awardCues(accent,r.i,plan,chain.steps,kind==='out'||gone)
- anim.reveal=(stamp)=>{
+ anim.reveal=(stamp,late)=>{
   hud.classList.toggle('losing',gone)
-  if(gone)react.hit(.86,'#b3121f')
+  if(gone)react.hit(.86,'#b3121f',late)
   else{
    settle=stamp;lastWin=big?1:award?.58:0
-   react.hit(kind==='royal'?1.04:.56,'#ffcb3d')
+   react.hit(kind==='royal'?1.04:.56,'#ffcb3d',late)
   }
   $('game').classList.remove('stacking')
   if(award>0)fx.burst(stamp,jackpot?4:big?2.45+.19*plan.rank:r.hit?1.8:1,soft)
@@ -475,21 +475,21 @@ function finish(){
 }
 function advance(t){
  const a=anim,{plan,chain,room,outro}=a
- const base=a.clock?.()??t-a.t
- const elapsed=a.elapsed=outro?outro.from+(a.stop-outro.from)*unit((t-outro.t)/outro.duration):Math.max(a.elapsed??0,base)
- const time=elapsed-chain.length
+ const elapsed=a.elapsed=outro?outro.from+(a.stop-outro.from)*unit((t-outro.t)/outro.duration):Math.max(a.elapsed??0,a.clock())
+ const time=elapsed-chain.length,rate=outro?(a.stop-outro.from)/outro.duration:1,late=at=>(elapsed-at)/rate
  if(elapsed>=a.stop){
   finish()
   return null
  }
  a.light(elapsed)
  const ctr=readout(plan,time)
+ const met=ctr.index&&late(chain.length+plan.ticks[ctr.index-1].at)
  ctr.elapsed=elapsed;ctr.outro=outro?unit((t-outro.t)/outro.duration):0
  if(chain.length&&time<.15){
   const step=activeSteps(chain,elapsed).at(-1)?.step
   if(step!==a.current){
    a.current=step
-   if(step)react.hit(.55+.55*step.strength,accents[(step.sample+1)%4])
+   if(step)react.hit(.55+.55*step.strength,accents[(step.sample+1)%4],late(step.at))
    if(step&&(step.id===state.style||['prism','burnout','mirror'].includes(step.id)))keys.style()
    for(const node of document.querySelectorAll('.slot.have')){
     const active=!!step?.source.includes(node.dataset.relic)
@@ -501,7 +501,7 @@ function advance(t){
  }
  if(time<0)return ctr
  if(a.reveal){
-  a.reveal(t);a.reveal=null
+  a.reveal(t-late(chain.length),late(chain.length));a.reveal=null
   for(const node of document.querySelectorAll('.slot.proc'))node.classList.remove('proc')
  }
  if(ctr.index&&!a.unlocked){
@@ -511,7 +511,7 @@ function advance(t){
    if(state.prev.flash||state.prev.hit)keys.style()
    if(!spin)for(const button of $('nudges').querySelectorAll('button.good'))keys.pop(button,1.065)
   }
-  react.hit(.42+.062*plan.rank,plan.loss?'#ff3f35':'#ffe26f')
+  react.hit(.42+.062*plan.rank,plan.loss?'#ff3f35':'#ffe26f',met)
  }
  const hud=$('stats')
  const focus=scoreLight(plan,ctr,room)
@@ -525,7 +525,7 @@ function advance(t){
    })
    const next=energy(state,sum)
    if(next>a.previous){
-    react.level(next);react.hit(.42+next*.17,accents[next])
+    react.level(next);react.hit(.42+next*.17,accents[next],met)
     sound(next>=3?'secure':'goal',next>=3?.43:.238,-.25,.84+.086*next)
     a.previous=next
    }
@@ -562,7 +562,8 @@ function frame(ms){
   let elapsed=t-spin.start,u=Math.max(0,Math.min(1,elapsed/spin.duration))
   while(spin.idx<spin.ticks.length&&elapsed>=spin.ticks[spin.idx]){
    spin.kick=spin.ticks[spin.idx++]
-   if(u>.69||spin.nudge)react.hit(.115+.232*u,'#ffa42b')
+   const met=spin.kick/spin.duration
+   if(met>.69||spin.nudge)react.hit(.115+.232*met,'#ffa42b',elapsed-spin.kick)
   }
   kick=flick(elapsed-spin.kick,(spin.ticks[spin.idx]??Infinity)-elapsed)*Math.sign(spin.span)
   ang=spin.from+Math.sign(spin.span)*step*spin.turned(u)
