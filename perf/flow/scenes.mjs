@@ -7,8 +7,12 @@ export const tracked=[
  ['slot','#slots .slot'],['picture','.carried'],['plate','.claimed'],['style','#style'],['score','#score'],['award','#award'],['warning','#warning'],
  ['part','.leaf .tile .entry>b, .leaf .dial:not(:empty), .leaf .receipt, .leaf .close, .leaf .action, .leaf .dealer>button'],['words','.leaf .dealer>p']
 ]
+// What flies lies above the pages
+export const above=[{name:'picture',over:'sheet'}]
 // What only tells where others come from
 export const aids=['art']
+// What the browser moves goes on while the page is hidden
+export const sheets=['plate','slot','kept']
 // The picture of a slot has a rim of its own, so it is 1.4 times as wide as what lands there.
 // A slot strikes on purpose when its relic comes
 const struck=['slot','kept'].map(name=>({name,kind:'size'})),lifted=[{name:'picture',kind:'pop',from:'art'},{name:'kept',kind:'pop',from:'picture',scale:1.4}]
@@ -55,8 +59,8 @@ export const scenes={
   await enter(t)
   for(const [where,span] of [['#relics',.6],['.tile:nth-child(3)',.12],['.tile:nth-child(5)',.5],['[data-action=gallery]',.15],['[data-action=close]',.1],['#settings',.15],['[data-action=debug]',.6],['[data-action=close]',.5]]){await t.click(where);await t.run(span)}
  }},
- // the last floor of the city is cleared, and the tide brings the other shore
- tide:{cuts:[...settled,...said,{name:'*',kind:['vanish','pop','teleport','size'],behind:'tide'}],wanted:['tide','sheet'],state:()=>cleared(aboard(103,5,some(103,4))),async play(t){
+ // the last floor of the city is cleared, and the tide goes out once the other shore is painted
+ tide:{waits:1,cuts:[...settled,...said,{name:'*',kind:['vanish','pop','teleport','size'],behind:'tide'}],wanted:['tide','sheet'],state:()=>cleared(aboard(103,5,some(103,4))),async play(t){
   await t.click('[data-door=resume]');await t.run(.3);await t.until("document.querySelector('#tide')",3,true);await t.run(7)
  }},
  // the same with less motion, and the setting changed on the way
@@ -66,8 +70,8 @@ export const scenes={
  }},
  switched:{cuts:[{name:'*',kind:jumps,after:.59,until:1.75}],state:()=>aboard(14,3,some(14,2)),async play(t){
   await enter(t);await t.key('escape');await t.run(.4);await t.click('[data-action=home]');await t.run(.2)
-  await t.page('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await t.run(.5)
-  await t.click('[data-door=resume]');await t.run(.6);await t.page('Emulation.setEmulatedMedia',{features:[]});await t.run(.3)
+  await t.calm(true);await t.run(.5)
+  await t.click('[data-door=resume]');await t.run(.6);await t.calm(false);await t.run(.3)
   await t.key('escape');await t.run(.3);await t.click('[data-action=home]');await t.run(.9)
  }},
  // the window turns while everything is on its way

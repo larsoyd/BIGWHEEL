@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {drift,faults} from './perf/flow/detect.mjs'
+import {planted} from './perf/flow/planted.mjs'
+import {gaps} from './perf/flow/rates.mjs'
 import {curve,shown} from './src/curve.js'
 // A thing goes across the screen by the curves of the game, with each kind of fault in its way
 const way=curve(900,[0,0,0],.6,.2),push=curve(300,[0,0,0],.4,.2,true),wide=1000,high=600
-const clean=(hz,change=(all,i)=>all)=>({hz,frames:Array.from({length:Math.round(hz*1.2)},(_,i)=>{
- const s=i/hz,x=s<.2?0:s>.8?900:shown(way,s)[0],y=s<.2?0:s>.6?300:shown(push,s)[0],fade=curve(1,[0,0,0],.12,.3,true)
+const steady=hz=>Array.from({length:Math.round(hz*1.2)},(_,i)=>i/hz)
+function uneven(kind){
+ const gap=gaps(kind),list=[]
+ for(let s=0;s<1.2;s+=gap()/1000)list.push(s)
+ return list
+}
+const clean=(hz,change=(all,i)=>all,times=steady(hz))=>({hz,frames:times.map((s,i)=>{
+ const x=s<.2?0:s>.8?900:shown(way,s)[0],y=s<.2?0:s>.6?300:shown(push,s)[0],fade=curve(1,[0,0,0],.12,.3,true)
  return {t:1000*s,wide,high,all:change({ball:{x:50+x,y:100+y,w:40,h:40,seen:1,layer:'6/2'},lamp:{x:500,y:300,w:20,h:20,seen:s<.3?0:s>.42?1:shown(fade,s)[0],layer:'2'}},i,s)}
 })})
 const kinds=trace=>[...new Set(faults(trace).map(f=>f.kind))].sort().join()
@@ -30,9 +39,11 @@ for(const hz of [24,30,60,75,90,120,144,165,180,240]){
  const turned=line.map((f,i)=>{const x=i<=m?f.all.ball.x:2*line[m].all.ball.x-f.all.ball.x;return {...f,all:{...f.all,ball:{...f.all.ball,x}}}})
  assert(kinds({...clean(hz),frames:turned}).split(',').includes('speed'),hz+' Hz speed '+kinds({...clean(hz),frames:turned}))
 }
-// frames that come unevenly or fail to come are no fault of the movement
-{
- let n=7;const uneven=clean(180);uneven.frames=uneven.frames.filter(()=>(n=n*16807%2147483647)%5<3);assert.deepEqual(faults(uneven),[])
+// frames that come unevenly or fail to come are no fault of the movement, and hide none
+for(const kind of ['any','dropped']){
+ const times=uneven(kind),m=times.findIndex(s=>s>.45)
+ assert.deepEqual(faults(clean(kind,undefined,times)),[],kind)
+ for(const [fault,plant] of Object.entries(plants)){const told=kinds(clean(kind,(all,i)=>plant(all,i,m,16),times));assert(told.split(',').includes(fault),kind+' '+fault+' passes as '+told)}
 }
 // what nobody sees may be put anywhere, and is followed from where it comes up
 const hidden=until=>clean(60,(all,i)=>({...all,crate:{x:i<until?600:80,y:50,w:40,h:40,seen:i<30?0:1,layer:''}})),quiet=[{name:'crate',kind:'pop'}]
@@ -57,6 +68,13 @@ assert.deepEqual(faults(sized),[])
 // a picture that has nothing on it yet is told once for the time that it stays empty
 const empty=clean(60);empty.frames=empty.frames.map((f,i)=>({...f,blank:[20,21,40].includes(i)?2:0}))
 assert.deepEqual(faults(empty).map(({kind,name,by})=>[kind,name,by]),[['blank','picture',2],['blank','picture',2]])
+// a thing that belongs above another one is told when it lies under it, and only while they meet
+const stacked=(layer,x=300)=>clean(60,(all,i)=>({...all,'art:1':{x,y:200,w:40,h:40,seen:1,layer},sheet:{x:300,y:200,w:200,h:200,seen:1,layer:'6'}})),above=[{name:'art',over:'sheet'}]
+for(const layer of ['7','6/2','10'])assert.deepEqual(faults(stacked(layer),[],[],[],above),[],layer)
+for(const layer of ['5','2','','5/9'])assert.deepEqual(faults(stacked(layer),[],[],[],above).map(f=>[f.name,f.kind]),[['art:1','under']],layer)
+assert.deepEqual(faults(stacked('5',800),[],[],[],above),[])
+// each fault that is planted in the page has its one place in the source
+for(const {kind,file,edits} of planted){let text=readFileSync(file,'utf8');for(const [old,own] of edits){assert.equal(text.split(old).length,2,kind+' in '+file);text=text.replace(old,()=>own)}}
 // a trace with nothing in it is no pass
 assert.throws(()=>faults({...clean(60),frames:[]}),/no frames/);assert.throws(()=>faults(clean(60),[],['ghost']),/never seen: ghost/)
 // a sound may be a frame late but not further from what is seen

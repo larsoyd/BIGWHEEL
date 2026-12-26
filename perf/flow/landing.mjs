@@ -46,9 +46,8 @@ try{
  }
  const key=k=>evaluate(`dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(k)},bubbles:true}))`)
  const size=(w,h)=>page('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false})
- const seen=on=>evaluate('Object.defineProperty(document,"hidden",{value:'+!on+',configurable:true});document.dispatchEvent(new Event("visibilitychange"))')
  // what may come between while the wheel turns
- const upsets={none(){},async hidden(){await seen(false);await evaluate('lab.sleep(7000)');await seen(true)},frozen:()=>evaluate('lab.sleep(5000)'),resized:()=>size(1280,800),
+ const upsets={none(){},hidden:()=>evaluate('lab.away(7000)'),frozen:()=>evaluate('lab.sleep(5000)'),resized:()=>size(1280,800),
   async keys(){for(const k of [' ','ArrowLeft','ArrowRight',' ','1','2','3','Enter'])await key(k)}}
  for(const name of names){
   const [site,k]=dials[name],fresh=()=>aboard(14,site,[dealtRelic(14,k)]),shots=[]
