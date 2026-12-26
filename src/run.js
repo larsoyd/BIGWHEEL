@@ -1,5 +1,6 @@
 import {ask} from './engine.js'
 import {move,orders,report} from './wire.js'
+import {chance,fraction} from './chance.js'
 import {atSea,chartOf,charts,crossing,finalFloor,seaPack,treasures} from './blacktide.js'
 import * as older from './older.js'
 import * as dealt from './dealt.js'
@@ -96,7 +97,7 @@ export function preview(s,d){
  return {...r,bank,delta:r.points-s.prev.points,valid:move('nudge',words(s),{a:+(d>0),b:1}).length>0}
 }
 export const canNudge=s=>isDealt(s)?dealt.canNudge(s):!!(s.nudges&&s.prev&&!s.prev.nudged&&(threatened(s)||s.phase==='ready'))
-export function draft(s,rng=Math.random){
+export function draft(s,rng=fraction){
  if(!['clear','passage','draft'].includes(s.phase)||finalFloor(s))throw Error('Draft unavailable')
  if(s.phase==='draft'&&!s.reroll)throw Error('No reroll')
  const run=words(s)
@@ -116,7 +117,6 @@ export function resolveSpin(s,i,nudged=false,die){
  earn(next,i,nudged,die)
  return next
 }
-const chance=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n
 // One spin of the wheel by chance. This and the moves below give a new state
 export function launch(s,random=chance){
  if(!isDealt(s))return resolveSpin(s,random(16),false,random(256))

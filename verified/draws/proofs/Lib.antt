@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Law
+pub mod Seeds
+pub mod Veil
+pub mod Wheel
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌
+from RattleGenerated.Prelude use
+    List, None, Option, Some, [], drop, false, inl, inr, length, refl, ◌++◌, ◌∷◌, ◌≡◌
+from native.List use drop_of_length-le, get_elem?, length-append
+from std.List use append-nil, append_assoc
+from std.Path use ap, sym, ◌∙◌
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, drop_next
+from Rattle.draws.crate.needs use
+    answer-draw-out-requires-goal, draw-fit-requires-goal, draw-loop-word-preserved-goal
+from Rattle.draws.specs use Sizes, drawn, fit, some_empty
+
+pub size_some : (sizes : List ℕ) (i : ℕ) {n : ℕ} → Sizes sizes → get_elem? sizes i ≡ Some n → 0 < n
+size_some [] i all found = grind_qf only (found)
+size_some (x ∷ rest) zero all found = grind_qf only (all, found)
+size_some (x ∷ rest) (suc i) all found = size_some rest i all.1 found
+
+pub none_empty : (sizes : List ℕ) → some_empty sizes ≡ false → Sizes sizes
+none_empty [] none = tt
+none_empty (zero ∷ rest) none = grind_qf only (none)
+none_empty (suc n ∷ rest) none = (omega, none_empty rest (grind_qf only (none)))
+
+pub no_words : (all : ℕ) (sizes : List ℕ) → drawn all sizes [] ≡ []
+no_words all [] = refl
+no_words all (n ∷ rest) = refl
+
+mod _ (all : ℕ) (sizes out more : List ℕ) (word n : ℕ) (next : get_elem? sizes (length out) ≡ Some n) where
+  -- The next word goes to the first size that has no number yet
+  turn : drawn all (drop (length out) sizes) (word ∷ more) ≡ drawn all (n ∷ drop (length out + 1) sizes) (word ∷ more)
+  turn = ap (λ left. drawn all left (word ∷ more)) (drop_next sizes (length out) next)
+
+  pub took :
+      (k : ℕ) → fit all word n ≡ Some k
+      → (out ++ [ k ]) ++ drawn all (drop (length (out ++ [ k ])) sizes) more ≡ out ++ drawn all (drop (length out) sizes) (word ∷ more)
+  took k fits =
+      let longer : length (out ++ [ k ]) ≡ length out + 1 = length-append out [ k ] in
+      let taken : drawn all (n ∷ drop (length out + 1) sizes) (word ∷ more) ≡ k ∷ drawn all (drop (length out + 1) sizes) more =
+        grind_qf only (fits) in
+      append_assoc out [ k ] _ ∙ ap (λ i. out ++ (k ∷ drawn all (drop i sizes) more)) longer
+      ∙ ap (λ rest. out ++ rest) (sym (turn ∙ taken))
+
+  pub passed :
+      fit all word n ≡ None
+      → out ++ drawn all (drop (length out) sizes) more ≡ out ++ drawn all (drop (length out) sizes) (word ∷ more)
+  passed misses =
+      let left : drawn all (n ∷ drop (length out + 1) sizes) (word ∷ more) ≡ drawn all (n ∷ drop (length out + 1) sizes) more =
+        grind_qf only (misses) in
+      ap (λ rest. out ++ rest)
+        (ap (λ rest. drawn all rest more) (drop_next sizes (length out) next) ∙ sym (turn ∙ left))
+
+pub ruleset default_tactic = (auto, with_elements, append-nil, append_assoc, drop_of_length-le, no_words)
+
+pub draw-fit-requires {𝓁} : draw-fit-requires-goal {𝓁}
+draw-fit-requires known = size_some _ _ known.requires known.element-sizes.is
+
+pub draw-loop-word-preserved {𝓁} : draw-loop-word-preserved-goal {𝓁}
+draw-loop-word-preserved known =
+    let out = known.loop-word.out in
+    let n = known.element-sizes.value in
+    let more = known.borrow-next.new in
+    let word = known.in-Some.field-0.now in
+    let free : length out < length known.args.sizes.now =
+      grind_qf only (known.len.ensures.value, known.len-2.ensures.value, known.if-len-len.is, known.loop-word.invariant.1) in
+    let next : get_elem? known.args.sizes.now (length out) ≡ Some n =
+      ap (λ i. get_elem? known.args.sizes.now i) (sym known.len-3.ensures.value) ∙ known.element-sizes.is in
+    let front : known.loop-word.word-iterator ≡ word ∷ more = grind_qf only (known.next.ensures.value, known.in-Some.is) in
+    let before : out ++ drawn 4294967296 (drop (length out) known.args.sizes.now) (word ∷ more)
+      ≡ drawn 4294967296 known.args.sizes.now known.args.words.now =
+      ap (λ words. out ++ drawn 4294967296 (drop (length out) known.args.sizes.now) words) (sym front) ∙ known.loop-word.invariant.0 in
+    elim known.after-match-fit.branch [
+      | inl way ↦
+        let k = way.in-Some-fit.field-0 in
+        let fits : fit 4294967296 word n ≡ Some k = sym known.fit.ensures.value ∙ way.in-Some-fit.is in
+        let grown : known.after-match-fit.out ≡ out ++ [ k ] = way.out-is ∙ way.push.ensures.value in
+        ( ap (λ list. list ++ drawn 4294967296 (drop (length list) known.args.sizes.now) more) grown
+          ∙ took 4294967296 known.args.sizes.now out more word n next k fits ∙ before
+        , omega (free, ap length grown, length-append out [ k ]))
+      | inr way ↦
+        let misses : fit 4294967296 word n ≡ None = sym known.fit.ensures.value ∙ way.in-None.is in
+        ( ap (λ list. list ++ drawn 4294967296 (drop (length list) known.args.sizes.now) more) way.out-is
+          ∙ passed 4294967296 known.args.sizes.now out more word n next misses ∙ before
+        , omega (free, ap length way.out-is))
+    ]
+
+pub answer-draw-out-requires {𝓁} : answer-draw-out-requires-goal {𝓁}
+answer-draw-out-requires known = none_empty _ (grind_qf only (known.loop-n.invariant, known.next.ensures.value, known.in-None.is))

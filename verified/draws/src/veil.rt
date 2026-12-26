@@ -1,0 +1,39 @@
+//! A run's seed decides cards that nobody has seen yet, so play and advice never get to read it.
+
+/// Where every question about a run holds its seed
+const SEED: usize = 5;
+/// The largest seed that a run can have
+const MOST: u64 = 9007199254740991;
+
+/// The question that the rules get in place of this one: the same, with 0 for the seed
+pub fn hide(words: &[u64]) -> Vec<u64>
+    ensures { result ≡ specs.hide words.now }
+{
+    let mut out = Vec::new();
+    for &word in words {
+        out.push(word);
+    }
+    if words.len() <= SEED {
+        return out;
+    }
+    let what = words[0];
+    if what >= 10 && what <= 21 && words[SEED] <= MOST {
+        out[SEED] = 0;
+    }
+    out
+}
+
+/// Gives a run its seed back after a move
+pub fn seal(words: &[u64], said: Vec<u64>) -> Vec<u64>
+    ensures { result ≡ specs.seal words.now said }
+{
+    let mut out = said;
+    if words.len() <= SEED || out.len() == 0 {
+        return out;
+    }
+    let what = words[0];
+    if what >= 10 && what <= 16 || what == 20 {
+        out[0] = words[SEED];
+    }
+    out
+}

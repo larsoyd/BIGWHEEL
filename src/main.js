@@ -25,6 +25,7 @@ import {tier} from './surge.js'
 import {tally,readout} from './tally.js'
 import {bonus} from './bonus.js'
 import {animatePrizes,names,prize} from './prizes.js'
+import {fortune} from './chance.js'
 import {begin,deal,offer,pack as draw} from './dealt.js'
 import {canNudge,card,cashOut,draft,glimpse,goals,guarantee,isDealt,launch,newRun,pick,rarity,readyStyle,recover,revive,secured,setStyle,sheet,shove,skulls,styles,suits,symbol,targetFor,threatened,tiers,wrap} from './run.js'
 import {about,danger,isOver,moves,onWheel,outlooks,perk,pips,rises,status,steering} from './hud.js'
@@ -107,8 +108,8 @@ const coast=waterfront($('sky'))
 const react=reactions(audioBus,()=>soft)
 const sound=audioBus.ui
 function shuffle(){
- const [a,b]=crypto.getRandomValues(new Uint32Array(2)),{best,wins}=state
- if(!next.seed)next={seed:1+a*2**18+(b>>>14),seen:false}
+ const {best,wins}=state
+ if(!next.seed)next={seed:fortune(),seen:false}
  const {seed}=next
  guide.deal(seed).then(words=>{
   if(seed!==next.seed)return

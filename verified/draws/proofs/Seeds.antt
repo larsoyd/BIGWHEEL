@@ -1,0 +1,74 @@
+-- Every seed comes from the same number of pairs of words
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, [], cond, eqb, false, refl, true, ◌&&◌, ◌≡◌
+from native.Decide use ℕ_discrete
+from native.Nat use div-add-mod', div-eq_of_lt, div-lt_iff_lt-mul, mod-lt, mul-add-div_right
+from std.Path use ap, sym, ◌∙◌
+from Rattle.draws.crate.proofs.Law use summed_flat, summed_pick, summed_same, summed_split
+from Rattle.draws.specs use sow
+from Rattle.loot.specs use summed
+
+-- Numbers in groups of skip that share a quotient
+groups : (n skip : ℕ) (g : ℕ → ℕ) → 0 < skip → summed (n * skip) (λ r. g (r / skip)) ≡ skip * summed n g
+groups zero skip g some =
+    let none : zero * skip ≡ 0 = omega in
+    ap (λ k. summed k (λ r. g (r / skip))) none ∙ omega
+groups (suc n) skip g some =
+    let size : suc n * skip ≡ n * skip + skip = omega in
+    let last : summed skip (λ i. g ((n * skip + i) / skip)) ≡ skip * g n =
+      summed_same skip (λ i. g ((n * skip + i) / skip)) (λ _. g n) (λ i low. ap g (quotient i low)) ∙ summed_flat skip (g n) in
+    ap (λ k. summed k (λ r. g (r / skip))) size ∙ summed_split (n * skip) skip (λ r. g (r / skip))
+    ∙ omega (groups n skip g some, last)
+  where
+    quotient : (i : ℕ) → i < skip → (n * skip + i) / skip ≡ n
+    quotient i low = grind
+
+pub even_seeds :
+    (all low skip k : ℕ) → all ≡ low * skip → 0 < skip → 0 < low → k < all * low
+    → summed all (λ high. summed all (λ rest. cond (eqb (sow low skip high rest) (1 + k)) 1 0)) ≡ skip
+even_seeds all low skip k size some wide small =
+    summed_same all (λ high. summed all (λ rest. cond (eqb (sow low skip high rest) (1 + k)) 1 0))
+      (λ high. cond (eqb high (k / low)) skip 0) (λ high _. row high)
+    ∙ summed_pick all (k / low) skip front
+  where
+    front : k / low < all
+    front = (div-lt_iff_lt-mul wide).1 small
+    row : (high : ℕ) → summed all (λ rest. cond (eqb (sow low skip high rest) (1 + k)) 1 0) ≡ cond (eqb high (k / low)) skip 0
+    row high =
+        ap (λ n. summed n (λ rest. cond (eqb (1 + high * low + rest / skip) (1 + k)) 1 0)) size
+        ∙ groups low skip (λ m. cond (eqb (1 + high * low + m) (1 + k)) 1 0) some
+        ∙ ap (λ n. skip * n) (go (ℕ_discrete high (k / low))) ∙ times (eqb high (k / low))
+      where
+        whole : k ≡ k / low * low + k % low
+        whole = sym (div-add-mod' k low)
+        under : k % low < low
+        under = mod-lt k wide
+        times : (c : Bool) → skip * cond c 1 0 ≡ cond c skip 0
+        times true = omega
+        times false = omega
+        go : Dec (high ≡ k / low) → summed low (λ m. cond (eqb (1 + high * low + m) (1 + k)) 1 0) ≡ cond (eqb high (k / low)) 1 0
+        go (yes is) =
+            summed_same low (λ m. cond (eqb (1 + high * low + m) (1 + k)) 1 0) (λ m. cond (eqb m (k % low)) 1 0)
+              (λ m _. ap (λ c. cond c 1 0) (hit m))
+            ∙ summed_pick low (k % low) 1 under ∙ grind_qf only (is)
+          where
+            product : high * low ≡ k / low * low
+            product = ap (λ n. n * low) is
+            hit : (m : ℕ) → eqb (1 + high * low + m) (1 + k) ≡ eqb m (k % low)
+            hit m = grind_qf only (product, whole)
+        go (no far) =
+            summed_same low (λ m. cond (eqb (1 + high * low + m) (1 + k)) 1 0) (λ _. 0) (λ m small. miss m small)
+            ∙ summed_flat low 0 ∙ grind_qf (far)
+          where
+            miss : (m : ℕ) → m < low → ◌≡◌ {A = ℕ} (cond (eqb (1 + high * low + m) (1 + k)) 1 0) 0
+            miss m within = split (ℕ_discrete (high * low + m) k)
+              where
+                there : high * low + m ≡ k → high ≡ k / low
+                there is =
+                    let over : (high * low + m) / low ≡ high + m / low = mul-add-div_right wide high m in
+                    let none : m / low ≡ 0 = div-eq_of_lt within in
+                    omega (over, none, ap (λ n. n / low) is)
+                split : Dec (high * low + m ≡ k) → ◌≡◌ {A = ℕ} (cond (eqb (1 + high * low + m) (1 + k)) 1 0) 0
+                split (yes is) = absurd (far (there is))
+                split (no other) = grind_qf (other)

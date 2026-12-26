@@ -1,0 +1,79 @@
+-- Two runs that only differ in what is still hidden can't be told apart
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from RattleGenerated.Prelude use Bool, List, [], cond, false, inl, inr, leb, refl, true, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use set
+from std.Path use ap, sym, ◌∙◌
+from Rattle.draws.specs use Order, Played, after, asked, hide, moves, plays, question, seal, shown
+
+hidden :
+    (o : Order) (one two : ℕ) (run : List ℕ) → plays o.what ≡ true → one ≤ 9007199254740991 → two ≤ 9007199254740991
+    → hide (question o one run) ≡ hide (question o two run)
+hidden o one two run is low high = grind_qf
+
+answers :
+    (rules : List ℕ → List ℕ) (o : Order) (seed : ℕ) (run said : List ℕ) → rules (hide (question o seed run)) ≡ said
+    → asked rules (question o seed run) ≡ cond (moves o.what) (set said 0 seed) said
+answers rules o seed run said is = ap (seal (question o seed run)) is ∙ long
+  where
+    long : seal (question o seed run) said ≡ cond (moves o.what) (set said 0 seed) said
+    long = grind_qf
+
+but_first : (run said : List ℕ) (seed : ℕ) → after run (set said 0 seed) ≡ after run said
+but_first run [] seed = refl
+but_first run (x ∷ said) seed = refl
+
+-- No view, and nothing that a move leaves, depends on the seed, for any rules at all
+pub same_story :
+    (rules : List ℕ → List ℕ) (one two : ℕ) (run : List ℕ) (orders : List Order)
+    → one ≤ 9007199254740991 → two ≤ 9007199254740991 → Played orders → shown rules one run orders ≡ shown rules two run orders
+same_story rules one two run [] low high open_ = refl
+same_story rules one two run (o ∷ more) low high open_ =
+    let heard : rules (hide (question o one run)) ≡ rules (hide (question o two run)) =
+      ap rules (hidden o one two run open_.0 low high) in
+    step (moves o.what) refl (rules (hide (question o one run))) (rules (hide (question o two run))) refl refl heard
+      (λ next. same_story rules one two next more low high open_.1)
+  where
+    step :
+        (c : Bool) → moves o.what ≡ c → (left right : List ℕ)
+        → rules (hide (question o one run)) ≡ left → rules (hide (question o two run)) ≡ right → left ≡ right
+        → ((next : List ℕ) → shown rules one next more ≡ shown rules two next more)
+        → shown rules one run (o ∷ more) ≡ shown rules two run (o ∷ more)
+    step false is left right l r even rest =
+        let one_is : asked rules (question o one run) ≡ left = answers rules o one run left l ∙ ap (λ c. cond c (set left 0 one) left) is in
+        let two_is : asked rules (question o two run) ≡ right = answers rules o two run right r ∙ ap (λ c. cond c (set right 0 two) right) is in
+        let told : asked rules (question o one run) ≡ asked rules (question o two run) = one_is ∙ even ∙ sym two_is in
+        ap (λ c. cond c (after run (asked rules (question o one run)) ∷ shown rules one (after run (asked rules (question o one run))) more)
+          (asked rules (question o one run) ∷ shown rules one run more)) is
+        ∙ ap (λ said. said ∷ shown rules one run more) told
+        ∙ ap (λ list. asked rules (question o two run) ∷ list) (rest run)
+        ∙ sym (ap (λ c. cond c (after run (asked rules (question o two run)) ∷ shown rules two (after run (asked rules (question o two run))) more)
+          (asked rules (question o two run) ∷ shown rules two run more)) is)
+    step true is left right l r even rest =
+        let one_is : asked rules (question o one run) ≡ set left 0 one = answers rules o one run left l ∙ ap (λ c. cond c (set left 0 one) left) is in
+        let two_is : asked rules (question o two run) ≡ set right 0 two = answers rules o two run right r ∙ ap (λ c. cond c (set right 0 two) right) is in
+        let left_is : after run (asked rules (question o one run)) ≡ after run left = ap (after run) one_is ∙ but_first run left one in
+        let right_is : after run (asked rules (question o two run)) ≡ after run right = ap (after run) two_is ∙ but_first run right two in
+        let next : after run (asked rules (question o one run)) ≡ after run (asked rules (question o two run)) =
+          left_is ∙ ap (after run) even ∙ sym right_is in
+        ap (λ c. cond c (after run (asked rules (question o one run)) ∷ shown rules one (after run (asked rules (question o one run))) more)
+          (asked rules (question o one run) ∷ shown rules one run more)) is
+        ∙ ap (λ now. now ∷ shown rules one now more) next
+        ∙ ap (λ list. after run (asked rules (question o two run)) ∷ list) (rest (after run (asked rules (question o two run))))
+        ∙ sym (ap (λ c. cond c (after run (asked rules (question o two run)) ∷ shown rules two (after run (asked rules (question o two run))) more)
+          (asked rules (question o two run) ∷ shown rules two run more)) is)
+
+-- A move that the rules allow leaves the seed as it was
+pub keeps_seed :
+    (rules : List ℕ → List ℕ) (o : Order) (seed : ℕ) (run : List ℕ) → moves o.what ≡ true
+    → (asked rules (question o seed run) ≡ []) ⊎ (asked rules (question o seed run) ≡ seed ∷ after run (asked rules (question o seed run)))
+keeps_seed rules o seed run is = go (rules (hide (question o seed run))) refl
+  where
+    go :
+        (said : List ℕ) → rules (hide (question o seed run)) ≡ said
+        → (asked rules (question o seed run) ≡ []) ⊎ (asked rules (question o seed run) ≡ seed ∷ after run (asked rules (question o seed run)))
+    go [] e = inl (answers rules o seed run [] e ∙ ap (λ c. cond c [] []) is)
+    go (x ∷ said) e =
+        let all : asked rules (question o seed run) ≡ seed ∷ said =
+          answers rules o seed run (x ∷ said) e ∙ ap (λ c. cond c (seed ∷ said) (x ∷ said)) is in
+        inr (all ∙ sym (ap (λ list. seed ∷ after run list) all))
