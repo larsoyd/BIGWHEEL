@@ -85,7 +85,7 @@ node build.mjs perf-results/site --site
 node perf/shows.mjs perf-results/site
 ```
 
-Eighteen scenes each run in a browser of their own. The check fails if a shader is linked, a picture requested, a model still blank or a figure still worked out when it shows. It counts and does not time, so the scenes share the machine. Name scenes behind the folder to run only those. Set `CHROMIUM` to test another browser.
+Eighteen scenes each run in a browser of their own. The check fails if a shader is linked, a picture requested, a model still blank or a figure still worked out when it shows. It counts and does not time, so the scenes share the machine. Add `--alone` on a small graphics card, which gets only one ready in time. Name scenes behind the folder to run only those. Set `CHROMIUM` to test another browser.
 
 | Scenes | What they open |
 | --- | --- |

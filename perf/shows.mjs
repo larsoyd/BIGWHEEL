@@ -5,8 +5,8 @@ import {tmpdir} from 'node:os'
 import {newRun} from '../src/run.js'
 import {aboard,cleared,dealtRelic,lost,relic,rule} from './staged.mjs'
 import {inject,launch} from './transport.mjs'
-const [build,...flags]=process.argv.slice(2),software=flags.includes('--software')
-if(!build)throw Error('Usage: node perf/shows.mjs SITE_FOLDER [SCENE...] [--software]')
+const [build,...flags]=process.argv.slice(2),software=flags.includes('--software'),alone=flags.includes('--alone')
+if(!build)throw Error('Usage: node perf/shows.mjs SITE_FOLDER [SCENE...] [--alone] [--software]')
 const run=state=>({...newRun(),rules:2,...state})
 const resume=['[data-door=resume]',900],rest='#spin:enabled',begin={begin:true}
 const spin=(wedge,die)=>[{stop:[wedge,die]},['#spin',400],{until:rest},{wait:300}]
@@ -30,7 +30,7 @@ const scenes={
  picker:[null,...thrice(['[data-door=choose]',300],{until:'.audition .hand.still'},['.audition .pocket:nth-child(2) .face:enabled',200],['[data-door=back]',400])],
  sheets:[aboard(14,9,some(3,8,12,20,30,36,40,55)),resume,...thrice(['#relics',350],shut),...thrice(['#relics',350],['[data-action=gallery]',350],shut),...thrice(['#relics',350],['[data-action=artifacts]',350],shut),
   ...thrice(['#stats',350],shut),...thrice(['#style',350],shut),...thrice(['#help',350],shut),...thrice(['#settings',350],shut)],
- sail:[cleared(aboard(14,5,some(3,8,12,20,30))),resume,{until:'.table .face:enabled'},{wait:900},...regard(3),['.table .claim',2600],...spin(0),...spin(1)],
+ sail:[cleared(aboard(14,5,some(3,8,12,20,30))),resume,{until:'.table .face:enabled'},{wait:900},...regard(3),['#sheet .dealer .action',2600],...spin(0),...spin(1)],
  pack:[run({floor:2,total:1400,bank:2400,rel:['slide','cherry'],left:2,turn:3,phase:'draft',choices:['key','moon','twin']}),
   resume,{until:'#sheet .hand.dealt'},['#sheet .face:enabled',1500],['#relics',500]],
  pair:[run({floor:2,total:1000,rel:['slide','key'],nudges:2}),resume,...spin(1),['[data-nudge]:enabled',400],{until:rest},{wait:300}],
@@ -108,8 +108,8 @@ async function show(name){
  }catch(e){console.log('[show] scene='+name+' ok=false reason="'+e.message.slice(0,200)+'"');return false}
  finally{await b?.close();await rm(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
 }
-// counts do not depend on speed, so scenes may share the machine
+// counts do not depend on speed, so scenes may share the machine unless its card is small
 const named=flags.filter(f=>!f.startsWith('--')),queue=named.length?named:Object.keys(scenes),total=queue.length,failed=[]
-await Promise.all([0,1,2].map(async()=>{for(let name;name=queue.shift();)if(!await show(name))failed.push(name)}))
+await Promise.all((alone?[0]:[0,1,2]).map(async()=>{for(let name;name=queue.shift();)if(!await show(name))failed.push(name)}))
 console.log('[shows] scenes='+total+' failed='+failed.length+(failed.length?' names='+failed.join():''))
 process.exit(failed.length?1:0)
