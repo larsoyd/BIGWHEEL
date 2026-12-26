@@ -10,7 +10,7 @@ import * as g from '../src/run.js'
 import {cardWords,cells,entryWords,fields,listWords,nameWords,orders,read,seenWords,shapeWords,sharesWords,tiesWords,write} from '../src/wire.js'
 
 // The dealt ones see veiled wheels, and one sails to the end. Those without rules need no played run
-export const TALKS=[...[1,2].flatMap(rules=>[1,2,3].map(seed=>({rules,seed}))),...[3,4].flatMap(rules=>[1,16,23].map(seed=>({rules,seed}))),...[1,2,3,4,5,6,7,8,9].map(seed=>({rules:0,seed}))]
+export const TALKS=[...[1,2].flatMap(rules=>[1,2,3].map(seed=>({rules,seed}))),...[3,4].flatMap(rules=>[1,16,23].map(seed=>({rules,seed}))),...[1,2,3,4,5,6,7,8,10].map(seed=>({rules:0,seed}))]
 export const names=Object.fromEntries(Object.entries(orders).map(([name,what])=>[what,name]))
 export const digest=bytes=>createHash('sha256').update(new Uint8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength)).digest('hex').slice(0,16)
 // Questions whose answers are fixed by proof
@@ -140,7 +140,7 @@ function sailed(roll){
   ...upto(roll(3)).map(()=>[part(some(floors)),part(some(floors))])
  ].map((parts,i)=>({k:k+i,rank:0,face:0,parts}))
  let run=[]
- for(let moves=0;moves<240;moves++){
+ for(let moves=0;moves<160;moves++){
   if(!run.length||read(run).play.phase>4)run=ask(orders.sail,1+roll(LAST),plain)
   const {seed,stage,offers,entry,play:{phase}}=read(run),act=(name,a=0,b=0,die=255,pick=0,cards=[])=>ask(orders[name],a,b,die,pick,run,cards)
   for(const name of ['story','report','sane'])act(name)

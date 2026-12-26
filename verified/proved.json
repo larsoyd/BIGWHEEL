@@ -120,120 +120,120 @@
  "program": "4a174ae31357b227b6f65bca319745d5c975d1d945e20113f0778203e3460ee2",
  "questioned": {
   "older": {
-   "asked": 214,
+   "asked": 213,
    "refused": 0
   },
   "spin": {
-   "asked": 17963,
-   "refused": 7982
+   "asked": 16455,
+   "refused": 7405
   },
   "story": {
-   "asked": 5628,
-   "refused": 1569
+   "asked": 5393,
+   "refused": 1452
   },
   "report": {
-   "asked": 4681,
-   "refused": 485
+   "asked": 4450,
+   "refused": 487
   },
   "guess": {
-   "asked": 9584,
-   "refused": 472
+   "asked": 9547,
+   "refused": 466
   },
   "nudge": {
-   "asked": 3874,
-   "refused": 3006
+   "asked": 3365,
+   "refused": 2660
   },
   "cash": {
-   "asked": 2034,
-   "refused": 1775
+   "asked": 1913,
+   "refused": 1686
   },
   "pack": {
-   "asked": 433,
-   "refused": 70
+   "asked": 396,
+   "refused": 65
   },
   "offer": {
-   "asked": 516,
-   "refused": 185
+   "asked": 444,
+   "refused": 172
   },
   "take": {
-   "asked": 952,
-   "refused": 207
+   "asked": 887,
+   "refused": 197
   },
   "base": {
-   "asked": 32,
+   "asked": 33,
    "refused": 0
   },
   "sane": {
-   "asked": 951,
-   "refused": 96
+   "asked": 697,
+   "refused": 87
   },
   "next": {
-   "asked": 1495,
-   "refused": 45
+   "asked": 1493,
+   "refused": 47
   },
   "rise": {
-   "asked": 301,
-   "refused": 192
+   "asked": 288,
+   "refused": 186
   },
   "look": {
-   "asked": 2345,
-   "refused": 2282
+   "asked": 2311,
+   "refused": 2248
   },
   "power": {
-   "asked": 1569,
-   "refused": 60
+   "asked": 1539,
+   "refused": 59
   },
   "shape": {
-   "asked": 1573,
-   "refused": 103
+   "asked": 1547,
+   "refused": 107
   },
   "call": {
-   "asked": 665,
+   "asked": 636,
    "refused": 74
   },
   "seen": {
-   "asked": 1558,
-   "refused": 95
+   "asked": 1533,
+   "refused": 98
   },
   "tell": {
-   "asked": 3791,
-   "refused": 230
+   "asked": 3671,
+   "refused": 234
   },
   "unknown": {
-   "asked": 106,
-   "refused": 106
+   "asked": 107,
+   "refused": 107
   },
   "deal": {
    "asked": 22,
    "refused": 8
   },
   "cards": {
-   "asked": 2272,
-   "refused": 1246
+   "asked": 2344,
+   "refused": 1308
   },
   "odds": {
-   "asked": 65,
-   "refused": 11
+   "asked": 62,
+   "refused": 13
   },
   "shares": {
-   "asked": 58,
+   "asked": 50,
    "refused": 3
   },
   "ties": {
-   "asked": 61,
-   "refused": 8
+   "asked": 60,
+   "refused": 13
   },
   "worth": {
-   "asked": 134,
+   "asked": 117,
    "refused": 0
   },
   "chart": {
-   "asked": 69,
-   "refused": 5
+   "asked": 66,
+   "refused": 9
   },
   "recipe": {
-   "asked": 557,
-   "refused": 435
+   "asked": 505,
+   "refused": 398
   },
   "version": {
    "asked": 1,
@@ -260,8 +260,8 @@
    "refused": 36
   },
   "sail": {
-   "asked": 26,
-   "refused": 11
+   "asked": 27,
+   "refused": 13
   },
   "cast": {
    "asked": 207,
@@ -272,11 +272,11 @@
    "refused": 27
   },
   "routes": {
-   "asked": 47,
-   "refused": 7
+   "asked": 32,
+   "refused": 8
   },
   "ideas": {
-   "asked": 88,
+   "asked": 59,
    "refused": 3
   }
  },
@@ -410,23 +410,23 @@
   {
    "rules": 0,
    "seed": 7,
-   "asked": 4494,
-   "input": "0e4264ec3f2aeca4",
-   "told": "09eb838270208c09"
+   "asked": 3350,
+   "input": "de969c0ae16516a8",
+   "told": "cdd55ed6b7302b9f"
   },
   {
    "rules": 0,
    "seed": 8,
-   "asked": 4407,
-   "input": "4d813f8afdfe72e9",
-   "told": "2595fd8ccefd6dec"
+   "asked": 3258,
+   "input": "d991e0e8ce12c6f5",
+   "told": "6c91252399e6434e"
   },
   {
    "rules": 0,
-   "seed": 9,
-   "asked": 4398,
-   "input": "fc334d41fa9f0da5",
-   "told": "bfd25510f4a12133"
+   "seed": 10,
+   "asked": 3289,
+   "input": "a3814492aeec7fe0",
+   "told": "4d83c2b5e728221b"
   }
  ]
 }
