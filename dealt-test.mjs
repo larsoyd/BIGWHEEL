@@ -118,10 +118,10 @@ for(let seed=part*seeds;seed<(part+1)*seeds;seed++){
   const bad=copy(s),at=random(bad.run.length)
   bad.run[at]=[bad.run[at]+1,random(120),2**40,-1,.5,null][random(6)]
   const back=g.recover({state:bad})
-  if(back.rules!==3){tally.spoiled++;assert.equal(JSON.stringify(back),fresh)}
+  if(!g.isDealt(back)){tally.spoiled++;assert.equal(JSON.stringify(back),fresh)}
   else assert.deepEqual(copy(g.recover({state:copy(back)})),copy(back))
  }
- for(const bad of [{run:null},{run:[1,2,3]},{met:7},{met:[[1]]},{met:[Array(19).fill(0)]},{boost:3},{best:-1},{wins:.5}])assert.notEqual(g.recover({state:{...copy(s),...bad}}).rules,3,JSON.stringify(bad))
+ for(const bad of [{run:null},{run:[1,2,3]},{met:7},{met:[[1]]},{met:[Array(19).fill(0)]},{boost:3},{best:-1},{wins:.5}])assert(!g.isDealt(g.recover({state:{...copy(s),...bad}})),JSON.stringify(bad))
 }
 assert(tally.nudges&&tally.sea&&tally.spoiled&&tally.refused)
 // Cards that no deal would hold together reach every way in which a payout is counted

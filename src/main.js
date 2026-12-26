@@ -30,6 +30,7 @@ import {canNudge,card,cashOut,draft,glimpse,goals,guarantee,isDealt,launch,newRu
 import {about,danger,isOver,moves,onWheel,outlooks,perk,pips,rises,status,steering} from './hud.js'
 import {looks,mount,pages} from './pages.js'
 import {scout} from './scout.js'
+import {want} from './foundry.js'
 import {lean,signed,toned} from './signs.js'
 import {dialOf} from './dial.js'
 import {suit} from './suits.js'
@@ -52,6 +53,7 @@ import {ahead,painted} from './ready.js'
 import urls,{hold,still,strip} from './sheets.js'
 import {piece,plates,chainPlan,example,grants,activeSteps,scoreLight,treasureBase,unit,exitDuration} from './chain.js'
 const relic=id=>prize(card(id).model)
+const models=ids=>want(ids.map(id=>card(id).model))
 const styleIcons=[9,11,17,0]
 // Dealt playstyles share the four sets of colours that the effects have
 const flair=s=>isDealt(s)?card(s.style||s.choices[0]).face%4:s.style
@@ -113,7 +115,7 @@ function shuffle(){
  guide.deal(seed).then(words=>{
   if(seed!==next.seed)return
   deck=words.length?begin(words,best,wins):deal(seed,best,wins)
-  guide.watch(state,deck)
+  guide.watch(state,deck);models(deck.choices)
   if(screenName==='choose'&&!dialog)audition()
  })
 }
@@ -578,7 +580,7 @@ function dealPack(covered=false){
   if(!gone()){
    const next={...s,met:[]}
    offer(next,cards)
-   await Promise.race([guide.figures(next),new Promise(done=>setTimeout(done,PATIENCE))])
+   await Promise.race([Promise.all([guide.figures(next),models(next.choices)]),new Promise(done=>setTimeout(done,PATIENCE))])
   }
   clearTimeout(late)
   const placed=shuffling
@@ -980,6 +982,7 @@ addEventListener('keydown',e=>{
  if(k==='d'||k==='arrowright')roll(1)
  if(k==='escape')show('settings')
 })
+if(isDealt(state))models([...state.cards,...state.choices])
 update();lobby('home');shuffle()
 let stocked=false
 // What this save can show soonest comes first, the sea stage last

@@ -3,7 +3,7 @@
  const $=s=>document.querySelector(s),original=crypto.getRandomValues.bind(crypto),later=setTimeout.bind(window)
  // the first spins of this playstyle pay what is printed on the wheel
  const SEED=14,STYLE='2u_e'
- const dealt=()=>JSON.parse(localStorage.getItem('BigWheel.Neon.3')??'{}').state?.rules===3
+ const dealt=()=>JSON.parse(localStorage.getItem('BigWheel.Neon.3')??'{}').state?.rules>=3
  let draws=[]
  crypto.getRandomValues=a=>{
   if(a instanceof Uint32Array&&a.length===2)a.set([Math.floor((SEED-1)/2**18),(SEED-1)%2**18*2**14])
@@ -19,7 +19,7 @@
   async begin(style=STYLE){
    if($('[data-door=resume]'))return $('[data-door=resume]').click()
    $('[data-door=choose]')?.click()
-   const own=()=>$('[data-action="pick-'+style+'"]')
+   const own=()=>$('[data-action="pick-'+style+'"],[data-action^="pick-'+style+'_"]')
    for(let i=0;$('[data-door=start]').disabled&&!own();i++){
     if(i>3000)throw Error('No playstyles to pick from')
     await new Promise(done=>later(done,5))

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
-const {aboard,cleared,known,receipt,face,pocket,chances,effect,own,payout,rail,row,bondOf,gauge,strongest,signed,dealt,run,read,write,foresight,ask,names,glyph,lines,named}=await bundled(`
+const {aboard,cleared,known,receipt,face,pocket,chances,effect,own,payout,rail,row,bondOf,gauge,strongest,signed,dealt,run,read,write,foresight,ask,names,glyph,lines,named,FIRST}=await bundled(`
  export {aboard,cleared} from './perf/staged.mjs'
  export {receipt} from './src/lens.js'
  export {face,pocket,chances,effect,own,payout,rail,row} from './src/cards.js'
@@ -16,7 +16,8 @@ const {aboard,cleared,known,receipt,face,pocket,chances,effect,own,payout,rail,r
  export {read,write} from './src/wire.js'
  export {foresight} from './src/foresight.js'
  export {ask} from './src/engine.js'
- export {names} from './src/prizes.js'`)
+ export {names} from './src/prizes.js'
+ export {FIRST} from './src/foundry.js'`)
 const strip=html=>html.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()
 const at=(html,text)=>{const i=strip(html).indexOf(text);assert(i>=0,'"'+text+'" is not on the card: '+strip(html));return i}
 
@@ -43,7 +44,7 @@ for(let seed=1;seed<60;seed++){
   // without a deck around it a playstyle speaks of the first relic and a relic of the one before it
   const deck=known(id).parts.findIndex(p=>[55,56,57,72].includes(p.does))
   if(deck>=0){assert.match(lines[deck].text,styles.includes(id)?/first relic/i:/relic before it/i);met.deck=(met.deck??0)+1}
-  assert(html.includes('data-model="'+names.indexOf(model)+'"')&&names.includes(model));assert(html.includes('class="face grade g'+rank+'"'))
+  assert(html.includes('data-model="'+model+'"')&&model>=FIRST);assert(html.includes('class="face grade g'+rank+'"'))
   cards++
  }
 }

@@ -6,7 +6,7 @@ import * as dealt from './dealt.js'
 import {gifts,styles,fusions} from './older.js'
 export {gifts,styles,fusions}
 // Runs with dealt relics keep all their numbers in one list, older ones only have named fields
-export const isDealt=s=>s.rules===3
+export const isDealt=s=>s.rules===3||s.rules===4
 export const suits=['Hearts','Diamonds','Spades']
 const oldGoals=[500,925,1350,1775,2300,3000]
 export const goals=[500,950,1400,1875,2425,3250]
@@ -136,7 +136,7 @@ export function recover(data){
  if(!input)return newRun()
  const valid=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max
  const baseline=newRun(valid(input.best)?input.best:0,valid(input.wins)?input.wins:0)
- if(input.rules===3)return dealt.recover(input)??baseline
+ if(isDealt(input))return dealt.recover(input)??baseline
  const s={...baseline,...input}
  if(input.rules===undefined&&(input.spins||input.floor||input.prev||s.phase!=='ready'))s.rules=1
  if(![1,2].includes(s.rules)||![1,2].includes(s.stage))return baseline

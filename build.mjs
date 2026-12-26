@@ -26,5 +26,5 @@ let html=read('src/index.html','utf8').replace('STYLES',()=>style+'\n'+skins+'\n
 const deps=Object.keys(js.metafile.inputs)
 if(deps.filter(p=>p.endsWith('/three/build/three.core.js')).length!==1)throw Error('Expected one Three runtime')
 if(process.env.BW_META)write(process.env.BW_META,JSON.stringify(js.metafile,null,1))
-const lic=['three','three.quarks','quarks.core','matter-js','postprocessing','@fontsource/anton','@fontsource/barlow','@fontsource/barlow-condensed'].map(id=>id+'\n'+read('node_modules/'+id+(id==='postprocessing'?'/LICENSE.md':'/LICENSE'),'utf8')).join('\n')
+const lic=['three','three.quarks','quarks.core','matter-js','postprocessing','@fontsource/anton','@fontsource/barlow','@fontsource/barlow-condensed'].map(id=>id+'\n'+read('node_modules/'+id+(id==='postprocessing'?'/LICENSE.md':'/LICENSE'),'utf8')).concat('bob\n'+read('forge/bob/LICENSE','utf8')).join('\n')
 write(dest+'/index.html',html+'\n<!--\n'+lic.replaceAll('--','==')+'\n-->')

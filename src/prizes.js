@@ -16,11 +16,14 @@ import crowdBytes from '../art/newcomers.bin'
 import {poses} from './poses.js'
 import {develop,drawWith,hold,onShelf} from './sheets.js'
 import {room,shader} from './shaded.js'
+import {FIRST,made} from './foundry.js'
+import {held,stance,swing} from './rig.js'
+import {picture,words as build} from './modeler.js'
 const packs=[[rig,bytes],[artifacts,models],[loot,lootBytes],[crowd,crowdBytes]]
 export const names=packs.flatMap(([pack])=>pack.names)
 export const newest=names.length-crowd.names.length
 export function prize(id){
- const i=names.indexOf(id)
+ const i=id>=FIRST?id:names.indexOf(id)
  return '<canvas class="art" width="192" height="192" data-model="'+i+'" aria-hidden="true"></canvas>'
 }
 const palette=rig.pal.map(h=>h.match(/../g).map(s=>parseInt(s,16)/255))
@@ -55,6 +58,27 @@ function loadMeshes(source,buffer,groups,base,material,only=-1,lazy=false){
   obj.name=name;obj.userData.poses=source.looks?poses(source.looks[id],motion):motion
   obj.matrixAutoUpdate=false;scene.add(obj)
  }
+}
+
+// A model that was made for a card, hung on its joints for each of the 48 poses
+function assemble(id,material){
+ const {words,model}=made(id),scene=new T.Scene(),{packed}=model
+ const looks=held(words).map((view,f)=>stance(model,model.rig.map(joint=>swing(joint,f/48)),view).map(m=>m.toArray()))
+ for(const [i,mesh] of model.meshes.entries()){
+  const geom=new T.BufferGeometry(),obj=new T.Mesh(geom,material)
+  decode(geom,packed,packed.byteOffset+mesh.from,mesh.vertices,mesh.indices)
+  obj.userData.poses=looks.map(look=>look[i]);obj.matrixAutoUpdate=false;scene.add(obj)
+ }
+ return scene
+}
+
+// The same model without a graphics card, painted by the modeler itself
+function sketch(c,id,f,x,y,size){
+ const {words,model}=made(id)
+ build(words)
+ const dots=picture(stance(model,model.rig.map(joint=>swing(joint,f/48)),held(words)[f]),palette.flat(),size,f/48*3.695991)
+ c.putImageData(new ImageData(dots,size),x,y)
+ return true
 }
 
 // Cache the base geometries. Each instance gets its own transform, never
@@ -124,7 +148,7 @@ export function kraken(){
 }
 export function animatePrizes(){
  let live,compile,draw,shaded,canvas,last=-1,ready=false,transfer=false,fallback
- // A single offscreen WebGL context draws all visible icons. Cards retain their real meshes and animation pivots.
+ // One offscreen WebGL context draws all visible icons from their real meshes
  function setup(){
   ready=true
   // Move the resolved MSAA buffer to the icon instead of asking the
@@ -154,6 +178,7 @@ export function animatePrizes(){
   // when one is requested, using the original icon renderer and shader.
   let relief
   function loadArtifact(id){
+   if(id>=FIRST){groups[id]=assemble(id,material);return}
    groups[id]=new T.Scene()
    let start=0,k=0
    while(id>=start+packs[k][0].names.length)start+=packs[k++][0].names.length
@@ -237,7 +262,7 @@ export function animatePrizes(){
  }
  frame.pose=(c,id,f,x,y,size)=>{
   if(!ready)setup()
-  if(!draw)return false
+  if(!draw)return id>=FIRST&&sketch(c,id,f,x,y,size)
   draw(id,f)
   c.clearRect(x,y,size,size)
   c.drawImage(canvas,0,0,192,192,x,y,size,size)
