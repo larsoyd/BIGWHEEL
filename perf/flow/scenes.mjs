@@ -95,6 +95,10 @@ export const scenes={
  end:{waits:1,cuts:[...struck,...settled,...deposit(4,5.6)],wanted:['sheet'],state:()=>end.run,async play(t){
   await enter(t);await t.evaluate('opening.stop('+end.stop+')');await t.key(' ');await t.run(8);await t.click('[data-action=home]');await t.run(.8)
  }},
+ // what the wheel does not take yet is told under its key, and then the line says again what to do
+ refused:{state:()=>aboard(14,3,some(14,2)),async play(t){
+  await enter(t);await t.key('f');await t.run(.7);await t.key('ArrowLeft');await t.run(2.4)
+ }},
  // the payout and its sound begin with the frame that meets the landing
  spin:{waits:1,cuts:[...struck,...deposit(3,5)],state:()=>aboard(14,3,some(14,2)),async play(t){
   await enter(t);await t.evaluate('opening.stop(4)');await t.key(' ');await t.run(6)

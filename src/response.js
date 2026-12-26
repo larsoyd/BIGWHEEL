@@ -97,12 +97,15 @@ export function reactions(audio,soft){
   ui('press',.22,event.clientX/innerWidth-.5)
   touch(el)
  },true)
+ let back=false
  document.addEventListener('focusin',event=>{
-  if(event.target.matches('button:focus-visible'))ui('hover',.108)
+  if(!back&&event.target.matches('button:focus-visible'))ui('hover',.108)
  })
  function relic(id,volume=.47){
   const grade=rarity(id)
   ui(grades[grade],volume);hit(.47+.24*grade,shades[grade])
  }
- return {level,hit,tick,touch,relic,place}
+ // Gives a key the focus that it had, without the sound of getting there
+ function focus(node){back=true;node.focus({preventScroll:true});back=false}
+ return {level,hit,tick,touch,relic,place,focus}
 }

@@ -15,16 +15,21 @@
   if(!this.loop)cues.push({at:soundFrom+slept+1000*at,length:this.buffer?.length??0,told:performance.now(),part:more.join()})
   return start.call(this,at,...more)
  }
- // A worker answers so long after it was asked, however long that really took
+ // A worker answers so long after it was asked, however long that really took. The rules that it gets
+ // first are no question, and what a stopped worker was asked is open no more
  const THINK=20,open=new Set
  window.Worker=class extends Worker{
   #asked=[]
-  postMessage(...words){const question={at:performance.now()};this.#asked.push(question);open.add(question);super.postMessage(...words)}
+  postMessage(...words){
+   if(!(words[0] instanceof WebAssembly.Module)){const question={at:performance.now()};this.#asked.push(question);open.add(question)}
+   super.postMessage(...words)
+  }
+  terminate(){for(const question of this.#asked)open.delete(question);super.terminate()}
   set onmessage(run){
    super.onmessage=event=>{
-    const question=this.#asked.shift()
+    const question=event.data&&this.#asked.shift()
     open.delete(question)
-    if(held)timers.set(++serial,{at:question.at+THINK,run:()=>run(event)})
+    if(held&&question)timers.set(++serial,{at:question.at+THINK,run:()=>run(event)})
     else run(event)
    }
   }

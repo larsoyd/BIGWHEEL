@@ -30,7 +30,7 @@ export function awardDisplay(onImpact){
  <text class="headline" x="330" y="138" text-anchor="middle" fill="url(#awardText)" stroke="var(--edge)" stroke-width="7" paint-order="stroke"></text>
  <text class="caption" x="330" y="174" fill="#fff6c2" text-anchor="middle"></text>
  <g class="shine"><g transform="translate(132 57)">${star}</g><g transform="translate(527 180)">${star}</g><g transform="translate(81 95)">${star}</g><g transform="translate(549 80)">${star}</g></g>
- </g></svg><span role="status"></span>`
+ </g></svg>`
  const title=host.querySelector('.headline'),sub=host.querySelector('.caption')
  const raysNode=host.querySelector('.raysGold'),wings=host.querySelector('.wings'),shine=host.querySelector('.shine')
  let stop=()=>{},active=[]
@@ -56,7 +56,6 @@ export function awardDisplay(onImpact){
    title.setAttribute('textLength','386')
   }
   sub.textContent=over?'OVER GOAL':'CLEARED'
-  host.lastElementChild.textContent=title.textContent+' '+sub.textContent
   const run=(node,frames,length=duration)=>active.push(node.animate(frames,{duration:length,fill:'both',easing:'linear'}))
   const fade=[{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.77},{opacity:0}]
   run(host,fade)

@@ -22,4 +22,5 @@ export function surprise(kind,audio,react,soft){
  }
  current=node.animate(fade,{duration:1510})
  current.onfinish=()=>{node.hidden=true;current=null}
+ return '+1 '+label
 }

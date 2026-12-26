@@ -14,7 +14,7 @@ const fmt=new Intl.NumberFormat('en-US').format
 const btn=(text,act,css='action')=>'<button class="'+css+'" data-action="'+act+'">'+(css==='action'?inscription(text):text)+'</button>'
 const line=(html,css='')=>'<div class="line'+css+'">'+html+'</div>'
 const para=text=>'<p>'+text+'</p>'
-const place=s=>chartOf(s)?.name??'Floor '+(s.floor+1)
+export const place=s=>chartOf(s)?.name??'Floor '+(s.floor+1)
 const relic=id=>prize(card(id).model)
 // The pairs of an older run that a relic is part of, as further lines on its card
 const paired=(s,id)=>isDealt(s)?[]:combos(s,id).map(([a,b,name,text])=>({sign:1,text:name+' with '+card(a===id?b:a).name+': '+text}))
@@ -109,7 +109,7 @@ function pack({s,pending,again}){
   body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame:'')+'</div>'+
    '<div class="dealer"><p class="dealhint">'+(pending?'Shuffling':'Opening pack')+'</p>'+(pending?'':btn('Skip reveal · Space','skip','sub'))+
    (dealt&&!pending?'<button disabled class="action" data-take>'+inscription('Take it')+'</button>':'<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(goal)+' chips</p>')+
-   (s.reroll?'<button disabled class="sub" data-action="reroll">Reroll · '+s.reroll+' left</button>':'')+'</div>'}
+   (s.reroll?'<button disabled class="sub" data-action="reroll" aria-keyshortcuts="R">Reroll · '+s.reroll+' left</button>':'')+'</div>'}
 }
 
 function help({older,s}){
@@ -128,13 +128,13 @@ function help({older,s}){
   'Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
   '<strong>Hidden bonuses.</strong> A normal spin can uncover a spare nudge, an extra spin or a pack reroll. One surprise per floor. Only rerolls carry forward.',
   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You start with one reroll per run. At '+(old?150:165)+'% of the target, one choice is Rare or better. At '+(old?200:225)+'%, one is Epic or better.'
- ].map(text=>line(para(text))).join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin</p>'+btn('Got it','close')}
+ ].map(text=>line(para(text))).join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin &nbsp; F · Leave floor'+(older?'':' &nbsp; Shift + A / D · Two wedges')+'<br>R · Reroll &nbsp; I · Relics &nbsp; S · Playstyle &nbsp; M · Sound &nbsp; Esc · Settings</p>'+btn('Got it','close')}
 }
 
 function lost({s,practice}){
  const skull=s.prev?.skull,why=s.nudges?'Neither neighbor could reach the target.':s.bank>=targetFor(s)?'You risked a clear with no nudges left. Press F to bank next time.':'No nudges left. Keep one in reserve to dodge a skull.'
  return {back:false,head:skull?'Skull took the '+(s.lives?'floor':'run'):'Out of spins',sub:place(s)+' · '+fmt(s.bank)+' / '+fmt(targetFor(s))+' chips',
-  body:(skull?para(why):'')+score(s,practice)+(s.lives?para('A relic gives this floor another try. You keep your cards.')+btn('Try again','revive'):practice?btn('Retry floor','retry'):btn('Play again','restart'))+
+  body:(skull?para(why):'')+score(s,practice)+(s.lives?para('A relic gives this floor another try. You keep your cards.')+btn('Try again','revive').replace('<button','<button aria-keyshortcuts="R"'):practice?btn('Retry floor','retry'):btn('Play again','restart'))+
    '<div>'+(s.lives?btn('New run','restart','sub'):'')+btn('Main menu','home','sub')+'</div>'}
 }
 const score=(s,practice)=>'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Run score · '+s.spins+' spins</p>'+

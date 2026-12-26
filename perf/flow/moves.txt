@@ -4,7 +4,6 @@ covered host.hidden= x2 · at strength 0
 covered host.className= · before it comes up
 words   title.textContent=
 words   sub.textContent=
-words   host.lastElementChild.textContent=
 tuned   node.animate(
 # backstage.js
 covered node.className='backstage' · a copy too faint to see that gets shaders and pictures ready
@@ -144,6 +143,9 @@ browser alert.className=
 browser warning.hidden=
 browser $('game').classList.toggle('trapped'
 setup   $('suits').innerHTML=
+covered line.textContent= · it is only heard
+covered $('told').append( · it is only heard
+covered $('told').firstElementChild.remove( · it is only heard
 setup   $('help').innerHTML=
 setup   $('settings').innerHTML=
 covered $('game').classList.toggle('blacktide' · behind the tide or outside of the cabinet

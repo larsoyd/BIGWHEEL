@@ -5,7 +5,7 @@ import {curve,follow,shown} from './curve.js'
 // rules say what the time is, which cues have come and who may move a thing
 let say,clock=[0,0],step=0,quiet=false,moment=-1
 const ask=(...words)=>(say??=voice(new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(bytes.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))))))(words)
-const PASS=1,LAY=2,BEGIN=3,ORDER=4,CLAIM=6,HOLDS=7,RELEASE=8,TRAVEL=9,DUE=12,THINGS=256
+const PASS=1,LAY=2,BEGIN=3,ORDER=4,CLAIM=6,HOLDS=7,RELEASE=8,TRAVEL=9,DUE=12,HEARD=13,TAKEN=14,THINGS=256
 const TICK=0,SKIP=1,DROP=2,TURN=3,HOLD=4,GO=5
 const micro=seconds=>Math.max(0,Math.round(seconds*1e6))
 // Seconds of play at the last frame, and by now. Time that nobody sees doesn't count.
@@ -15,6 +15,9 @@ export const now=()=>moment<0?ask(PASS,micro(performance.now()/1000),1,...clock)
 export const seen=on=>{clock=ask(PASS,micro(performance.now()/1000),+!on,...clock)}
 // How many wedges the wheel turns from one to another, after so many whole turns
 export const travel=(start,goal,turns=0)=>ask(TRAVEL,start,goal,turns)[0]
+// The act that a key stands for where the player is, and whether an act is taken there
+export const heard=(sight,key)=>ask(HEARD,...sight,key)[0]
+export const taken=(sight,act)=>!!ask(TAKEN,...sight,act)[0]
 const plays=new Set,moving=new Set
 // Cues and arrivals come one by one in the order of their times, then everything is shown
 export function frame(ms){
