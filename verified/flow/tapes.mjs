@@ -42,6 +42,9 @@ export function tape(seed,say=desk()){
    const thing=roll(20)?roll(12):250+roll(12),[ticket=0]=ask(6,thing)
    ask(7,thing,roll(3)?ticket:roll(ticket+2));if(roll(2))ask(8,thing,roll(3)?ticket:roll(ticket+2));ask(7,thing,ticket)
   }
+  // a turn of the wheel, a place on it, often right at a pin, and a stretch between two places
+  const start=roll(17),[far=0]=ask(9,start,roll(17),roll(20)?roll(4):990+roll(20)),pin=roll(200)*1e6+5e5,at=roll(3)?pin+roll(3)-1:roll(2e9)
+  ask(10,at);ask(11,at,roll(9)?at+roll(3e7):roll(2e9));ask(11,start*1e6,(start+far)*1e6)
  }
  return {questions,answers}
 }

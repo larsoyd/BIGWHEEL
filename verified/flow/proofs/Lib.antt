@@ -7,6 +7,7 @@ pub mod Endings
 pub mod Frames
 pub mod Plays
 pub mod Ticks
+pub mod Wheels
 
 from Prim.Native.Nat use ◌+◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Auto use auto, with_elements, with_lists

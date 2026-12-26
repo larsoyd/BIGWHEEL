@@ -2,6 +2,7 @@ use crate::clock::*;
 use crate::deed::*;
 use crate::lay::*;
 use crate::play::*;
+use crate::wheel::*;
 
 /// The largest number that a page can hold without rounding it
 const EXACT: u64 = 9007199254740991;
@@ -96,6 +97,15 @@ pub fn answer(deeds: &mut Deeds, words: &[u64]) -> Vec<u64> {
         8 => if size == 3 && words[1] < 65536 {
             release(deeds, words[1] as usize, words[2]);
             out.push(1);
+        },
+        9 => if size == 4 && words[1] < WEDGES && words[2] < WEDGES && words[3] <= 1000 {
+            out.push(travel(words[1], words[2], words[3]));
+        },
+        10 => if words[1] <= EXACT {
+            out.push(under(words[1]));
+        },
+        11 => if size == 3 && words[1] <= words[2] && words[2] <= EXACT {
+            out.push(pins(words[1], words[2]));
         },
         _ => {}
     }

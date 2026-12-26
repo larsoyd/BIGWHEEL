@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PUSH,curve,follow,shares,shown} from './src/curve.js'
-import {ease as spin} from './src/motion.js'
+import {ease as spin,push} from './src/motion.js'
 import {dice} from './verified/flow/tapes.mjs'
 // Fractions without rounding
 const gcd=(a,b)=>{while(b)[a,b]=[b,a%b];return a<0n?-a:a}
@@ -41,6 +41,8 @@ function formulas(file,known={}){
  return all
 }
 const proved=formulas('Curve.antt'),timed=formulas('Joins.antt',{at:proved.at,at1:proved.at1,at2:proved.at2}),{ease}=formulas('Easing.antt')
+// the cosine is the one of the machine, everything around it is worked out exactly
+const cos=Object.assign(x=>exact(Math.cos(near(x))),{count:1}),swung=formulas('Shove.antt',{ease,cos}).turned
 assert.deepEqual(near(proved.way(frac(1n,2n))),.5)
 let worst=0
 const close=(got,want,size,note)=>{const off=Math.abs(got-near(want))/size;worst=Math.max(worst,off);assert.ok(off<1e-13,note+' is off by '+off+' of its size')}
@@ -50,6 +52,7 @@ for(let i=0;i<=400;i++){
  const u=i/400,s=shares(u)
  for(const [k,name] of names.entries())for(const [n,order] of ['','1','2'].entries())close(s[n][k],proved[name+order](exact(u)),60,name+order+' at '+u)
  close(spin(u),ease(exact(u)),1,'the spin at '+u)
+ for(const far of [1,2,3,4,9,16])close(push(0,far%16,1,1).turned(u),swung(...[far,Math.min(3,far),u].map(exact)),far,'a shove of '+far+' at '+u)
 }
 // The code shows what the formulas say, and a new goal changes nothing in its first frame
 for(let seed=0;seed<60;seed++){

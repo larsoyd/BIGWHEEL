@@ -32,14 +32,15 @@ import {tally,readout} from './tally.js'
 import {bonus} from './bonus.js'
 import {animatePrizes,names,prize} from './prizes.js'
 import {begin,deal,offer,pack as draw} from './dealt.js'
-import {canNudge,card,cashOut,draft,glimpse,goals,guarantee,isDealt,launch,newRun,pick,rarity,readyStyle,recover,revive,secured,setStyle,sheet,shove,skulls,styles,suits,symbol,targetFor,threatened,tiers,wrap} from './run.js'
+import {canNudge,card,cashOut,draft,glimpse,goals,guarantee,isDealt,launch,newRun,pick,rarity,readyStyle,recover,revive,secured,setStyle,sheet,shove,skulls,styles,suits,symbol,targetFor,threatened,tiers} from './run.js'
 import {about,danger,isOver,moves,onWheel,outlooks,perk,pips,rises,status,steering} from './hud.js'
 import {looks,mount,pages} from './pages.js'
 import {scout} from './scout.js'
 import {lean,signed,toned} from './signs.js'
 import {dialOf} from './dial.js'
 import {suit} from './suits.js'
-import {flick,motion,step,ease,floorTempo} from './motion.js'
+import {bearing} from './bearing.js'
+import {flick,motion,push,step,floorTempo} from './motion.js'
 import {audio} from './audio.js'
 import {makeFX,cabinetWave} from './fx.js'
 import {awardCues} from './awardCues.js'
@@ -297,8 +298,8 @@ function roll(dir=0){
  keys.stop()
  const snd=audioBus.start()
  const {turns,duration}=floorTempo(state,fast,soft)
- const way=Math.sign(dir),far=wrap(way*(index-state.idx))||16
- const p=dir?{span:way*far,ticks:Array.from({length:far},(_,i)=>.154+.21*i/far),duration:soft?.24:.48}:motion(state.idx,index,turns,duration)
+ const way=Math.sign(dir),p=dir?push(state.idx,index,way,soft?.24:.48):motion(state.idx,index,turns,duration)
+ heading.grip(p.duration)
  spin={...p,outcome,from:ang,to:index,nudge:!!dir,start:now(),idx:0,kick:-2}
  // The previous spin is already committed. Leave its deposit running alongside this wheel.
  if(anim){
@@ -546,22 +547,9 @@ function advance(t){
 }
 // In the title the wheel turns by itself. Life is the clock of all that moves for no reason
 const DRIFT=.105,EASE=7
-const dial={},glow={title:flow.chaser(EASE,1)}
-let life=0,lag=0,pace=soft?0:1,spare=soft?.06:0,loud=0,askew=0
-flow.through(dial,({drift})=>{askew=drift})
-// Where the wheel points and how fast it turns, with what it rolls on its way over the page
-function heading(){
- const [angle,speed]=screenName?[spare+life*DRIFT,pace*DRIFT]:[ang,0]
- const [x,v,a]=flow.isMoving($('wheel'))?flow.pose($('wheel')).x.map(way=>2*way/$('wheel').offsetWidth):[0,0,0]
- return [angle+x,speed+v,a]
-}
-// It turns on to another angle by the short way, from the angle and the speed that it shows
-function face(change){
- const from=heading(),was=flow.pose(dial).drift??[0,0,0],full=2*Math.PI
- change()
- const to=heading(),far=from[0]+was[0]-to[0]
- flow.move(dial,{drift:0},{span:.7,pose:{drift:[far-full*Math.round(far/full),from[1]+was[1]-to[1],from[2]+was[2]-to[2]]}})
-}
+const glow={title:flow.chaser(EASE,1)}
+let life=0,lag=0,pace=soft?0:1,spare=soft?.06:0,loud=0
+const heading=bearing($('wheel'),()=>screenName?[spare+life*DRIFT,pace*DRIFT]:[ang,0])
 let previousHeat,previousBeat
 function frame(ms){
  flow.frame(ms)
@@ -577,8 +565,7 @@ function frame(ms){
    if(u>.69||spin.nudge)react.hit(.115+.232*u,'#ffa42b')
   }
   kick=flick(elapsed-spin.kick,(spin.ticks[spin.idx]??Infinity)-elapsed)*Math.sign(spin.span)
-  let e=spin.nudge?1-(1-u)**3*Math.cos(4*u):ease(u)
-  ang=spin.from+spin.span*step*e
+  ang=spin.from+Math.sign(spin.span)*step*spin.turned(u)
   heat=spin.nudge?.18*Math.sin(Math.PI*u):Math.min(1,Math.sin(Math.PI*u)**.73*1.16)
   if(u===1){if(anim)finish();land(t)}
  }
@@ -601,7 +588,7 @@ function frame(ms){
  // Attract mode is visual only. It never advances the player's wheel or RNG
  const lobby=stage.at,boarding=dialog==='draft'&&crossing(state),away=lobby==='choose'&&opened&&!stage.rolling
  guide.tick()
- if(!away&&!boarding)render(life,heading()[0]+askew,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards??[],!soft&&spin&&!document.hidden?flair(state):-1,state.heat,dialOf(state),screenName?-1:state.fate??-1)
+ if(!away&&!boarding)render(life,heading.shown(),soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards??[],!soft&&spin&&!document.hidden?flair(state):-1,state.heat,dialOf(state),screenName?-1:state.fate??-1)
  const pirate=$('game').classList.contains('blacktide')
  coast(t,mouse,soft,pirate?(atSea(state)?state.floor:0):-1,heat,beat)
  react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft,boarding||!!lobby)
@@ -769,7 +756,7 @@ function take(id){
  guide.leave();close(false);expect()
  keys.floor()
  audioBus.start()?.accent('insert',.49,1+.083*rarity(id))
- if(atSea(state))face(()=>{ang=state.idx*step})
+ if(atSea(state))heading.face(()=>{ang=state.idx*step})
  if(finalFloor(state))audioBus.start()?.aboard('kraken',.57)
  else if(atSea(state))audioBus.start()?.aboard('eight',.68)
  const grantsNow=grants(state.rel)
@@ -833,7 +820,7 @@ function lobby(name,from=''){
  keys.stop();medal.clear();hush();settlePlate()
  if(pack){pack.cancel();pack=null}
  parade?.skip()
- face(()=>{
+ heading.face(()=>{
   if(!screenName)spare=ang-life*DRIFT
   screenName=name;visit(name)
  })
@@ -882,7 +869,7 @@ function enterGame(fresh){
   settle=now();lastWin=.42;react.hit(.81,tone(state))
  }else sound('advance',.44)
  if(pack){pack.cancel();pack=null}
- face(()=>{
+ heading.face(()=>{
   if(fresh)ang=0
   screenName='';returnTo='';hazards=null
   visit('')
@@ -910,7 +897,7 @@ function selectCard(id,focus=false){
 function practice(floor){
  if(dialog)close(false)
  parked??={state,started}
- state=practiceRun(floor);started=true;face(()=>{ang=0})
+ state=practiceRun(floor);started=true;heading.face(()=>{ang=0})
  $('game').classList.add('practice')
  $('stats').querySelector('.runTitle').textContent='Debug score'
  medal.clear();hush();settlePlate();render.reset?.();keys.stop()
@@ -919,7 +906,7 @@ function practice(floor){
 }
 function endPractice(){
  if(!parked)return
- state=parked.state;started=parked.started;parked=null;hazards=null;face(()=>{ang=state.idx*step})
+ state=parked.state;started=parked.started;parked=null;hazards=null;heading.face(()=>{ang=state.idx*step})
  $('game').classList.remove('practice')
  $('stats').querySelector('.runTitle').textContent='Run score'
  update()
