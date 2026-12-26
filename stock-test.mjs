@@ -29,4 +29,12 @@ const css=(await Promise.all(['ui','lobby','deco'].map(f=>readFile('src/'+f+'.cs
 const shaken=[...(await readFile('src/show.js','utf8')).matchAll(/(\w+)\.style\.transform='translate/g)].map(m=>m[1])
 assert.deepEqual(shaken,['game'])
 for(const id of shaken)assert.match(css,new RegExp('(^|\\n)#'+id+'\\{[^}]*will-change:transform'),'#'+id+' is redrawn on every frame of the shake')
+// a glow that follows the spin is painted again on every frame, unless it is a layer of its own
+const rules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([,sel,body])=>({parts:sel.trim().split(/,(?![^(]*\))/).map(s=>s.trim().split(/[ >]+/).at(-1)),body}))
+const glowing=new Set(rules.filter(r=>/opacity:[^;]*var\(--(heat|beat|impact|pop)/.test(r.body)).flatMap(r=>r.parts))
+assert.deepEqual([...glowing].sort(),['#lights:after','#wheel:after','#wheel:before','.rays'])
+for(const id of glowing){
+ const own=rules.filter(r=>r.parts.includes(id)).map(r=>r.body).join(';')
+ assert.match(own,/will-change:[^;]*opacity|animation:rotate/,id+' is painted again on every frame of its fade')
+}
 console.log('[stock] ok payouts='+payouts+' pictures='+shown.size)

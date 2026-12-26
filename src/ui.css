@@ -263,7 +263,7 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #lights{inset:0;position:absolute;pointer-events:none;mix-blend-mode:screen;opacity:0;
  background:conic-gradient(from -47deg at 8% 101%,transparent 0deg 68deg,var(--energy) 79deg,transparent 84deg 360deg),
  conic-gradient(from -39deg at 92% 101%,transparent 0deg 2deg,var(--energy) 9deg,transparent 17deg 360deg)}
-#lights:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 13em 3em var(--beam);opacity:var(--pop,0)}
+#lights:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 13em 3em var(--beam);opacity:var(--pop,0);will-change:opacity}
 #game.secured #fill{background:linear-gradient(#fffaa2,#ffad12);box-shadow:0 0 1.1em #ffe330}
 #game.secured #hint{color:#ffe883}
 #cash,#warning{transition:opacity .2s ease,scale .2s ease,display .2s allow-discrete}

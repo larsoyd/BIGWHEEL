@@ -5,11 +5,11 @@
 .rays{opacity:calc(.082 + var(--heat)*.24 + var(--beat)*.043)}
 /* The rim spans 90.7% of the square. Its projected center sits lower on the tilted 3D wheel. */
 #wheel{--rim:#ffc755;--hub-y:50%;--zoom:1;filter:drop-shadow(0 1.65em 1.08em #000a13b5) drop-shadow(0 0 .76em #ff943782) brightness(var(--wheel-light,1)) saturate(var(--wheel-color,1))}
-#wheel[data-renderer=three]{--hub-y:calc(52.1% + .6% * var(--heat));--zoom:calc(1 + .035 * var(--heat))}
+#wheel[data-renderer=three]{--hub-y:52.1%;--sink:calc(.517% * var(--heat));--zoom:calc(1 + .035 * var(--heat))}
 #game:has(> #wheel[data-renderer=three]) > .rays{translate:0 calc(1.85em + .53em * var(--heat))}
 #wheel:before,#game:not(.soft) #wheel:after{
  content:"";position:absolute;pointer-events:none;z-index:-1;left:50%;top:var(--hub-y);
- width:116%;height:116%;transform:translate(-50%,-50%) scale(var(--zoom));
+ width:116%;height:116%;transform:translate(-50%,calc(-50% + var(--sink,0%))) scale(var(--zoom));will-change:transform,opacity;
  background:radial-gradient(closest-side,currentColor 76%,transparent 95%)
 }
 #wheel:before{color:var(--rim);opacity:calc(.21 + var(--heat)*.22)}
