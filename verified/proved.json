@@ -1,0 +1,437 @@
+{
+ "tools": {
+  "rattle": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+  "compiler": "rustc 1.101.0 (4fe83d837 2026-12-22)"
+ },
+ "proofs": {
+  "wheel": "a999d696f1663606",
+  "loot": "450e3d91d479981f",
+  "tell": "33f552c39f9d419e",
+  "recipe": "7f2ec16afd5728f8",
+  "form": "f271ee49e963f765",
+  "call": "c58f657759588c0c",
+  "draws": "18296dea32172464",
+  "desk": "f949c47416c31e12",
+  "vault": "1d69635da0e42812",
+  "gate": "80472ed59925b684",
+  "flow": "d55eab889c3036d0",
+  "look": "ee768cfca12a8f9a",
+  "past": "d6daa683ee2575a6",
+  "talk": "bd331ee839ebb84f",
+  "native": "deb6a1cab75bc3f7"
+ },
+ "modules": {
+  "src/rules.js": {
+   "sum": "cee92614b5397198158df2720a7d1c7d30c5b9baaa6b488c66a6ca9bf114aaca",
+   "imports": [],
+   "memories": [
+    [
+     18
+    ]
+   ],
+   "starts": 0,
+   "others": [],
+   "exports": {
+    "memory": "memory",
+    "ask": "->i32",
+    "room": "i32->i32",
+    "said": "->i32"
+   }
+  },
+  "src/timing.js": {
+   "sum": "e29c0828762e504aabec10b73d47e25c2f093258e590298faeaaf6c5a7729417",
+   "imports": [],
+   "memories": [
+    [
+     17
+    ]
+   ],
+   "starts": 0,
+   "others": [],
+   "exports": {
+    "memory": "memory",
+    "ask": "->i32",
+    "room": "i32->i32",
+    "said": "->i32"
+   }
+  },
+  "verified/look/rules.js": {
+   "sum": "fbdf799e861f01369b11b471e6f606557cb7314f8812ad25412748c50821a1c1",
+   "imports": [],
+   "memories": [
+    [
+     17
+    ]
+   ],
+   "starts": 0,
+   "others": [],
+   "exports": {
+    "memory": "memory",
+    "legible": "i32,i32,i32->i32",
+    "outside": "->i32",
+    "room": "i32->i32",
+    "touching": "i32->i32",
+    "uncentred": "i32,i32->i32",
+    "uneven": "i32->i32"
+   }
+  },
+  "verified/past/rules.js": {
+   "sum": "7cbb308e44481d67273c071547e14b3cc243e273e585f41333c22db108e6caa0",
+   "imports": [],
+   "memories": [
+    [
+     17
+    ]
+   ],
+   "starts": 0,
+   "others": [],
+   "exports": {
+    "memory": "memory",
+    "ask": "->i32",
+    "room": "i32->i32",
+    "said": "->i32"
+   }
+  },
+  "verified/lab/rules.js": {
+   "sum": "438c9fd1e6c5bb815e99d4e04f94c0bbe44c367c981860fe1fddd81ff20b5d58",
+   "imports": [],
+   "memories": [
+    [
+     17
+    ]
+   ],
+   "starts": 0,
+   "others": [],
+   "exports": {
+    "memory": "memory",
+    "ask": "->i32",
+    "room": "i32->i32",
+    "said": "->i32"
+   }
+  }
+ },
+ "decisions": {
+  "place": 42,
+  "seed": 43,
+  "plays": 44,
+  "moves": 45,
+  "newest": 141
+ },
+ "program": "9c2d8d2207d641b336cc08b03585ff18e7831534ab5e42fbd421e4163d7f8376",
+ "clock": {
+  "program": "ccf6a0ab04ac88fc42e7b34eade0fef8f2f20852d093f30c8364a673de81fc95",
+  "tapes": 24,
+  "asked": 78730
+ },
+ "questioned": {
+  "older": {
+   "asked": 213,
+   "refused": 0
+  },
+  "spin": {
+   "asked": 16455,
+   "refused": 7405
+  },
+  "story": {
+   "asked": 5393,
+   "refused": 1452
+  },
+  "report": {
+   "asked": 4450,
+   "refused": 487
+  },
+  "guess": {
+   "asked": 9547,
+   "refused": 466
+  },
+  "nudge": {
+   "asked": 3365,
+   "refused": 2660
+  },
+  "cash": {
+   "asked": 1913,
+   "refused": 1686
+  },
+  "pack": {
+   "asked": 396,
+   "refused": 65
+  },
+  "offer": {
+   "asked": 444,
+   "refused": 172
+  },
+  "take": {
+   "asked": 887,
+   "refused": 197
+  },
+  "base": {
+   "asked": 33,
+   "refused": 0
+  },
+  "sane": {
+   "asked": 697,
+   "refused": 87
+  },
+  "next": {
+   "asked": 1493,
+   "refused": 47
+  },
+  "rise": {
+   "asked": 288,
+   "refused": 186
+  },
+  "look": {
+   "asked": 2311,
+   "refused": 2248
+  },
+  "power": {
+   "asked": 1539,
+   "refused": 59
+  },
+  "shape": {
+   "asked": 1547,
+   "refused": 107
+  },
+  "call": {
+   "asked": 636,
+   "refused": 74
+  },
+  "seen": {
+   "asked": 1533,
+   "refused": 98
+  },
+  "tell": {
+   "asked": 3671,
+   "refused": 234
+  },
+  "unknown": {
+   "asked": 107,
+   "refused": 107
+  },
+  "deal": {
+   "asked": 22,
+   "refused": 8
+  },
+  "cards": {
+   "asked": 2344,
+   "refused": 1308
+  },
+  "odds": {
+   "asked": 62,
+   "refused": 13
+  },
+  "shares": {
+   "asked": 50,
+   "refused": 3
+  },
+  "ties": {
+   "asked": 60,
+   "refused": 13
+  },
+  "worth": {
+   "asked": 117,
+   "refused": 0
+  },
+  "chart": {
+   "asked": 66,
+   "refused": 9
+  },
+  "recipe": {
+   "asked": 505,
+   "refused": 398
+  },
+  "version": {
+   "asked": 1,
+   "refused": 0
+  },
+  "draw": {
+   "asked": 494,
+   "refused": 255
+  },
+  "seed": {
+   "asked": 476,
+   "refused": 81
+  },
+  "desk": {
+   "asked": 504,
+   "refused": 30
+  },
+  "vault": {
+   "asked": 514,
+   "refused": 319
+  },
+  "card": {
+   "asked": 269,
+   "refused": 36
+  },
+  "sail": {
+   "asked": 27,
+   "refused": 13
+  },
+  "cast": {
+   "asked": 207,
+   "refused": 26
+  },
+  "tries": {
+   "asked": 210,
+   "refused": 27
+  },
+  "routes": {
+   "asked": 32,
+   "refused": 8
+  },
+  "ideas": {
+   "asked": 59,
+   "refused": 3
+  }
+ },
+ "talks": [
+  {
+   "rules": 1,
+   "seed": 1,
+   "asked": 1783,
+   "input": "d98e8d9d5326f04b",
+   "told": "2ff8db6f52b92eb9"
+  },
+  {
+   "rules": 1,
+   "seed": 2,
+   "asked": 864,
+   "input": "91a98a565dfd2f4b",
+   "told": "801df2f92497fe1b"
+  },
+  {
+   "rules": 1,
+   "seed": 3,
+   "asked": 1815,
+   "input": "e22e6059ab44ca7a",
+   "told": "62fa4937a3e903b5"
+  },
+  {
+   "rules": 2,
+   "seed": 1,
+   "asked": 1787,
+   "input": "1bca4cacd296e7cf",
+   "told": "63890bb01b6f4552"
+  },
+  {
+   "rules": 2,
+   "seed": 2,
+   "asked": 856,
+   "input": "bc07234ab9840d79",
+   "told": "7fe093167109e03c"
+  },
+  {
+   "rules": 2,
+   "seed": 3,
+   "asked": 1811,
+   "input": "9f8b1d664e9933e9",
+   "told": "aa2e2d4277dc527b"
+  },
+  {
+   "rules": 3,
+   "seed": 1,
+   "asked": 1670,
+   "input": "a33d239cb178b62a",
+   "told": "2138b87a1e575fe2"
+  },
+  {
+   "rules": 3,
+   "seed": 16,
+   "asked": 913,
+   "input": "7f7c611c7ce6aa87",
+   "told": "6c43270fb387e938"
+  },
+  {
+   "rules": 3,
+   "seed": 23,
+   "asked": 1729,
+   "input": "1abc9394b09822fb",
+   "told": "07d6452d89e6056c"
+  },
+  {
+   "rules": 4,
+   "seed": 1,
+   "asked": 1690,
+   "input": "70d1d08d41010c05",
+   "told": "f9ce27fc579e93e8"
+  },
+  {
+   "rules": 4,
+   "seed": 16,
+   "asked": 933,
+   "input": "f063abd3ab62f210",
+   "told": "7f47b0c66ac449be"
+  },
+  {
+   "rules": 4,
+   "seed": 23,
+   "asked": 1764,
+   "input": "d154a7014f2eac89",
+   "told": "a46af6fec5bb382b"
+  },
+  {
+   "rules": 0,
+   "seed": 1,
+   "asked": 2127,
+   "input": "fac2ecd73679ea97",
+   "told": "afd76383b8b45b80"
+  },
+  {
+   "rules": 0,
+   "seed": 2,
+   "asked": 16026,
+   "input": "58b7e154d75cf1bb",
+   "told": "b472c327418c8efe"
+  },
+  {
+   "rules": 0,
+   "seed": 3,
+   "asked": 16587,
+   "input": "b3433c4fe9e7a04d",
+   "told": "5c6b8dbb086231b3"
+  },
+  {
+   "rules": 0,
+   "seed": 4,
+   "asked": 225,
+   "input": "28bc5cf1264e0d7a",
+   "told": "f3210fb7d6737243"
+  },
+  {
+   "rules": 0,
+   "seed": 5,
+   "asked": 234,
+   "input": "19c4f9a7df8019d1",
+   "told": "ec1bbba78d2061a7"
+  },
+  {
+   "rules": 0,
+   "seed": 6,
+   "asked": 226,
+   "input": "b998d76234adee56",
+   "told": "16e580bfec832cac"
+  },
+  {
+   "rules": 0,
+   "seed": 7,
+   "asked": 3350,
+   "input": "de969c0ae16516a8",
+   "told": "5b463d3eea4b9b3b"
+  },
+  {
+   "rules": 0,
+   "seed": 8,
+   "asked": 3258,
+   "input": "d991e0e8ce12c6f5",
+   "told": "236d74f944f93f1e"
+  },
+  {
+   "rules": 0,
+   "seed": 10,
+   "asked": 3289,
+   "input": "a3814492aeec7fe0",
+   "told": "f73fd3101aa780ee"
+  }
+ ]
+}

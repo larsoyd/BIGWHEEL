@@ -1,5 +1,4 @@
 //! What a save looks like when it is whole, and what to write next so that one always is
-#![targets("x86_64-linux")]
 #![total]
 
 /// A stamp stays below 2^48, and its factor is odd so that no step loses anything
@@ -43,6 +42,7 @@ fn whole(said: &[u64]) -> bool
 
 /// The place that holds the newest position: 0 for none, 1 for the main one, 2 for the spare one.
 /// The spare is written first, so it is newer only while the main one still holds what it came from
+#[inline(never)]
 fn newest(main: u64, print: u64, spare: u64, own: u64, from: u64) -> u64
     ensures { result ≡ specs.newest main print spare own from }
 {

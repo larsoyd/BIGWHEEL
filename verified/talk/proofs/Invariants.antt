@@ -1,0 +1,24 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use List, length, ◌%◌, ◌++◌, ◌≡◌
+from Rattle.talk.crate.given use send-given, talk-given, words-given
+from Rattle.talk.specs use Right, Turn, asked, framed, packed, told, word
+
+abbrev pub talk {𝓁} : talk-given {𝓁, _}
+talk = record {
+  loop-left = λ now.
+      (turns : List Turn) × (now.args.input.now ≡ asked turns ++ now.left.now) × (now.out ≡ told turns) × Right turns;
+  loop-left-measure = λ now. length now.left;
+}
+
+abbrev pub words {𝓁} : words-given {𝓁, _}
+words = record {
+  loop-left = λ now. (packed now.out ++ now.left.now ≡ now.bytes.now) × (length now.left.now % 8 ≡ 0);
+  loop-left-measure = λ now. length now.left;
+}
+
+abbrev pub send {𝓁} : send-given {𝓁, _}
+send = record {
+  loop-w = λ now. now.out.old ++ packed now.w-iterator ≡ now.args.out.old ++ framed now.args.words.now;
+}

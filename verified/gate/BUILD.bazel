@@ -1,0 +1,17 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "gate",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//call",
+        "//desk",
+        "//draws",
+        "//form",
+        "//loot",
+        "//recipe",
+        "//tell",
+        "//vault",
+        "@rattle//library/std",
+    ],
+)

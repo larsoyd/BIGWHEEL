@@ -1,0 +1,100 @@
+-- What a function of a module does, as long as it has no loops, memory or calls
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, [], bit_or, cond, eqb, ltb, not, ◌∷◌
+from native.List use get_or, set
+
+pub data Op : Type 0 where
+  put : ℕ → Op
+  get : ℕ → Op
+  keep : ℕ → Op
+  is_zero : Op
+  same : Op
+  other : Op
+  less : Op
+  no_less : Op
+  add : Op
+  sub : Op
+  rem : Op
+  or : Op
+  shl : Op
+  shr : Op
+  select : Op
+
+pub data Code : Type 0 where
+  done : Code
+  give : Code
+  stop : Code
+  then : Op → Code → Code
+  block : Code → Code → Code
+  leave : ℕ → Code → Code
+
+-- Falls out of the end, leaves so many blocks more, gives a result, or never comes back
+pub data End : Type 0 where
+  falls : (locals stack : List ℕ) → End
+  leaves : ℕ → (locals : List ℕ) → End
+  gives : ℕ → End
+  stops : End
+
+pub record State : Type 0 where
+  pub locals : List ℕ
+  pub stack : List ℕ
+
+abbrev pub words : ℕ
+words = 18446744073709551616
+
+abbrev pub flag : Bool → ℕ
+flag b = cond b 1 0
+
+-- Two numbers from the stack, the last one first. A remainder by 0 stops the machine
+abbrev pub two : Op → (a b : ℕ) → Option ℕ
+two same a b = Some (flag (eqb a b))
+two other a b = Some (flag (not (eqb a b)))
+two less a b = Some (flag (ltb a b))
+two no_less a b = Some (flag (not (ltb a b)))
+two add a b = Some ((a + b) % words)
+two sub a b = Some ((a + (words - b)) % words)
+two rem a b = cond (eqb b 0) None (Some (a % b))
+two or a b = Some (bit_or a b)
+two shl a b = Some (a * 2 ^ (b % 64) % words)
+two shr a b = Some (a / 2 ^ (b % 64))
+two _ a b = None
+
+abbrev pub onto : (locals stack : List ℕ) → Option ℕ → Option State
+onto locals stack None = None
+onto locals stack (Some n) = Some (record { locals = locals; stack = n ∷ stack })
+
+abbrev pub apply : Op → (locals stack : List ℕ) → Option State
+apply (put n) locals stack = onto locals stack (Some n)
+apply (get i) locals stack = onto locals stack (Some (get_or locals i 0))
+apply (keep i) locals (a ∷ stack) = Some (record { locals = set locals i a; stack = stack })
+apply is_zero locals (a ∷ stack) = onto locals stack (Some (flag (eqb a 0)))
+apply select locals (c ∷ b ∷ a ∷ stack) = onto locals stack (Some (cond (eqb c 0) b a))
+apply o locals (b ∷ a ∷ stack) = onto locals stack (two o a b)
+apply _ locals _ = None
+
+abbrev pub run : Code → (locals stack : List ℕ) → End
+run done locals stack = falls locals stack
+run give locals [] = stops
+run give locals (a ∷ stack) = gives a
+run stop locals stack = stops
+run (then o rest) locals stack = elim (apply o locals stack) [ None ↦ stops | Some s ↦ run rest s.locals s.stack ]
+run (block body rest) locals stack = elim (run body locals []) [
+    | falls now left ↦ run rest now stack
+    | leaves zero now ↦ run rest now stack
+    | leaves (suc n) now ↦ leaves n now
+    | gives a ↦ gives a
+    | stops ↦ stops
+  ]
+run (leave n rest) locals [] = stops
+run (leave n rest) locals (c ∷ stack) = cond (eqb c 0) (run rest locals stack) (leaves n locals)
+
+-- The result of a call, or none if it never comes back
+abbrev pub call : Code → List ℕ → Option ℕ
+call code given = elim (run code given []) [
+    | falls _ (a ∷ []) ↦ Some a
+    | falls _ _ ↦ None
+    | leaves _ _ ↦ None
+    | gives a ↦ Some a
+    | stops ↦ None
+  ]

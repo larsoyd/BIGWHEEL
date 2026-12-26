@@ -1,0 +1,33 @@
+-- What is known of the answer to each question
+
+pub mod Machine
+pub mod Reference
+
+from Prim.Native.Nat use ℕ, ◌<◌
+from RattleGenerated.Prelude use List, None, Option, Some, [], cond, eqb, true, ⊤, ◌∷◌, ◌≡◌, ◌⊎◌
+from Rattle.desk.specs use answer as waited
+from Rattle.draws.specs use answer as drawn, seal, sown
+from Rattle.recipe.specs use fit as legal
+from Rattle.vault.specs use answer as saved
+
+-- Fair numbers, seeds, tickets, saves and the version have one right answer
+abbrev pub right : (what : ℕ) → List ℕ → Option (List ℕ)
+right what rest =
+    cond (eqb what 50) (Some (drawn rest))
+      (cond (eqb what 51) (Some (sown rest))
+        (cond (eqb what 52) (Some (waited rest))
+          (cond (eqb what 53) (Some (saved rest)) (cond (eqb what 60) (Some [ 1 ]) None))))
+
+abbrev pub Is : Option (List ℕ) → List ℕ → Type 0
+Is None said = ⊤
+Is (Some it) said = said ≡ it
+
+-- A recipe is legal or missing, and what plays or shows a run says whose seed it has
+abbrev pub Said : (what : ℕ) → (rest said : List ℕ) → Type 0
+Said what rest said =
+    Is (right what rest) said × (what ≡ 41 → (legal said ≡ true) ⊎ (said ≡ []))
+    × (what < 40 → (bare : List ℕ) × (said ≡ seal (what ∷ rest) bare))
+
+abbrev pub Answers : (words said : List ℕ) → Type 0
+Answers [] said = said ≡ []
+Answers (what ∷ rest) said = Said what rest said

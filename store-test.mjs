@@ -1,10 +1,13 @@
 // Saves on a disk that refuses, tears, forgets or stops at any point, and those of older versions
 import assert from 'node:assert/strict'
-import {earn,launch,newRun,pick,recover,restore} from './src/run.js'
-import {offer,pack} from './src/dealt.js'
+import {readFileSync} from 'node:fs'
+import * as d from './src/dealt.js'
+import * as g from './src/run.js'
 import {practiceRun} from './src/session.js'
 import {KEPT,MAIN,SPARE,look,sealed,store} from './src/store.js'
 import {aboard,cleared,lost,relic,rule} from './perf/staged.mjs'
+import {dated,tape} from './tapes.mjs'
+const {offer,pack}=d,{earn,launch,newRun,pick,recover,restore}=g
 const copy=x=>JSON.parse(JSON.stringify(x))
 const dice=seed=>()=>{seed=seed+0x6d2b79f5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/2**32}
 // A disk that goes wrong at the write with the number at, in one of these ways
@@ -36,11 +39,36 @@ offer(table,pack(table))
 const taken=copy(table);const next=recover({state:taken});pick(next,next.choices[0])
 const older=newRun(400,2),olderSpun=launch(older,n=>n===256?255:5%n)
 const pairs=[[run,spun],[table,next],[older,olderSpun],[lost(aboard(9,5,[relic(4,rule(6))])),newRun(900,1)],[newRun(),run]]
+// and one step of each kind from whole dealt runs, up to a win at sea, under both of their rulesets
+const rulesets=process.argv[2]?[+process.argv[2]]:[3,4]
+for(const rules of rulesets){
+ const steps=new Map()
+ for(const seed of [1675665,2408768]){
+  let last=null
+  // the tape looks up the goal of each position
+  tape({...g,targetFor(s){const now=copy(s);if(last)steps.set(last.stage+last.phase+now.stage+now.phase,[last,now]);last=now;return g.targetFor(s)}},d,seed,rules)
+ }
+ for(const step of ['1style1ready','1ready1ready','1ready1clear','1clear1draft','1draft1ready','1ready1escape','1escape1ready','1ready1lost','1ready1passage','1passage1draft','1draft2ready','2ready2ready','2ready2won'])assert(steps.has(step),rules+' never '+step)
+ pairs.push(...steps.values())
+}
+for(const rules of rulesets)assert(pairs.filter(([a])=>a.rules===rules).length>12)
 for(const [a,b] of pairs)for(const s of [a,b])assert(restore({state:copy(s)}),'a position of the test is refused')
+
+// records of older versions, each with the same position as it is written now
+const {rules,style,stage,...first}=newRun()
+const early={...first,spins:1,left:4,idx:1,bank:100,prev:{points:100,hit:true,before:{bank:0,left:5,boost:0,last:-1,hit:false}}}
+const won={...newRun(0,3),floor:5,rel:['echo','hunt','key','extra','scarab'],left:6,nudges:2,total:12130}
+delete won.stage;earn(won,0);won.phase='won'
+const kinds={'before styles':early,'practice at sea':practiceRun(3),classic:olderSpun,dealt:spun,'six floors won':won}
+// what a release saved, whose lists of words were shorter
+const released=rulesets.includes(3)?JSON.parse(readFileSync(new URL('fixtures/dealt3.json',import.meta.url))).saves.map(({state})=>state):[]
+for(const [i,state] of released.entries())kinds['released '+i+' '+state.phase]=state
+const moved=Object.values(kinds).map(state=>{const now=recover({state:copy(state)});return [state,JSON.stringify(now)===JSON.stringify(state)?run:now]})
+assert(moved.filter(([,b])=>b!==run).length>=released.length+2)
 
 // every way to go wrong at every write, from the record of an older version and from two copies
 const tally={cases:0,old:0,new:0}
-for(const [a,b] of pairs)for(const start of ['older','both'])for(const how of ways)for(let at=0;at<3;at++){
+for(const [list,starts] of [[pairs,['older','both']],[moved,['older']]])for(const [a,b] of list)for(const start of starts)for(const how of ways)for(let at=0;at<3;at++){
  const map=new Map([[MAIN,JSON.stringify(record(a))]])
  if(start==='both'){const {s}=open(map);assert(s.save(record(a)));assert(s.save({...record(a),fast:true}));assert(s.save(record(a)))}
  const {disk,s}=open(map,at,how),before=copy(back(map))
@@ -65,6 +93,14 @@ for(const [a,b] of pairs)for(const start of ['older','both'])for(const how of wa
 }
 assert(tally.old>40&&tally.new>40,JSON.stringify(tally))
 
+// a position that comes back from the disk is the same run: nothing is won twice and it plays on alike
+const onward=s=>{const {veiled,suits}=g.sheet(s);s.boost=suits.findIndex(suit=>suit.open);return copy((veiled?g.glimpse:launch)(s,n=>5%n))}
+for(const s of pairs.flat().filter(g.isDealt)){
+ const map=new Map(),{s:own}=open(map);assert(own.save(record(s)));const again=recover(back(map))
+ assert.deepEqual(copy(again),copy(s));assert.deepEqual(copy(recover({state:copy(again)})),copy(s))
+ if(s.phase==='ready')assert.deepEqual(onward(again),onward(recover({state:copy(s)})))
+}
+
 // a text that was cut or changed anywhere is found out
 {
  const text=sealed(JSON.stringify(record(spun)),7,123456),rng=dice(4)
@@ -88,25 +124,32 @@ assert(tally.old>40&&tally.new>40,JSON.stringify(tally))
  const {s:now}=open(map);assert(now.save(record(next)));assert.deepEqual(back(map),record(next))
 }
 
-// records of older versions
-const {rules,style,stage,...first}=newRun()
-const early={...first,spins:1,left:4,idx:1,bank:100,prev:{points:100,hit:true,before:{bank:0,left:5,boost:0,last:-1,hit:false}}}
-const won={...newRun(0,3),floor:5,rel:['echo','hunt','key','extra','scarab'],left:6,nudges:2,total:12130}
-delete won.stage;earn(won,0);won.phase='won'
-const kinds={'before styles':early,'practice at sea':practiceRun(3),'classic':olderSpun,'dealt':spun,'six floors won':won}
+// an older record is read as it stands. Written back it is the same position and wins nothing again
 for(const [name,state] of Object.entries(kinds)){
  const text=JSON.stringify(record(state)),map=new Map([[MAIN,text]]),{s,data}=open(map)
  assert.deepEqual(data,JSON.parse(text),name);assert(restore(data),name+' is refused')
- const state2=recover(data)
- if(name==='six floors won')assert.equal(state2.phase,'passage'),assert.equal(state2.wins,3)
- assert(s.save(record(state2)));assert.deepEqual(copy(recover(back(map))),copy(recover(record(state2))),name)
+ const now=recover(data)
+ assert.deepEqual([now.wins,now.best],[state.wins,state.best],name)
+ if(name==='six floors won')assert.equal(now.phase,'passage')
+ assert(s.save(record(now)));const again=recover(back(map))
+ assert.deepEqual(copy(again),copy(now),name);assert.equal(JSON.stringify(record(again)),JSON.stringify(record(now)),name)
  assert.equal([...map.keys()].filter(k=>k.startsWith(KEPT)).length,0,name)
+ if(released.includes(state)){
+  assert.deepEqual(dated(again.run),state.run,name);assert.notEqual(again.run.length,state.run.length)
+  if(state.phase==='ready')assert.deepEqual(onward(again),onward(recover({state:copy(state)})),name)
+  // a page of that release may still be open and write after this one
+  const late={...record(state),fast:true};map.set(MAIN,JSON.stringify(late));assert.deepEqual(back(map),late,name)
+ }
 }
+// a list that lost its end may be as long as one of the other kind, and is still no run
+for(const state of released.slice(0,6))for(const run of [state.run,recover({state:copy(state)}).run])for(let n=0;n<run.length;n++)assert(!restore({state:{...copy(state),run:run.slice(0,n)}}),state.phase+' cut to '+n+' of '+run.length)
 
 // what these rules can't read stays, letter for letter, before anything takes its place
+const half=released.find(s=>s.phase==='draft'),short=(state,n)=>JSON.stringify(record({...copy(state),run:state.run.slice(0,-n)}))
+const halves=half?{'a release cut short':JSON.stringify(record(half)).slice(0,700),'as long as a new list':short(half,6),'as long as an old list':short(recover({state:copy(half)}),13)}:{}
 for(const [name,text] of Object.entries({
  'later rules':JSON.stringify(record({...copy(spun),rules:99,best:812})),damaged:JSON.stringify(record(spun)).replace('"run":[','"run":[9,'),
- 'no record':'hello','no state':'{"started":true}','null state':'{"state":null}',cut:sealed(JSON.stringify(record(spun)),3,4).slice(0,300)
+ 'no record':'hello','no state':'{"started":true}','null state':'{"state":null}',cut:sealed(JSON.stringify(record(spun)),3,4).slice(0,300),...halves
 })){
  const kept=map=>[...map].filter(([k])=>k.startsWith(KEPT)).map(([,v])=>v)
  for(const how of ['',...ways])for(let at=0;at<3;at++){
@@ -164,9 +207,9 @@ for(const [name,text] of Object.entries({
 
 // any mix of pages, failing writes and older versions gives the position before or the wanted one
 {
- const rng=dice(11),any=list=>list[Math.floor(rng()*list.length)],states=pairs.flat(),told=JSON.stringify,seen={kept:0,not:0,stale:0,older:0,same:0}
+ const rng=dice(11),any=list=>list[Math.floor(rng()*list.length)],told=JSON.stringify,seen={kept:0,not:0,stale:0,older:0,same:0}
  for(let round=0;round<60;round++){
-  const map=new Map();let pages=[],at=told(null)
+  const states=Array.from({length:10},()=>any(pairs.flat())),map=new Map();let pages=[],at=told(null)
   for(let i=0;i<25;i++){
    const luck=rng(),now=()=>told(back(map))
    if(luck<.08){const text=told({...record(any(states)),next:{seed:round*25+i+1,seen:false}});map.set(MAIN,text);seen.older++;assert.equal(now(),text);at=text;continue}

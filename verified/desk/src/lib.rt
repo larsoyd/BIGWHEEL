@@ -1,5 +1,4 @@
 //! Who still waits for an answer. Every question gets a ticket, and a ticket is good for one answer.
-#![targets("x86_64-linux")]
 #![total]
 
 /// The last ticket that a page can count to

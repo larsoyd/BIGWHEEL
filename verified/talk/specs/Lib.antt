@@ -1,0 +1,44 @@
+-- A talk as bytes: what was asked, what was answered, and what is no whole question
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌<◌
+from RattleGenerated.Prelude use List, [], length, take, ⊤, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from Rattle.core.specs.Numbers.Bits use little_endian, of_little_endian
+from Rattle.gate.specs use Answers
+
+-- A number takes eight bytes, the lowest first
+abbrev pub word : ℕ → List ℕ
+word n = little_endian 8 n
+
+abbrev pub number : List ℕ → ℕ
+number bytes = of_little_endian bytes
+
+abbrev pub packed : List ℕ → List ℕ
+packed [] = []
+packed (n ∷ rest) = word n ++ packed rest
+
+abbrev pub framed : List ℕ → List ℕ
+framed words = word (length words) ++ packed words
+
+pub record Turn : Type 0 where
+  pub words : List ℕ
+  pub said : List ℕ
+
+abbrev pub asked : List Turn → List ℕ
+asked [] = []
+asked (t ∷ more) = framed t.words ++ asked more
+
+abbrev pub told : List Turn → List ℕ
+told [] = []
+told (t ∷ more) = framed t.said ++ told more
+
+abbrev pub Right : List Turn → Type 0
+Right [] = ⊤
+Right (t ∷ more) = Answers t.words t.said × Right more
+
+-- Too short for a length, or shorter than the length that it begins with
+abbrev pub Cut : List ℕ → Type 0
+Cut rest = (length rest < 8) ⊎ (length rest < 8 + 8 * number (take 8 rest))
+
+abbrev pub Talk : (input output : List ℕ) → Type 0
+Talk input output =
+    (turns : List Turn) × (rest : List ℕ) × (input ≡ asked turns ++ rest) × Cut rest × (output ≡ told turns) × Right turns

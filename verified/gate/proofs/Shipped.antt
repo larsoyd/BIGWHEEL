@@ -1,0 +1,41 @@
+-- The functions in the module of the page do what the rules say, for all numbers that they can get
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, [], cond, eqb, false, ltb, refl, true, ◌&&◌, ◌∷◌, ◌≡◌
+from std.Path use ap
+from Rattle.draws.specs use sow
+use Rattle.draws.specs as draws
+use Rattle.vault.specs as vault
+from Rattle.gate.crate.proofs.Emitted use Trial, moves, newest, place, plays, seed, trials
+from Rattle.gate.specs.Machine use call, flag, words
+
+abbrev as_told : Option ℕ → Option ℕ → Bool
+as_told None None = true
+as_told (Some a) (Some b) = eqb a b
+as_told _ _ = false
+
+abbrev agree : List Trial → Bool
+agree [] = true
+agree (t ∷ more) = as_told (call t.code t.given) t.told && agree more
+
+-- The instructions mean here what a real engine makes of them
+pub engine_agrees : agree trials ≡ true
+engine_agrees = refl
+
+pub seed_right : (high rest : ℕ) → high < 4294967296 → rest < 4294967296
+    → call seed [ high, rest ] ≡ Some (sow 262144 16384 high rest)
+seed_right high rest a b = ap Some (grind (a, b))
+
+pub plays_right : (what : ℕ) → what < words → call plays [ what ] ≡ Some (flag (draws.plays what))
+plays_right what a = ap (λ b. Some (flag b)) (grind (a))
+
+pub moves_right : (what : ℕ) → what < words → call moves [ what ] ≡ Some (flag (draws.moves what))
+moves_right what a = grind (a)
+
+pub place_right : (word n : ℕ) → word < words → 0 < n → n < words
+    → call place [ word, n ] ≡ Some (draws.place 4294967296 word n)
+place_right word n a b c = grind_qf (a, b, c)
+
+pub newest_right : (main print spare own from_ : ℕ)
+    → call newest [ main, print, spare, own, from_ ] ≡ Some (vault.newest main print spare own from_)
+newest_right main print spare own from_ = grind_qf

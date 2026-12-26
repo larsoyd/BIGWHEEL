@@ -1,0 +1,25 @@
+//! Answers questions from standard input on standard output, with the rules that the page has.
+//! It exits with 0, or with 1 if a read or a write fails. It may abort when memory runs out.
+
+#![never_panics]
+
+ghost { from Rattle.cli.specs.Filter use Exits, OnCourse };
+ghost { from Rattle.std.specs.System.Io use Own, all_calls };
+ghost { from Rattle.talk.specs use Talk };
+
+fn main() -> u8
+    always io { Own (OnCourse Talk) io.log }
+    ensures io { Exits (λ input output. (result ≡ 0) × Talk input output) (all_calls io.log) result }
+{
+    let Some(input) = cli::read_input() else {
+        return cli::CALL_FAILED
+    };
+    cli::write_output(&answers(&input))
+}
+
+#[total]
+fn answers(input: &[u8]) -> Vec<u8>
+    ensures { Talk input.now result }
+{
+    talk::talk(&mut loot::table(16 << 20), input)
+}

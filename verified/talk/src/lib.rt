@@ -1,0 +1,53 @@
+//! Questions and answers as bytes, where each list of numbers has its length before it
+#![total]
+
+use loot::Table;
+
+/// Answers each whole question of the input in turn, and leaves out one that is cut off at the end
+pub fn talk(t: &mut Table, input: &[u8]) -> Vec<u8>
+    ensures { specs.Talk input.now result }
+{
+    let mut out = Vec::new();
+    let mut left = input;
+    while left.len() >= 8 {
+        let count = first(left);
+        let after = &left[8..];
+        if count > (after.len() / 8) as u64 {
+            return out;
+        }
+        let size = 8 * count as usize;
+        let said = gate::answer(t, &words(&after[..size]));
+        send(&mut out, &said);
+        left = &after[size..];
+    }
+    out
+}
+
+fn first(bytes: &[u8]) -> u64
+    requires { 8 ≤ length bytes.now }
+    ensures { specs.word result ≡ take 8 bytes.now × result ≡ specs.number (take 8 bytes.now) }
+{
+    u64::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]])
+}
+
+fn words(bytes: &[u8]) -> Vec<u64>
+    requires { length bytes.now % 8 ≡ 0 }
+    ensures { specs.packed result ≡ bytes.now }
+{
+    let mut out = Vec::new();
+    let mut left = bytes;
+    while left.len() >= 8 {
+        out.push(first(left));
+        left = &left[8..];
+    }
+    out
+}
+
+fn send(out: &mut Vec<u8>, words: &[u64])
+    ensures { out.new ≡ out.old ++ specs.framed words.now }
+{
+    out.extend_from_slice(&(words.len() as u64).to_le_bytes());
+    for &w in words {
+        out.extend_from_slice(&w.to_le_bytes());
+    }
+}
