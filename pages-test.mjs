@@ -66,7 +66,7 @@ for(let seed=1;seed<14;seed++){
    for(const line of lines)assert(strip(entry).includes(line.text),line.text)
    assert.equal(count(entry,'class="glyph"'),lines.length)
   })
-  assert.equal(count(mine.body,'Clear this floor'),1);assert.equal(count(mine.body,'class="face '),1);assert.equal(count(mine.body,'class="synergy"'),1);assert.equal(looks('relics',s,'',-1),s.style)
+  assert.equal(count(mine.body,'Clear odds'),1);assert.equal(count(mine.body,'class="face '),1);assert.equal(count(mine.body,'class="synergy"'),1);assert.equal(looks('relics',s,'',-1),s.style)
   if(s.rel[0]){
    assert.equal(looks('relics',s,s.rel[0],-1),s.rel[0])
    assert(open('relics',s,{looked:s.rel[0]}).body.includes('data-chance="'+s.rel[0]+'"'))
@@ -78,14 +78,14 @@ for(let seed=1;seed<14;seed++){
   assert.deepEqual([...deal.body.matchAll(/data-bond="([^"]+)"/g)].map(m=>m[1]),s.choices)
   assert.equal(count(deal.body,'data-take'),1)
   assert.deepEqual([...deal.body.matchAll(/data-action="take-([^"]+)"/g)].map(m=>m[1]),s.choices)
-  assert.equal(count(deal.body,'Clear next floor'),s.choices.length);assert.equal(count(deal.body,'class="synergy"'),1);assert.equal(deal.back,false)
+  assert.equal(count(deal.body,'Clear odds'),s.choices.length);assert.equal(count(deal.body,'class="synergy"'),1);assert.equal(deal.back,false)
   const next=run.sheet(s).next
   if(s.reroll)assert(deal.text.includes('Reroll · '+s.reroll+' left'))
   const passed=s.choices.find(id=>!dealt.known(id).parts.some(p=>p.does===32||p.does===64)),left=s.choices.find(id=>id!==passed)
   run.pick(s,passed??s.choices[random(s.choices.length)])
   if(passed&&s.phase==='ready'){
    assert.equal(run.targetFor(s),next,'the pack told another target')
-   assert.match(open('gallery',s,{looked:left}).text,/Passed on.*Clear this floor/)
+   assert.match(open('gallery',s,{looked:left}).text,/Passed on.*Clear odds/)
   }
   // the gallery has only what this run has offered, whether it was taken or not
   const gallery=open('gallery',s),listed=[...gallery.body.matchAll(/data-action="look-([^"]+)"/g)].map(m=>m[1])
@@ -131,7 +131,7 @@ let s=run.newRun()
 assert.match(open('relics',s).text,/first relic/)
 s={...run.newRun(),floor:3,rel:['double','slide','vip'],phase:'draft',choices:['hot','key','echo']}
 const draft=open('draft',s)
-assert.match(draft.text,/Supernova with High Roller: Every match adds 150 chips/);assert.match(draft.text,/Skeleton Crew with Loaded Dice/);assert(!draft.body.includes('synergy'));assert(!draft.text.includes('Clear next floor'))
+assert.match(draft.text,/Supernova with High Roller: Every match adds 150 chips/);assert.match(draft.text,/Skeleton Crew with Loaded Dice/);assert(!draft.body.includes('synergy'));assert(!draft.text.includes('Clear odds'))
 const old=open('relics',{...s,rel:['double','hot','vip'],choices:[],phase:'ready'})
 assert(old.text.includes(run.styles[s.style].name))
 assert.match(old.text,/Supernova/);assert(!old.body.includes('synergy'));assert.equal(count(old.body,'data-action="look-'),3)

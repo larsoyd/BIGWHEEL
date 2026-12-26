@@ -49,7 +49,7 @@
 }
 #game:has(#modal.crossing) :is(#brand,#wheel,#left,#right,#console,.tools,#cash,#danger,#lights,.rays,#skyFX,#effects){visibility:hidden}
 #modal.crossing #sheet{
- font-size:min(.55vw,1dvh);width:178em;max-height:98dvh;
+ font-size:calc(min(.55vw,1dvh)*var(--fit,1));width:178em;max-height:98dvh;
  border:0;background:none;border-image:none;filter:none;
  color:#fff3c6;border-radius:0;text-shadow:0 .15em .4em #001125
 }
@@ -68,7 +68,7 @@
 .seaGuide strong{text-transform:uppercase;font-size:1.13em;letter-spacing:.07em}
 #modal.crossing :is(.hand,.synergy){text-shadow:none}
 .claim{
- flex:none;align-self:center;width:9.6em;height:2.9em;margin:-.3em 0 .42em;padding-bottom:.25em;
+ flex:none;align-self:center;width:9.6em;height:2.9em;margin:.3em 0 .42em;padding-bottom:.54em;
  display:grid;place-items:center;background:var(--push) center/100% 100% no-repeat;
  font:2.56em/1 Head;letter-spacing:.05em;text-transform:uppercase;color:#fff1b9;text-shadow:0 .1em #750810
 }

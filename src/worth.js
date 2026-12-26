@@ -14,7 +14,7 @@ export function tidy(parts){
 const levels=[[.25,3,'Superb combo'],[.1,2,'Great combo'],[.03,1,'Good combo']],SLIGHT=.03,HARM=.01
 function verdict({floor,bare,cards},at){
  const {alone,brings,links}=cards[at],rest=Math.max(floor-brings,bare,1),extra=(brings-alone)/rest
- if(!alone&&!brings&&!links.some(Boolean))return {way:'twist',links:0,text:'No chips, other perks'}
+ if(!alone&&!brings&&!links.some(Boolean))return {way:'twist',links:0,text:'Other perks'}
  if(brings<-HARM*rest)return {way:'cost',links:0,text:'Hurts this build'}
  const level=levels.find(([least])=>extra>=least)
  if(level)return {way:'gain',links:level[1],text:level[2]}

@@ -28,25 +28,23 @@ export const busy=(chart,view)=>cellsOf(chart,view).some(acts)
 export const topWedge=(chart,view)=>cellsOf(chart,view).reduce((best,c,i,all)=>Math.abs(shift(c))>Math.abs(shift(all[best]))?i:best,0)
 export const payAt=(chart,view,wedge)=>cellsOf(chart,view)[wedge]
 // Where things lie on the wheel, in parts of its rim
-const SUIT=.45,FACE=.64,RIM=.94
+export const places={hub:.3,suit:.51,face:.735,edge:.92,tag:1}
 const at=(r,i)=>[r*Math.sin(i*Math.PI/8),-r*Math.cos(i*Math.PI/8)].map(n=>n.toFixed(1))
 const slice=(near,far,i,wide)=>'M'+at(far,i-wide)+'A'+far+' '+far+' 0 0 1 '+at(far,i+wide)+'L'+at(near,i+wide)+'A'+near+' '+near+' 0 0 0 '+at(near,i-wide)+'Z'
-export const wedges=(chart,view)=>cellsOf(chart,view).map(c=>({skull:c.state===1,lit:!!acts(c),way:wayOf(shift(c))}))
+export const wedges=(chart,view)=>cellsOf(chart,view).map(c=>({skull:c.state===1,lit:!!acts(c)}))
 // Tags on the rim say what a card adds to a landing there
 export function wheel(chart,view,wedge){
  const cells=cellsOf(chart,view),paid=cells.some(shift),later=!paid&&cells.some(c=>c.lasts)
- // what every wedge does alike is said once, beside the wheel
- const live=cells.filter(c=>c.state===2),apart=what=>live.some(c=>c[what]!==live[0][what]),[nudges,spins]=['nudge','spin'].map(apart)
  const pin=(css,r,i,html)=>{const [x,y]=at(50*r,i).map(n=>50+ +n);return '<i class="'+css+'" style="left:'+x+'%;top:'+y+'%">'+html+'</i>'}
  const pins=cells.map((c,i)=>{
-  const d=shift(c),mark=nudges&&c.nudge?['Nudge',c.nudge]:spins&&c.spin?['Spin',c.spin]:null
-  return (c.state===1?pin('mark skull',FACE,i,glyph('Skull')):'')+(mark?pin('mark '+wayOf(mark[1]),SUIT,i,glyph(mark[0])+'<b>'+(mark[1]>0?'+':'−')+'</b>'):'')+
-   (d?pin('tag '+wayOf(d)+(i===wedge?' on':''),RIM,i,brief(d)):'')
+  const d=shift(c)
+  return (c.state===1?pin('bones',.66,i,glyph('Skull')):'')+
+   (d?pin('tag '+wayOf(d)+(i===wedge?' on':''),places.tag,i,brief(d)):'')
  }).join('')
  const mean=10*Math.round(average(chart,view)/10)
  return '<div class="disc"><canvas class="replica" width="'+SIZE+'" height="'+SIZE+'"></canvas><svg viewBox="-100 -100 200 200" aria-hidden="true">'+
-  cells.map((c,i)=>'<path data-wedge="'+i+'"'+(i===wedge?' class="on"':'')+' d="'+slice(28,83,i,.48)+'"/>').join('')+'</svg>'+pins+
-  '<div class="hub">'+(later?glyph('Clock')+'later':'<b class="'+wayOf(mean)+'">'+(mean?signed(mean):'0')+'</b>per spin')+'</div></div>'
+  cells.map((c,i)=>'<path data-wedge="'+i+'"'+(i===wedge?' class="on"':'')+' d="'+slice(100*places.hub,100*places.edge,i,.49)+'"/>').join('')+'</svg>'+pins+
+  '<div class="hub">'+(later?'<span>Changes<br>later spins</span>':'<b class="'+wayOf(mean)+'">'+(mean?signed(mean):'0')+'</b>per spin')+'</div></div>'
 }
 // Many spins stand in two rows of the same length
 const across=n=>n>5?Math.ceil(n/2):n
@@ -56,11 +54,14 @@ export const controls=chart=>'<div class="suits" role="group" aria-label="Suit y
  '<button class="nudgedKey" data-lens="nudged" aria-label="After a nudge" title="After a nudge">'+glyph('Nudge')+'Nudged</button>'
 const pictures={match:'Match',grow:'Rise',rust:'Fall',charge:'Bolt',cannon:'Twin',cache:'Chest',saber:'Times'}
 const more=(n,word)=>n?' <span class="'+wayOf(n)+'"><b>'+signed(n)+'</b> '+word+(Math.abs(n)>1?'s':'')+'</span>':''
-// How a landing pays, step by step, and what it would pay without the card
+// How a landing pays, step by step, and without the card. A long chain keeps its largest steps
+const PLACES=7
 export function receipt({view,face,steps,pay,was,name,mine,lasts,nudge,spin}){
- const row=steps.map(e=>'<li class="'+(e.id===mine?'mine ':'')+(/^[−÷≤]/.test(e.sign)?'cost':'gain')+'" title="'+name(e.id)+'">'+
-  (pictures[e.id]?glyph(pictures[e.id]):'<span class="pic" data-pic="'+e.id+'"></span>')+'<b>'+e.sign.replace('≤','max ')+'</b></li>').join('')
+ const moved=steps.map((e,i)=>e.id===mine?Infinity:Math.abs(e.total-(steps[i-1]?.total??face)))
+ const shown=steps.length>PLACES?[...moved.keys()].sort((a,b)=>moved[b]-moved[a]||a-b).slice(0,PLACES-1):[...moved.keys()],kept=steps.filter((e,i)=>shown.includes(i)),rest=steps.length-kept.length
+ const row=kept.map(e=>'<li class="step '+(e.id===mine?'mine ':'')+(/^[−÷≤]/.test(e.sign)?'cost':'gain')+'" title="'+name(e.id)+'">'+
+  (pictures[e.id]?glyph(pictures[e.id]):'<span class="pic" data-pic="'+e.id+'"></span>')+'<b>'+e.sign.replace('≤','max ')+'</b></li>').join('')+(rest?'<li class="rest">'+rest+' more</li>':'')
  return '<span class="caption">'+suits[view.pick]+' on spin '+(view.turn+1)+(view.nudged?', nudged':'')+'</span>'+
-  '<ol style="--steps:'+steps.length+'"><li class="from"><b>'+fmt(face)+'</b></li>'+row+'<li class="total '+wayOf(pay-was)+'"><b>= '+fmt(pay)+'</b></li></ol>'+
-  '<p>'+(pay===was?lasts?'Later spins change':'The same without it':'Without it <b>'+fmt(was)+'</b>'+(lasts?', and later spins change too':''))+more(spin,'spin')+more(nudge,'nudge')+'</p>'
+  '<ol style="--steps:'+kept.length+'"><li class="from"><b>'+fmt(face)+'</b></li>'+row+'<li class="total '+wayOf(pay-was)+'"><b>= '+fmt(pay)+'</b></li></ol>'+
+  '<p>'+(pay===was?lasts?'Pays the same now, changes later spins':'The same without it':'Without it <b>'+fmt(was)+'</b>'+(lasts?'<span>Later spins change too</span>':''))+more(spin,'spin')+more(nudge,'nudge')+'</p>'
 }

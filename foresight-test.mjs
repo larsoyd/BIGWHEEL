@@ -107,7 +107,7 @@ if(part===1){
  assert.equal(says(100,350),'gain|3|Superb combo');assert.equal(says(100,349),'gain|2|Great combo');assert.equal(says(100,200),'gain|2|Great combo')
  assert.equal(says(100,199),'gain|1|Good combo');assert.equal(says(100,130),'gain|1|Good combo');assert.equal(says(100,129),'twist|0|Works on its own')
  assert.equal(says(100,71),'twist|0|Works on its own');assert.equal(says(100,70),'twist|0|Overlaps');assert.equal(says(100,-11),'cost|0|Hurts this build')
- assert.equal(says(-200,60),'gain|3|Superb combo');assert.equal(says(30,30),'twist|0|Works on its own');assert.equal(says(29,29),'twist|0|Little change');assert.equal(says(0,0),'twist|0|No chips, other perks')
+ assert.equal(says(-200,60),'gain|3|Superb combo');assert.equal(says(30,30),'twist|0|Works on its own');assert.equal(says(29,29),'twist|0|Little change');assert.equal(says(0,0),'twist|0|Other perks')
  // rounded parts add up, whatever is left over
  assert.deepEqual(tidy([4,4,4]),[0,10,0]);assert.deepEqual(tidy([-14,3,16]),[-10,0,20],'five in all is shown as ten')
  console.log('[foresight] sums='+sums+' landings='+landings+' levels='+[...levels].join(', '))

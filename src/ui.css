@@ -257,8 +257,9 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 }
 .grade .art{filter:drop-shadow(0 .05em .04em #15002d7c) drop-shadow(0 0 .122em #fff7c43d)}
 .filters{display:flex;flex-wrap:wrap;justify-content:center;gap:1.1em;padding:.6em 0 .2em}
-.filter{border:.089em solid var(--light);padding:.26em .88em .3em;font:2.26em Tall;border-radius:1.2em;color:var(--foil);background:var(--shadow)}
-.filter[aria-pressed=true]{color:#150930;background:var(--foil);border-color:#f8ffec;box-shadow:0 0 .51em var(--light)}
+.filter{padding:.355em .95em .295em 1em;border:.08em solid #e0a552;border-radius:.32em;background:linear-gradient(color-mix(in srgb,var(--shade) 86%,var(--foil)),var(--shade));box-shadow:0 .14em .2em #0008,inset 0 .06em .04em #fff5;font:var(--text)/1 Sign,Head;letter-spacing:.05em;text-transform:uppercase;color:#fff6df;text-shadow:0 .07em #0009;filter:brightness(.8)}
+.filter:first-child{--shade:#6b3a14;--foil:#ffd98c}
+.filter[aria-pressed=true]{filter:brightness(1.1);box-shadow:0 0 0 .12em #ffe595,0 0 .8em #ffb83c}
 #lights{inset:0;position:absolute;pointer-events:none;mix-blend-mode:screen;opacity:0;
  background:conic-gradient(from -47deg at 8% 101%,transparent 0deg 68deg,var(--energy) 79deg,transparent 84deg 360deg),
  conic-gradient(from -39deg at 92% 101%,transparent 0deg 2deg,var(--energy) 9deg,transparent 17deg 360deg)}
@@ -277,7 +278,7 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #cash.cash2{background:linear-gradient(165deg,#a937bc,#3c0d5f) padding-box,linear-gradient(155deg,#ffd5fd,#ff6dff 66%,#fffcad) border-box}
 @media(max-aspect-ratio:11/10){
  .filters{gap:.82em}
- .filter{font-size:2.13em;padding:.32em .61em}
+ .filter{padding-inline:.61em .56em}
  #cash{left:50%;top:calc(50% + 79.82em);min-height:6.16em;width:66em;flex-direction:row;gap:2.4em}
  #cash b{font-size:3.15em}#cash small{font-size:2.61em}#cash kbd{display:none}
 }

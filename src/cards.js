@@ -17,37 +17,41 @@ export function chances({now,after}={}){
  const shift=[now,after].every(Number.isFinite)?after-now:0
  return figure(now)+' <i>→</i> <b class="'+(Math.abs(shift)<500?'even':shift>0?'gain':'cost')+'">'+figure(after)+'</b>'
 }
-// How a card fits a build: a ribbon, and what it adds to a floor alone and with the relics
+// How a card fits a build: what it adds to a floor, and a ribbon that says why
 export const ribbon=({way,text})=>'<span class="ribbon '+way+'"><b>'+text+'</b></span>'
 export function payout(bond){
  if(!bond)return '<span class="sum"><b>'+(bond===null?'?':'…')+'</b><small>chips a floor on average</small></span><span class="ribbon"><b>'+(bond===null?'Nobody can tell':'Checking relics')+'</b></span>'
- const {brings,alone,combos,mates}=bond,part=(name,n)=>name+' <b class="'+wayOf(n)+'">'+signed(n)+'</b>'
- return '<span class="sum '+wayOf(brings)+'"><b>'+signed(brings)+'</b><small>chips a floor on average</small></span>'+ribbon(bond)+
-  '<span class="split">'+(mates.length?part('Alone',alone)+'<i></i>'+part('Combos',combos):'No combo with your relics')+'</span>'
+ const {brings}=bond
+ return '<span class="sum '+wayOf(brings)+'"><b>'+signed(brings)+'</b><small>chips a floor on average</small></span>'+ribbon(bond)
 }
+// Its two parts, each above what it comes from: the rules of the card and the relics beside it
+const share=(name,n)=>'<span class="caption">'+name+(n===undefined?'':' <b class="'+wayOf(n)+'">'+signed(n)+'</b>')+'</span>'
+export const own=bond=>share('On its own',bond?.alone)
 // The relics that matter most to it. The others are one sum, so that all adds up
-const SHOWN=3,WIDE=24
+const SHOWN=3
+// A digit and the edges of a tag, in parts of the text, and the room that a card has for a row
+const DIGIT=.46,EDGES=.95,ROOM=12
 const mate=({value,about,picture})=>'<span class="mate '+wayOf(value)+'" title="'+about+'">'+picture+'<b>'+signed(value)+'</b></span>'
 export function row(mates,shown=mates.length===SHOWN+1?SHOWN+1:SHOWN){
  const rest=mates.slice(shown),cells=mates.slice(0,shown).map(({id,value})=>({value,about:'With '+card(id).name,picture:prize(card(id).model)}))
  if(rest.length)cells.push({value:rest.reduce((sum,m)=>sum+m.value,0),about:rest.map(m=>card(m.id).name+' '+signed(m.value)).join(', '),picture:'<small>'+rest.length+' more</small>'})
- const chars=cells.reduce((sum,c)=>sum+signed(c.value).length,0)
+ const wide=cells.reduce((sum,c)=>sum+DIGIT*signed(c.value).length+EDGES,0)
  // numbers that would run into each other leave the place of one relic to the sum
- return chars>WIDE&&shown>1?row(mates,Math.min(shown,mates.length)-1):{cells,chars}
+ return wide>ROOM&&shown>1?row(mates,Math.min(shown,mates.length)-1):{cells,wide}
 }
 export function rail(bond){
- if(!bond?.mates.length)return ''
- const {cells,chars}=row(bond.mates)
- return '<span class="caption">With your relics</span><span class="mates" style="--n:'+chars+'">'+cells.map(mate).join('')+'</span>'
+ if(!bond)return bond===null?'':'<span class="pending">'+share('With your relics')+'<span class="mates">'+mate({value:0,about:'',picture:'<span class="art"></span>'})+'</span></span>'
+ if(!bond.mates.length)return ''
+ return share('With your relics',bond.combos)+'<span class="mates">'+row(bond.mates).cells.map(mate).join('')+'</span>'
 }
 // Name, rarity and a line for each effect, in the order in which a player reads them
 export function face(id,{tag='div',attrs='',badge='',note='',purpose='',more=[],goal='',odds,bonds=false,foot=''}={}){
  const {name,model,rank,lines}=card(id)
  return '<'+tag+' class="face grade g'+rank+(bonds?' told':'')+'"'+attrs+'>'+
-  '<span class="crest">'+(badge?'<small class="badge">'+badge+'</small>':'')+'<small class="kind">'+(note||kind(id))+'</small><span class="medal">'+prize(model)+'</span><b class="name" style="--n:'+name.length+'">'+name+'</b></span>'+
+  '<span class="crest">'+(badge?'<small class="badge">'+badge+'</small>':'')+'<small class="kind">'+(note||(badge?tiers[rank]:kind(id)))+'</small><span class="medal">'+prize(model)+'</span><b class="name" style="--n:'+name.length+'">'+name+'</b></span>'+
   (bonds?'<span class="payout" data-bond="'+id+'">'+payout()+'</span>':'')+
-  '<span class="print">'+(purpose?'<span class="purpose">'+purpose+'</span>':'')+[...lines,...more].map(effect).join('')+'</span>'+
-  (bonds?'<span class="rail" data-rail="'+id+'"></span>':'')+
+  '<span class="print">'+(purpose?'<span class="purpose">'+purpose+'</span>':'')+(bonds?'<span data-own="'+id+'">'+own()+'</span>':'')+'<span class="rules">'+[...lines,...more].map(effect).join('')+'</span></span>'+
+  (bonds?'<span class="rail" data-rail="'+id+'">'+rail()+'</span>':'')+
   (goal?'<span class="chance"><span>'+goal+'</span> <span class="figures" data-chance="'+id+'">'+chances(odds)+'</span></span>':'')+foot+'</'+tag+'>'
 }
 // A card with a back, which can't be picked before it has turned over

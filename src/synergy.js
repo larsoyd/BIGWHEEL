@@ -1,8 +1,7 @@
 import {prize} from './prizes.js'
 import {card} from './run.js'
 import {ladder,nameOf,sheet,targetWith} from './dealt.js'
-import {chances,payout,rail,ribbon} from './cards.js'
-import {charts,chartOf,crossing,seaPack} from './blacktide.js'
+import {chances,own,payout,rail,ribbon} from './cards.js'
 import {glyph} from './glyphs.js'
 import {average,bestView,busy,controls,payAt,receipt,topWedge,wedges,wheel} from './lens.js'
 import {replicate} from './replica.js'
@@ -26,7 +25,6 @@ const named=id=>'<b class="grade g'+card(id).rank+'">'+card(id).name+'</b>'
 const sums=(before,after,way,goal,moved='')=>[['Floor without it',before,''],['Floor with it',after,way],['Target',goal,moved]].map(([name,n,css])=>'<span><small>'+name+'</small><b class="'+css+'">'+n+'</b></span>').join('')
 export const gauge=({floor,brings},goal,usual=goal)=>sums(fmt(floor-brings),fmt(floor),wayOf(brings),fmt(goal),wayOf(usual-goal))
 // The chart of the floor that a card is judged by, if that is at sea
-const waters=s=>s.phase!=='draft'?chartOf(s):seaPack(s)?charts[crossing(s)?0:s.floor+1]:null
 
 // Keeps the figures on the cards and in the window up to date with what the solver has found out
 export function advisor({insight,lens}){
@@ -44,18 +42,17 @@ export function advisor({insight,lens}){
   slot.replaceChildren(pictures.get(key))
  }
  function aim(){
-  const {chart,view,wedge,pays}=glass
+  const {chart,view,wedge,pays}=glass,means=[0,1,2].map(pick=>10*Math.round(average(chart,{...view,pick})/10))
   write(part('dial'),wheel(chart,view,wedge))
   const plate=part('dial').querySelector('canvas')
-  if(plate)replicate(plate,waters(state),chart.after,wedges(chart,view))
+  if(plate)replicate(plate,chart.after,wedges(chart,view))
   for(const key of panel.querySelectorAll('[data-lens]')){
    const [what,n]=key.dataset.lens.split('-')
    key.setAttribute('aria-pressed',String(what==='nudged'?!!view.nudged:view[what]===+n))
    if(what==='nudged')key.disabled=!chart.turns.find(t=>t.turn===view.turn).nudges
    if(what==='turn')key.classList.toggle('acts',[0,1,2].some(pick=>busy(chart,{turn:+n,pick,nudged:0})))
    if(what==='pick'){
-    const mean=10*Math.round(average(chart,{...view,pick:+n})/10)
-    write(key.lastElementChild,mean?signed(mean):'0');key.lastElementChild.className=wayOf(mean)
+    write(key.lastElementChild,means.some(Boolean)?signed(means[n]):'');key.lastElementChild.className=wayOf(means[n])
    }
   }
   const cell=payAt(chart,view,wedge),t=cell.state===2?pays({...view,wedge}):null,all=[...state.cards,id]
@@ -69,13 +66,12 @@ export function advisor({insight,lens}){
   part('lens').classList.toggle('idle',!view)
   write(part('keys'),view?controls(chart):'')
   if(view){aim();return}
-  write(part('dial'),'<p>'+glyph(card(id).lines[0].icon)+'Never touches the wheel</p>')
-  write(part('receipt'),'')
+  write(part('dial'),'<p><span class="sign">'+glyph(card(id).lines[0].icon)+'</span>Never touches the wheel</p>')
  }
  function paint(){
   if(!root?.isConnected)return
   for(const node of root.querySelectorAll('[data-chance]'))write(node,chances(insight(state,node.dataset.chance)))
-  for(const [key,fill] of [['bond',payout],['rail',rail]])for(const node of root.querySelectorAll('[data-'+key+']'))write(node,fill(bondOf(state,node.dataset[key],insight(state,node.dataset[key]))))
+  for(const [key,fill] of [['bond',payout],['own',own],['rail',rail]])for(const node of root.querySelectorAll('[data-'+key+']'))write(node,fill(bondOf(state,node.dataset[key],insight(state,node.dataset[key]))))
   for(const node of root.querySelectorAll('.pocket .face'))node.classList.toggle('at',node.dataset.action==='take-'+id)
   if(!panel||!id)return
   const told=bondOf(state,id,insight(state,id)),now=JSON.stringify([id,told])
@@ -92,6 +88,8 @@ export function advisor({insight,lens}){
    write(node,n?glyph('Link')+signed(n):'')
   }
   if(seen!==id){seen=id;look()}
+  // what does nothing on the wheel still moves the odds
+  if(!glass)write(part('receipt'),'<span class="caption">Clear odds</span><span class="figures">'+chances(insight(state,id))+'</span>')
  }
  return {
   paint,

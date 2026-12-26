@@ -1,8 +1,9 @@
 /* Words are cream, numbers have the color of what they do, names and totals stand in Head */
 /* A relic or playstyle. All sizes are shares of its width, so the same card fits every screen */
-:root{--arrow:polygon(0 34%,58% 34%,58% 0,100% 50%,58% 100%,58% 66%,0 66%);--gain:#5fe88a;--cost:#ff5f57;--twist:#f4e7c6;--text:1.95em;--title:2.7em;--figure:3.8em}
-.gain{color:var(--gain)}
-.cost{color:var(--cost)}
+:root{--arrow:polygon(0 34%,58% 34%,58% 0,100% 50%,58% 100%,58% 66%,0 66%);--gain:#5fe88a;--cost:#ff5f57;--twist:#f4e7c6;--text:2em;--title:2.7em;--figure:4em}
+/* A plain word takes the colour of its effect, a tag keeps its own */
+:where(.gain){color:var(--gain)}
+:where(.cost){color:var(--cost)}
 .hand{display:grid;grid-template-columns:repeat(var(--cards,3),minmax(0,1fr));gap:2em;perspective:149em}
 .pocket,.mount{position:relative;display:grid;container-type:inline-size}
 .pocket{perspective:117em;isolation:isolate}
@@ -14,7 +15,7 @@
 /* The medal keeps its shape, only the bars above and below it grow */
 .reverse:before,.reverse:after{content:"";position:absolute;inset:0 0 calc(50% + 8.3em);border-image:var(--reverse) 90 0 585 0 fill/4.66em 0 0 0}
 .reverse:after{inset:calc(50% + 8.3em) 0 0;border-image:var(--reverse) 585 0 90 0 fill/0 0 4.66em 0}
-.face{padding:2em 1.95em 1.8em;border-image:var(--panelArt) 62 fill/round(2.7em,1px);background:linear-gradient(#0a2a2e 0 0) center/calc(100% - 1.7em) calc(100% - 1.7em) no-repeat;transform:translateZ(.14em);color:#fff1cf}
+.face{padding:2em 2.2em 2.6em;border-image:var(--panelArt) 62 fill/round(2.7em,1px);background:linear-gradient(#0a2a2e 0 0) center/calc(100% - 1.7em) calc(100% - 1.7em) no-repeat;transform:translateZ(.14em);color:#fff1cf}
 .mount>.face{transform:none}
 .mount>.under{position:absolute;inset:0 0 auto}
 .pocket:not(.up) .face{visibility:hidden}
@@ -23,65 +24,76 @@
 .still .turn{transform:none!important;transform-style:flat}
 .still .face{transform:none}
 .still .reverse{display:none}
-.crest{position:relative;display:grid;justify-items:center}
+.crest{position:relative;display:grid;grid-template-rows:auto auto 3.7em;align-items:center;justify-items:center}
 /* The number of its key, on a bronze token */
-.badge{position:absolute;top:-.3em;left:-.3em;width:1.62em;height:1.62em;display:grid;place-items:center;border:.09em solid #ffcf74;border-radius:50%;background:radial-gradient(circle at 50% 30%,#a65d25,#4d2109 75%);box-shadow:0 .1em .16em #000a,inset 0 .06em .05em #ffd99b80;font:2.3em/1 Head;color:#fff3d2;text-shadow:0 .06em #3a1604}
-.g0 .kind{--shade:#1c625d}
-.kind{z-index:1;padding:.24em 1em .27em;border:.08em solid #e0a552;border-radius:.32em;background:linear-gradient(color-mix(in srgb,var(--shade) 78%,var(--foil)),var(--shade));box-shadow:0 .14em .2em #0008,inset 0 .06em .04em #fff5;font:1.95em/1 Tall;letter-spacing:.07em;text-transform:uppercase;color:#fff6df;text-shadow:0 .07em #0009}
+.badge{position:absolute;top:-.4em;left:-.4em;width:1.86em;height:1.86em;display:grid;place-items:center;border:.1em solid #ffcf74;border-radius:50%;background:radial-gradient(circle at 50% 30%,#8a4717,#42190a 75%);box-shadow:0 .1em .16em #000a,inset 0 .06em .05em #ffd99b80;font:var(--text)/1 Head;color:#fff3d2;text-shadow:0 .06em #3a1604}
+.g0 .kind,.g0.filter{--shade:#154f4b}
+.g3 .kind,.g3.filter{--shade:#8f3109}
+.kind{z-index:1;padding:.285em .93em .225em 1em;border:.08em solid #e0a552;border-radius:.32em;background:linear-gradient(color-mix(in srgb,var(--shade) 86%,var(--foil)),var(--shade));box-shadow:0 .14em .2em #0008,inset 0 .06em .04em #fff5;font:var(--text)/1 Sign,Head;letter-spacing:.07em;text-transform:uppercase;color:#fff6df;text-shadow:0 .07em #0009}
 /* The round window is cut from the painted card of its rarity */
-.medal{position:relative;width:13.4em;height:13.4em;margin-top:-.5em;border-radius:50%;background:var(--card) -2.48em -4.36em/18.43em auto no-repeat;filter:drop-shadow(0 .4em .3em #000a)}
+.medal{position:relative;width:13.4em;height:13.4em;margin-top:.25em;border-radius:50%;background:var(--card) -2.48em -4.36em/18.43em auto no-repeat;filter:drop-shadow(0 .4em .3em #000a)}
 .medal .art{position:absolute;inset:13%;width:74%;height:74%;font-size:1em;filter:drop-shadow(0 .06em .03em #250510af) drop-shadow(0 0 .08em #ffedb9aa)}
 /* Long names give way in size before they would reach the frame */
 .name{margin-top:.1em;font:min(3.15em,51em/var(--n))/1.12 Head;letter-spacing:.012em;color:#ffeabb;text-transform:uppercase;white-space:nowrap;text-shadow:0 .035em #e5a047,0 .075em #9c4d1a,0 .115em #4c1c08,0 .19em .1em #0009}
-/* Numbers that matter stand in ink on ivory, as on the scoreboard */
-.sum,.gauge,.receipt,.suitKey{--gain:#08682f;--cost:#b20f1b;border:0;border-image:var(--key) 58 fill/round(2.5em,1px);background:linear-gradient(#ecd8ad 0 0) center/calc(100% - 2em) calc(100% - 2em) no-repeat;color:#2c160e;text-shadow:0 .04em #fffbe6;filter:drop-shadow(0 .3em .22em #0009)}
+/* Raised digits as on the wheel: a light face, a dark rim and an edge below */
+:is(.sum,.gauge span,.from,.total,.hub,.figures) b{--face:#fffdf6 35%,#ffcf7a 85%;--edge:#2a0b34;background:linear-gradient(var(--face)) text;color:#0000;text-shadow:none;filter:drop-shadow(.028em 0 var(--edge)) drop-shadow(-.028em 0 var(--edge)) drop-shadow(0 -.028em var(--edge)) drop-shadow(0 .035em var(--edge)) drop-shadow(0 .05em var(--edge))}
+:is(.sum,.total).gain b,:is(.gauge,.hub,.figures) b.gain{--face:#c4ffd2 20%,#1fc95d 80%;--edge:#04341a}
+:is(.sum,.total).cost b,:is(.gauge,.hub,.figures) b.cost{--face:#ffd3c6 20%,#ff5148 80%;--edge:#45050c}
+/* Numbers that matter stand on ivory, as on the scoreboard */
+.sum,.gauge,.receipt,.suitKey{--gain:#075c29;--cost:#a50d18;border:0;border-image:var(--key) 58 fill/round(2.5em,1px);background:linear-gradient(#ecd8ad 0 0) center/calc(100% - 2em) calc(100% - 2em) no-repeat;color:#2c160e;text-shadow:0 .04em #fffbe6;filter:drop-shadow(0 .3em .22em #0009)}
 .payout{display:grid;justify-items:center;margin-top:.55em}
-.sum{display:grid;place-content:center;justify-items:center;width:100%;height:9.8em;padding-bottom:.7em;box-sizing:border-box}
+.sum{display:grid;place-content:center;justify-items:center;gap:.7em;width:100%;height:9.9em;padding-bottom:.8em;box-sizing:border-box;border-image-width:1.95em}
 /* The signs of the big typeface are too small beside its digits, so they come from another */
-.sum b{font:4.6em/1.04 Sign,Head;letter-spacing:.01em;color:inherit}
-.sum small{font:1.95em/1 Tall;color:#5b3a1b}
-.sum.gain b{color:var(--gain)}
-.sum.cost b{color:var(--cost)}
-.ribbon{--cloth:#33566a;--fold:#16303f;position:relative;z-index:1;display:grid;margin-top:-1.35em;filter:drop-shadow(0 .24em .16em #0009)}
-.ribbon.gain{--cloth:#1b9048;--fold:#0a4a24}
-.ribbon.cost{--cloth:#cf1f30;--fold:#6d0915}
-.ribbon b{position:relative;padding:.3em .95em .34em;border-block:.075em solid #ffcf74;background:linear-gradient(var(--cloth),var(--fold));font:2.15em/1 Head;letter-spacing:.055em;text-transform:uppercase;white-space:nowrap;color:#fff6dc;text-shadow:0 .07em #0009}
+.sum b{font:var(--figure)/1 Sign,Head;letter-spacing:.015em}
+.sum small{font:var(--text)/1 Sign,Head;letter-spacing:.01em;color:#5b3a1b}
+.ribbon{--cloth:#33566a;--fold:#16303f;position:relative;z-index:1;display:grid;margin-top:-.95em;filter:drop-shadow(0 .24em .16em #0009)}
+.ribbon.gain{--cloth:#14803f;--fold:#0a4a24}
+.ribbon.cost{--cloth:#c3222d;--fold:#6d0915}
+.ribbon b{position:relative;padding:.345em .9em .295em .95em;border-block:.075em solid #ffcf74;background:linear-gradient(var(--cloth),var(--fold));font:var(--text)/1 Head;letter-spacing:.055em;text-transform:uppercase;white-space:nowrap;color:#fff6dc;text-shadow:0 .07em #0009}
 .ribbon:before,.ribbon:after{content:"";position:absolute;top:.72em;bottom:-.72em;width:3em;background:linear-gradient(#ffcf74 .16em,var(--fold) 0 calc(100% - .16em),#ffcf74 0)}
 .ribbon:before{right:calc(100% - 1.15em);clip-path:polygon(0 0,100% 0,100% 100%,0 100%,1em 50%)}
 .ribbon:after{left:calc(100% - 1.15em);clip-path:polygon(0 0,100% 0,calc(100% - 1em) 50%,100% 100%,0 100%)}
-.split{display:flex;align-items:center;gap:.5em;margin-top:.72em;font:var(--text)/1 Tall;color:#f6e6be}
-.split i{width:.3em;height:.3em;rotate:45deg;background:#e0a552}
-.split b,.effect b,.mate b{font-weight:inherit;text-shadow:none}
-.split .gain,.mate.gain b{color:var(--gain)}
-.split .cost,.mate.cost b{color:var(--cost)}
-.print{display:grid;margin-top:.9em;text-align:left}
-.purpose{display:block;margin-bottom:.45em;text-align:center;font:var(--text)/1.15 Tall;color:#ffe0a2}
-.effect{--way:var(--twist);display:grid;grid-template-columns:.82em 1fr;align-items:center;padding:.36em .1em;border-top:.05em solid #c98f4866;font:2em/1.13 Tall;color:#fff1cf;text-shadow:0 .07em #0009}
+/* A number on an enamel tag, green for a gain and red for a cost */
+:where(.effect,.mate,.caption,.suitKey,.step,.receipt p) b,:where(.tile em:not(.even),.tag){--enamel:#14803f,#075228;--edge:#04341a;display:inline-block;padding:.07em .34em .09em;border-radius:.24em;background:linear-gradient(var(--enamel));box-shadow:0 .1em 0 var(--edge),0 .16em .16em #000a,inset 0 .06em .03em #ffffff4d;font:1em/1.12 Sign,Head;letter-spacing:.02em;color:#fffdf0;text-shadow:.035em 0 var(--edge),-.035em 0 var(--edge),0 -.035em var(--edge),0 .05em var(--edge),0 .09em var(--edge)}
+:where(.effect,.mate,.step).cost b,:where(.caption,.suitKey) b:where(.cost),:where(.receipt p .cost) b,:where(.tile em,.tag):where(.cost){--enamel:#c3222d,#860b17;--edge:#45050c}
+:where(.effect.twist) b{--enamel:#3a72b8,#1b437a;--edge:#0a1f3d}
+:where(.caption,.suitKey) b:where(.even),:where(.receipt p)>b{--enamel:#5d6f6d,#33423f;--edge:#111a19}
+/* Small plates are cut to the height of the capitals, which centres them at every size */
+@supports(text-box:trim-both cap alphabetic){
+ :where(.effect,.mate,.caption,.suitKey,.step,.receipt p) b,:where(.tile em:not(.even),.tag),.kind,.ribbon b,.filter{text-box:trim-both cap alphabetic}
+ :where(.effect,.mate,.caption,.suitKey,.step,.receipt p) b,:where(.tile em:not(.even),.tag){padding-block:.21em}
+ .kind,.filter{padding-block:.33em}
+ .ribbon b{padding-block:.39em}
+}
+.print{display:grid;margin-top:1em;text-align:left}
+.rules{display:grid;margin-top:.35em}
+.purpose{display:block;margin-bottom:.3em;text-align:center;font:var(--text)/1.15 Sign,Head;letter-spacing:.02em;color:#ffe0a2}
+.effect{--way:var(--twist);display:grid;grid-template-columns:.82em 1fr;align-items:center;padding:.36em .1em;border-top:.05em solid #c98f4833;font:var(--text)/1.22 Sign,Head;letter-spacing:.022em;color:#ffeabb;text-shadow:0 .05em #b26a26,0 .1em #4b1d08,0 .17em .08em #0009}
+.effect:first-child{border-top:0}
 .effect:has(.sign){grid-template-columns:1.72em 1fr;gap:.55em;min-height:1.72em}
 .effect>span:last-child{text-wrap:balance}
 .effect i{font-style:normal;color:var(--way)}
-.effect b{font-size:1.12em;color:var(--way)}
 /* What an effect does as a picture, with its sign on the rim */
-.glyph{display:inline-block;width:1em;height:1em;background:var(--glyphs) calc(var(--x)*100%/6) calc(var(--y)*100%/3)/700% 400% no-repeat;text-decoration:none;flex:none}
-.sign{display:grid;place-items:center;width:1.72em;height:1.72em;border-radius:50%;background:radial-gradient(circle at 50% 35%,#1d4a4c,#04161a 80%);box-shadow:0 0 0 .085em var(--way),0 .12em .16em .06em #000a}
+.glyph{display:inline-block;width:1em;height:1em;background:var(--glyphs) calc(var(--x)*100%/6) calc((var(--y) + 4*var(--dye,0))*100%/11)/700% 1200% no-repeat;text-decoration:none;flex:none}
+.sign{display:grid;place-items:center;width:1.72em;height:1.72em;border-radius:50%;background:radial-gradient(circle at 50% 30%,var(--disc,#2a5a5e,#0b2a2e));box-shadow:inset 0 .06em .04em #ffffff40,inset 0 -.05em .05em #0006,0 .1em .14em #000b}
 .sign .glyph{font-size:1.36em}
 .sign>i{display:none}
-.effect.gain{--way:var(--gain)}
-.effect.cost{--way:var(--cost)}
-/* A heading between two lines, as above the relics beside the wheel */
-.caption{display:flex;align-items:center;gap:.6em;font:var(--text)/1 Tall;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:#ffe0a2}
-.caption:before,.caption:after{content:"";flex:1;height:.07em;background:#c98f48}
-.rail{margin-top:auto;padding-top:.8em}
-.mates{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:.55em}
-.mate{display:grid;justify-items:center;gap:.1em}
+.effect.gain{--way:var(--gain);--dye:1;--disc:#1d7a47,#0a3a20}
+.effect.cost{--way:var(--cost);--dye:2;--disc:#8a2029,#3c0910}
+/* A heading and its number stand on the same two edges as the bottom line of a card */
+.caption{display:flex;align-items:center;justify-content:space-between;padding-bottom:.3em;border-bottom:.07em solid #c98f48;font:var(--text)/1.3 Sign,Head;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;color:#ffe0a2}
+.rail{margin-top:auto;padding-top:1em}
+/* Holds the place of what is still being worked out, so that no card grows later */
+.rail .pending{visibility:hidden}
+.mates{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);margin-top:.5em}
+.mate{display:grid;justify-items:center;gap:.35em}
 .mate .art{font-size:1em;width:4.6em;height:4.6em;filter:drop-shadow(0 .2em .15em #0009)}
-.mate b{font:min(2.15em,47em/var(--n))/1.1 Sign,Head}
-.mate small{display:grid;align-content:center;height:2.36em;font:var(--text)/1 Tall;color:#ffe0a2}
-.chance{display:flex;align-items:baseline;justify-content:space-between;margin-top:.7em;padding:.45em .5em 0;border-top:.09em solid #c98f48;font:var(--text)/1.1 Tall;color:#ffe0a2;white-space:nowrap}
+.mate b{font-size:var(--text)}
+.mate small{display:grid;align-content:center;height:2.3em;font:var(--text)/1 Sign,Head;color:#ffe0a2}
+.chance{display:flex;align-items:baseline;justify-content:space-between;margin-top:.6em;padding-top:.45em;border-top:.07em solid #c98f48;font:var(--text)/1.1 Sign,Head;letter-spacing:.02em;color:#ffe0a2;white-space:nowrap}
 .face:not(.told) .chance{margin-top:auto}
-.figures{font-size:1.2em;color:#fff3cf}
+.figures{font-size:1em}
 .figures i{display:inline-block;width:.66em;height:.46em;margin:0 .1em;overflow:hidden;vertical-align:.18em;color:#0000;background:#e0a552;clip-path:var(--arrow)}
-.figures b{color:#fff3cf;text-shadow:none}
 .figures .gain{color:var(--gain)}
 .figures .cost{color:var(--cost)}
 .pocket.up .face{filter:drop-shadow(0 .56em .39em #0008) brightness(calc(1 + .26*var(--shine,0)))}
@@ -102,17 +114,19 @@
 @keyframes shuffle{to{transform:rotateY(180deg) translateY(-1em)}}
 
 /* A pack of two to four cards with the window at its side */
-#sheet.deck{width:min(163em,96vw);max-height:98dvh;overflow-x:hidden}
+#sheet.deck{width:min(174em,96vw);max-height:98dvh;overflow-x:hidden}
 #sheet .leaf:is(.deck,.shelf){padding:calc(2.9em - var(--rim)) calc(3.4em - var(--rim)) calc(2.3em - var(--rim))}
 /* Pages with the window are tall, so they are drawn a little smaller */
 #sheet:is(.deck,.shelf):has(.synergy){font-size:calc(.915em*var(--fit,1))}
-#sheet.deck:has(.pocket:nth-child(2):last-child){width:min(134em,96vw)}
-#sheet.deck:has(.pocket:nth-child(4)){width:min(202em,96vw)}
+#sheet.deck:has(.pocket:nth-child(2):last-child){width:min(145em,96vw)}
+#sheet.deck:has(.pocket:nth-child(4)){width:min(210em,96vw)}
 @media(min-aspect-ratio:11/10){
  #sheet.deck:has(.pocket:nth-child(4)){font-size:calc(.87em*var(--fit,1))}
 }
 #sheet.deck:not(:has(.synergy)){width:min(100em,96vw)}
 #sheet .leaf:is(.deck,.shelf) .heading{font-size:4.7em;margin:.08em 0 0}
+#sheet .leaf:is(.deck,.shelf) h3{font:var(--text)/1.2 Sign,Head;letter-spacing:.1em}
+#sheet .leaf:is(.deck,.shelf) .sub{font-size:var(--title)}
 .deck .turn>*{min-height:62em}
 /* What the card pointed at does with everything in the run */
 .table{display:flex;gap:3em;align-items:stretch;justify-content:center;margin:2.1em 0 1.7em}
@@ -121,30 +135,32 @@
 .table:has(.synergy) .hand{max-width:calc(var(--cards)*30.5em - 2em)}
 @keyframes arise{from{opacity:.2}}
 .dealer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4em 2.2em}
-#sheet .dealer p{margin:0;font:2.43em/1.2 Tall;color:#fff0c1}
+#sheet .dealer p{margin:0;font:var(--text)/1.2 Sign,Head;color:#fff0c1}
 #sheet .dealer .sub{margin:0}
-#sheet .dealer .nextfloor{font-size:2.01em;color:#ffe3a2}
+#sheet .dealer .nextfloor{color:#ffe3a2}
 
 /* The relics of a run as small tiles beside the one that is looked at */
 :is(#sheet,#sheet .leaf):is(.deck,.shelf){--corner:11em}
 #sheet.shelf{width:min(143em,96vw);max-height:98dvh;overflow-x:hidden}
 #sheet.shelf:not(:has(.synergy)){width:min(74em,96vw)}
-.album{display:grid;grid-template-columns:34em 28.5em minmax(0,1fr);gap:3em;margin:1.2em 0 .9em;align-items:start}
+.album{display:grid;grid-template-columns:34em 28.5em minmax(0,1fr);gap:3em;margin:1.2em 0 .9em}
 .album:not(:has(.synergy)){grid-template-columns:minmax(0,1fr) 28.5em}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.9em;max-height:67em;overflow-y:auto;padding:1em;margin:-1em;scrollbar-width:thin;scrollbar-color:#ce9643 #0c3032}
-.tile{display:flex;flex-direction:column;align-items:center;gap:.3em;padding:.7em .3em .8em;border:.13em solid color-mix(in srgb,var(--foil) 48%,#1a2430);border-radius:.9em;background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--shade) 72%,#0b2a30),#071c22 78%)}
-.tile .art{font-size:7.2em}
-.tile>b{display:grid;place-items:center;min-height:2.1em;font:1.62em/1.04 Tall;color:#fff1cc;text-shadow:none;text-wrap:balance}
-.tile[aria-pressed=true]{border-color:#ffe08a;box-shadow:0 0 1.1em .1em var(--foil)}
+.tile{display:flex;flex-direction:column;align-items:center;gap:.7em;padding:1.3em 1em 1.1em;border:0;border-image:var(--panelArt) 62 fill/round(1.6em,1px)}
+.tile .medal{width:8.4em;height:8.4em;margin:0;background-size:11.55em auto;background-position:-1.55em -2.73em}
+.tile>b{display:grid;place-items:center;max-width:100%;min-height:2.1em;font:var(--text)/1.04 Sign,Head;color:#fff1cc;text-wrap:balance}
+.tile[aria-pressed=true]{filter:brightness(1.12) drop-shadow(0 0 .2em #fff0b0) drop-shadow(0 0 1em #ffa51f)}
 .album .synergy{align-self:stretch}
-/* One column is enough for the first few */
-#sheet.shelf:not(.holdings):has(.synergy):not(:has(.tile:nth-child(5))){width:min(126em,96vw)}
-.album:not(.inventory):has(.synergy):not(:has(.tile:nth-child(5))){grid-template-columns:17em 28.5em minmax(0,1fr)}
-.album:not(.inventory):not(:has(.tile:nth-child(5))) .tiles{grid-template-columns:1fr}
-.album:not(.inventory):not(:has(.tile:nth-child(5))) .tile .art{font-size:9em}
+/* The page keeps still whichever card shows. One column is enough for the first few */
+@media(min-aspect-ratio:11/10){
+ .album:has(.synergy){min-height:88em}
+ #sheet.shelf:not(.holdings):has(.synergy):not(:has(.tile:nth-child(5))){width:min(126em,96vw)}
+ .album:not(.inventory):has(.synergy):not(:has(.tile:nth-child(5))){grid-template-columns:17em 28.5em minmax(0,1fr)}
+ .album:not(.inventory):not(:has(.tile:nth-child(5))) .tiles{grid-template-columns:1fr}
+}
 /* How the last payout came about */
 .ladder{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;list-style:none;margin:1em auto 1.4em;padding:0;max-height:44em;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ce9643 #0c3032}
-.ladder li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;column-gap:1.3em;align-items:baseline;padding:.3em .7em .34em;border-bottom:.05em solid #b78a4b52;font:2.25em/1.12 Tall;text-align:left;color:#fff3cf}
+.ladder li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;column-gap:1.3em;align-items:baseline;padding:.3em .7em .34em;border-bottom:.05em solid #b78a4b52;font:var(--text)/1.12 Sign,Head;text-align:left;color:#fff3cf}
 .ladder li:last-child{border:0}
 .ladder i{font-style:normal;color:#ecdcb4}
 .ladder .gain i,.ladder span.gain{color:var(--gain)}
@@ -161,7 +177,7 @@
 #pips:has(i:nth-child(8)){gap:.22em}
 /* Keep the count visible when the second row fills up. */
 #game #relics{display:flex;flex-direction:column;justify-content:center;gap:.45em;padding:1em 2.2em}
-#game #relics .minor{display:flex;width:100%;margin:0;font:2em/1 Tall;letter-spacing:.065em}
+#game #relics .minor{display:flex;width:100%;margin:0;font:2em/1 Sign,Head;letter-spacing:.065em}
 #game #slots{display:grid;grid-template-columns:repeat(var(--columns,5),minmax(0,1fr));gap:.32em;width:100%;max-width:none;justify-items:center}
 #game #slots .slot{width:min(100%,4.7em);height:auto;aspect-ratio:1;container-type:inline-size}
 #game #slots:has(:nth-child(6)) .slot{max-width:3.68em}
@@ -181,9 +197,9 @@
  .reverse{background:linear-gradient(#0a2a2e 0 0) center/calc(100% - 1.7em) calc(100% - 1.7em) no-repeat;border-image:var(--panelArt) 62 fill/2.3em}
  .reverse:before{inset:0;margin:auto;width:15em;height:15em;border-radius:50%;border-image:none;background:var(--reverse) center/26.2em auto}
  .reverse:after{display:none}
- .face{display:grid;grid-template-columns:9.4em 11.8em minmax(0,1fr);grid-template-rows:auto auto 1fr auto;column-gap:1.3em;padding:2em 2.4em 1.9em}
+ .face{display:grid;grid-template-columns:9.4em 13.6em minmax(0,1fr);grid-template-rows:auto auto 1fr auto;column-gap:1.3em;padding:2em 2.4em 2.8em}
  .crest{display:contents}
- .badge{top:.35em;left:.35em}
+ .badge{top:.1em;left:.1em}
  .medal{grid-area:1/1/3/2;width:9.4em;height:9.4em;margin:0;background-size:12.93em auto;background-position:-1.74em -3.06em}
  .name{grid-area:1/2/2/-1;place-self:end start;margin:0}
  .kind{grid-area:2/2/3/-1;place-self:start;margin-top:.35em}
@@ -211,11 +227,12 @@
  .deck .dealer{order:2;gap:.7em 2em}
  #sheet .dealer p,#sheet .dealer .nextfloor{font-size:3.1em}
  #sheet .dealer .sub{font-size:3.5em}
+ #sheet:is(.deck,.shelf){scrollbar-gutter:stable both-edges}
  #sheet.shelf,#sheet.shelf:has(.album){width:98vw;max-height:97dvh;font-size:min(1vw,.77dvh)}
  #sheet .leaf.shelf .sub{font-size:3.3em}
  .album,.album:has(.tiles){grid-template-columns:minmax(0,1fr);gap:1.8em;margin:1.6em 0}
- .tiles,.album:not(.inventory):not(:has(.tile:nth-child(5))) .tiles{grid-template-columns:repeat(4,1fr);max-height:57em}
- .tile .art,.album:not(.inventory):not(:has(.tile:nth-child(5))) .tile .art{font-size:8.6em}
+ .tiles{grid-template-columns:repeat(4,1fr);max-height:57em}
+ .tile .medal{width:13.4em;height:13.4em;background-size:18.43em auto;background-position:-2.48em -4.36em}
  .tile>b{font-size:2.8em;min-height:2.08em}
  .ladder{max-height:none}
  .ladder li{font-size:3em}
@@ -224,22 +241,22 @@
 /* Owned cards show the same signed effects as the pack, even when unselected. */
 #sheet.holdings .leaf .close{right:0;top:0}
 #sheet .close{--round:50%}
-#sheet.holdings:has(.inventory){width:min(150em,97vw)}
-#sheet.holdings .inventory{grid-template-columns:minmax(0,.86fr) 28.5em minmax(0,1.14fr);gap:2em}
-.inventory:has(.synergy){min-height:74em}
+#sheet.holdings:has(.inventory){width:min(184em,97vw)}
+#sheet.holdings .inventory{grid-template-columns:minmax(0,1fr) 28.5em minmax(0,1.62fr);gap:2.4em}
 #sheet.holdings .inventory:not(:has(.synergy)){grid-template-columns:minmax(0,1fr) 28.5em}
 #sheet.holdings:not(:has(.synergy)){width:min(84em,97vw)}
 #sheet.holdings .inventory:not(:has(.mount)){grid-template-columns:1fr}
 /* One plate with a row for each relic, in the round window of its card */
 .inventory .tiles{margin:0;padding:.3em .5em .3em 0;border:1.5em solid #0000;grid-template-columns:minmax(0,1fr);align-content:start;gap:0;contain:size;align-self:stretch;max-height:none;border-image:var(--panelArt) 62 fill/round(3em,1px);background:none;overscroll-behavior:contain;touch-action:pan-y}
-.inventory .tile,.legacyStyle{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:1.2em;padding:1.1em 1em 1.1em .8em;border:0;border-radius:.6em;background:none;text-align:left;font:1em/1 Tall;color:#fff1cf;touch-action:pan-y}
+.inventory .tile,.legacyStyle{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:1.2em;padding:1.1em 1em 1.1em .8em;border:0;border-radius:.6em;background:none;text-align:left;font:1em/1 Sign,Head;color:#fff1cf;touch-action:pan-y}
 .inventory .tile+.tile{border-top:.09em solid #c98f4866}
-.inventory .tile[aria-pressed=true]{background:linear-gradient(90deg,#8ff0dd2b,#8ff0dd08);box-shadow:inset .28em 0 #ffc55d}
+.inventory .tile[aria-pressed=true]{filter:none;background:linear-gradient(90deg,#8ff0dd2b,#8ff0dd08);box-shadow:inset .28em 0 #ffc55d}
 .inventory .tile .medal{width:7.4em;height:7.4em;margin:0;background-size:10.18em auto;background-position:-1.37em -2.41em}
 .inventory .entry{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;column-gap:.8em}
-.inventory .entry>b{font:2.5em/1.1 Head;letter-spacing:.012em;text-transform:uppercase;color:#ffeabb;text-shadow:0 .04em #c9782f,0 .09em #6b2c0c,0 .15em .08em #0009;overflow-wrap:anywhere}
-.inventory .entry>small{font:var(--text)/1 Tall;color:color-mix(in srgb,var(--foil,#ffe08a) 80%,#fff)}
-.inventory .entry .effect{grid-column:1/-1;padding:.28em 0;border:0;font-size:1.95em}
+.inventory .entry>b{font:var(--title)/1.1 Head;letter-spacing:.012em;text-transform:uppercase;color:#ffeabb;text-shadow:0 .04em #c9782f,0 .09em #6b2c0c,0 .15em .08em #0009;overflow-wrap:anywhere}
+.legacyStyle>span{grid-column:1/-1;font-size:var(--text);line-height:1.3}
+.inventory .entry>small{font:var(--text)/1 Sign,Head;color:color-mix(in srgb,var(--foil,#ffe08a) 80%,#fff)}
+.inventory .entry .effect{grid-column:1/-1;padding:.28em 0;border:0;font-size:var(--text)}
 .inventory .entry .effect:first-of-type{margin-top:.25em}
 .legacyStyle{display:block}
 .legacyStyle span{display:block;margin-top:.3em}
@@ -261,39 +278,34 @@
 
 /* The window beside the cards: how far a floor goes with the card, and where on the wheel it pays */
 .synergy{flex:1.95 1 0;min-width:0;contain:size;display:flex;flex-direction:column;gap:1.2em;padding:2em 2.9em 2.5em;border-image:var(--panelArt) 62 fill/round(3em,1px);text-align:center;color:#fff1cf;filter:drop-shadow(0 .45em .35em #0009158a)}
-#sheet .synergy h4{margin:0;font:4.1em/1.05 Head;letter-spacing:.012em;text-transform:uppercase}
+#sheet .synergy h4{margin:0;font:var(--figure)/1.05 Head;letter-spacing:.012em;text-transform:uppercase}
 .synergy h4 b{font-weight:inherit;color:color-mix(in srgb,var(--foil) 62%,#fff);text-shadow:0 .035em color-mix(in srgb,var(--foil) 70%,#000),0 .08em color-mix(in srgb,var(--shade) 80%,#000),0 .13em #0a0612,0 .2em .1em #0009}
-.gauge{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;height:8.6em;padding:0 3.6em 0 2.4em;flex:none}
+.gauge{display:grid;grid-template-columns:repeat(3,1fr);align-items:center;height:9.4em;padding:.3em 1.6em 0;flex:none}
 .gauge span{position:relative;display:grid;justify-items:center;gap:.3em}
 /* A drawn arrow, the one of the typeface is a hairline */
 .gauge span+span:not(:last-child):before{content:"";position:absolute;left:0;bottom:.95em;translate:-50%;width:3em;height:2em;background:#a5642a;clip-path:var(--arrow)}
-.gauge span:last-child{padding-left:2.4em;border-left:.14em solid #a5733c66}
-.gauge small,.receipt .caption{font:var(--text)/1 Tall;letter-spacing:.05em;text-transform:uppercase;color:#5b3a1b}
-.gauge b{font:4em/1 Head;letter-spacing:.01em}
-.gauge span:last-child b{font-size:3em;line-height:1.333}
-.gauge b.gain,.receipt .gain b,.suitKey .gain{color:var(--gain)}
-.gauge b.cost,.receipt .cost b,.suitKey .cost{color:var(--cost)}
-.lens{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 15.4em;gap:2.4em}
-.dial{container-type:size;display:grid;place-items:center}
-.disc{position:relative;width:min(100cqw,100cqh);aspect-ratio:1;filter:drop-shadow(0 .7em .5em #000a) drop-shadow(0 0 1em #ff943766)}
+.gauge span:last-child{border-left:.14em solid #a5733c66}
+.gauge small,.receipt .caption{font:var(--text)/1 Sign,Head;letter-spacing:.05em;text-transform:uppercase;color:#5b3a1b}
+.gauge b{font:var(--figure)/1 Sign,Head;letter-spacing:.01em}
+.lens{flex:1;min-height:0;display:flex;justify-content:space-evenly;gap:2.4em}
+.dial{container-type:size;display:grid;place-items:center;flex:0 1 auto;height:100%;aspect-ratio:1;min-width:0}
+.disc{position:relative;width:min(91cqw,95cqh);aspect-ratio:1;filter:drop-shadow(0 .7em .5em #000a) drop-shadow(0 0 1em #ff943766)}
 .disc :is(.replica,svg){position:absolute;inset:0;width:100%;height:100%;display:block}
 .disc path{fill:#0000;cursor:pointer}
 .disc .on{stroke:#fffdf0;stroke-width:1.9;filter:drop-shadow(0 0 2px #fff)}
-.tag,.mark{position:absolute;translate:-50% -50%;pointer-events:none;font-style:normal}
-.tag{padding:.2em .4em .24em;border:.09em solid #ffd98a;border-radius:.3em;background:linear-gradient(#1f9d50,#0a5a2b);box-shadow:0 .12em .2em #000b;font:var(--text)/1 Sign,Head;color:#fffbe9;text-shadow:0 .07em #0009;white-space:nowrap}
-.tag.cost{background:linear-gradient(#dd2a39,#7f0b18)}
-.tag.on{z-index:1;scale:1.18;box-shadow:0 0 0 .1em #fffdf0,0 .12em .3em #000b}
-.mark .glyph{font-size:3em;filter:drop-shadow(0 .05em .05em #000b)}
-.mark.skull .glyph{font-size:4.6em}
-.mark b{position:absolute;right:-.35em;bottom:-.25em;width:.8em;height:.8em;display:grid;place-items:center;border-radius:50%;background:var(--gain);box-shadow:0 0 0 .13em #04161a;color:#04161a;font:bold 2em/.8 Barlow}
-.mark.cost b{background:var(--cost)}
-.hub{position:absolute;inset:34.6%;display:grid;place-content:center;justify-items:center;background:var(--gilt) center/100% no-repeat;font:var(--text)/1 Tall;color:#ffe0a2;pointer-events:none}
-.hub b{font:1.45em/1.1 Sign,Head;text-shadow:0 .07em #0009}
-.hub .glyph{font-size:1.6em}
-.keys{display:flex;flex-direction:column;justify-content:center;gap:1.1em}
+.tag,.bones{position:absolute;translate:-50% -50%;pointer-events:none;font-style:normal}
+.tag{font-size:var(--text);white-space:nowrap}
+.tag.on{z-index:1;filter:brightness(1.12) drop-shadow(0 0 .35em #ffd35c)}
+.bones .glyph{font-size:5em;filter:drop-shadow(0 .05em .05em #000b)}
+.hub{position:absolute;inset:34.2%;text-align:center;display:grid;place-content:center;justify-items:center;gap:.15em;background:var(--gilt) center/100% no-repeat;font:var(--text)/1 Sign,Head;color:#ffe0a2;pointer-events:none}
+.hub b{font-size:1.35em}
+.hub span{line-height:1.2}
+.keys{display:flex;flex-direction:column;justify-content:center;gap:1.1em;flex:0 0 15.4em}
 .keys .suits{display:grid;gap:.75em}
-.suitKey{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.4em;width:100%;height:5.7em;padding:0 1.75em 0 1.45em;border-image-width:1.75em;border-radius:0;cursor:pointer}
-.suitKey b{font:2.5em/1 Sign,Head;text-align:right}
+.suitKey{display:flex;align-items:center;justify-content:space-between;width:100%;height:5.7em;padding:0 1.8em;border-image-width:1.75em;border-radius:0;cursor:pointer}
+.suitKey b{font-size:var(--text)}
+.suitKey b:empty{display:none}
+.suitKey:has(b:empty){justify-content:center}
 .suitKey .suit{width:3.1em;height:3.1em}
 .suitKey[aria-pressed=true]{filter:drop-shadow(0 0 .8em #ffad23) brightness(1.08);transform:scale(1.05)}
 .suitKey[aria-pressed=false]{filter:drop-shadow(0 .3em .22em #0009) brightness(.8)}
@@ -302,53 +314,55 @@
 [data-suit="2"]{--b:#180a42;--t:#452281}
 /* The spins of a floor as the lamps of the scoreboard */
 .turns{display:grid;grid-template-columns:repeat(var(--across),auto);place-content:center;gap:.32em}
-.turns small{grid-column:1/-1;margin-bottom:.15em;text-align:center;font:var(--text)/1 Tall;letter-spacing:.05em;text-transform:uppercase;color:#ffe0a2}
-.turns button{width:1.36em;height:1.36em;padding:0;display:grid;place-items:center;border:.09em solid #b0702f;border-radius:50%;background:#0a1c1f;font:var(--text)/1 Tall;color:#ffe0a28c;cursor:pointer}
+.turns small{grid-column:1/-1;margin-bottom:.15em;text-align:center;font:var(--text)/1 Sign,Head;letter-spacing:.05em;text-transform:uppercase;color:#ffe0a2}
+.turns button{width:1.36em;height:1.36em;padding:0;display:grid;place-items:center;border:.09em solid #b0702f;border-radius:50%;background:#0a1c1f;font:var(--text)/1 Sign,Head;color:#ffe0a28c;cursor:pointer}
 .turns button.acts{border-color:#ffc263;color:#ffedc4}
 .turns button[aria-pressed=true]{background:radial-gradient(#fffdf0,#ffdc8a);box-shadow:0 0 .6em .06em #ff971b;color:#2c160e}
-.nudgedKey{display:flex;align-items:center;justify-content:center;gap:.4em;height:2.1em;padding:0 .6em;border:0;background:var(--panelArt) center/100% 100% no-repeat;font:var(--text)/1 Tall;color:#ffedc4;cursor:pointer}
+.nudgedKey{display:flex;align-items:center;justify-content:center;gap:.45em;height:2.1em;padding:0 .6em;border:0;background:var(--panelArt) center/100% 100% no-repeat;font:var(--text)/1 Sign,Head;color:#ffedc4;cursor:pointer}
 .nudgedKey .glyph{font-size:1.2em}
 .nudgedKey[aria-pressed=true]{filter:drop-shadow(0 0 .4em #ffb52e) brightness(1.25)}
 .nudgedKey:disabled{opacity:.45;cursor:default}
 .keys button:focus-visible,#sheet .close:focus-visible{border-radius:var(--round,.4em);outline:.14em solid #fff6c8;outline-offset:.1em}
 /* How a landing pays: the number on the wheel, then what each relic does to it */
-.receipt{display:grid;place-content:center;justify-items:center;gap:.5em;height:13em;padding:0 3em;flex:none}
-.receipt .caption{letter-spacing:.05em}
-.receipt :is(.caption:before,.caption:after){display:none}
+.receipt{display:grid;place-content:center;justify-items:center;gap:.6em;height:14.6em;padding:0 3em;flex:none}
+.receipt .caption{padding:0;border:0}
 .receipt ol{display:flex;align-items:center;justify-content:center;gap:clamp(.5em,7em/var(--steps,1),1.6em);margin:0;padding:0;list-style:none;font-size:1em}
 .receipt li{display:flex;align-items:center;gap:.25em;white-space:nowrap}
-.receipt li b{font:2.6em/1 Sign,Head;font-weight:inherit;text-shadow:none}
-/* The steps of the card itself */
-.receipt .mine{padding:.22em .5em .28em;border-radius:.6em;background:#0a7a361f;box-shadow:inset 0 0 0 .11em #0a7a3699}
-.receipt .mine.cost{background:#c4121f1a;box-shadow:inset 0 0 0 .11em #c4121f99}
-.receipt :is(.from,.total) b{font-size:3.6em}
+.step b{font-size:var(--text)}
+.receipt :is(.from,.total) b{font:var(--figure)/1 Sign,Head}
+/* The steps of the card itself stand in the light */
+.receipt .rest{font:var(--text)/1 Sign,Head;color:#5b3a1b}
+.receipt .mine{padding:.25em .7em .35em;border-radius:.8em;background:#fffef2;box-shadow:0 0 .9em .1em #ff9a1f}
 .receipt li :is(.pic,.glyph){width:3em;height:3em;font-size:1em}
 .receipt li .glyph{font-size:2.7em;width:1em;height:1em;filter:drop-shadow(0 .03em .03em #0008)}
 .receipt .pic :is(span,.art){display:block;width:100%;height:100%}
-.receipt ol:has(li:nth-child(6)) li:not(.from,.total){flex-direction:column;gap:.1em}
-.receipt ol:has(li:nth-child(6)) li:not(.from,.total) b{font-size:1.95em}
+.receipt ol:has(li:nth-child(6)) .step{flex-direction:column;gap:.3em}
 .receipt:has(li:nth-child(6)){gap:.3em}
-.receipt ol:has(li:nth-child(6)) :is(.from,.total) b{font-size:3em}
+.receipt ol:has(li:nth-child(6)) :is(.from,.total) b{font-size:var(--title)}
 .receipt ol:has(li:nth-child(6)) .pic{width:2.7em;height:2.7em}
-#sheet .receipt p{margin:0;font:var(--text)/1 Tall;color:#5b3a1b}
-.receipt p b{font:1.15em/1 Head;font-weight:inherit;color:#2c160e}
-.receipt p span{margin-left:.6em}
-.lens.idle{grid-template-columns:1fr}
+#sheet .receipt p{margin:0;font:var(--text)/1 Sign,Head;color:#5b3a1b}
+.receipt p b{font-size:1em;margin-left:.25em}
+.receipt p span{margin-left:1em}
+.idle .dial{flex:1;aspect-ratio:auto}
 .keys:empty,.receipt:empty{display:none}
-#sheet .idle .dial p{display:grid;justify-items:center;gap:.6em;margin:0;font:2.4em/1.1 Tall;color:#ffe0a2}
-.idle .dial .glyph{font-size:3.5em}
+#sheet .idle .dial p{display:grid;justify-items:center;gap:.6em;margin:0;font:2.4em/1.1 Sign,Head;color:#ffe0a2}
+.idle .dial .sign{font-size:3.4em}
+.receipt>.figures{font:var(--figure)/1 Sign,Head;color:#5b3a1b}
+.receipt>.figures b{color:#0000}
 .dealer [data-take]{order:1}
 #sheet .dealer [data-take]{width:17.5em}
 .dealer [data-take] .inscription{width:66%}
 .dealer [data-action=reroll]{order:2}
 /* What each owned relic does together with the one that is looked at */
-.inventory .tile em{justify-self:end;display:flex;align-items:center;gap:.15em;font:2.3em/1 Sign,Head;font-style:normal}
-.tile em.gain{color:var(--gain)}
-.tile em.cost{color:var(--cost)}
+.inventory .tile em{justify-self:end;font-size:var(--text)}
+.tile em .glyph{margin-right:.2em;vertical-align:-.14em}
 @media(max-aspect-ratio:11/10){
  :root{--text:2.7em;--title:3.7em;--figure:5em}
- .turn,.mount>.face{--text:1.95em;--title:2.7em}
+ .turn,.mount>.face{--text:2em;--title:2.7em;--figure:4em}
  .synergy{padding:2.6em 3em 3.4em;contain:none;flex:none;gap:1.6em}
+ .tag{font-size:2.2em}
+ .gauge{height:11.6em}
+ .receipt{height:auto;min-height:13em;padding-block:1.6em}
  .deck .synergy{order:3;margin-top:1.8em}
  .lens{grid-template-columns:minmax(0,1fr) 21em}
  .dial{container-type:inline-size}

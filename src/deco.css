@@ -123,20 +123,18 @@
 .inscription em{font:inherit;width:max-content;transform-origin:center}
 #spin .inscription{width:55%}
 #sheet .action{display:inline-grid;place-items:center;vertical-align:middle;line-height:1;letter-spacing:.034em;
- background-image:var(--push);padding:0 0 .36em;width:10.65em;max-width:96%;height:3.43em;font-size:2.7em;
+ background-image:var(--push);padding:0 .16em .64em 0;box-sizing:border-box;width:10.65em;max-width:96%;height:3.43em;font-size:2.7em;
  color:#fff3bf;text-shadow:0 .065em #7f1707,0 .12em .12em #530300}
 #sheet .action .inscription{width:54%}
 #sheet button[data-action=restart]{font:2.84em/1 Head;letter-spacing:.05em}
 #sheet .heading{white-space:normal;text-wrap:balance;line-height:1.14}
-#sheet h3{padding-inline:1.3em;text-wrap:balance}
+#sheet h3{padding-inline:1.45em 1.3em;text-wrap:balance}
 #sheet .toggle{border-color:#ddb76c47}
 #sheet .toggle span{color:#ffdd81}
 #sheet .styles button{padding:2.27em}
 #sheet .styles button[aria-pressed=true]{filter:drop-shadow(0 0 1.11em #ffb631)}
 #sheet .line{background:#041d22aa;border:0;border-left:.23em solid var(--foil,#cea55a);filter:none;padding:1.25em}
 .claimed{background:var(--panelArt) center /100% 100% no-repeat}
-.filters .filter{border-radius:.27em;border-width:.053em;background:#082327}
-.filters .filter[aria-pressed=true]{background:#ffe199;color:#192524;border-color:#ffe199;box-shadow:none}
 #sheet button:hover:enabled{filter:brightness(1.19)}
 .g0{--card:var(--common);--foil:#baf0d5}
 .g1{--card:var(--rare)}
@@ -317,8 +315,8 @@ body{background:#060d1b}
 .artcase{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em;margin:1.4em auto;width:min(100%,63em)}
 .artcase button,.artifactModel{background:radial-gradient(ellipse at 50% 45%,#205066,#0b1d32 63%,#090c1d);border:1px solid #af8750;border-radius:1em;box-shadow:inset 0 0 0 .26em #091a28,inset 0 0 0 .34em #a57d4966}
 .artcase button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.28em;color:#ffe3a2;padding:.74em .2em;font-size:1em;position:relative}
-.artcase small{font:1.58em/1 Tall;letter-spacing:.15em;text-transform:uppercase;color:#90e6d7}
-.artcase b{font:2.18em/1.14 Tall;letter-spacing:.025em}
+.artcase small{font:var(--text)/1 Sign,Head;letter-spacing:.06em;text-transform:uppercase;color:#90e6d7}
+.artcase b{font:var(--text)/1.14 Sign,Head;letter-spacing:.025em}
 .artcase .art{font-size:min(10em,9.6dvh)}
 .artcase button.found{border-color:#64ffce;background:radial-gradient(ellipse,#16715d,#102333 72%)}
 .artcase button:focus-visible{outline:.36em solid #fff8b4}

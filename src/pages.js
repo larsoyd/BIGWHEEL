@@ -53,7 +53,7 @@ export function looks(what,s,looked,filter){
  return ids.includes(looked)?looked:ids[0]??''
 }
 // These pages only open during a floor, so the odds are for that one
-export const mount=(s,id)=>face(id,{note:s.style===id||s.rel.includes(id)?'':isDealt(s)?'Passed on':'Collection',more:paired(s,id),bonds:isDealt(s),goal:isDealt(s)?'Clear this floor':''})
+export const mount=(s,id)=>face(id,{note:s.style===id||s.rel.includes(id)?'':isDealt(s)?'Passed on':'Collection',more:paired(s,id),bonds:isDealt(s),goal:isDealt(s)?'Clear odds':''})
 function inventory(s,ids,at){
  const style=isDealt(s)?'':'<div class="legacyStyle entry"><b>'+styles[s.style].name+'</b><small>Playstyle</small><span>'+styles[s.style].desc+'</span></div>'
  const rows=ids.map(id=>{
@@ -68,7 +68,7 @@ function album(what,{s,looked,filter}){
  const ids=listing(what,s,filter),at=looks(what,s,looked,filter)
  if(what==='relics')return inventory(s,ids,at)
  if(!at)return ''
- return '<div class="album"><div class="tiles">'+ids.map(id=>'<button class="tile grade g'+rarity(id)+(what==='gallery'&&s.rel.includes(id)?' kept':'')+'" data-action="look-'+id+'" aria-pressed="'+(id===at)+'">'+relic(id)+'<b>'+card(id).name+'</b></button>').join('')+'</div>'+
+ return '<div class="album"><div class="tiles">'+ids.map(id=>'<button class="tile grade g'+rarity(id)+(what==='gallery'&&s.rel.includes(id)?' kept':'')+'" data-action="look-'+id+'" aria-pressed="'+(id===at)+'"><span class="medal">'+relic(id)+'</span><b>'+card(id).name+'</b></button>').join('')+'</div>'+
   '<div class="mount">'+mount(s,at)+'</div>'+(isDealt(s)?windowFrame:'')+'</div>'
 }
 
@@ -93,7 +93,7 @@ function pack({s,pending,again}){
  const boarding=crossing(s),ship=seaPack(s),dealt=isDealt(s),sure=guarantee(s)
  const next=ship?charts[boarding?0:s.floor+1]:null,goal=dealt?sheet(s).next:next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1)
  const width=pending?sheet(s).width??3:s.choices.length
- const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),bonds:dealt,more:paired(s,id),goal:dealt?'Clear next floor':'',foot:boarding?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
+ const hand=pending?blanks(width):s.choices.map((id,i)=>pocket(id,{key:i+1,badge:String(i+1),bonds:dealt,more:paired(s,id),goal:dealt?'Clear odds':'',foot:boarding&&!dealt?'<em class="claim">'+(i+1)+' · Take</em>':''})).join('')
  const arrival=!boarding?'':'<aside class="arrival"><div id="landfall"></div><div class="port">Stage II · '+next.name+'</div>'+
   '<p><strong>'+fmt(s.total+s.bank)+' chips</strong> · '+s.rel.length+' relics kept</p>'+
   '<div class="bonusTitle">Wheel bonuses</div><div class="seaGuide">'+marksAtSea.map(([id,name,effect])=>'<div>'+badgeFor(id)+'<strong>'+name+'</strong><span>'+toned(effect)+'</span></div>').join('')+'</div></aside>'

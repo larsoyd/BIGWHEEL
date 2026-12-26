@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 globalThis.document={getElementById:()=>null}
-const {aboard,cleared,known,face,pocket,chances,effect,payout,rail,row,bondOf,gauge,strongest,signed,dealt,run,read,write,foresight,ask,names,glyph,lines}=await bundled(`
+const {aboard,cleared,known,receipt,face,pocket,chances,effect,own,payout,rail,row,bondOf,gauge,strongest,signed,dealt,run,read,write,foresight,ask,names,glyph,lines}=await bundled(`
  export {aboard,cleared} from './perf/staged.mjs'
- export {face,pocket,chances,effect,payout,rail,row} from './src/cards.js'
+ export {receipt} from './src/lens.js'
+ export {face,pocket,chances,effect,own,payout,rail,row} from './src/cards.js'
  export {bondOf,gauge,strongest} from './src/synergy.js'
  export {signed} from './src/worth.js'
  export {glyph} from './src/glyphs.js'
@@ -28,7 +29,9 @@ for(let seed=1;seed<60;seed++){
  const ids=[...styles,...dealt.pack({...s,run:s.run},0,0).map(c=>dealt.file(seed*977,c))]
  for(const id of ids){
   const {name,lines,rank,model}=run.card(id),html=face(id,{badge:'2',goal:'Clear next floor',odds:{now:620000,after:710000}})
-  const kind=run.tiers[rank]+(styles.includes(id)?' playstyle':'')
+  const kind=run.tiers[rank]
+  // the number of a key needs the room that the word for a playstyle takes
+  assert.equal(face(id).includes(kind+' playstyle<'),styles.includes(id));assert(!html.includes('playstyle<'))
   // rarity and type, then the name, a line for each effect and what the card does to the odds
   let last=at(html,kind)
   for(const text of [name,...lines.map(l=>signs[l.sign][1]+' '+l.text),'Clear next floor 62% → 71%']){
@@ -64,8 +67,8 @@ for(const [text,...told] of [['Misses pay ×3','×3'],['Matches cost 100 chips',
 
 // however large the numbers are, they fit beside each other, and what is left out is in the last one
 for(const values of [[5],[-13650,900],[12,11,10,9],[12,11,10,9,8],[-13650,-12400,11800,-10300,9100],[-113650,112400,-111800,110300,-99100,5]]){
- const {cells,chars}=row(values.map(value=>({id:'key',value})))
- assert(chars<=24&&cells.length<=4&&cells.length>=Math.min(2,values.length),values+' '+chars)
+ const {cells,wide}=row(values.map(value=>({id:'key',value})))
+ assert(wide<=12&&cells.length<=4&&cells.length>=Math.min(2,values.length),values+' '+wide)
  assert.equal(cells.reduce((sum,c)=>sum+c.value,0),values.reduce((sum,n)=>sum+n,0))
 }
 
@@ -81,7 +84,7 @@ for(let seed=3;seed<24;seed+=4){
  const build=more.reduce((list,w)=>{const [k,rank,face,...rest]=w;return [...list,{k,rank,face,parts:[0,1,2,3].map(i=>({needs:rest[4*i],counts:rest[4*i+1],does:rest[4*i+2],size:rest[4*i+3]})).filter(p=>p.does)}]},r.build)
  const full=dealt.settle({...s},write({...r,build,entry:{...r.entry,site:5}})),goal=run.sheet(full).goal
  for(const id of [...full.cards,dealt.file(seed*31,build[0].k===2?build[1]:{k:2,rank:0,face:2,parts:[{needs:1,counts:0,does:1,size:1}]})]){
-  const told=bondOf(full,id,eye.insight(full,id)),html=payout(told)+rail(told),text=strip(html),shown=[...text.matchAll(/[+−][\d,]+|\b0\b/g)].map(m=>number(m[0]))
+  const told=bondOf(full,id,eye.insight(full,id)),html=payout(told)+own(told)+rail(told),text=strip(html),shown=[...text.matchAll(/[+−][\d,]+|\b0\b/g)].map(m=>number(m[0]))
   // the three that matter most, the strongest first, each once and never the card itself
   const [brings,alone=0,combos=0,...each]=shown,add=list=>list.reduce((sum,n)=>sum+n,0)
   assert.equal(brings,told.brings);assert(each.length<=4&&(each.length===told.mates.length||/\d+ more/.test(text)),text)
@@ -100,7 +103,9 @@ for(let seed=3;seed<24;seed+=4){
  // one floor has one number, whichever card of the pack or relic of the run is looked at
  const about=ids=>ids.map(id=>bondOf(full,id,eye.insight(full,id))),pack=dealt.pack({...s,run:s.run},0,0).map(c=>dealt.file(seed*31,c)).filter(id=>!full.cards.includes(id))
  assert(pack.length>1);assert.equal(new Set(about(pack).map(t=>t.floor-t.brings)).size,1);assert.equal(new Set(about(full.cards).map(t=>t.floor)).size,1)
- assert.match(payout(undefined),/Checking relics/);assert.match(payout(null),/Nobody can tell/);assert.equal(rail(undefined),'')
+ assert.match(payout(undefined),/Checking relics/);assert.match(payout(null),/Nobody can tell/);assert.equal(rail(null),'')
+ // the place of the relics is held from the start, without a number to see
+ assert.match(rail(),/^<span class="pending">.*class="mates"/)
  // every line of a card has a picture that is there
  for(const id of full.cards)for(const l of lines(known(id).parts,known(id).k>99))assert(l.icon&&glyph(l.icon),l.text)
  // the strongest pairs of a run carry the models of the older pairs
@@ -108,6 +113,13 @@ for(let seed=3;seed<24;seed+=4){
  assert(top.length<=6&&top.every((p,i)=>p.gain>=5000&&(!i||p.gain<=top[i-1].gain)&&full.cards.includes(p.a)&&full.cards.includes(p.b)&&p.a!==p.b))
  assert.equal(new Set(top.map(p=>p.name)).size,top.length);assert.equal(new Set(top.map(p=>[p.a,p.b].sort().join())).size,top.length)
  assert(top.every(p=>names.includes(p.name)))
+}
+// a long chain keeps the card itself and the largest steps in order, and counts the others
+{
+ const chain=n=>receipt({view:{turn:0,pick:0},face:100,steps:Array.from({length:n},(_,i)=>({id:'c'+i,sign:'+'+(i+1),total:100+(i+1)*(i+2)/2})),pay:500,was:100,name:id=>id,mine:'c0'})
+ const signs=html=>[...html.matchAll(/<b>\+(\d+)<\/b>/g)].map(m=>+m[1])
+ assert.deepEqual(signs(chain(7)),[1,2,3,4,5,6,7]);assert.doesNotMatch(chain(7),/more</)
+ assert.deepEqual(signs(chain(10)),[1,6,7,8,9,10]);assert.match(chain(10),/>4 more</)
 }
 // in a pack each candidate takes the next place of its own build, also the fourth
 {

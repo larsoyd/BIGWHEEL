@@ -32,7 +32,6 @@ import {looks,mount,pages} from './pages.js'
 import {scout} from './scout.js'
 import {lean,signed,toned} from './signs.js'
 import {dialOf} from './dial.js'
-import {prepare} from './replica.js'
 import {suit} from './suits.js'
 import {motion,step,ease,floorTempo} from './motion.js'
 import {audio} from './audio.js'
@@ -631,7 +630,7 @@ function show(what,table={}){
  }
  focusLayer()
  if(dealt)guide.open(sheetNode,s,dealing?'':looks(what==='gallery'?what:'relics',s,looked,filter))
- if(dealing)fitHand(sheetNode)
+ if(dealing||dealt)fitHand(sheetNode)
  armed=''
  if(dealing&&!shuffling)openHand(what==='sample',boarding,{calm:boarding,...table},hint)
  else if(!dealing)sheetNode.querySelector('button')?.focus({preventScroll:true})
@@ -639,10 +638,16 @@ function show(what,table={}){
  save()
 }
 // Long texts make a page a little smaller, so that its buttons stay in sight
+// Measured without a scroll bar, which would take width from the cards and so change their height
 function fitHand(node){
- node.style.removeProperty('--fit')
- const over=(node.scrollHeight+node.offsetHeight-node.clientHeight)/node.offsetHeight
- if(over>1&&innerWidth>1.1*innerHeight)node.style.setProperty('--fit',(.996/over).toFixed(3))
+ let fit=1
+ node.style.removeProperty('--fit');node.style.overflow='hidden'
+ for(let k=0;k<3&&innerWidth>1.1*innerHeight;k++){
+  const over=(node.scrollHeight+node.offsetHeight-node.clientHeight)/node.offsetHeight
+  if(over<=1)break
+  fit*=.996/over;node.style.setProperty('--fit',fit.toFixed(3))
+ }
+ node.style.removeProperty('overflow')
 }
 // Cards that lay on the table before the last pick are not dealt a second time
 function openHand(preview,boarding,table,hint){
@@ -697,6 +702,7 @@ function look(id){
  },soft)
  for(const tile of node.querySelectorAll('.tile'))tile.setAttribute('aria-pressed',String(tile.dataset.action==='look-'+id))
  if(isDealt(state))guide.point(id)
+ if(node.scrollHeight>node.clientHeight)fitHand(node)
  sound('inspect',.34);react.relic(id,.24)
 }
 function close(cue=true){
@@ -991,7 +997,6 @@ function* wings(){
   yield* surge.rehearse(loss)
   yield* orb.rehearse(loss,{...chain,steps:chain.steps.map(step=>({...step,sign:'−300',total:-150}))})
  }
- yield prepare
  yield* rehearsePages($('game'),()=>!foyer.hidden&&!dialog)
  // locked buttons have a look of their own, first seen when a spin starts
  yield async()=>{
