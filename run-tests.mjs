@@ -5,7 +5,7 @@ import {availableParallelism} from 'node:os'
 const LIMIT=60000
 const jobs=['test','style-test','session-test','tempo-test','desktop/runtime-test','windfall-test','digit-test','milestone-test','impact-test','danger-test','loss-test','glide-test','skins-test',
  'pack-test','hud-test','cards-test','tell-test 0','tell-test 1','tell-test 2','pages-test','signs-test','scout-test','dial-test','cascade-test','pair-test','ready-test','rehearsal-test','stock-test','overtime-test','sequence-test','simulation-test 0','simulation-test 1','simulation-test 2','simulation-test 3',
- 'meshes','models-test','plates-test','shaded-test','perf/test','perf/programs-test','perf/look-test','celebration-test','blacktide-test','verified/plays-test 0','verified/plays-test 1','verified/plays-test 2',
+ 'meshes','models-test','plates-test','shaded-test','perf/test','perf/gate-test','perf/programs-test','perf/look-test','celebration-test','blacktide-test','verified/plays-test 0','verified/plays-test 1','verified/plays-test 2',
  'foresight-test 0','foresight-test 1','foresight-test 2','dealt-test 1','dealt-test 2','dealt-test 3','dealt-test 4','verified/rules-test','verified/limits-test','verified/odds-test','verified/bond-test 0','verified/bond-test 6','verified/bond-test 9','verified/reach-test','verified/deal-test 0','verified/deal-test 1','verified/deal-test 2'].map(job=>{
  const [file,...args]=job.split(' ')
  return [file+'.mjs',...args]
