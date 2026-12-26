@@ -12,8 +12,8 @@ for(const [seed,want] of recorded.entries()){
  for(const [i,[kind]] of questions.entries()){const [yes,no]=kinds.get(kind)??[0,0];kinds.set(kind,answers[i].length?[yes+1,no]:[yes,no+1])}
  assert.deepEqual([digest(pack(questions)),digest(pack(answers))],want,'tape '+seed+' no longer follows the proved timelines')
 }
-for(const kind of [1,2,3,4,5,6,7,8,9,10,11,12])assert.ok(kinds.get(kind)[0]>100,'question '+kind+' was hardly asked')
-for(const kind of [2,3,4,6,9,11,12])assert.ok(kinds.get(kind)[1]>4,'no wrong question '+kind+' was asked')
+for(const kind of [1,2,3,4,5,6,7,8,9,10,11,12,13,14])assert.ok(kinds.get(kind)[0]>100,'question '+kind+' was hardly asked')
+for(const kind of [2,3,4,6,9,11,12,13,14])assert.ok(kinds.get(kind)[1]>4,'no wrong question '+kind+' was asked')
 // The clock of any screen gives the same cues, and so do frames that are lost
 const say=desk(),RATES=[24,30,60,75,90,120,144,165,180,240]
 const watch=(play,cues,times)=>{const seen=[];for(const now of times){const [,,,,,,,...came]=[...play=say([4,0,now,...play.slice(0,7),...cues])];seen.push(...came)}return {seen,play:play.slice(0,7)}}

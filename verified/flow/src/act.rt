@@ -1,0 +1,118 @@
+/// Where the player is, and what is offered there
+#[derive(Clone, Copy)]
+pub struct Sight {
+    pub place: u64,
+    pub free: bool,
+    pub ready: bool,
+    pub left: bool,
+    pub right: bool,
+    pub far_left: bool,
+    pub far_right: bool,
+    pub hearts: bool,
+    pub diamonds: bool,
+    pub spades: bool,
+    pub safe: bool,
+    pub open: bool,
+    pub rolls: bool,
+    pub lives: bool,
+    pub cards: u64,
+    pub picked: u64,
+}
+
+fn card(s: Sight, n: u64) -> u64
+    requires { s.cards ≤ 1000 }
+    ensures { result ≡ specs.card s n }
+{
+    if 1 <= n && n <= s.cards { 20 + n } else { 0 }
+}
+
+fn cabinet(key: u64) -> u64
+    ensures { result ≡ specs.cabinet key }
+{
+    match key {
+        1 | 2 | 3 => 3 + key,
+        10 => 1,
+        12 => 12,
+        13 => 2,
+        14 => 3,
+        15 => 7,
+        16 => 13,
+        17 => 14,
+        20 => 19,
+        21 => 20,
+        _ => 0,
+    }
+}
+
+fn styles(s: Sight, key: u64) -> u64
+    requires few { s.cards ≤ 1000 }
+    requires { s.picked ≤ 1000 }
+    ensures { result ≡ specs.styles s key }
+{
+    if key == 12 {
+        return 10;
+    }
+    if key == 10 || key == 11 {
+        return if s.open || key == 11 && s.picked > 0 { 9 } else { 8 };
+    }
+    if 1 <= key && key <= 9 {
+        return card(s, key);
+    }
+    if s.cards == 0 {
+        return 0;
+    }
+    if key == 13 {
+        let before = if s.picked == 0 { 0 } else { s.picked - 1 };
+        return card(s, (before + s.cards - 1) % s.cards + 1);
+    }
+    if key == 14 { card(s, s.picked % s.cards + 1) } else { 0 }
+}
+
+/// The act that a key stands for, 0 for none
+pub fn heard(s: Sight, key: u64) -> u64
+    requires few { s.cards ≤ 1000 }
+    requires { s.picked ≤ 1000 }
+    ensures { result ≡ specs.heard s key }
+{
+    if key == 18 {
+        return 15;
+    }
+    let on = key == 10 || key == 11;
+    match s.place {
+        0 => cabinet(key),
+        1 => if on { 9 } else if key == 12 { 12 } else { 0 },
+        2 => styles(s, key),
+        3 => if on && !s.open { 8 } else if key == 19 { 17 } else if 1 <= key && key <= 9 { card(s, key) } else { 0 },
+        5 => if key == 19 { 18 } else { 0 },
+        6 | 9 => if key == 12 { 16 } else { 0 },
+        10 => if on && !s.open { 8 } else if key == 12 { 16 } else { 0 },
+        7 => if key == 12 { 12 } else { 0 },
+        8 => if key == 12 { 11 } else { 0 },
+        _ => 0,
+    }
+}
+
+/// Whether an act that changes a run, or leads to one, is taken where the player is
+pub fn taken(s: Sight, act: u64) -> bool
+    requires few { s.cards ≤ 1000 }
+    ensures { result ≡ specs.taken s act }
+{
+    let wheel = s.place == 0 && s.free;
+    let table = s.place == 2 || s.place == 3;
+    match act {
+        1 => wheel,
+        2 => wheel && s.left,
+        3 => wheel && s.right,
+        4 => wheel && s.ready && s.hearts,
+        5 => wheel && s.ready && s.diamonds,
+        6 => wheel && s.ready && s.spades,
+        7 => wheel && s.safe,
+        8 => (table || s.place == 10) && !s.open,
+        9 => s.place == 1 || s.place == 2 && s.picked > 0,
+        17 => s.place == 3 && s.open && s.rolls,
+        18 => s.place == 5 && s.lives,
+        19 => wheel && s.far_left,
+        20 => wheel && s.far_right,
+        _ => table && 20 < act && act <= 20 + s.cards,
+    }
+}

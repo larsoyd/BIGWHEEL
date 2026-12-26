@@ -1,3 +1,4 @@
+use crate::act::*;
 use crate::clock::*;
 use crate::deed::*;
 use crate::lay::*;
@@ -40,6 +41,34 @@ fn player(words: &[u64], from: usize, many: usize) -> Option<Play>
     }
     let (back, held, over) = (words[from + 4] != 0, words[from + 5] != 0, words[from + 6] != 0);
     Some(Play { at, since, end, next: next as usize, back, held, over })
+}
+
+/// What is offered, a bit for each. A page holds fewer cards than this
+fn sight(words: &[u64]) -> Option<Sight>
+    ensures { (s : types.act-Sight) → result ≡ Some s → length words.now ≡ 6 × s.cards ≤ 1000 × s.picked ≤ 1000 }
+{
+    if words.len() != 6 || words[3] > 1000 || words[4] > 1000 {
+        return None;
+    }
+    let flags = words[2];
+    Some(Sight {
+        place: words[1],
+        free: flags % 2 == 1,
+        ready: flags / 2 % 2 == 1,
+        left: flags / 4 % 2 == 1,
+        right: flags / 8 % 2 == 1,
+        hearts: flags / 16 % 2 == 1,
+        diamonds: flags / 32 % 2 == 1,
+        spades: flags / 64 % 2 == 1,
+        safe: flags / 128 % 2 == 1,
+        open: flags / 256 % 2 == 1,
+        rolls: flags / 512 % 2 == 1,
+        lives: flags / 1024 % 2 == 1,
+        far_left: flags / 2048 % 2 == 1,
+        far_right: flags / 4096 % 2 == 1,
+        cards: words[3],
+        picked: words[4],
+    })
 }
 
 fn tell(play: Play, out: &mut Vec<u64>) {
@@ -117,6 +146,12 @@ pub fn answer(deeds: &mut Deeds, words: &[u64]) -> Vec<u64> {
                     out.push(moment);
                 }
             }
+        },
+        13 => if let Some(s) = sight(words) {
+            out.push(heard(s, words[5]));
+        },
+        14 => if let Some(s) = sight(words) {
+            out.push(flag(taken(s, words[5])));
         },
         _ => {}
     }

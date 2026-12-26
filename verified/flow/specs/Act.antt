@@ -1,0 +1,63 @@
+-- What a key means where the player is, and which acts are taken there. A button or a touch names
+-- its act by itself, so all of them end in the same acts
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌/◌
+from RattleGenerated.Prelude use Bool, List, [], cond, eqb, false, leb, ltb, not, true, ◌%◌, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌
+from Rattle.flow.types use act-Sight as Sight
+
+-- Keys: 1 to 9 digits, 10 space, 11 enter, 12 escape, 13 and 14 left and right, 15 F, 16 I, 17 S,
+-- 18 M, 19 R, 20 and 21 left and right with shift
+abbrev pub digit : (key : ℕ) → Bool
+digit key = leb 1 key && leb key 9
+
+-- Act 20 + n is card n. Cards counts the ones that can be chosen by now, from the first on
+abbrev pub card : Sight → (n : ℕ) → ℕ
+card s n = cond (leb 1 n && leb n s.cards) (20 + n) 0
+
+-- Acts: 1 spin, 2 and 3 nudge, 4 to 6 suit, 7 leave the floor, 8 skip the deal, 9 go on, 10 back,
+-- 11 close, 12 settings, 13 relics, 14 playstyle, 15 sound, 16 the tests, 19 and 20 nudge by two
+abbrev pub cabinet : (key : ℕ) → ℕ
+cabinet key = cond (leb 1 key && leb key 3) (3 + key) (cond (eqb key 10) 1 (cond (eqb key 12) 12 (cond (eqb key 13) 2
+    (cond (eqb key 14) 3 (cond (eqb key 15) 7 (cond (eqb key 16) 13 (cond (eqb key 17) 14 (cond (eqb key 20) 19 (cond (eqb key 21) 20 0)))))))))
+
+abbrev pub on : (key : ℕ) → Bool
+on key = eqb key 10 || eqb key 11
+
+-- While the cards turn, space shows them all and enter starts with the one that is picked
+abbrev pub styles : Sight → (key : ℕ) → ℕ
+styles s key = cond (eqb key 12) 10 (cond (on key) (cond (s.open || eqb key 11 && ltb 0 s.picked) 9 8) (cond (digit key) (card s key)
+    (cond (eqb s.cards 0) 0 (cond (eqb key 13) (card s ((cond (eqb s.picked 0) 0 (s.picked - 1) + s.cards - 1) % s.cards + 1))
+      (cond (eqb key 14) (card s (s.picked % s.cards + 1)) 0)))))
+
+-- Act 17 draws again and act 18 goes on with another life
+abbrev pub pack : Sight → (key : ℕ) → ℕ
+pack s key = cond (on key && not s.open) 8 (cond (eqb key 19) 17 (cond (digit key) (card s key) 0))
+
+-- Places: 0 cabinet, 1 title, 2 playstyles, 3 pack, 4 crossing, 5 end of a run, 6 a page of the tests,
+-- 7 the tests, 8 any other page, 9 a payout and 10 a pack that are only shown
+abbrev pub heard : Sight → (key : ℕ) → ℕ
+heard s key = cond (eqb key 18) 15 (cond (eqb s.place 0) (cabinet key) (cond (eqb s.place 1) (cond (on key) 9 (cond (eqb key 12) 12 0))
+    (cond (eqb s.place 2) (styles s key) (cond (eqb s.place 3) (pack s key)
+      (cond (eqb key 12) (cond (eqb s.place 6 || eqb s.place 9 || eqb s.place 10) 16 (cond (eqb s.place 7) 12 (cond (eqb s.place 8) 11 0)))
+        (cond (eqb s.place 5 && eqb key 19) 18 (cond (eqb s.place 10 && on key && not s.open) 8 0)))))))
+
+-- The acts that change a run or lead to one, each where it is offered
+abbrev pub offers : Sight → (act : ℕ) → Bool
+offers s act = cond (eqb act 1) true (cond (eqb act 2) s.left (cond (eqb act 3) s.right (cond (eqb act 4) (s.ready && s.hearts)
+    (cond (eqb act 5) (s.ready && s.diamonds) (cond (eqb act 6) (s.ready && s.spades) (cond (eqb act 7) s.safe (cond (eqb act 19) s.far_left (cond (eqb act 20) s.far_right false))))))))
+
+abbrev pub wheel : Sight → (act : ℕ) → Bool
+wheel s act = eqb s.place 0 && s.free && offers s act
+
+abbrev pub table : Sight → (act : ℕ) → Bool
+table s act = cond (eqb act 8) ((eqb s.place 2 || eqb s.place 3 || eqb s.place 10) && not s.open)
+    ((eqb s.place 2 || eqb s.place 3) && ltb 20 act && leb act (20 + s.cards))
+
+abbrev pub onward : Sight → (act : ℕ) → Bool
+onward s act = eqb act 9 && (eqb s.place 1 || eqb s.place 2 && ltb 0 s.picked)
+
+abbrev pub again : Sight → (act : ℕ) → Bool
+again s act = eqb act 17 && eqb s.place 3 && s.open && s.rolls || eqb act 18 && eqb s.place 5 && s.lives
+
+abbrev pub taken : Sight → (act : ℕ) → Bool
+taken s act = wheel s act || table s act || onward s act || again s act

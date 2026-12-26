@@ -1,8 +1,9 @@
-//! Timelines, their cues, who may move a thing, and the wheel under its pointer.
+//! Timelines, their cues, who may move a thing, the wheel under its pointer, and what a key means.
 //! Times are whole microseconds.
 #![targets("x86_64-linux")]
 #![total]
 
+mod act;
 mod clock;
 mod deed;
 mod lay;
@@ -10,6 +11,7 @@ mod play;
 mod wheel;
 mod wire;
 
+pub use crate::act::{Sight, heard, taken};
 pub use crate::clock::{Clock, LEAP, pass};
 pub use crate::deed::{Deeds, claim, holds, release};
 pub use crate::lay::{LONGEST, lay};
