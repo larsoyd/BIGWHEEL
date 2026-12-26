@@ -1,0 +1,151 @@
+-- The curve that carries everything that moves, over the real numbers.
+-- It leaves with the place, speed and force that a thing has, and comes to rest at its goal
+
+from mathlib.Algebra.Arithmetic.NatCast use #◌
+from mathlib.Analysis.Calculus.Deriv.Basic use HasDerivAt
+from mathlib.Basic.Real.Basic use ℝ
+from mathlib.Instances.Analysis use all_analysis
+from mathlib.Prelude.Base use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌^ₙ◌, ◌≡◌, ◌≤◌, -◌
+from mathlib.SolverAdapter.Calls use by_default, by_ring, found, linarith, over_field, square, terms, ◌✕◌, ◌⨾◌
+from mathlib.SolverAdapter.Search.Analysis use derivatives
+from mathlib.SolverAdapter.Search.DerivativesWithin use has_deriv
+
+-- What is left of the way, of the first speed and of half the first force after a share of the time
+abbrev pub way : ℝ → ℝ
+way u = (𝟙 - u) ^ₙ 3 * (𝟙 + # 3 * u + # 6 * u ^ₙ 2)
+
+abbrev pub speed : ℝ → ℝ
+speed u = (𝟙 - u) ^ₙ 3 * u * (𝟙 + # 3 * u)
+
+abbrev pub force : ℝ → ℝ
+force u = (𝟙 - u) ^ₙ 3 * u ^ₙ 2
+
+abbrev pub way1 : ℝ → ℝ
+way1 u = - (# 30 * u ^ₙ 2 * (𝟙 - u) ^ₙ 2)
+
+abbrev pub speed1 : ℝ → ℝ
+speed1 u = (𝟙 - u) ^ₙ 2 * (𝟙 - # 3 * u) * (𝟙 + # 5 * u)
+
+abbrev pub force1 : ℝ → ℝ
+force1 u = u * (𝟙 - u) ^ₙ 2 * (# 2 - # 5 * u)
+
+abbrev pub way2 : ℝ → ℝ
+way2 u = - (# 60 * u * (𝟙 - u) * (𝟙 - # 2 * u))
+
+abbrev pub speed2 : ℝ → ℝ
+speed2 u = - (# 12 * u * (𝟙 - u) * (# 3 - # 5 * u))
+
+abbrev pub force2 : ℝ → ℝ
+force2 u = # 2 * (𝟙 - u) * (𝟙 - # 8 * u + # 10 * u ^ₙ 2)
+
+-- Where a thing is, how fast it goes and what pushes it. The goal is at 0, h is half the first force
+abbrev pub at : (e v h u : ℝ) → ℝ
+at e v h u = e * way u + v * speed u + h * force u
+
+abbrev pub at1 : (e v h u : ℝ) → ℝ
+at1 e v h u = e * way1 u + v * speed1 u + h * force1 u
+
+abbrev pub at2 : (e v h u : ℝ) → ℝ
+at2 e v h u = e * way2 u + v * speed2 u + h * force2 u
+
+-- They are each other's slopes
+pub moves : (e v h u : ℝ) → HasDerivAt (λ (y : ℝ). at e v h y) (at1 e v h u) u
+moves e v h u = has_deriv (search derivatives depth 16 fits 6000) (by_ring (reify terms) tt)
+
+pub pushes : (e v h u : ℝ) → HasDerivAt (λ (y : ℝ). at1 e v h y) (at2 e v h u) u
+pushes e v h u = has_deriv (search derivatives depth 16) (by_ring (reify terms) tt)
+
+-- No break where a curve begins
+pub begins : (e v h : ℝ) → at e v h 𝟘 ≡ e
+begins e v h = by_ring (reify terms) tt
+
+pub begins1 : (e v h : ℝ) → at1 e v h 𝟘 ≡ v
+begins1 e v h = by_ring (reify terms) tt
+
+pub begins2 : (e v h : ℝ) → at2 e v h 𝟘 ≡ # 2 * h
+begins2 e v h = by_ring (reify terms) tt
+
+-- At rest at the goal
+pub ends : (e v h : ℝ) → at e v h 𝟙 ≡ 𝟘
+ends e v h = by_ring (reify terms) tt
+
+pub ends1 : (e v h : ℝ) → at1 e v h 𝟙 ≡ 𝟘
+ends1 e v h = by_ring (reify terms) tt
+
+pub ends2 : (e v h : ℝ) → at2 e v h 𝟙 ≡ 𝟘
+ends2 e v h = by_ring (reify terms) tt
+
+-- A push of 20 ways at the start, from rest, is the curve that never turns back
+pub pushed : (e u : ℝ) → at e 𝟘 (- (# 10 * e)) u ≡ e * (𝟙 - u) ^ₙ 4 * (𝟙 + # 4 * u)
+pushed e u = by_ring (reify terms) tt
+
+-- How far the three shares can reach
+pub way_small : (u : ℝ) → 𝟘 ≤ u → u ≤ 𝟙 → way u ≤ 𝟙
+way_small u from_start to_end =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ to_end) (reify terms) found tt in
+    let one = from_start ✕ square u in
+    linarith (over_field ℝ ⨾ one ✕ square (𝟙 - u) ⨾ one ✕ left ⨾ one) (reify terms) found tt
+
+pub way_ahead : (u : ℝ) → 𝟘 ≤ u → u ≤ 𝟙 → 𝟘 ≤ way u
+way_ahead u from_start to_end =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ to_end) (reify terms) found tt in
+    let cube = left ✕ square (𝟙 - u) in
+    linarith (over_field ℝ ⨾ cube ⨾ cube ✕ from_start ⨾ cube ✕ square u) (reify terms) found tt
+
+pub speed_ahead : (u : ℝ) → 𝟘 ≤ u → u ≤ 𝟙 → 𝟘 ≤ speed u
+speed_ahead u from_start to_end =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ to_end) (reify terms) found tt in
+    let part = (left ✕ square (𝟙 - u)) ✕ from_start in
+    linarith (over_field ℝ ⨾ part ⨾ part ✕ from_start) (reify terms) found tt
+
+-- A fifth of the first speed, the most at a third of the time
+pub speed_small : (u : ℝ) → 𝟘 ≤ u → u ≤ 𝟙 → # 5 * speed u ≤ 𝟙
+speed_small u from_start to_end =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ to_end) (reify terms) found tt in
+    let peak = square (# 3 * u - 𝟙) in
+    linarith (over_field ℝ ⨾ peak ⨾ peak ✕ left ⨾ (peak ✕ left) ✕ (from_start ✕ left)) (reify terms) found tt
+
+pub force_ahead : (u : ℝ) → 𝟘 ≤ u → u ≤ 𝟙 → 𝟘 ≤ force u
+force_ahead u from_start to_end =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ to_end) (reify terms) found tt in
+    linarith (over_field ℝ ⨾ (left ✕ square (𝟙 - u)) ✕ square u) (reify terms) found tt
+
+-- And a 25th of half the first force, the most at two fifths of the time
+pub force_small : (u : ℝ) → 𝟘 ≤ u → u ≤ 𝟙 → # 25 * force u ≤ 𝟙
+force_small u from_start to_end =
+    let left : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ to_end) (reify terms) found tt in
+    let peak = square (# 5 * u - # 2) in
+    linarith (over_field ℝ ⨾ peak ⨾ peak ✕ left ⨾ (peak ✕ left) ✕ from_start ⨾ (peak ✕ left) ✕ (from_start ✕ left)) (reify terms) found tt
+
+-- A thing is never further past its goal than its first speed and force can carry it
+pub overshoot : (e v h b c u : ℝ) → 𝟘 ≤ u → u ≤ 𝟙 → 𝟘 ≤ e → - b ≤ v → 𝟘 ≤ b → - c ≤ h → 𝟘 ≤ c
+    → - (# 5 * b + c) ≤ # 25 * at e v h u
+overshoot e v h b c u from_start to_end ahead slow b_up weak c_up =
+    let vb : 𝟘 ≤ v + b = linarith (over_field ℝ ⨾ slow) (reify terms) found tt in
+    let hc : 𝟘 ≤ h + c = linarith (over_field ℝ ⨾ weak) (reify terms) found tt in
+    let s_left : 𝟘 ≤ 𝟙 - # 5 * speed u = linarith (over_field ℝ ⨾ speed_small u from_start to_end) (reify terms) found tt in
+    let f_left : 𝟘 ≤ 𝟙 - # 25 * force u = linarith (over_field ℝ ⨾ force_small u from_start to_end) (reify terms) found tt in
+    linarith
+      (over_field ℝ ⨾ ahead ✕ way_ahead u from_start to_end ⨾ vb ✕ speed_ahead u from_start to_end ⨾ hc ✕ force_ahead u from_start to_end
+        ⨾ b_up ✕ s_left ⨾ c_up ✕ f_left)
+      (reify terms) found tt
+
+-- Pushed off from rest it only ever comes nearer
+abbrev pub push : ℝ → ℝ
+push u = (𝟙 - u) ^ₙ 4 * (𝟙 + # 4 * u)
+
+pub nearer : (u w : ℝ) → 𝟘 ≤ u → u ≤ w → w ≤ 𝟙 → push w ≤ push u
+nearer u w from_start later to_end =
+    let y : 𝟘 ≤ 𝟙 - w = linarith (over_field ℝ ⨾ to_end) (reify terms) found tt in
+    let x : 𝟘 ≤ 𝟙 - u = linarith (over_field ℝ ⨾ to_end ⨾ later) (reify terms) found tt in
+    let d : 𝟘 ≤ w - u = linarith (over_field ℝ ⨾ later) (reify terms) found tt in
+    let x3 = x ✕ square (𝟙 - u) in
+    let xxy = square (𝟙 - u) ✕ y in
+    let xyy = x ✕ square (𝟙 - w) in
+    let y3 = y ✕ square (𝟙 - w) in
+    let w_up : 𝟘 ≤ w = linarith (over_field ℝ ⨾ from_start ⨾ later) (reify terms) found tt in
+    linarith
+      (over_field ℝ
+        ⨾ (d ✕ x3) ✕ from_start ⨾ (d ✕ xxy) ✕ from_start ⨾ (d ✕ xyy) ✕ from_start ⨾ (d ✕ y3) ✕ from_start ⨾ (d ✕ y3) ✕ w_up
+        ⨾ (d ✕ d) ✕ square (𝟙 - u) ⨾ (d ✕ d) ✕ (x ✕ y) ⨾ (d ✕ d) ✕ square (𝟙 - w))
+      (reify terms) found tt
