@@ -12,7 +12,7 @@
  Object.defineProperty(BaseAudioContext.prototype,'currentTime',{get:()=>(performance.now()-soundFrom)/1000})
  const cues=[],start=AudioBufferSourceNode.prototype.start
  AudioBufferSourceNode.prototype.start=function(at=0,...more){
-  if(!this.loop)cues.push({at:soundFrom+1000*at,length:this.buffer?.length??0,told:performance.now()})
+  if(!this.loop)cues.push({at:soundFrom+1000*at,length:this.buffer?.length??0,told:performance.now(),part:more.join()})
   return start.call(this,at,...more)
  }
  function turn(){

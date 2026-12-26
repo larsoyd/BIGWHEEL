@@ -311,7 +311,7 @@ function roll(dir=0){
   }
  }
  react.hit(dir?.54:.95,dir?'#37faff':'#ffb22d')
- if(dir)snd?.nudge(way)
+ if(dir)snd?.nudge(way,p.ticks)
  else{
   if(secured(state)){
    snd?.accent('risk',.54);react.touch($('danger'));react.hit(.72,'#ff4539')
