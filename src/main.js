@@ -26,6 +26,7 @@ import {tally,readout} from './tally.js'
 import {bonus} from './bonus.js'
 import {animatePrizes,names,prize} from './prizes.js'
 import {fortune} from './chance.js'
+import {errand} from './desk.js'
 import {begin,deal,offer,pack as draw} from './dealt.js'
 import {canNudge,card,cashOut,draft,glimpse,goals,guarantee,isDealt,launch,newRun,pick,rarity,readyStyle,recover,revive,secured,setStyle,sheet,shove,skulls,styles,suits,symbol,targetFor,threatened,tiers,wrap} from './run.js'
 import {about,danger,isOver,moves,onWheel,outlooks,perk,pips,rises,status,steering} from './hud.js'
@@ -103,7 +104,7 @@ const accent=(...args)=>{if(!soft&&!document.hidden)render.cue?.(...args)}
 document.addEventListener('visibilitychange',()=>render.reset?.())
 // The skulls on the wheel, and those that the next spin has to miss
 let pack=null,hazards=null,awake=[],bustAt=0
-const guide=scout()
+const guide=scout(),nextPack=errand(),nextRun=errand()
 const coast=waterfront($('sky'))
 const react=reactions(audioBus,()=>soft)
 const sound=audioBus.ui
@@ -111,12 +112,11 @@ function shuffle(){
  const {best,wins}=state
  if(!next.seed)next={seed:fortune(),seen:false}
  const {seed}=next
- guide.deal(seed).then(words=>{
-  if(seed!==next.seed)return
-  deck=words.length?begin(words,best,wins):deal(seed,best,wins)
+ nextRun.run({work:()=>Promise.race([guide.deal(seed),patience()]),done(words){
+  deck=words?.length?begin(words,best,wins):deal(seed,best,wins)
   guide.watch(state,deck)
   if(screenName==='choose'&&!dialog)audition()
- })
+ }})
 }
 function leaveFloor(){
  if(screenName||dialog||busy()||!secured(state)){sound('reject',.2);return}
@@ -568,24 +568,28 @@ const context=()=>({s:state,config:audioBus.config,choir,fast,soft,filter,looked
  menu:!!screenName,older:!isDealt(state)&&isActive(state,started),get pairs(){return isDealt(state)?guide.pairs(state):[]}})
 // Puts the next pack on the table. Mostly it was drawn and worked out while the floor was played,
 // otherwise the cards stay face down until the first one knows its figures
-const PATIENCE=1500
+const PATIENCE=1500,patience=()=>new Promise(done=>setTimeout(done,PATIENCE))
 function dealPack(covered=false){
- const s=state,from=s.run,gone=()=>state!==s||s.run!==from
+ const s=state,from=s.run
  if(!isDealt(s)){draft(s);show('draft');return}
- // behind the tide nobody waits at an empty table
- const late=covered?0:setTimeout(()=>{shuffling=true;show('draft')},80)
- return guide.pack(s).then(async cards=>{
-  if(!cards.length)cards=draw(s,sheet(s).rank)
-  if(!gone()){
+ return nextPack.run({
+  fits:()=>state===s&&s.run===from,
+  // behind the tide nobody waits at an empty table
+  late:covered?null:()=>{shuffling=true;show('draft')},wait:80,
+  async work(wanted){
+   let cards=await Promise.race([guide.pack(s),patience()])
+   if(!wanted())return
+   if(!cards?.length)cards=draw(s,sheet(s).rank)
    const next={...s,met:[]}
    offer(next,cards)
-   await Promise.race([guide.figures(next),new Promise(done=>setTimeout(done,PATIENCE))])
+   await Promise.race([guide.figures(next),patience()])
+   return cards
+  },
+  done(cards){
+   const placed=shuffling
+   shuffling=false
+   offer(s,cards);show('draft',{placed:placed||covered,wait:covered})
   }
-  clearTimeout(late)
-  const placed=shuffling
-  shuffling=false
-  if(gone())return
-  offer(s,cards);show('draft',{placed:placed||covered,wait:covered})
  })
 }
 const page=glider($('sheet'))
@@ -669,6 +673,7 @@ function take(id){
  if(dialog!=='draft'||!pack)return
  if(!pack.ready&&crossing(state))pack.skip()
  if(!pack.ready)return
+ nextPack.cancel()
  medal.clear();pick(state,id);again=state.phase==='draft';if(!again)hazards=null
  react.relic(id);sound('advance',.37)
  if(again){show('draft',{laid:true});return}
@@ -726,7 +731,7 @@ function refreshSound(){
  if(key){key.innerHTML=icon(audioBus.config.enabled?'sound':'muted');key.setAttribute('aria-pressed',String(audioBus.config.enabled))}
 }
 function lobby(name,from=''){
- render.reset?.()
+ nextPack.cancel();render.reset?.()
  keys.stop()
  if(pack){pack.cancel();pack=null}
  screenName=name;returnTo=from;choice=''
@@ -777,6 +782,7 @@ function selectCard(id,focus=false){
  react.relic(id)
 }
 function practice(floor){
+ nextPack.cancel()
  if(dialog)close(false)
  parked??={state,started}
  state=practiceRun(floor);started=true;ang=0

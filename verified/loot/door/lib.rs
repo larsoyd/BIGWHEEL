@@ -9,6 +9,8 @@ const SHAPE: u64 = 41;
 // those for fair numbers and for the seed of a run
 const DRAW: u64 = 50;
 const SEED: u64 = 51;
+// who still waits for an answer
+const WAIT: u64 = 52;
 
 struct Desk {
     words: Vec<f64>,
@@ -43,6 +45,7 @@ pub extern "C" fn ask() -> usize {
             Some(&SHAPE) => form::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             Some(&DRAW) => draws::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             Some(&SEED) => draws::sown(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&WAIT) => desk::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             _ => draws::seal(&words, answer(&mut desk.table, &draws::hide(&words))).iter().map(|&n| n as f64).collect(),
         };
         desk.words.len()
