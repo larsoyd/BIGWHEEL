@@ -1,0 +1,6 @@
+case = cyl(0.98, 0.34, axis="y", segs=44) | bevel(all, 0.07) | ink(blue)
+face = cyl(0.78, 0.42, axis="y", segs=40) | bevel(all, 0.03) | ink(ivory)
+marks = join(ball((0, -0.22, 0.62), 0.08), [ball((0, -0.22, -0.62), 0.08), ball((0.62, -0.22, 0), 0.08), ball((-0.62, -0.22, 0), 0.08)]) | ink(night)
+north = sign([(-0.22, 0), (0.22, 0), (0, 0.72)], 0.14, 0.01) | rot(0, 38, 0) | move(0, -0.28, 0) | ink(red)
+south = sign([(-0.22, 0), (0.22, 0), (0, -0.72)], 0.14, 0.01) | rot(0, 38, 0) | move(0, -0.28, 0) | ink(night)
+hub = cyl(0.13, 0.2, axis="y", segs=18) | move(0, -0.32, 0) | ink(gold)

@@ -38,7 +38,7 @@ pub extern "C" fn ask() -> usize {
             // all relics of a seed, kept for the packs that follow
             Some(&KNOW) => {
                 let base = [words[2], words[3]];
-                desk.known = (0..72).map(|k| card(&mut desk.table, words[1], k, &base)).collect();
+                desk.known = (0..72).map(|k| card(&mut desk.table, words[1], k, &base, 0, &mut [0; 6])).collect();
                 vec![1]
             }
             Some(&PACK) => laid(&mut desk.table, &words, &mut Cursor { at: 1, sound: true }, &desk.known),

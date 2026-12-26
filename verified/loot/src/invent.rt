@@ -1,0 +1,480 @@
+use crate::board::*;
+use crate::deal::*;
+use crate::field::*;
+use crate::odds::*;
+use crate::pairs::PAIRS;
+use crate::rule::*;
+
+/// An idea for a card. Nothing is known of it but that a save could hold it
+#[derive(Clone, Copy)]
+pub struct Draft {
+    pub relic: Relic,
+    /// Which of the two gains gets the size that makes the card as strong as its rarity
+    pub dial: u8,
+    /// Whether the cost only bites together with the gains, so that it can't be weighed alone
+    pub hollow: bool,
+    ghost terms: { dial < 2 },
+}
+
+// why an idea was refused
+pub const ODD: u8 = 1;
+pub const CHEAP: u8 = 2;
+pub const WEAK: u8 = 3;
+pub const STRONG: u8 = 4;
+pub const IDLE: u8 = 5;
+
+/// What the relics of a run remember from spin to spin: three things of thirteen, as a set.
+/// Pressure and crates come up more often than the others
+pub fn memory(seed: u64) -> u64 {
+    let mut r = stream(seed, 1002);
+    let mut set = 1;
+    for _ in 0..3 {
+        let n = draw(&mut r, 19) as u8;
+        let mut k = if n < 11 { n + 1 } else if n < 15 { 12 } else { 13 };
+        for _ in 0..3 {
+            if has(set, k) {
+                k = 1 + k % 13;
+            }
+        }
+        set = joined(set, k);
+    }
+    set
+}
+
+fn bit(k: u8) -> u64 {
+    joined(0, k % 64)
+}
+
+/// A line that a save can hold, whatever it is asked for
+fn line(needs: u64, counts: u8, does: u8, size: u64) -> Rule
+    ensures { specs.Line result }
+{
+    Rule {
+        needs: capped(needs, 9007199254740991),
+        counts: capped(counts as u64, 28) as u8,
+        does: capped(does as u64, 103) as u8,
+        size: capped(size, 24) as u16,
+        by: 0,
+    }
+}
+
+fn any(r: &mut u64, from: &[u8]) -> u8
+    requires { 0 < length from.now }
+{
+    from[draw(r, from.len() as u64) as usize]
+}
+
+/// Facts that a line can ask for, with the common ones listed twice
+const FACTS: [u8; 54] = [
+    1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 15, 16, 17, 17, 18, 18, 19, 20,
+    21, 23, 24, 25, 26, 27, 31, 32, 33, 34, 35, 36, 40, 41, 42, 43, 45, 45, 47, 47, 48,
+];
+
+/// Facts that shut each other out
+const EITHER: [[u8; 2]; 9] = [[1, 2], [10, 11], [12, 41], [7, 9], [47, 48], [22, 33], [4, 6], [3, 5], [15, 17]];
+
+fn fact(r: &mut u64, t: &Taste) -> u8 {
+    if t.sea && draw(r, 9) == 0 {
+        return 28;
+    }
+    for _ in 0..40 {
+        let k = any(r, &FACTS);
+        if knows(t, fact_recalls(k)) {
+            return k;
+        }
+    }
+    1
+}
+
+/// The facts that may stand beside one: both can hold, and neither implies the other
+fn mates(a: u8) -> u64 {
+    let gauges = 211106232532992;
+    if a < 44 {
+        let old = PAIRS[a as usize];
+        if old == 0 { 0 } else { old | gauges }
+    } else if a == 47 {
+        PAIRS[21] | bit(45)
+    } else if a == 48 {
+        PAIRS[21] | bit(45)
+    } else {
+        PAIRS[21] | gauges
+    }
+}
+
+/// A fact as a condition, now and then with a second one
+fn when(r: &mut u64, t: &Taste, a: u8, odds: u64) -> u64 {
+    let one = bit(a);
+    if draw(r, 100) >= odds {
+        return one;
+    }
+    for _ in 0..12 {
+        let b = fact(r, t);
+        if (b != a) & has(mates(a), b % 64) {
+            return one | bit(b);
+        }
+    }
+    one
+}
+
+/// Gains that come in sizes: those that may count something, and all
+const COUNTED: [u8; 13] = [1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 7, 13, 14];
+const SIZES: [u8; 16] = [1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 7, 7, 8, 13, 14, 15];
+/// What a line can count. The first are numbers on the wheel, which no multiplier may use
+const NUMBERS: [u8; 4] = [4, 5, 12, 14];
+const THINGS: [u8; 21] = [1, 2, 3, 6, 7, 8, 9, 10, 11, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28];
+
+/// A gain with a size, for a condition and something to count or 0
+fn paid(r: &mut u64, t: &Taste, needs: u64, counts: u8) -> Rule
+    ensures { specs.Line result }
+{
+    let does = if (counts == 4) | (counts == 5) | (counts == 12) | (counts == 14) {
+        [ADD, EXTRA][draw(r, 2) as usize]
+    } else if counts > 0 {
+        let like = any(r, &COUNTED);
+        if knows(t, act_recalls(like)) { like } else { PLUS }
+    } else {
+        let like = any(r, &SIZES);
+        if knows(t, act_recalls(like)) { like } else { EXTRA }
+    };
+    let rule = line(needs, counts, does, 1);
+    let share = 1 + most(&rule) as u64 / 3;
+    line(needs, counts, does, least(&rule) as u64 + draw(r, share))
+}
+
+/// What one line can fill and another one read: the effect, then the facts and counts that tell of it
+struct Flow {
+    fills: u8,
+    facts: [u8; 3],
+    counts: [u8; 3],
+}
+
+const NONE: u8 = 255;
+/// Pressure, crates, matches, suits, the beat of the wheel, nudges, spins, skulls, chips and rerolls
+const FLOWS: [Flow; 16] = [
+    Flow { fills: FILL, facts: [44, 44, 45], counts: [27, 27, 27] },
+    Flow { fills: STOCK, facts: [47, 48, 47], counts: [28, 28, 28] },
+    Flow { fills: HEAT, facts: [18, 18, 18], counts: [2, 13, 2] },
+    Flow { fills: RENEW, facts: [20, 36, 20], counts: [8, 8, 8] },
+    Flow { fills: TICK, facts: [15, 16, 32], counts: [NONE, NONE, NONE] },
+    Flow { fills: CHARGE, facts: [1, 1, 18], counts: [NONE, NONE, NONE] },
+    Flow { fills: NUDGE, facts: [17, 43, 17], counts: [6, 6, 21] },
+    Flow { fills: SPIN, facts: [39, 41, 13], counts: [3, 1, 22] },
+    Flow { fills: BONES, facts: [26, 26, 26], counts: [4, 5, 14] },
+    Flow { fills: WARD, facts: [37, 37, 37], counts: [7, 7, 24] },
+    Flow { fills: EXTRA, facts: [22, 34, 33], counts: [11, 20, 11] },
+    Flow { fills: YIELD, facts: [22, 22, 34], counts: [11, 11, 20] },
+    Flow { fills: REROLL, facts: [NONE, NONE, NONE], counts: [18, 18, 18] },
+    Flow { fills: BOTH, facts: [17, 43, 17], counts: [6, 25, 6] },
+    Flow { fills: REACH, facts: [17, 21, 31], counts: [6, 25, 9] },
+    Flow { fills: EASE, facts: [22, 22, 33], counts: [11, 20, 11] },
+];
+
+/// A flow that this run remembers, or one that needs no memory
+fn flow(r: &mut u64, t: &Taste) -> usize
+    ensures small { result < 16 }
+{
+    let kept = draw(r, 100) < 70;
+    let mut last = 6;
+    for _ in 0..30 {
+        let k = draw(r, 16) as usize;
+        let needs = act_recalls(FLOWS[k].fills);
+        if knows(t, needs) {
+            last = k;
+            if !kept | (needs > 0) {
+                return k;
+            }
+        }
+    }
+    last
+}
+
+/// One of three facts or counts that the run remembers, or none
+fn told(r: &mut u64, t: &Taste, from: &[u8; 3], counts: bool) -> u8 {
+    let at = draw(r, 3) as usize;
+    for j in 0..3 {
+        let k = from[(at + j) % 3];
+        if (k != NONE) && knows(t, if counts { count_recalls(k) } else { fact_recalls(k) }) {
+            return k;
+        }
+    }
+    NONE
+}
+
+/// Two gains, of which one fills what the other one reads
+fn engine(r: &mut u64, t: &Taste) -> (Rule, Rule, u8)
+    ensures { specs.Line result.0 × specs.Line result.1 }
+{
+    let k = flow(r, t);
+    let f = &FLOWS[k];
+    let mut reads = told(r, t, &f.facts, false);
+    let mut counts = told(r, t, &f.counts, true);
+    let pressure = f.fills == FILL;
+    if pressure {
+        // full pressure is worth a gain by itself, and anything less is counted
+        if reads == 45 {
+            counts = 0;
+        }
+    } else if (counts != NONE) & (reads != NONE) {
+        if draw(r, 2) == 0 { reads = 0 } else { counts = 0 }
+    }
+    if reads == NONE {
+        reads = 0;
+    }
+    if counts == NONE {
+        counts = 0;
+    }
+    let mut needs = if reads == 0 { if draw(r, 3) == 0 { 1 } else { bit(fact(r, t)) } } else { when(r, t, reads, 40) };
+    if pressure {
+        needs = needs | bit(44);
+    }
+    let reader = paid(r, t, needs, counts);
+    let lasting = (f.fills >= 32) & (f.fills < 64);
+    let from = fact(r, t);
+    let filler = if lasting {
+        let size = if f.fills == BONES { 4 + draw(r, 9) } else if f.fills == EASE { 5 * (1 + draw(r, 3)) } else { 1 };
+        line(OPENS, 0, f.fills, size)
+    } else if (f.fills == EXTRA) | (f.fills == YIELD) | (f.fills == CHARGE) {
+        let rule = line(1, 0, f.fills, 1);
+        let share = 1 + most(&rule) as u64 / 3;
+        line(when(r, t, from, 25), 0, f.fills, least(&rule) as u64 + draw(r, share))
+    } else {
+        let size = if pressure | (f.fills == STOCK) { 1 + draw(r, 3) } else { 1 };
+        let always = pressure & (draw(r, 6) == 0);
+        line(if always { 1 } else { when(r, t, from, 30) }, 0, f.fills, size)
+    };
+    (filler, reader, if pressure { 44 } else { reads })
+}
+
+const SHAPES: [u8; 5] = [DYE, MINT, STOW, LOAD, SHUN];
+/// Facts that are printed on a wedge, the last one only at sea
+const FACES: [u8; 11] = [3, 4, 5, 6, 7, 8, 9, 21, 31, 40, 28];
+
+/// A change of the wheel and a gain on the wedges that it changes
+fn bend(r: &mut u64, t: &Taste) -> (Rule, Rule)
+    ensures { specs.Line result.0 × specs.Line result.1 }
+{
+    let from = FACES[draw(r, if t.sea { 11 } else { 10 }) as usize];
+    let does = any(r, &SHAPES);
+    let mut suit = 3 + draw(r, 4) as u8;
+    if suit == from {
+        suit = 3 + (suit - 2) % 4;
+    }
+    let (size, read) = if does == DYE {
+        (suit as u64, if draw(r, 3) == 0 { 1 } else { suit })
+    } else if does == MINT {
+        (2 + draw(r, 5), if draw(r, 2) == 0 { from } else { 9 })
+    } else if does == STOW {
+        (1 + draw(r, 3), if t.sea && draw(r, 2) == 0 { 28 } else { from })
+    } else if does == SHUN {
+        (1, FACES[draw(r, 10) as usize])
+    } else {
+        (1, from)
+    };
+    let counts = if draw(r, 3) == 0 { count(r, t) } else { 0 };
+    let needs = when(r, t, read, 25);
+    (line(bit(from), 0, does, size), paid(r, t, needs, counts))
+}
+
+fn count(r: &mut u64, t: &Taste) -> u8 {
+    if draw(r, 6) == 0 {
+        return any(r, &NUMBERS);
+    }
+    for _ in 0..20 {
+        let k = any(r, &THINGS);
+        if knows(t, count_recalls(k)) & (k != 27) {
+            return k;
+        }
+    }
+    10
+}
+
+/// Gains on two sides of one question
+fn swing(r: &mut u64, t: &Taste) -> (Rule, Rule)
+    ensures { specs.Line result.0 × specs.Line result.1 }
+{
+    let mut sides = EITHER[draw(r, 9) as usize];
+    if !(knows(t, fact_recalls(sides[0])) & knows(t, fact_recalls(sides[1]))) {
+        sides = EITHER[0];
+    }
+    let turned = draw(r, 2) as usize;
+    let counts = if draw(r, 3) == 0 { count(r, t) } else { 0 };
+    let one = when(r, t, sides[turned], 20);
+    let other = when(r, t, sides[1 - turned], 20);
+    (paid(r, t, one, counts), paid(r, t, other, 0))
+}
+
+/// Gains without a size, and rare ones
+const ONCE: [u8; 36] = [
+    5, 5, 6, 10, 10, 11, 11, 12, 12, 16, 16, 19, 33, 34, 34, 35, 36, 36, 37, 38, 38, 39, 39, 41, 43, 44, 44, 45, 46, 46, 47,
+    48, 49, 50, 51, 52,
+];
+const SELDOM: [u8; 5] = [53, 54, 55, 56, 57];
+
+/// One gain with a size, and maybe one of another kind
+fn single(r: &mut u64, t: &Taste, rank: u8) -> (Rule, Rule)
+    ensures { specs.Line result.0 × specs.Line result.1 }
+{
+    let counts = if draw(r, 5) < 2 { count(r, t) } else { 0 };
+    let from = fact(r, t);
+    let needs = when(r, t, from, 45);
+    let first = paid(r, t, needs, counts);
+    if draw(r, 100) >= [45, 70, 90, 100][rank as usize % 4] {
+        return (first, NOTHING);
+    }
+    let does = if draw(r, 12) == 0 { pick(r, t, &SELDOM, ACT) } else { pick(r, t, &ONCE, ACT) };
+    (first, complete(r, t, does, 0, 0))
+}
+
+/// Costs of a landing, for a condition that the gains ask for too
+const BITES: [u8; 8] = [LOSE, HALVE, FINE, FINE, TITHE, SNAG, ALERT, BLUR];
+
+/// A cost, and whether it only bites together with the gains
+fn price(r: &mut u64, t: &Taste, first: &Rule, second: &Rule, hook: u8) -> (Rule, bool)
+    ensures { specs.Line result.0 }
+{
+    let fills = first.does;
+    let from = fact(r, t);
+    if (fills == FILL) | (fills == STOCK) | (fills == HEAT) {
+        let empties = if fills == FILL { LEAK } else if fills == STOCK { SPILL } else { COOL };
+        if draw(r, 10) < 3 {
+            let size = if fills == HEAT { 1 } else { 1 + draw(r, 3) };
+            return (line(when(r, t, from, 20), 0, empties, size), true);
+        }
+    }
+    if (hook < 64) & (hook > 0) && draw(r, 10) < 3 {
+        let does = any(r, &BITES);
+        let rule = line(1, 0, if knows(t, act_recalls(does)) { does } else { LOSE }, 1);
+        let share = 1 + most(&rule) as u64 / 2;
+        let own = (hook >= 44) | (hook == 37) | (hook == 17);
+        return (line(when(r, t, hook, 15), 0, rule.does, least(&rule) as u64 + draw(r, share)), own);
+    }
+    let does = pick(r, t, &PRICES, ACT);
+    (complete(r, t, does, 0, 0), false)
+}
+
+/// Puts an idea together. It may be useless or absurd, the check below sees to that
+fn propose(r: &mut u64, t: &Taste, rank: u8) -> Draft {
+    let way = draw(r, 100);
+    let mut hook = 0;
+    let (mut first, mut second) = if way < 46 {
+        let (a, b, tells) = engine(r, t);
+        hook = tells;
+        (a, b)
+    } else if way < 62 {
+        bend(r, t)
+    } else if way < 74 {
+        swing(r, t)
+    } else {
+        single(r, t, rank)
+    };
+    let (cost, hollow) = price(r, t, &first, &second, hook);
+    let turns = [TURN, FLIP, DRIFT][draw(r, 3) as usize];
+    let twist = if draw(r, 8) == 0 { complete(r, t, turns, 0, 0) } else { NOTHING };
+    let mut dial = if way < 62 { 1 } else { 0 };
+    if (way < 62) && draw(r, 2) == 0 {
+        (first, second) = (second, first);
+        dial = 0;
+    }
+    let parts = if rank < 3 { [first, second, cost, twist] } else { [first, second, NOTHING, NOTHING] };
+    Draft { relic: Relic { parts }, dial, hollow }
+}
+
+/// Whether two lines undo or repeat each other
+fn tangled(relic: &Relic) -> bool {
+    let [a, b, c, _] = relic.parts;
+    clash(&a, &b) | clash(&a, &c) | clash(&b, &c) | opposed(a.does, c.does) | opposed(b.does, c.does)
+        | (a.does == b.does) & (a.needs == b.needs)
+}
+
+fn empty(r: &Rule) -> bool
+    ensures { result ≡ true → r.now ≡ specs.nothing }
+{
+    (r.needs == 1) & (r.counts == 0) & (r.does == 0) & (r.size == 0) & (r.by == 0)
+}
+
+/// Whether an idea has the build of a relic: a gain and maybe another, then a cost and maybe a twist
+pub fn lawful(relic: &Relic, rank: u8) -> bool
+    requires { rank ≤ 3 }
+    ensures { result ≡ true → specs.Legal rank relic.now }
+{
+    let [a, b, c, d] = &relic.parts;
+    if (a.does == 0) | costs(a.does) | twists(a.does) | costs(b.does) | twists(b.does) {
+        return false;
+    }
+    if rank == 3 { empty(c) & empty(d) } else { costs(c.does) & (empty(d) | twists(d.does)) }
+}
+
+/// The check that every card of a newer run has to pass. It trusts nothing about the idea.
+/// The solver sizes it until it is as strong as its rarity asks, and each line has to matter
+pub fn admit(t: &mut Table, r: &mut u64, sea: bool, style: bool, rank: u8, base: u64, draft: &Draft) -> Result<Relic, u8>
+    requires { rank ≤ 3 × base ≤ 3000000 }
+    ensures legal { (relic : types.deal-Relic) → result ≡ Ok relic → specs.Legal rank relic }
+    ensures fair {
+        (relic : types.deal-Relic) → result ≡ Ok relic →
+            specs.Fair sea style rank base relic × specs.Earned sea relic (500 * specs.least_toll rank)
+    }
+{
+    let b = band(rank, style);
+    let mut relic = draft.relic;
+    if !lawful(&relic, rank) | tangled(&relic) {
+        return Err(ODD);
+    }
+    if (rank < 3) & !draft.hollow {
+        let mut toll = Relic { parts: [NOTHING, NOTHING, relic.parts[2], NOTHING] };
+        let aim = less(base, 1000 * (b.toll + draw(r, 1 + less(b.steep, b.toll) / 2)));
+        match tune(t, sea, &mut toll, 2, aim, false) {
+            Some(p) => if p + 1000 * b.steep < base {
+                return Err(CHEAP);
+            },
+            None => return Err(CHEAP),
+        }
+        relic.parts[2] = toll.parts[2];
+    }
+    let aim = base + 1000 * (b.low + draw(r, 1 + less(b.high, b.low) / 2));
+    match tune(t, sea, &mut relic, draft.dial as usize, aim, true) {
+        Some(p) => {
+            if p > base + 1000 * b.high {
+                return Err(STRONG);
+            }
+            if !lawful(&relic, rank) || !earned(t, sea, &relic, p, 500 * b.toll) {
+                return Err(IDLE);
+            }
+            Ok(relic)
+        }
+        None => Err(WEAK),
+    }
+}
+
+/// How often ideas were refused for each reason, and at 0 how many were taken
+pub type Tries = [u64; 6];
+
+/// Card k of a newer run, or a playstyle from 100 on. Its number says nothing about what it does
+pub fn invent(t: &mut Table, seed: u64, k: u8, rank: u8, base: u64, tries: &mut Tries) -> Option<Relic>
+    requires { rank ≤ 3 × k ≤ 111 × base ≤ 3000000 }
+    ensures legal { (relic : types.deal-Relic) → result ≡ Some relic → specs.Legal rank relic }
+    ensures fair {
+        (relic : types.deal-Relic) → result ≡ Some relic →
+            specs.Fair (specs.deep k) (leb 100 k) rank base relic
+            × specs.Earned (specs.deep k) relic (500 * specs.least_toll rank)
+    }
+{
+    let style = k >= 100;
+    let sea = deep(k);
+    let mut r = stream(seed, 2100 + k as u64);
+    let taste = Taste { known: memory(seed), sea, late: false };
+    for _ in 0..90 {
+        let draft = propose(&mut r, &taste, rank);
+        let (why, made) = match admit(t, &mut r, sea, style, rank, base, &draft) {
+            Ok(relic) => (0, Some(relic)),
+            Err(why) => (why, None),
+        };
+        let at = why as usize % 6;
+        if tries[at] < MOST {
+            tries[at] += 1;
+        }
+        if made.is_some() {
+            return made;
+        }
+    }
+    None
+}

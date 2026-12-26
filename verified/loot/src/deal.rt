@@ -16,7 +16,7 @@ pub struct Relic {
 pub const NOTHING: Rule = Rule { needs: 1, counts: 0, does: 0, size: 0, by: 0 };
 
 const COUNT: u8 = 64;
-const ACT: u8 = 128;
+pub const ACT: u8 = 128;
 
 /// What each model stands for: facts, then counts from 64 and acts from 128. 255 is empty
 const THEMES: [[u8; 5]; 72] = [
@@ -112,7 +112,7 @@ const FIXED: [u8; 40] = [
     45, 45, 46, 46, 47, 48, 49, 50, 51, 52,
 ];
 const RARELY: [u8; 5] = [53, 54, 55, 56, 57];
-const PRICES: [u8; 30] = [
+pub const PRICES: [u8; 30] = [
     20, 20, 20, 21, 21, 22, 22, 23, 23, 24, 24, 25, 25, 27, 27, 28, 28, 29, 30, 30, 64, 65, 66, 66, 67, 68, 69, 70, 71, 72,
 ];
 /// Facts that are printed on a wedge, and those that are known before a spin
@@ -141,8 +141,8 @@ pub fn stream(seed: u64, k: u64) -> u64
 }
 
 /// The mechanic that a rule makes the next spin remember, or 0
-fn fact_recalls(k: u8) -> u8
-    ensures small { result ≤ 11 }
+pub fn fact_recalls(k: u8) -> u8
+    ensures small { result ≤ 13 }
 {
     match k {
         10 | 11 => 1,
@@ -152,23 +152,27 @@ fn fact_recalls(k: u8) -> u8
         19 => 5,
         36 => 6,
         25 | 34 => 10,
+        44 | 45 => 12,
+        47 | 48 => 13,
         _ => 0,
     }
 }
 
-fn count_recalls(k: u8) -> u8
-    ensures small { result ≤ 11 }
+pub fn count_recalls(k: u8) -> u8
+    ensures small { result ≤ 13 }
 {
     match k {
         2 | 13 => 3,
         8 => 4,
         11 => 10,
+        27 => 12,
+        28 => 13,
         _ => 0,
     }
 }
 
-fn act_recalls(k: u8) -> u8
-    ensures small { result ≤ 11 }
+pub fn act_recalls(k: u8) -> u8
+    ensures small { result ≤ 13 }
 {
     match k {
         67 => 1,
@@ -178,6 +182,8 @@ fn act_recalls(k: u8) -> u8
         8 => 8,
         10 | 27 => 9,
         18 => 11,
+        96 | 100 => 12,
+        97 | 101 => 13,
         _ => 0,
     }
 }
@@ -200,7 +206,7 @@ pub fn mechanics(seed: u64) -> u64 {
 }
 
 fn recalled(option: u8) -> u8
-    ensures small { result ≤ 11 }
+    ensures small { result ≤ 13 }
 {
     if option < COUNT {
         fact_recalls(option)
@@ -212,14 +218,21 @@ fn recalled(option: u8) -> u8
 }
 
 #[derive(Clone, Copy)]
-struct Taste {
-    known: u64,
-    sea: bool,
-    late: bool,
+pub struct Taste {
+    pub known: u64,
+    pub sea: bool,
+    pub late: bool,
+}
+
+/// Whether the run remembers a mechanic
+pub fn knows(t: &Taste, k: u8) -> bool
+    requires { k < 64 }
+{
+    has(t.known, k)
 }
 
 /// Draws from a list until the run remembers what the choice needs
-fn pick(r: &mut u64, t: &Taste, from: &[u8], kind: u8) -> u8
+pub fn pick(r: &mut u64, t: &Taste, from: &[u8], kind: u8) -> u8
     requires { 0 < length from.now × kind ≤ 128 × specs.all (λ x. ltb x 128) from.now ≡ true }
     ensures { (p : ℕ → Bool) → p 0 ≡ true → specs.all p from.now ≡ true → p result ≡ true }
     ensures fact { specs.all (λ x. ltb x 44) from.now ≡ true → result < 44 }
@@ -305,7 +318,7 @@ fn sized(does: u8) -> bool {
 }
 
 /// Fills in the rest of a rule that does one thing
-fn complete(r: &mut u64, t: &Taste, does: u8, fact: u8, counts: u8) -> Rule
+pub fn complete(r: &mut u64, t: &Taste, does: u8, fact: u8, counts: u8) -> Rule
     requires { does ≤ 95 × fact < 44 × counts ≤ 26 }
     ensures { specs.Line result × result.does ≡ does × result.size ≤ 24 }
 {
@@ -647,7 +660,7 @@ pub fn band(rank: u8, style: bool) -> Band
 }
 
 /// Finds the least size of a part that takes a relic past a goal, up for a gain and down for a cost
-fn tune(t: &mut Table, sea: bool, relic: &mut Relic, part: usize, goal: u64, rising: bool) -> Option<u64>
+pub fn tune(t: &mut Table, sea: bool, relic: &mut Relic, part: usize, goal: u64, rising: bool) -> Option<u64>
     requires { part < 4 }
     ensures { (p : ℕ) → result ≡ Some p → p ≡ specs.power sea relic.new × leb goal p ≡ rising }
     ensures sized { (p : ℕ) → result ≡ Some p → (size : ℕ) × (relic.new ≡ specs.sized relic.old part size) }
@@ -680,11 +693,11 @@ fn tune(t: &mut Table, sea: bool, relic: &mut Relic, part: usize, goal: u64, ris
     Some(reached)
 }
 
-fn clash(a: &Rule, b: &Rule) -> bool {
+pub fn clash(a: &Rule, b: &Rule) -> bool {
     (a.does > 0) & (b.does > 0) & (a.needs == b.needs) & ((a.does == b.does) | (costs(a.does) != costs(b.does)) & (a.needs != OPENS))
 }
 
-fn opposed(a: u8, b: u8) -> bool {
+pub fn opposed(a: u8, b: u8) -> bool {
     (a == NUDGE) & (b == SNAG) | (a == SPIN) & (b == SLIP) | (a == EASE) & (b == RAISE) | (a == CALM) & (b == REEF)
         | (a == GROW) & (b == RUST) | (a == MINT) & (b == CLIP) | (a == CARDS) & (b == THIN) | (a == REROLL) & (b == SPEND)
         | (a == HEAT) & (b == COOL) | (a == LULL) & (b == ALERT)
@@ -702,7 +715,7 @@ fn without(t: &mut Table, sea: bool, relic: &Relic, part: usize) -> Option<u64>
 }
 
 /// Whether each line of a relic matters: both gains raise its odds and the cost lowers them
-fn earned(t: &mut Table, sea: bool, relic: &Relic, p: u64, toll: u64) -> bool
+pub fn earned(t: &mut Table, sea: bool, relic: &Relic, p: u64, toll: u64) -> bool
     requires { p ≡ specs.power sea relic.now × p ≤ 5000000 × toll ≤ 1000000 }
     ensures { result ≡ true → specs.Earned sea relic.now toll }
 {

@@ -26,6 +26,8 @@ pub const THORN: u32 = 1 << 22;
 pub const DRAIN: u32 = 1 << 23;
 pub const WORKS: u32 = 1 << 24;
 pub const SPEED: u32 = 1 << 25;
+pub const STEAM: u32 = 1 << 26;
+pub const CARGO: u32 = 1 << 27;
 
 /// What a word names
 pub const THING: u8 = 0;

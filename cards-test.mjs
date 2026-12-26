@@ -22,8 +22,9 @@ const strip=html=>html.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()
 const at=(html,text)=>{const i=strip(html).indexOf(text);assert(i>=0,'"'+text+'" is not on the card: '+strip(html));return i}
 
 let cards=0
+const part=+(process.argv[2]??0)
 const signs={1:['gain','+'],0:['twist','±'],[-1]:['cost','−']},met={gain:0,twist:0,cost:0}
-for(let seed=1;seed<60;seed++){
+for(let seed=1+part;seed<60;seed+=2){
  let s=dealt.deal(seed*977)
  const styles=[...s.choices]
  dealt.take(s,styles[seed%3])
@@ -48,7 +49,7 @@ for(let seed=1;seed<60;seed++){
   cards++
  }
 }
-assert(met.gain>200&&met.cost>100&&met.twist>5&&met.deck>20,JSON.stringify(met))
+assert(met.gain>100&&met.cost>50&&met.twist>2&&met.deck>10,JSON.stringify(met))
 // a card of an older run has one line and the pairs that it completes
 const old=pocket('key',{key:1,more:[{sign:1,text:'Skeleton Crew with Loaded Dice: Nudges add 100 chips.'}]})
 assert.match(strip(old),/^1? ?Rare Skeleton Key \+ Get a second nudge on each floor\. \+ Skeleton Crew with Loaded Dice/)
@@ -76,7 +77,7 @@ for(const values of [[5],[-13650,900],[12,11,10,9],[12,11,10,9,8],[-13650,-12400
 // the window and the cards show the same sums, and they add up
 const mind={seek:words=>ask(words)},eye=foresight(mind),number=text=>+text.replace('−','-').replace('+','').replaceAll(',','')
 let windows=0,mates=0,harms=0,boards=0
-for(let seed=3;seed<24;seed+=4){
+for(let seed=3+4*part;seed<24;seed+=8){
  const s=dealt.deal(seed*31)
  dealt.take(s,s.choices[0])
  const r=read(s.run)
@@ -129,5 +130,5 @@ for(let seed=3;seed<24;seed+=4){
  dealt.offer(s,dealt.pack(s));assert.equal(s.choices.length,4)
  for(const id of s.choices)assert(bondOf(s,id,eye.insight(s,id)).mates.every(m=>s.cards.includes(m.id)))
 }
-assert(mates>60&&harms>8,'mates='+mates+' harms='+harms)
-console.log('[cards] ok cards='+cards+' windows='+windows+' mates='+mates+' harms='+harms+' boards='+boards)
+assert(mates>30&&harms>4,'mates='+mates+' harms='+harms)
+console.log('[cards] ok part='+part+' cards='+cards+' windows='+windows+' mates='+mates+' harms='+harms+' boards='+boards)

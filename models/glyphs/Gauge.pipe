@@ -1,0 +1,7 @@
+case = cyl(0.98, 0.34, axis="y", segs=44) | bevel(all, 0.07) | ink(gold)
+face = cyl(0.78, 0.42, axis="y", segs=40) | bevel(all, 0.03) | ink(ivory)
+def tick(a, l, w) = slab(w, 0.1, l, (0, 0, 0.62 - l / 2), 0.015) | rot(0, a, 0) | move(0, -0.23, -0.06)
+rest = join(tick(-110, 0.2, 0.1), [tick(-66, 0.2, 0.1), tick(-22, 0.2, 0.1), tick(22, 0.2, 0.1)]) | ink(night)
+hot = join(tick(66, 0.26, 0.15), [tick(110, 0.26, 0.15)]) | ink(violet)
+hand = slab(0.13, 0.12, 0.66, (0, 0, 0.23), 0.03) | rot(0, 66, 0) | move(0, -0.29, -0.06) | ink(night)
+hub = cyl(0.15, 0.2, axis="y", segs=20) | move(0, -0.32, -0.06) | ink(night)

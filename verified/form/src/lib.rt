@@ -18,6 +18,7 @@ pub use crate::role::{role, Role};
 use crate::body::{body, lead, rider, Body, Inks};
 use crate::kit::{Kit, HERE, ZERO};
 use crate::num::N;
+use crate::role::STEAM;
 use loot::{stream, Rule};
 use recipe::fit;
 
@@ -104,13 +105,16 @@ fn dress(kit: &mut Kit, inks: &Inks, role: &Role, first: u64, body: &mut Body, l
         craft::bearing(kit, inks, if sort == 2 && lead & FOOTED != 0 { 0 } else { sort }, body);
         room = less(room, 1);
     }
+    if role.vents && load < BARE && kit.chance(80) {
+        fitting::vent(kit, inks, body);
+    }
     if room > 0 && role.toll > 0 && kit.chance(42) {
         fitting::burden(kit, inks, role.toll, body);
         room = less(room, 1);
     }
     // a case or a badge without a front says nothing
     let empty = lead & (sight::CASE | sight::DIAL | sight::BADGE) != 0;
-    if body.face > ZERO && (empty || room > 0 && kit.chance(62)) {
+    if body.face > ZERO && (empty || room > 0 && kit.chance(if role.cue == STEAM { 95 } else { 62 })) {
         fitting::front(kit, inks, role, body);
         room = less(room, 1);
     }

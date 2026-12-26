@@ -4,6 +4,7 @@ use crate::board::*;
 use crate::classic::CLASSIC;
 use crate::deal::*;
 use crate::field::*;
+use crate::invent::*;
 use crate::odds::*;
 use crate::pay::*;
 use crate::play::*;
@@ -230,8 +231,15 @@ fn rarity(r: &mut u64, weights: &[u64; 4], left: &[u64; 4], least: u8) -> u8
     4
 }
 
-/// One relic or playstyle of a run, if its seed leads to one
-pub fn card(t: &mut Table, seed: u64, k: u8, base: &[u64; 2]) -> Option<Card>
+/// How rare a relic or a playstyle of a run is
+fn grade(seed: u64, k: u8) -> u8
+    ensures small { result ≤ 3 }
+{
+    if k < 72 { ranks(seed, 25)[k as usize] } else { rarity(&mut stream(seed, 1900 + k as u64), &WEIGHTS, &[1; 4], 0) }
+}
+
+/// One relic or playstyle of a run, if its seed leads to one. Newer runs invent theirs
+pub fn card(t: &mut Table, seed: u64, k: u8, base: &[u64; 2], age: u8, tries: &mut Tries) -> Option<Card>
     requires { k ≤ 111 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
     ensures legal { (c : types.run-Card) → result ≡ Some c → c.k ≡ k × specs.Legal c.rank c.relic }
     ensures fair {
@@ -239,18 +247,20 @@ pub fn card(t: &mut Table, seed: u64, k: u8, base: &[u64; 2]) -> Option<Card>
         → specs.Fair (specs.deep k) (leb 100 k) c.rank (get_or base.now (cond (specs.deep k) 1 0) 0) c.relic
     }
 {
-    let rank = if k < 72 {
-        ranks(seed, 25)[k as usize]
-    } else {
-        rarity(&mut stream(seed, 1900 + k as u64), &WEIGHTS, &[1; 4], 0)
-    };
-    let (relic, face) = relic(t, seed, k, rank, base[if deep(k) { 1 } else { 0 }])?;
+    let rank = grade(seed, k);
+    let even = base[if deep(k) { 1 } else { 0 }];
+    if age > 0 {
+        let relic = invent(t, seed, k, rank, even, tries)?;
+        return Some(Card { k, rank, face: 0, relic });
+    }
+    let (relic, face) = relic(t, seed, k, rank, even)?;
     Some(Card { k, rank, face, relic })
 }
 
-fn shows(cards: &[Card], face: u8) -> bool {
-    for card in cards {
-        if card.face == face {
+/// Whether a card is of the same kind as one of these. Newer ones are told apart by their first gain
+fn shows(cards: &[Card], card: &Card) -> bool {
+    for other in cards {
+        if (other.face == card.face) & ((card.face > 0) | (other.relic.parts[0].does == card.relic.parts[0].does)) {
             return true;
         }
     }
@@ -258,15 +268,15 @@ fn shows(cards: &[Card], face: u8) -> bool {
 }
 
 /// The three playstyles that a new run can choose from, no two of the same kind
-pub fn styles(t: &mut Table, seed: u64, base: &[u64; 2]) -> Vec<Card>
+pub fn styles(t: &mut Table, seed: u64, base: &[u64; 2], age: u8) -> Vec<Card>
     requires { (i : ℕ) → get_or base.now i 0 ≤ 3000000 }
     ensures small { length result ≤ 3 }
 {
     let mut out = Vec::new();
     for j in 0..12 {
         if out.len() < 3 {
-            if let Some(card) = card(t, seed, 100 + j, base) {
-                if !shows(&out, card.face) {
+            if let Some(card) = card(t, seed, 100 + j, base, age, &mut [0; 6]) {
+                if !shows(&out, &card) {
                     out.push(card);
                 }
             }
@@ -553,7 +563,7 @@ fn with(build: &[Card], card: &Card) -> Vec<Card>
 }
 
 /// Relic k of a run. One that was made before need not be made again
-fn forged(t: &mut Table, seed: u64, coin: u64, k: u8, base: &[u64; 2], known: &[Option<Card>]) -> Option<Card>
+fn forged(t: &mut Table, seed: u64, age: u8, coin: u64, k: u8, base: &[u64; 2], known: &[Option<Card>]) -> Option<Card>
     requires { k ≤ 111 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
 {
     if coin == 1 {
@@ -564,7 +574,7 @@ fn forged(t: &mut Table, seed: u64, coin: u64, k: u8, base: &[u64; 2], known: &[
             return Some(card);
         }
     }
-    card(t, seed, k, base)
+    card(t, seed, k, base, age, &mut [0; 6])
 }
 
 /// Whether relic k belongs to a set: 0 first floors, 1 high floors, 2 sea and harbor, 3 the deep
@@ -701,7 +711,7 @@ fn dealt(
             return best;
         };
         remove(d, k);
-        if let Some(card) = forged(t, run.seed, d.coin, k, base, known) {
+        if let Some(card) = forged(t, run.seed, run.age, d.coin, k, base, known) {
             let past = match now {
                 None => 0,
                 Some(p) => match prospect(t, &e, &with(&run.build, &card)) {

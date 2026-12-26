@@ -8,7 +8,7 @@ from RattleGenerated.Prelude use
     Bool, List, Some, [], bit_or, false, inl, inr, leb, ltb, refl, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
 from native.List use elements, get_elem?, get_or, lengths, replicate, set
 from Rattle.loot.crate.needs use
-    run-blank-invariant_of-result-goal, run-card-invariant_of-result-goal, run-card-relic-relic-requires-goal,
+    run-blank-invariant_of-result-goal, run-card-invent-relic-requires-goal, run-card-relic-relic-requires-goal, run-grade-returns-clause-small-goal,
     run-older-invariant_of-relic-goal, run-pool-loop-k-preserved-goal, run-ranks-loop-i-2-preserved-goal,
     run-ranks-loop-i-preserved-goal, run-rarity-loop-g-preserved-goal, run-terms-invariant_of-f-goal,
     run-with-loop-c-preserved-goal, run-with-returns-goal
@@ -173,38 +173,33 @@ pub run-older-invariant_of-relic {𝓁} : run-older-invariant_of-relic-goal {�
 run-older-invariant_of-relic known =
     record { lines = lines_at (classic-CLASSIC-value {𝓁}) (known.args.k % 49) known.element-value.value refl known.element-value.is }
 
+pub run-grade-returns-clause-small {𝓁} : run-grade-returns-clause-small-goal {𝓁}
+run-grade-returns-clause-small known =
+    elim known.if-k-lt72.branch
+      [ inl way ↦
+        subst (λ x. x ≤ 3) (sym way.value-is)
+          (ranked {𝓁} way.element-value.value known.args.k way.ranks.result way.ranks.ensures.small
+            (inl way.element-value.is))
+      | inr way ↦
+        subst (λ x. x ≤ 3) (sym way.value-is)
+          (ranked {𝓁} way.rarity.result 0 (replicate 4 0) nothing_low (inr (way.rarity.ensures.small, way.rarity.ensures.none)))
+      ]
+
+-- The strength that a card is measured from is one of the two that were given
+even_low : (base : List ℕ) (i x : ℕ) → ((k : ℕ) → get_or base k 0 ≤ 3000000) → get_elem? base i ≡ Some x → x ≤ 3000000
+even_low base i x every is = subst (λ n. n ≤ 3000000) (read_is base i x is) (every i)
+
 pub run-card-relic-relic-requires {𝓁} : run-card-relic-relic-requires-goal {𝓁}
 run-card-relic-relic-requires known =
-    ( elim known.if-k-lt72.branch
-        [ inl way ↦
-          subst (λ x. x ≤ 3) (sym way.rank-is)
-            (ranked {𝓁} way.element-value.value known.args.k way.ranks-rank.result way.ranks-rank.ensures.small
-              (inl way.element-value.is))
-        | inr way ↦
-          subst (λ x. x ≤ 3) (sym way.rank-is)
-            (ranked {𝓁} way.rarity-rank.result 0 (replicate 4 0) nothing_low
-              (inr (way.rarity-rank.ensures.small, way.rarity-rank.ensures.none)))
-        ]
+    ( known.grade-rank.ensures.small
     , known.requires.0
-    , subst (λ x. x ≤ 3000000)
-        (read_is known.args.base.now known.if-deep.value known.element-base.value known.element-base.is)
-        (known.requires.1 known.if-deep.value))
+    , even_low known.args.base.now known.if-deep.value known.element-base.value known.requires.1 known.element-base.is)
 
-pub run-card-invariant_of-result {𝓁} : run-card-invariant_of-result-goal {𝓁}
-run-card-invariant_of-result known =
-    let rank : known.if-k-lt72.rank ≤ 3 =
-      elim known.if-k-lt72.branch
-        [ inl way ↦
-          subst (λ x. x ≤ 3) (sym way.rank-is)
-            (ranked {𝓁} way.element-value.value known.args.k way.ranks-rank.result way.ranks-rank.ensures.small
-              (inl way.element-value.is))
-        | inr way ↦
-          subst (λ x. x ≤ 3) (sym way.rank-is)
-            (ranked {𝓁} way.rarity-rank.result 0 (replicate 4 0) nothing_low
-              (inr (way.rarity-rank.ensures.small, way.rarity-rank.ensures.none)))
-        ] in
-    let relic = known.in_ok-relic.field-0 in
-    record { terms = (omega known.requires.0, rank, known.relic-relic.ensures.face relic.0 relic.1 known.in_ok-relic.is) }
+pub run-card-invent-relic-requires {𝓁} : run-card-invent-relic-requires-goal {𝓁}
+run-card-invent-relic-requires known =
+    ( known.grade-rank.ensures.small
+    , known.requires.0
+    , even_low known.args.base.now known.if-deep.value known.element-base.value known.requires.1 known.element-base.is)
 
 pub run-terms-invariant_of-f {𝓁} : run-terms-invariant_of-f-goal {𝓁}
 run-terms-invariant_of-f known =
