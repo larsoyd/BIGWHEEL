@@ -89,7 +89,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 #result .claimed{grid-area:1/1;animation:claim var(--span) ease-in-out var(--at) both}
 @keyframes claim{0%{opacity:0;transform:scale(.7) translateY(14%)}18%{opacity:1;transform:scale(1.05)}33%,77%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.92) translateY(-13%)}}
 #result.leaving{display:grid;place-items:center;opacity:0;transition:opacity .14s,display .14s allow-discrete}
-#modal[hidden]{display:none}
+#modal[hidden]:not(.leaving){display:none}
 #modal{position:fixed;inset:0;z-index:6;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;background:#110020a3;backdrop-filter:blur(.55em);padding:3em 2em}
 #sheet .leaf{padding:calc(3.8em - var(--rim)) calc(3.8em - var(--rim)) calc(3.45em - var(--rim))}
 #sheet{position:relative;text-align:center;max-height:93dvh;overflow:auto;width:min(64em,94vw);border-radius:3em}
@@ -137,7 +137,6 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 }
 @media(prefers-reduced-motion:reduce){*:not(.claimed){animation:none!important;transition:none!important}.claimed{animation-name:claimFade!important}}
 .soft .rays,.soft #skyFX{display:none}.soft :not(.claimed){animation:none!important;transition:none!important}
-.soft #modal{transition:opacity .12s,display .12s allow-discrete!important}
 @media(min-aspect-ratio:1101/1000){
  :root{--u:min(1dvh,.618vw);--side:min(62.1dvh,37.42vw)}
  #wheel{width:88em;height:88em}
@@ -221,12 +220,8 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #game.stacking #wheel{--wheel-light:.87}
 .slot{transition:box-shadow .17s,transform .16s}
 .slot.proc{box-shadow:0 0 0 .28em #fff28e,0 0 2em .64em #fa820a;transform:translateY(-.74em) scale(1.14)}
-#modal{transition:opacity .2s ease,display .2s allow-discrete}
-#modal[hidden]{opacity:0;pointer-events:none}
-@starting-style{#modal:not([hidden]){opacity:0}}
-#sheet{overscroll-behavior:contain;transition:scale .26s cubic-bezier(.2,.8,.25,1)}
-#modal[hidden] #sheet{scale:.965}
-@starting-style{#modal:not([hidden]) #sheet{scale:.94}}
+#modal[hidden]{pointer-events:none}
+#sheet{overscroll-behavior:contain}
 #sheet.gliding{overflow:hidden}
 .leaf.past{pointer-events:none}
 .backstage{position:fixed;inset:0;display:grid;place-items:center;opacity:.001;pointer-events:none}

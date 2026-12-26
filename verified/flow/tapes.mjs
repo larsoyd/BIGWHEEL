@@ -34,7 +34,7 @@ export function tape(seed,say=desk()){
   for(let k=0;play.length&&k<12;k++){
    read+=roll(5)?roll(40000):roll(3000000)
    clock=ask(1,roll(12)?read:roll(read+1),+!!roll(8),...clock)
-   ask(5,roll(7)?clock[1]:roll(clock[1]+1),...play)
+   ask(5,roll(7)?clock[1]:roll(clock[1]+1),...play);ask(12,...play,...cues)
    play=ask(4,roll(3)?0:roll(6),clock[1],...play.slice(0,7),...cues).slice(0,7)
    if(!roll(30))ask(4,0,clock[1],...play.map(n=>n+roll(3)),...cues)
   }

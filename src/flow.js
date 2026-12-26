@@ -3,23 +3,35 @@ import {voice} from './engine.js'
 import {curve,follow,shown} from './curve.js'
 // One clock, one list of timelines and one owner for each thing that moves. The compiled
 // rules say what the time is, which cues have come and who may move a thing
-let say,clock=[0,0],step=0,quiet=false
+let say,clock=[0,0],step=0,quiet=false,moment=-1
 const ask=(...words)=>(say??=voice(new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(bytes.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))))))(words)
-const PASS=1,LAY=2,BEGIN=3,ORDER=4,CLAIM=6,HOLDS=7,RELEASE=8,TRAVEL=9,THINGS=256
+const PASS=1,LAY=2,BEGIN=3,ORDER=4,CLAIM=6,HOLDS=7,RELEASE=8,TRAVEL=9,DUE=12,THINGS=256
 const TICK=0,SKIP=1,DROP=2,TURN=3,HOLD=4,GO=5
 const micro=seconds=>Math.max(0,Math.round(seconds*1e6))
-// Seconds of play at the last frame, and by now. Time that nobody sees doesn't count
-export const shownAt=()=>clock[1]/1e6
-export const now=()=>ask(PASS,micro(performance.now()/1000),1,...clock)[1]/1e6
+// Seconds of play at the last frame, and by now. Time that nobody sees doesn't count.
+// While something comes due both are that very moment, whenever the next frame came
+export const shownAt=()=>(moment<0?clock[1]:moment)/1e6
+export const now=()=>moment<0?ask(PASS,micro(performance.now()/1000),1,...clock)[1]/1e6:moment/1e6
 export const seen=on=>{clock=ask(PASS,micro(performance.now()/1000),+!on,...clock)}
 // How many wedges the wheel turns from one to another, after so many whole turns
 export const travel=(start,goal,turns=0)=>ask(TRAVEL,start,goal,turns)[0]
 const plays=new Set,moving=new Set
+// Cues and arrivals come one by one in the order of their times, then everything is shown
 export function frame(ms){
  const before=clock[1]
  clock=ask(PASS,micro(ms/1000),1,...clock);step=(clock[1]-before)/1e6
- for(const play of [...plays])play.tick()
- for(const mover of [...moving])mover.draw()
+ for(;;){
+  let first=null,at=clock[1]
+  for(const set of [plays,moving])for(const one of set){
+   const {due}=one
+   if(due<at||due===at&&!first){first=one;at=due}
+  }
+  if(!first)break
+  moment=at
+  try{first.come()}finally{moment=-1}
+ }
+ for(const play of plays)play.tick()
+ for(const mover of moving)mover.draw()
 }
 // Without motion a thing is in its place at once, and only fades in or out there
 export const isCalm=()=>quiet
@@ -41,8 +53,7 @@ export const cue=(run,must=true)=>({span:0,run,must})
 const join=(kind,parts)=>parts.reduceRight((rest,part)=>({kind,parts:[part,rest]}))
 export const after=(...parts)=>join(1,parts)
 export const beside=(...parts)=>join(2,parts)
-// A story goes by the clock of the game, or by that of its sound
-export function timeline(plan,clock=shownAt){
+export function timeline(plan){
  const leaves=[],words=[]
  const write=({kind,parts,...leaf})=>{
   if(kind){words.push(kind);parts.forEach(write);return}
@@ -53,20 +64,22 @@ export function timeline(plan,clock=shownAt){
  if(end===undefined)throw Error('[flow] refused: a plan of '+leaves.length+' parts, '+words.join(' ').slice(0,80))
  const line=leaves.map((leaf,i)=>({...leaf,at:starts[i],long:micro(leaf.span),last:-1})).filter(leaf=>leaf.run||leaf.draw).sort((a,b)=>a.at-b.at)
  const cues=line.filter(leaf=>leaf.run),told=cues.flatMap(({at,must})=>[at,+must])
- let state=ask(BEGIN,end,micro(clock()),...told)
- function order(what){
+ let state=ask(BEGIN,end,micro(shownAt()),...told),next=0
+ // cues in between two frames show nothing by themselves
+ function order(what,show=true){
   if(state[6])return
-  const answer=ask(ORDER,what,micro(clock()),...state,...told),came=new Set(answer.slice(7).map(i=>cues[i]))
-  state=answer.slice(0,7)
+  const answer=ask(ORDER,what,micro(shownAt()),...state,...told),came=new Set(answer.slice(7).map(i=>cues[i]))
+  state=answer.slice(0,7);[next=Infinity]=ask(DUE,...state,...told)
   if(state[6])plays.delete(play)
   for(const part of line){
    if(came.has(part))part.run()
-   if(!part.draw||state[0]<part.at&&part.last<0)continue
+   if(!part.draw||!show&&!state[6]||state[0]<part.at&&part.last<0)continue
    const u=part.long?Math.min(1,Math.max(0,(state[0]-part.at)/part.long)):1
    if(u!==part.last)part.draw(part.last=u)
   }
  }
- const play={tick:()=>order(TICK),skip:()=>order(SKIP),drop:()=>order(DROP),turn:()=>order(TURN),hold:()=>order(HOLD),go:()=>order(GO),
+ const play={
+  get due(){return next},come:()=>order(TICK,false),tick:()=>order(TICK),skip:()=>order(SKIP),drop:()=>order(DROP),turn:()=>order(TURN),hold:()=>order(HOLD),go:()=>order(GO),
   get over(){return !!state[6]},get at(){return state[0]/1e6}}
  plays.add(play);order(TICK)
  return play
@@ -109,10 +122,10 @@ function mover(node){
  let thing=-1,waiting=[]
  const pose=()=>Object.fromEntries(Object.entries(lanes).map(([lane,way])=>[lane,way.span?shown(way,shownAt()):[way.goal,0,0]]))
  function draw(){
-  const home=Object.values(lanes).every(way=>!way.span||shownAt()>=way.since+way.span)
+  const home=own.due<=micro(shownAt())
+  if(home)for(const lane in lanes)lanes[lane]={goal:lanes[lane].goal}
   dress(node,Object.fromEntries(Object.entries(pose()).map(([lane,[place]])=>[lane,place])),home)
   if(!home)return
-  for(const lane in lanes)lanes[lane]={goal:lanes[lane].goal}
   moving.delete(own)
   const last=waiting.filter(({ticket})=>thing<0||ask(HOLDS,thing,ticket)[0])
   waiting=[]
@@ -132,7 +145,7 @@ function mover(node){
   }
   moving.add(own);draw()
  }
- const own={draw,go,pose,settle(){go(Object.fromEntries(Object.entries(lanes).map(([lane,way])=>[lane,way.goal])),{done:waiting.at(-1).done,gently:true})}}
+ const own={get due(){return Math.max(...Object.values(lanes).map(way=>way.span?micro(way.since+way.span):0))},come:draw,draw,go,pose,settle(){go(Object.fromEntries(Object.entries(lanes).map(([lane,way])=>[lane,way.goal])),{done:waiting.at(-1).done,gently:true})}}
  movers.set(node,own)
  return own
 }

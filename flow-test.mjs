@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import {after,beside,calm,chaser,clip,cue,flip,frame,isCalm,isMoving,later,leave,move,now,pose,seen,settle,shownAt,spot,through,timeline,wait} from './src/flow.js'
 import {curve,shown} from './src/curve.js'
+import {veil} from './src/glide.js'
 import {box,lane,near,time,turn} from './perf/flow/boxes.mjs'
+import {dice} from './verified/flow/tapes.mjs'
 frame(time.ms)
 
 // Time that nobody saw doesn't count, a long gap counts as one second, and nothing runs back
@@ -86,8 +88,8 @@ for(const shift of [[0,0],[-50,0],[-50,-50]])for(const lean of [0,-5]){
 {// a number that has no place yet is at its goal at once
  const knob={},told=[];through(knob,({up})=>told.push(up));move(knob,{up:3},{span:.2});turn(.1);assert.deepEqual(told,[3]);move(knob,{up:5},{span:.2});assert.equal(told.at(-1),3);turn(.3);assert.equal(told.at(-1),5)
 }
-{// a story can follow the clock of the sound
- let heard=0;const told=[],play=timeline(after(wait(.2),cue(()=>told.push(play?.at??0))),()=>heard);turn(1);assert.equal(told.length,0);heard=.21;turn(.02);assert.equal(told.length,1)
+{// a clip is drawn once a frame, however many cues come in it, and its end is always drawn
+ const drawn=[],told=[];timeline(beside(clip(.5,u=>drawn.push(u)),...[.21,.22,.23].map(s=>after(wait(s),cue(()=>told.push(drawn.length))))));turn(.4,10);assert.equal(drawn.length,5);assert.deepEqual(told,[3,3,3]);turn(.2,10);assert.equal(drawn.at(-1),1);assert.equal(drawn.length,6)
 }
 // Follows by the time that went by, whatever the rate
 {const ends=[24,60,180,240].map(hz=>{const go=chaser(15);let v=0;const end=time.ms+500;while(time.ms<end-1e-6){time.ms+=1000/hz;frame(time.ms);v=go(1)}return [v,(time.ms-end+500)/1000]});for(const [v,t] of ends)near(v,1-Math.exp(-15*t),1e-4)}
@@ -104,6 +106,9 @@ for(const shift of [[0,0],[-50,0],[-50,-50]])for(const lean of [0,-5]){
  move(panel,{size:.5,seen:1},{span:0});near(spot(panel).wide,150);near(spot(panel).high,30);move(panel,{sx:2,sy:3},{span:0});near(spot(panel).wide,300);near(spot(panel).high,90)
 }
 
+// Who arrives is exactly there and keeps no style, at any moment that it began
+for(let i=0;i<200;i++){turn(.0137+i/7e4);const node=box();move(node,{y:0,turn:0},{from:{y:300,turn:9},span:.52,delay:i*.0035});turn(1.3);assert.equal(node.style.kept.size,0,'start '+i)}
+
 // Without motion things are in place at once and only fade, and what was on its way settles
 {
  const node=box(),late=box(),ends=[];move(node,{x:0},{from:{x:90},span:2,done:()=>ends.push(1)});turn(.2)
@@ -116,4 +121,58 @@ for(const shift of [[0,0],[-50,0],[-50,-50]])for(const lean of [0,-5]){
 {const many=Array.from({length:300},()=>box()),ends=[];for(const node of many)move(node,{x:7},{span:.1,done:()=>ends.push(node)});turn(.2);assert.equal(ends.length,300);assert(many.every(node=>node.at[0]===7))
  const node=box();move(node,{x:9},{span:.1});turn(.05);assert(isMoving(node));turn(.1)}
 assert.throws(()=>timeline(wait(2e6)),/refused/)
+{// what begins with a cue or an arrival begins at that time and not at the next frame
+ const shape=hz=>{
+  const node=box(),lamp=box(),knob={},told=[],begun=shownAt(),since=()=>+(shownAt()-begun).toFixed(4)
+  through(knob,({up})=>{knob.up=up})
+  timeline(after(wait(.113),cue(()=>{told.push(since(),+(now()-begun).toFixed(4));move(node,{x:200},{span:.2,done(){told.push(since());move(node,{x:50},{span:.3});later(.017,()=>{told.push(since());move(lamp,{y:90},{span:.4});move(knob,{up:3},{from:{up:1},span:.3})})}})})))
+  const seen=[];for(let i=0;i<3;i++){turn(1/6,hz);seen.push([node.at[0],pose(node).x[1],lamp.at[1],knob.up])}
+  turn(1);return [told,seen]
+ }
+ const [told,fine]=shape(240)
+ assert.deepEqual(told,[.113,.113,.313,.33])
+ for(const hz of [12,24,30,60,90,144,180]){const [own,seen]=shape(hz);assert.deepEqual(own,told,hz+' Hz');for(const [i,all] of seen.entries())for(const [k,v] of all.entries())near(v??0,fine[i][k]??0,.02,hz+' Hz, part '+k+' at '+i)}
+}
+// Plays in which each cue and arrival decides by lot what comes next, so one out of its turn
+// would change all that follows
+{
+ const story=(seed,hz)=>{
+  const roll=dice(seed+77),begun=shownAt(),log=[],things=Array.from({length:4},()=>box()),drops=[],shut=begun+1.5
+  const act=name=>{
+   log.push(name+' '+Math.round((shownAt()-begun)*1e6))
+   for(let k=1+roll(2);k--&&shownAt()<shut;){
+    const i=roll(4),span=roll(6)?.02+roll(400)/1000:0,to=roll(200)-100
+    if(roll(3))move(things[i],{[['x','y','turn'][roll(3)]]:to},{span,...!roll(4)&&{from:{x:roll(50)}},...!roll(4)&&{delay:roll(90)/1000},...roll(4)&&{done:()=>act('there '+i)}})
+    else if(roll(5))drops.push(later(roll(5)?roll(250)/1000:0,()=>act('cue')))
+    else drops[roll(drops.length||1)]?.()
+   }
+  }
+  for(let i=0;i<3;i++)later(.02*i,()=>act('start'))
+  const seen=[]
+  for(let i=0;i<9;i++){turn(1/3,hz);seen.push(things.map(node=>['x','y','turn'].map(lane=>pose(node)[lane]?.map(v=>+v.toFixed(4))??0)))}
+  return {log,seen}
+ }
+ let events=0
+ for(let seed=0;seed<60;seed++){
+  const fine=story(seed,240);events+=fine.log.length
+  for(const hz of [7,24,30,60,75,90,120,144,165,180])assert.deepEqual(story(seed,hz),fine,'seed '+seed+' at '+hz+' Hz')
+ }
+ assert(events>900,'the plays hold '+events+' events')
+}
+{// a cue that fails stops nothing
+ const node=box(),at=shownAt();later(.05,()=>{throw Error('planted')});move(node,{x:40},{span:.5})
+ assert.throws(()=>turn(.1,10),/planted/);turn(.1,10);near(shownAt()-at,.2,1e-6);turn(.4,10);assert.equal(node.at[0],40)
+}
+{// a page and its veil come and go together, and one that is turned round keeps its speed
+ const curtain=box(),page=box(),cover=veil(curtain,page),look=()=>[+(curtain.style.kept.get('opacity')??1),+(page.style.kept.get('scale')??1)],pace=()=>{const a=look();time.ms+=1;frame(time.ms);return look().map((v,i)=>v-a[i])}
+ curtain.hidden=true;cover.up();assert.equal(curtain.hidden,false);assert.deepEqual(look(),[0,.94]);assert(!cover.gone)
+ turn(.06);let was=look(),speed=pace();assert(was[0]>.1&&was[0]<.95&&speed[0]>0)
+ cover.down();assert(curtain.hidden,'who asks is told at once that it is closed');assert(curtain.classList.contains('leaving'));assert(!cover.gone,'it is still to be seen')
+ near(look()[0],was[0]+speed[0],3e-3);pace().forEach((v,i)=>near(v,speed[i],[2e-3,2e-4][i],'the speed at the turn '+i))
+ turn(.05);was=look();speed=pace();cover.up();assert(!curtain.hidden&&!curtain.classList.contains('leaving'));pace().forEach((v,i)=>near(v,speed[i],[2e-3,2e-4][i],'the speed back up '+i))
+ turn(.6);assert.deepEqual(look(),[1,1]);assert.equal(curtain.style.kept.size+page.style.kept.size,0)
+ cover.down();turn(.6);assert(curtain.hidden&&cover.gone&&!curtain.classList.contains('leaving'));assert.equal(curtain.style.kept.size+page.style.kept.size,0)
+ // behind the tide it is there at once, and a long page takes its time
+ cover.up({span:0});assert.deepEqual(look(),[1,1]);cover.down();turn(.6);cover.up({span:.42,slow:true});turn(.05);assert(look()[0]<.05);turn(.5);assert.deepEqual(look(),[1,1])
+}
 console.log('[flow] ok')

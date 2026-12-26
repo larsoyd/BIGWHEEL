@@ -26,7 +26,10 @@ fn cues(words: &[u64], from: usize) -> Vec<Cue> {
 
 /// A player as it was told before. Nothing that could not have been told is read
 fn player(words: &[u64], from: usize, many: usize) -> Option<Play>
-    ensures sane { (p : types.play-Play) → result ≡ Some p → p.at ≤ p.end × p.next ≤ many × p.end ≤ 1000000000000 }
+    ensures sane {
+        (p : types.play-Play) → result ≡ Some p
+          → p.at ≤ p.end × p.next ≤ many × p.end ≤ 1000000000000 × p.since ≤ 9007199254740991
+    }
 {
     if from >= words.len() || words.len() - from < PLAYER {
         return None;
@@ -106,6 +109,14 @@ pub fn answer(deeds: &mut Deeds, words: &[u64]) -> Vec<u64> {
         },
         11 => if size == 3 && words[1] <= words[2] && words[2] <= EXACT {
             out.push(pins(words[1], words[2]));
+        },
+        12 => if size >= 8 {
+            let list = cues(words, 8);
+            if let Some(play) = player(words, 1, list.len()) {
+                if let Some(moment) = due(play, &list) {
+                    out.push(moment);
+                }
+            }
         },
         _ => {}
     }

@@ -115,7 +115,7 @@
 #sheet,.leaf{--corner:7em;--rim:round(calc(var(--corner)*.13),1px)}
 #sheet.glass{border:var(--rim) solid transparent;background:linear-gradient(#06292d 0 0) center/calc(100% - 2.6em) calc(100% - 2.6em) no-repeat padding-box;border-image:var(--case) 142 fill/round(var(--corner),1px);color:#fff3db;filter:drop-shadow(0 1.6em 2.4em #000a);scrollbar-width:thin;scrollbar-color:#ce9643 #0c3032}
 #modal,.backstage{background:#070713a3;backdrop-filter:blur(.36em)}
-#modal:not([hidden],.crossing):has(.checks,.deck){background:#07071378;transition:opacity .42s ease-in-out,display .42s allow-discrete}
+#modal:not([hidden],.crossing):has(.checks,.deck){background:#07071378}
 ::view-transition-group(root){animation-duration:.44s}
 #sheet p,#sheet h3{color:#ffeac4}
 #sheet .heading,#suitTitle .heading{color:#ffe099;text-shadow:0 .068em #914915,0 .126em #230c05}

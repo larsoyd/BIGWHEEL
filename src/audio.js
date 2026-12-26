@@ -271,7 +271,7 @@ export function audio(){
   spin,counter,cancelMeter,
   deal(plan){
    release(opening);release(rollup,.32)
-   const group=opening=channel(master),origin=ctx.currentTime+.033
+   const group=opening=channel(master),lead=.033,origin=ctx.currentTime+lead
    let gold=0
    for(const cue of plan.cues){
     const {sample,at,gain,rate,pan}=cue
@@ -280,7 +280,7 @@ export function audio(){
     shot('foil',voice,origin+at,gain,rate,pan,group)
     if(sample==='gold')shot('impact','prize',origin+at+.058,.18,1,0,group)
    }
-   return ()=>ctx.state==='running'?ctx.currentTime-origin:null
+   return lead
   },
   endDeal(){if(opening){release(opening,.435);opening=null}},
   collect(grants=[]){

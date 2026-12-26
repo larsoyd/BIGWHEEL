@@ -1,5 +1,5 @@
 import {dealPlan} from './deal.js'
-import {after,beside,clip,cue,move,shownAt,through,timeline,wait as pause} from './flow.js'
+import {after,beside,clip,cue,move,through,timeline,wait as pause} from './flow.js'
 import {curve,shown} from './curve.js'
 import {caption} from './glide.js'
 const clamp=x=>Math.max(0,Math.min(1,x))
@@ -71,7 +71,7 @@ export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,ea
  const buttons=slots.map(node=>node.querySelector('.face'))
  // cards that waited face down were still moving, and come to rest before they are turned
  const lags=lying.map(([place,speed])=>curve(0,[place,speed,0],LAG,0))
- let finished=false,gone=false,story=null,last=0
+ let finished=false,gone=false,story=null,last=0,lead=0
  const tell=(run,...words)=>{if(!gone)run(...words)}
  // Where a card is at a time of the deal
  function pose({i,charge,gold,hit},time){
@@ -79,7 +79,7 @@ export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,ea
   const arrive=placed?1:ease((time/scale-.098*i)/.39)
   const focus=gold?ease((time-charge)/(.592*scale))*(1-ease((age-.65)/.559)):0
   const bump=ease((age+.11)/.211)*(1-ease((age-.095)/.287))
-  return {across:-off*(1-arrive)*105,rise:(1-arrive)*-11-3.46*focus-1.6*bump,bob:lags[i]?shown(lags[i],time)[0]:0,tilt:off*11*(1-arrive),grow:1+.059*bump+.088*focus,
+  return {across:-off*(1-arrive)*105,rise:(1-arrive)*-11-3.46*focus-1.6*bump,bob:lags[i]?shown(lags[i],time+lead)[0]:0,tilt:off*11*(1-arrive),grow:1+.059*bump+.088*focus,
    flip:(ease((age+.213)/.43)-1)*180,arrive,fire:focus,shine:bump}
  }
  const writes=slots.map((node,i)=>({across,rise,bob,tilt,grow,flip,arrive,fire,shine})=>{
@@ -138,12 +138,11 @@ export function openPack(root,hand,audio,{fast=false,soft=false,preview=false,ea
    unlock();rest();story={over:true}
    return
   }
-  const heard=audio.start()?.deal(plan),origin=shownAt()
-  let time=0
-  const clock=()=>time=Math.max(time,heard?.()??shownAt()-origin)
-  const at=(when,run)=>after(pause(when),cue(run))
-  story=timeline(beside(clip(length,u=>draw(u*length)),at(plan.unlock,unlock),after(pause(length),cue(rest,false)),
-   ...cards.flatMap(card=>[at(card.hit+.002*scale,()=>up(card)),...early?[at(card.hit+.217*scale,()=>{if(!finished)buttons[card.i].disabled=false})]:[]])),clock)
+  // the sounds are told their times ahead, and a clock of sound goes by steps that would be seen
+  lead=audio.start()?.deal(plan)??0
+  const at=(when,run)=>after(pause(lead+when),cue(run))
+  story=timeline(beside(clip(lead+length,u=>draw(u*(lead+length)-lead)),at(plan.unlock,unlock),after(pause(lead+length),cue(rest,false)),
+   ...cards.flatMap(card=>[at(card.hit+.002*scale,()=>up(card)),...early?[at(card.hit+.217*scale,()=>{if(!finished)buttons[card.i].disabled=false})]:[]])))
  }
  // The burst of a golden card fades by itself when its deal is cut short
  const quench=()=>{if(!veil.hidden)move(veil,{seen:0},{span:FADE,done(){veil.hidden=true;move(veil,{seen:1},{span:0})}})}

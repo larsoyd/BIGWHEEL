@@ -4,6 +4,7 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, drop, eqb, false, leb, length, ltb, max, min, not, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌
 from Rattle.flow.types use play-Cue as Cue, play-Play as Play
+from native.List use get_elem?
 
 -- How many cues at the head of the list lie at this place or before it
 abbrev pub ready : List Cue → ℕ → ℕ
@@ -60,6 +61,14 @@ order p cues what now =
       (cond (arrived p now) (closed q cues, came p cues now ++ musts (drop q.next cues) q.next)
         (cond (closes what) (closed (asked what q) cues, came p cues now ++ musts (drop q.next cues) q.next)
           (asked what q, came p cues now)))
+
+-- Where a player meets something next, a cue or its end
+abbrev pub stop : Play → List Cue → ℕ
+stop p cues = elim (get_elem? cues p.next) [ None ↦ p.end | Some c ↦ min p.end c.at ]
+
+-- The moment at which it gets there if nothing is asked of it before
+abbrev pub due : Play → List Cue → Option ℕ
+due p cues = cond (p.held || p.over) None (Some (p.since + cond p.back p.at (stop p cues - p.at)))
 
 -- In order, and none behind the end
 abbrev pub orderly : List Cue → (last end : ℕ) → Bool

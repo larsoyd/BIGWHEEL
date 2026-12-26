@@ -58,6 +58,25 @@ pub fn place(play: Play, now: u64) -> u64
     }
 }
 
+/// The moment at which a player meets its next cue or its goal, if nothing is asked of it before
+pub fn due(play: Play, cues: &[Cue]) -> Option<u64>
+    requires { play.at ≤ play.end × play.end ≤ 1000000000000 × play.since ≤ 9007199254740991 }
+    ensures { result ≡ specs.due play cues.now }
+{
+    if play.held || play.over {
+        return None;
+    }
+    if play.back {
+        return Some(play.since + play.at);
+    }
+    let mut stop = play.end;
+    if play.next < cues.len() && cues[play.next].at < stop {
+        stop = cues[play.next].at;
+    }
+    let left = if stop > play.at { stop - play.at } else { 0 };
+    Some(play.since + left)
+}
+
 /// The cues that still have to come, from this one on
 fn musts(cues: &[Cue], from: usize, out: &mut Vec<usize>)
     requires { from ≤ length cues.now }

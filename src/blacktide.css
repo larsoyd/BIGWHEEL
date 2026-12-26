@@ -55,8 +55,6 @@
  color:#fff3c6;border-radius:0;text-shadow:0 .15em .4em #001125
 }
 #modal.crossing #sheet .leaf{padding:1.6em 1em 1.4em}
-/* The tide is the transition here */
-#modal.crossing:not([hidden]),#modal.crossing:not([hidden]) #sheet{transition:none}
 #modal.crossing #sheet h3{color:#89fff1;letter-spacing:.12em}
 #modal.crossing .arrival{flex:none;width:39em;align-self:center}
 #landfall{width:100%;aspect-ratio:1000/756;margin:0 auto 1.2em}

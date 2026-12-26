@@ -54,6 +54,7 @@ for(const hand of [[3,3,3,3],[3,0,3,3],[1,3],[0,2]]){
  assert(rings.every((q,i)=>i?q.rate>rings[i-1].rate:q.rate===1))
 }
 // A hand on a table without a page, and a clock that only this test moves
+const LEAD=.05
 let time=0,ms=1000
 globalThis.performance={now:()=>ms}
 look(ms)
@@ -65,11 +66,11 @@ function table(hand){
  const box=()=>({left:0,top:0,width:9,height:9}),face=()=>({disabled:true,down:true,removeAttribute(){this.down=false}})
  const slots=hand.map(()=>{const own=face();return {own,firstElementChild:{style:{}},classList:marks(),style:kept(),querySelector:s=>s==='.face'?own:{getBoundingClientRect:box}}})
  const hint={parentElement:{children:[]}},board={children:slots,classList:marks()},sounds=[]
- const audio={start:()=>({deal(){sounds.push('deal');return ()=>time},endDeal(){}}),ui:name=>sounds.push(name)}
+ const audio={start:()=>({deal(){sounds.push('deal');return LEAD},endDeal(){}}),ui:name=>sounds.push(name)}
  return {root:{querySelector:s=>({'.hand':board,'.dealhint':hint})[s]},audio,slots,hint,board,sounds,turned:[],ended:0}
 }
 const lay=(hand,options={})=>{
- const t=table(hand);time=0
+ const t=table(hand);time=-LEAD
  t.pack=openPack(t.root,hand,t.audio,{hint:'Pick one',turned:id=>t.turned.push(id),done(){t.ended++},...options})
  return t
 }
@@ -101,7 +102,7 @@ for(const [i,c] of calm.cards.entries())if(i)assert(c.start-calm.cards[i-1].stop
 const held=lay(['cherry','elixir','double'],{early:true,wait:true,calm:true})
 pass(.3);assert(!held.pack.ready);assert.deepEqual(held.sounds,[]);assert.deepEqual(held.turned,[]);assert.equal(shut(held),3)
 for(const s of held.slots)assert(s.style.opacity===1&&s.style.transform.startsWith('translate3d(0%,0%,0) rotate(0deg)')&&s.own.down,s.style.transform)
-time=0;held.pack.begin();held.pack.begin();assert.deepEqual(held.sounds,['deal'])
+time=-LEAD;held.pack.begin();held.pack.begin();assert.deepEqual(held.sounds,['deal'])
 pass(6,()=>{for(const s of held.slots)assert.equal(s.style.opacity,1)})
 assert.deepEqual(held.turned,['cherry','elixir','double']);assert(held.pack.ready&&square(held))
 held.pack.begin();assert.deepEqual(held.sounds,['deal'])

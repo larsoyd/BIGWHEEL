@@ -85,6 +85,11 @@ engine  node.style.removeProperty('transform'
 covered el.classList.remove('faint' · the rehearsal is too faint to see
 covered el.classList.add('faint' · the rehearsal is too faint to see
 # glide.js
+engine  page.style.removeProperty('scale'
+engine  page.style.setProperty('scale'
+engine  curtain.hidden= x2
+engine  curtain.classList.remove('leaving' x2
+engine  curtain.classList.add('leaving'
 engine  old.insertBefore(
 engine  node.remove( x2
 words   line.textContent= · the keys beside it make room
@@ -192,7 +197,6 @@ engine  requestAnimationFrame( x2 · the one loop
 setup   node.inert= · no look of its own
 setup   setTimeout( x2 · a limit for waiting and the dwell of the pointer
 covered $('modal').classList.toggle('crossing' · behind the tide
-browser $('modal').hidden= x2
 covered selected.scrollIntoView( · before the first frame of the page
 covered node.style.removeProperty('--fit' · before the first frame of the page
 covered node.style.overflow='hidden' · before the first frame of the page

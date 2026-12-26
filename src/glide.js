@@ -27,6 +27,28 @@ export function merge(old,next){
 export function caption(line,words){
  flow.flip([...line.parentElement.children],()=>{line.textContent=words},{as:'text',span:.22})
 }
+// The veil over the cabinet and the page on it, turned round from where they are shown
+export function veil(curtain,page){
+ const depth={}
+ flow.through(depth,({size},home)=>{
+  if(home&&size===1)page.style.removeProperty('scale')
+  else page.style.setProperty('scale',size)
+ })
+ const gone=()=>curtain.hidden&&!curtain.classList.contains('leaving')
+ return {
+  get gone(){return gone()},
+  up({span=.2,slow=false}={}){
+   const from=gone()?[{seen:0},{size:.94}]:[]
+   curtain.hidden=false;curtain.classList.remove('leaving')
+   flow.move(curtain,{seen:1},{from:from[0],span,slow});flow.move(depth,{size:1},{from:from[1],span:span&&.26})
+  },
+  down(){
+   if(curtain.hidden)return
+   curtain.hidden=true;curtain.classList.add('leaving')
+   flow.move(depth,{size:.965},{span:.26});flow.move(curtain,{seen:0},{span:.2,done(){curtain.classList.remove('leaving');flow.move(curtain,{seen:1},{span:0});flow.move(depth,{size:1},{span:0})}})
+  }
+ }
+}
 export function glider(sheet){
  const past=new Set,sides=['w','h','corner','type'],type=node=>parseFloat(getComputedStyle(node).fontSize)
  const page=()=>[...sheet.children].find(node=>!past.has(node))

@@ -5,7 +5,7 @@ import {entrance} from './entrance.js'
 import {fill} from './slots.js'
 import {carrier,rest,withdraw} from './carry.js'
 import {room} from './shaded.js'
-import {caption,glider} from './glide.js'
+import {caption,glider,veil} from './glide.js'
 import * as flow from './flow.js'
 import {follow} from './curve.js'
 import {atSea,chartOf,crossing,finalFloor,marksAtSea,markAt} from './blacktide.js'
@@ -636,7 +636,7 @@ function dealPack(covered=false){
   offer(s,cards);show('draft',{placed:placed||covered,wait:covered,swept})
  }).finally(()=>{dealing=null})
 }
-const page=glider($('sheet'))
+const page=glider($('sheet')),curtain=veil($('modal'),$('sheet'))
 // What has to be there before the tide goes out
 const harbor={
  cards:()=>!!pack&&dialog==='draft',letters:()=>document.fonts.status==='loaded',scene:()=>soft||!$('sky').querySelector('canvas')||$('sky').lastElementChild.dataset.stage==='blacktide',
@@ -679,7 +679,7 @@ function show(what,table={}){
  else if(!onTable&&what!=='lost'&&what!==dialog)sound(['relics','credits'].includes(what)?'open':what,.42)
  const {head,sub='',body,back=true,css='',hint}=pages[what](context()),sheetNode=$('sheet')
  // one that is still on its way out counts as open
- const open=(!$('modal').hidden||+getComputedStyle($('modal')).opacity>.02)&&!boarding,same=dialog===what
+ const open=!curtain.gone&&!boarding,same=dialog===what
  if(!dialog)opener=document.activeElement
  dialog=what
  const landed=sheetNode.querySelector('.arrival'),waiting=[...sheetNode.querySelectorAll('.leaf:not(.past) .blank .turn')].map(bobbing)
@@ -687,7 +687,8 @@ function show(what,table={}){
  const stays=new Map(open&&same?[...sheetNode.querySelectorAll('.leaf:not(.past) :is(.synergy,.dealer>*)')].map(node=>[node,flow.spot(node)]):[])
  const move=page.turn(css,(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+
   (sub?'<h3>'+sub+'</h3>':'')+'<h2 class="heading" id="modalHeading">'+head+'</h2>'+body,{open,same:same&&(!onTable||!!table.laid||!!table.swept||!!waiting.length)})
- $('modal').hidden=false;fitLabels()
+ // the tide covers the harbor page, and the pages of the cabinet's works take longer
+ curtain.up(boarding?{span:0}:sheetNode.querySelector('.checks,.deck')?{span:.42,slow:true}:{});fitLabels()
  const panel=sheetNode.querySelector('.leaf:not(.past) .arrival')
  if(panel&&panel!==landed)table.wait?flow.move(panel,{seen:0,y:.03*innerHeight},{span:0,gently:true}):arrive(panel,.6)
  if(what==='relics'){
@@ -799,7 +800,7 @@ function close(cue=true){
  if(dialog==='debug')audioBus.stopTest()
  if(pack){pack.cancel();pack=null}
  if(cue)sound('close',.39)
- dialog='';shuffling=false;$('modal').hidden=true
+ dialog='';shuffling=false;curtain.down()
  focusLayer()
  update()
  if(!screenName)(opener?.isConnected&&!opener.disabled?opener:S).focus({preventScroll:true})

@@ -3,6 +3,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Lays
 pub mod Owners
+pub mod Dues
 pub mod Endings
 pub mod Frames
 pub mod Plays
@@ -12,7 +13,7 @@ pub mod Wheels
 from Prim.Native.Nat use ◌+◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Auto use auto, with_elements, with_lists
 from Rattle.flow.crate.needs use
-    play-come-loop-i-preserved-goal, play-come-returns-clause-passed-goal, play-musts-loop-i-preserved-goal, play-musts-returns-goal,
+    play-come-loop-i-preserved-goal, play-come-returns-clause-passed-goal, play-due-returns-goal, play-musts-loop-i-preserved-goal, play-musts-returns-goal,
     lay-lay-returns-clause-all-goal, lay-lay-returns-clause-right-goal, lay-part-returns-clause-all-goal, lay-part-returns-clause-right-goal,
     lay-part-returns-in-None-2-clause-all-goal, lay-part-returns-in-None-clause-all-goal, lay-part-returns-then-words-eq0-clause-all-goal,
     lay-part-returns-then-words-eq0-clause-right-goal, lay-part-returns-then-words-gt2-clause-all-goal,
@@ -21,7 +22,7 @@ from Rattle.flow.crate.proofs.Lays use all_big, all_both, all_cut, all_end, all_
 from Rattle.flow.crate.proofs.Plays use count_none, count_step, musts_step, ready_within
 from Rattle.flow.specs use All, Plan, Right, code, span, starts
 from RattleGenerated.Prelude use [], None, Some, cond, eqb, inl, inr, length, max, refl, ◌≡◌, ◌≢◌, ◌⊎◌
-from native.List use drop_of_length-le, get_elem?
+from native.List use drop_of_length-le, get_elem?, get_elem?-eq-none
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -146,4 +147,14 @@ lay-lay-returns-clause-all known f is short fits =
           | inr bad ↦ absurd (bad.if-next-len.is (whole ∙ sym way.len-in-Some.ensures.value))
         ]
       | inr way ↦ absurd (grind only (way.in-None.is, found.0))
+    ]
+
+pub play-due-returns {𝓁} : play-due-returns-goal {𝓁}
+play-due-returns known =
+    elim known.after-if-next-len.branch [
+      | inl way ↦ grind only (known.if-held.is, known.if-over.is, known.if-back.is, way.element-cues.is, way.if-at-stop.is, way.stop-is, known.if-stop-at.branch)
+      | inr way ↦ elim way.not-then-next-len.branch [
+        | inl far ↦ grind only (known.if-held.is, known.if-over.is, known.if-back.is, known.len.ensures.value, far.if-next-len.is, way.stop-is, known.if-stop-at.branch, get_elem?-eq-none)
+        | inr near ↦ grind only (known.if-held.is, known.if-over.is, known.if-back.is, near.element-cues.is, near.if-at-stop.is, way.stop-is, known.if-stop-at.branch)
+      ]
     ]
