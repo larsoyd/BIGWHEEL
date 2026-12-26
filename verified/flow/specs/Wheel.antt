@@ -1,0 +1,17 @@
+-- The wheel under its pointer. Its place is counted in parts, a million to a wedge.
+-- A wedge is centred on its number, and the pin on its edge belongs to the wedge that comes next
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from RattleGenerated.Prelude use ◌%◌
+
+abbrev pub gone : (turned : ℕ) → ℕ
+gone turned = (turned + 500000) / 1000000
+
+abbrev pub under : (turned : ℕ) → ℕ
+under turned = gone turned % 16
+
+abbrev pub pins : (start end : ℕ) → ℕ
+pins start end = gone end - gone start
+
+abbrev pub travel : (start goal turns : ℕ) → ℕ
+travel start goal turns = turns * 16 + (goal + 16 - start) % 16

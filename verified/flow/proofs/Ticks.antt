@@ -1,0 +1,82 @@
+-- However the time is cut into frames, the same cues come in the same order
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.flow.crate.proofs.Plays use count_none, ready_within
+from Rattle.flow.specs use arrived, came, closed, count, goal, moved, musts, order, passed, place, ready, sound
+from Rattle.flow.types use play-Cue as Cue, play-Play as Play
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, drop, eqb, false, inl, inr, leb, length, max, min, not, refl, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.Nat use add_assoc
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub place_parts : (p : Play) (cues : List Cue) (m now : ℕ) → m ≤ now → place (moved p cues m) now ≡ place p now
+place_parts p cues m now before = grind_qf
+
+pub place_within : (p : Play) (now : ℕ) → p.at ≤ p.end → place p now ≤ p.end
+place_within p now inside = grind_qf
+
+pub ready_more : (cues : List Cue) (a b : ℕ) → a ≤ b → ready cues a ≤ ready cues b
+ready_more [] _ _ _ = omega
+ready_more (c ∷ cues) a b more = grind (ready_more cues a b more)
+
+pub place_on : (p : Play) (m now : ℕ) → m ≤ now → p.held ≡ false → p.back ≡ false → place p m ≤ place p now
+place_on p m now before going forth = grind_qf
+
+pub passed_parts : (p : Play) (cues : List Cue) (m now : ℕ) → m ≤ now → passed (moved p cues m) cues now ≡ passed p cues now
+passed_parts p cues m now before = split p.held p.back refl refl
+  where
+    split : (h b : Bool) → p.held ≡ h → p.back ≡ b → passed (moved p cues m) cues now ≡ passed p cues now
+    split true b held _ = grind only held
+    split false true held back = grind only (held, back)
+    split false false held back =
+        grind only (held, back, place_parts p cues m now before, ready_more cues (place p m) (place p now) (place_on p m now before held back))
+
+pub passed_more : (p : Play) (cues : List Cue) (m now : ℕ) → m ≤ now → passed p cues m ≤ passed p cues now
+passed_more p cues m now before = split p.held p.back refl refl
+  where
+    split : (h b : Bool) → p.held ≡ h → p.back ≡ b → passed p cues m ≤ passed p cues now
+    split true b held _ = grind only held
+    split false true held back = grind only (held, back)
+    split false false held back = grind only (held, back, ready_more cues (place p m) (place p now) (place_on p m now before held back))
+
+pub passed_from : (p : Play) (cues : List Cue) (now : ℕ) → p.next ≤ passed p cues now
+passed_from p cues now = grind_qf
+
+pub count_parts : (a b c : ℕ) → count a b ++ count (a + b) c ≡ count a (b + c)
+count_parts a zero c = let one : a + 0 ≡ a = omega in let two : c ≡ 0 + c = omega in ap (λ k. count k c) one ∙ ap (count a) two
+count_parts a (suc b) c =
+    let one : a + suc b ≡ suc a + b = omega in
+    let two : suc (b + c) ≡ suc b + c = omega in
+    ap (λ k. a ∷ (count (suc a) b ++ count k c)) one ∙ ap (λ l. a ∷ l) (count_parts (suc a) b c) ∙ ap (count a) two
+
+pub came_parts : (p : Play) (cues : List Cue) (m now : ℕ) → m ≤ now → came p cues m ++ came (moved p cues m) cues now ≡ came p cues now
+came_parts p cues m now before =
+    let low = passed_from p cues m in
+    let high = passed_more p cues m now before in
+    let start : p.next + (passed p cues m - p.next) ≡ passed p cues m = omega low in
+    let sum : (passed p cues m - p.next) + (passed p cues now - passed p cues m) ≡ passed p cues now - p.next = omega (low, high) in
+    ap (λ e. came p cues m ++ count (passed p cues m) (e - passed p cues m)) (passed_parts p cues m now before)
+      ∙ ap (λ s. count p.next (passed p cues m - p.next) ++ count s (passed p cues now - passed p cues m)) (sym start)
+      ∙ count_parts p.next (passed p cues m - p.next) (passed p cues now - passed p cues m) ∙ ap (count p.next) sum
+
+-- What a player is at a later moment does not tell whether it was looked at in between
+pub moved_parts : (p : Play) (cues : List Cue) (m now : ℕ) → m ≤ now → moved (moved p cues m) cues now ≡ moved p cues now
+moved_parts p cues m now before =
+    let since_is : max (max p.since m) now ≡ max p.since now = grind only before in
+    ap (λ a. record p { at = a; since = max (max p.since m) now; next = passed (moved p cues m) cues now }) (place_parts p cues m now before)
+      ∙ ap (λ s. record p { at = place p now; since = s; next = passed (moved p cues m) cues now }) since_is
+      ∙ ap (λ n. record p { at = place p now; since = max p.since now; next = n }) (passed_parts p cues m now before)
+
+-- Who has arrived stays there
+pub arrived_stays : (p : Play) (m now : ℕ) → p.at ≤ p.end → m ≤ now → arrived p m ≡ true → place p now ≡ place p m
+arrived_stays p m now inside before there = grind_qf
+
+pub arrived_later : (p : Play) (m now : ℕ) → p.at ≤ p.end → m ≤ now → arrived p m ≡ true → arrived p now ≡ true
+arrived_later p m now inside before there = grind_qf
+
+pub arrived_same : (p : Play) (cues : List Cue) (m now : ℕ) → m ≤ now → arrived (moved p cues m) now ≡ arrived p now
+arrived_same p cues m now before = ap (λ a. not p.held && eqb a (goal p)) (place_parts p cues m now before)
+
+pub passed_same : (p : Play) (cues : List Cue) (m now : ℕ) → place p now ≡ place p m → passed p cues now ≡ passed p cues m
+passed_same p cues m now same = ap (λ a. cond (p.held || p.back) p.next (max p.next (ready cues a))) same

@@ -1,3 +1,4 @@
+import {after,cue,isCalm,leave,move,wait,timeline} from './flow.js'
 // The two crests extend past a fully opaque panel. Switch renderers only
 // while the panel covers the viewport, including on very wide displays.
 const crest=`<svg viewBox="0 0 1440 180" preserveAspectRatio="none">
@@ -9,30 +10,37 @@ const crest=`<svg viewBox="0 0 1440 180" preserveAspectRatio="none">
  <path fill="none" stroke="#f4ca77" stroke-width="2" d="M0 104Q150 69 338 129T746 124Q941 61 1117 117T1440 108"/>
 </svg>`
 
-// Arrive gets everything ready behind the tide, which only goes out once that is done
-export async function crossTide(soft,arrive,leaving=()=>{}){
- if(soft||matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate){
-  await arrive(false);leaving()
-  return
- }
- const tide=document.createElement('div')
+const COVER=1.28,RISE=.86,FALL=1.15,SHADE=.12
+// Waits for each part to say that it is ready, but not for ever. Tells which ones were late
+export async function ready(parts,limit,turn,clock){
+ const end=clock()+limit
+ let late
+ do{
+  await turn()
+  late=Object.keys(parts).filter(name=>!parts[name]())
+ }while(late.length&&clock()<end)
+ return late
+}
+// Arrive gets everything ready behind the tide, which only goes out once that is done.
+// Without motion a dark page comes up in its place
+export async function crossTide(arrive,leaving=()=>{}){
+ const tide=document.createElement('div'),still=isCalm()
  tide.id='tide'
  tide.setAttribute('aria-hidden','true')
- tide.innerHTML=crest+crest
+ if(!still)tide.innerHTML=crest+crest
  document.body.append(tide)
- const sweep=(from,to,duration,easing)=>tide.animate(
-  [{transform:'translateY('+from+'%)'},{transform:'translateY('+to+'%)'}],
-  {duration,easing,fill:'forwards'}
- ).finished.catch(()=>{})
- try{
-  await sweep(128,0,860,'cubic-bezier(.5,.05,.25,1)')
-  await arrive(true)
-  // Let the harbor and the logo paint before revealing the new scene.
-  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
-  const out=sweep(0,-128,1150,'cubic-bezier(.5,0,.25,1)')
+ // the crests stand out over both edges, so it starts and ends well outside
+ const far=innerHeight*COVER,[rise,fall]=still?[SHADE,SHADE]:[RISE,FALL],pass=span=>new Promise(done=>timeline(after(wait(span),cue(done))))
+ const off=way=>still?{seen:0}:{y:way*far}
+ move(tide,still?{seen:1}:{y:0},{from:off(1),span:rise,slow:true})
+ await pass(rise)
+ let way=-1
+ try{await arrive()}
+ catch(e){way=1;throw e}
+ finally{
+  // it goes on over the other shore, or back from one that is not there
+  leave(tide,off(way),{span:fall,slow:true})
   leaving()
-  await out
- }finally{
-  tide.remove()
  }
+ await pass(fall)
 }

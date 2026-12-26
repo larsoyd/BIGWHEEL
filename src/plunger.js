@@ -1,11 +1,11 @@
+import {later,now} from './flow.js'
 // The switch travels on contact. Only the normal click handler commits a spin.
 export function plunger(button,wheel,audio,react,soft,allowed){
  const cap=button.querySelector('.cap'),ring=button.querySelector('.ripple')
- let down=null,pointer=null,upAt=0
+ let down=null,pointer=null,rise=()=>{}
  function depress(){
   reset()
-  const now=performance.now()
-  down=now
+  down=now()
   audio.start()?.switchDown()
   button.classList.add('pressed')
   react.hit(.49,'#ffcd64')
@@ -16,20 +16,19 @@ export function plunger(button,wheel,audio,react,soft,allowed){
   }
  }
  function reset(){
-  clearTimeout(upAt)
+  rise()
   down=null
   for(const part of [cap,ring])for(const a of part.getAnimations())a.cancel()
   button.classList.remove('pressed')
  }
  function release(){
   if(down===null)return
-  const wait=Math.max(0,89-(performance.now()-down))
-  clearTimeout(upAt)
-  upAt=setTimeout(()=>{
+  rise()
+  rise=later(Math.max(0,.089-(now()-down)),()=>{
    button.classList.remove('pressed');down=null
    audio.start()?.switchUp()
    if(!soft())cap.animate([{transform:'translateY(10%) scale(.97,.90)'},{transform:'translateY(-2.9%) scale(1,1.035)',offset:.39},{transform:'translateY(1.1%) scale(1,.989)',offset:.7},{transform:'none'}],{duration:196,easing:'ease-out'})
-  },wait)
+  })
  }
  for(const surface of [button,wheel]){
   surface.addEventListener('pointerdown',e=>{
@@ -41,6 +40,6 @@ export function plunger(button,wheel,audio,react,soft,allowed){
   if(pointer!==e.pointerId)return
   pointer=null;release()
  },true)
- window.addEventListener('blur',()=>{pointer=null;reset()})
+ window.addEventListener('blur',()=>{pointer=null;release()})
  return {tap(){depress();release()}}
 }

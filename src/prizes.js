@@ -3,6 +3,7 @@ import bones from '../art/captain.bin'
 import ivory from './ivory.frag'
 import * as T from 'three'
 import {isolated} from './visualRandom.js'
+import {follow} from './curve.js'
 import artifacts from '../art/artifacts.json'
 import models from '../art/artifacts.bin'
 import loot from '../art/treasures.json'
@@ -187,7 +188,6 @@ export function animatePrizes(){
    if(captain)captain.material=relief??=new T.ShaderMaterial({vertexShader,fragmentShader:ivory,side:T.DoubleSide,uniforms:material.uniforms})
   }
   shaded=shader(renderer,camera,192)
-  canvas.addEventListener('webglcontextlost',()=>live=draw=compile=shaded=null)
   function model(id){
    if(!groups[id])isolated(()=>loadArtifact(id))
    const scene=groups[id]
@@ -198,27 +198,33 @@ export function animatePrizes(){
    return scene
   }
   compile=id=>renderer.compileAsync(model(id),camera)
-  draw=(id,f,hover,slot)=>{
+  draw=(id,f,lean=0,slot)=>{
    const scene=model(id)
-   scene.rotation.y=hover?.25*Math.sin(f/48*Math.PI*2):0
+   scene.rotation.y=lean*Math.sin(f/48*Math.PI*2)
    material.uniforms.time.value=f/48*3.695991
    for(const obj of scene.children){obj.matrix.fromArray(obj.userData.poses[f]);obj.matrixWorldNeedsUpdate=true}
    if(slot)shaded.paint(scene)
    else renderer.render(scene,camera)
   }
-  live=(id,f,hover,ctx,slot)=>{
-   draw(id,f,hover,slot)
+  live=(id,f,lean,ctx,slot)=>{
+   draw(id,f,lean,slot)
    if(transfer&&ctx.transferFromImageBitmap)ctx.transferFromImageBitmap(canvas.transferToImageBitmap())
    else ctx.drawImage(canvas,0,0)
   }
+  const own=[live,draw,compile,shaded]
+  canvas.addEventListener('webglcontextlost',()=>live=draw=compile=shaded=null)
+  canvas.addEventListener('webglcontextrestored',()=>[live,draw,compile,shaded]=own)
  }
 
  // New cards or inventory invalidate the list. Counter text changes do not.
- const roots=['seaKey','slots','sheet','style','result','lobby','secret'].map(id=>document.getElementById(id))
+ const roots=['seaKey','slots','sheet','style','result','lobby','secret','carry'].map(id=>document.getElementById(id))
  let marks
- const changes=new MutationObserver(()=>{marks=null})
+ let shownAs
+ // What enters the page after the pictures were painted still gets its own before it is shown
+ const changes=new MutationObserver(()=>{marks=null;if(shownAs)frame(...shownAs)})
  for(const root of roots)changes.observe(root,{childList:true,subtree:true})
  function frame(t,soft){
+  shownAs=[t,soft]
   develop(.7)
   const clock=Math.floor(t*24)
   if(changes.takeRecords().length)marks=null
@@ -235,10 +241,11 @@ export function animatePrizes(){
    if(!useMesh&&!calm)shelf.push(id)
    const {sheet,front}=useMesh?{}:onShelf(id,calm)
    if(sheet&&!useMesh)node.firstPose??=clock
-   const f=soft||front||calm?2:!useMesh?(2+Math.max(0,clock-node.firstPose-(id*3)%23))%48:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(id*3)%23)%48
+   const f=soft||front||calm?2:!useMesh?(2+Math.max(0,clock-node.firstPose-(id*3)%23))%48:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(node.phase??(id*3)%23))%48
    // The sprite sheet holds 24 distinct poses for 48 animation ticks.
    const pose=useMesh?f:48+(f>>1)
    if(node.lastPaint===pose)continue
+   node.lean=follow(node.lean??0,!soft&&node.closest('button:hover')?.25:0,9,Math.min(1,t-(node.seenAt??t)));node.seenAt=t
    let ctx=node.paintContext
    if(!ctx){
     if(transfer&&useMesh)ctx=node.getContext('bitmaprenderer')
@@ -247,7 +254,7 @@ export function animatePrizes(){
    }
    if(ctx.clearRect)ctx.clearRect(0,0,192,192)
    function paint(index,frame){
-    if(useMesh){live(index,frame,!soft&&!!node.closest('button:hover'),ctx,node.inSlot);return true}
+    if(useMesh){live(index,frame,node.lean,ctx,node.inSlot);return true}
     const k=front?0:frame>>1,edge=node.inSlot?96-96/room:0
     if(!(front??sheet).width)return false
     // A context loss can occur after an icon acquired a bitmaprenderer.
@@ -260,6 +267,8 @@ export function animatePrizes(){
   }
   hold('shelf',shelf)
  }
+ // A picture that leaves its page goes on from the pose that it shows
+ frame.lift=node=>{const shown=node.lastPaint??2;node.phase=(((shown<48?shown:2*(shown-48))-last)%48+48)%48}
  frame.pose=(c,id,f,x,y,size)=>{
   if(!ready)setup()
   if(!draw)return id>=FIRST&&sketch(c,id,f,x,y,size)
@@ -274,7 +283,7 @@ export function animatePrizes(){
   yield ()=>{if(!ready)setup()}
   for(const name of [rig.names[0],'Skeleton Crew'])yield ()=>compile?.(names.indexOf(name))
   yield ()=>shaded?.compile()
-  yield ()=>draw?.(0,2,false,true)
+  yield ()=>draw?.(0,2,0,true)
   for(const id of new Set([...soon,...names.keys()]))yield ()=>draw?.(id,2)
  }
  return frame

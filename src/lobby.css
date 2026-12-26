@@ -1,16 +1,23 @@
 /* Title sequence. The cabinet, skyline, light rig and 3D marque stay live. */
-#game[data-lobby] :is(#cash,#warning,#award,#secret,#result,#skyFX,#effects):not(.faint){display:none}
+#game[data-lobby] :is(#cash,#warning,#award,#secret,#result,#skyFX,#effects):not(.faint){display:none;opacity:0}
+:is(#award,#secret){transition:display .12s allow-discrete}
 /* too faint to see, but painted, so no gradient or shadow is new when the game opens */
-#game[data-lobby] :is(#left,#right,#console,.tools){opacity:.001;pointer-events:none}
+.away{opacity:.001;pointer-events:none!important}
 #game[data-lobby] #spin span:after{animation-play-state:paused}
-#game[data-lobby] #sky:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#09081875,#080e1908 75%),linear-gradient(0deg,#060614e0,transparent 41%)}
-#game[data-lobby]{--house:min(43.6em,24vw);--table:min(36.8em,20.5vw)}
+/* Each page has a shade of its own over the sky, and one fades into the other */
+.shade{position:absolute;inset:0;z-index:1;opacity:0;background:linear-gradient(90deg,#09081875,#080e1908 75%),linear-gradient(0deg,#060614e0,transparent 41%)}
+.shade+.shade{background:linear-gradient(#0506206e,#030a1c30,#030419c4)}
+.shade,#sky:after{transition:opacity .42s ease-in-out}
+#game[data-lobby=home] .shade:first-child,#game[data-lobby=choose] .shade+.shade{opacity:1}
+#game[data-lobby] #sky:after{opacity:0}
+#game{--house:min(43.6em,24vw);--table:min(36.8em,20.5vw)}
 #game[data-lobby=home] #brand{width:60em;top:calc(50% - 45.7em);left:calc(50% - var(--house));transform:translateX(-50%) rotate(-5deg);filter:drop-shadow(0 1.6em 1.1em #140014aa) drop-shadow(0 0 2em #ff30594a)}
 #game[data-lobby=home] #wheel{left:calc(50% + var(--table));top:50%;scale:calc(96/88);filter:drop-shadow(0 .9em 1.2em #000a) drop-shadow(0 0 1.7em #febb5647)}
 #game[data-lobby=home] .rays{left:calc(50% + var(--table) - 71em);top:calc(50% - 71em);opacity:.163}
 #game[data-lobby=home] #wheel:before{opacity:.43}
-#game[data-lobby=choose] :is(#wheel,#brand){visibility:hidden}
-#game[data-lobby=choose] #sky:after{background:linear-gradient(#0506206e,#030a1c30,#030419c4)}
+#game[data-lobby=choose] #brand{left:-40em}
+#game[data-lobby=choose] #wheel{left:calc(100% + 60em)}
+#game[data-lobby=choose] .rays{left:calc(100% - 11em)}
 #lobby:not([hidden]){position:absolute;inset:0;z-index:4;color:#fff4d4;isolation:isolate;text-align:center}
 .trim{position:absolute;inset:2em;border:.13em solid #f6ba556d;pointer-events:none;z-index:-1}
 .trim i{position:absolute;top:-.2em;left:-.2em;width:8.6em;height:8.6em;border:.27em solid #ffce74;clip-path:polygon(0 0,100% 0,100% 10%,40% 10%,10% 40%,10% 100%,0 100%);filter:drop-shadow(0 0 .45em #ffc159)}
@@ -52,10 +59,8 @@
 .audition .ticket[data-door=skip]{left:auto;right:5em}
 #lobby button:focus-visible{outline:.26rem solid #fff4bf;outline-offset:.26rem;border-radius:1.2em}
 #lobby .launch:focus-visible{border-radius:50%}
-@keyframes openDoors{from{opacity:0;translate:0 2.4em}}
-#game:not(.soft) .billboard,#game:not(.soft) .audition h1{animation:openDoors .32s ease-out}
 @media(max-aspect-ratio:11/10){
- #game[data-lobby]{--house:0px;--table:0px}
+ #game{--house:0px;--table:0px}
  #game[data-lobby=home] #brand{top:calc(50% - 83em);width:52em;z-index:2}
  #game[data-lobby=home] #wheel{scale:calc(81/88);top:calc(50% - 17em)}
  #game[data-lobby=home] .rays{top:calc(50% - 88em)}

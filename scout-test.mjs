@@ -7,15 +7,16 @@ class Node{
  querySelectorAll(){return []}
  removeAttribute(name){delete this[name]}
  setAttribute(name,value){this[name]=value}
- constructor(){this.children=[];this.dataset={};this.style={setProperty(){}};this.isConnected=true;this.writes=0;this.classList={toggle(){}}}
+ constructor(){this.children=[];this.dataset={};this.styles={};this.style={setProperty:(name,v)=>{this.styles[name]=v},removeProperty:name=>{delete this.styles[name]}};this.isConnected=true;this.writes=0;this.names=new Set;this.classList={toggle:(name,on)=>{this.names[on?'add':'delete'](name)}}}
  set innerHTML(html){this.html=html;this.writes++;this.children=html.startsWith('<canvas')?[new Node(),new Node(),new Node()]:[]}
  get innerHTML(){return this.html}
  get lastElementChild(){return this.last??=new Node()}
  replaceChildren(...list){this.children=list}
 }
 globalThis.document={getElementById:()=>null,createElement:()=>new Node()}
-const {scout,dealt,run,ask,aboard,relic,rule}=await bundled(`
+const {scout,flow,dealt,run,ask,aboard,relic,rule}=await bundled(`
  export {scout} from './src/scout.js'
+ export * as flow from './src/flow.js'
  export * as dealt from './src/dealt.js'
  export * as run from './src/run.js'
  export {ask} from './src/engine.js'
@@ -50,6 +51,7 @@ assert.deepEqual(guide.pairs(s),[],'a playstyle alone has no pair')
 const page=id=>{
  const root=new Node(),panel=new Node(),figure=new Node(),sums=new Node(),button=new Node(),parts={}
  panel.querySelector=name=>parts[name.slice(1)]??=new Node()
+ panel.children=['title','gauge','lens','receipt'].map(name=>parts[name]=new Node())
  figure.dataset.chance=sums.dataset.bond=id
  return Object.assign(root,{panel,parts,figure,sums,looks:0,button,querySelector:what=>what==='.synergy'?panel:button,querySelectorAll(what){root.looks++;return what==='[data-chance]'?[figure]:what==='[data-bond]'?[sums]:[]}})
 }
@@ -97,6 +99,28 @@ answer(1);answer(Infinity);assert.equal(blank.figure.writes,before,'not between 
 guide.tick();assert.match(blank.figure.html,/%.*%/);assert.equal(blank.figure.writes,before+1)
 // pointing at another card is news of its own
 guide.point(id);guide.tick();assert.match(blank.parts.title.html,new RegExp(run.card(id).name));guide.point(other);guide.tick()
+// a page that is written anew on its nodes is filled again. The last figures stay until the
+// new ones are known, and a class tells that they are being worked out
+{
+ settle();known=new Map();await guide.figures(rich)
+ const page2=page(other);guide.open(page2,rich,'');guide.point(other);guide.tick()
+ const wipe=()=>{for(const node of [page2.figure,page2.sums,...Object.values(page2.parts)])node.html=''},{html}=page2.figure,sums=page2.sums.html,{gauge,dial}=page2.parts,said=gauge.html
+ assert(!page2.names.has('counting'));assert.match(said,/Target/)
+ known=new Map();wipe();guide.open(page2,rich,'');guide.point(other);guide.tick()
+ assert.match(dial.html,/class="disc"|Never touches the wheel/,'the wheel stays away');assert.equal(page2.figure.html,html);assert.equal(page2.sums.html,sums);assert.equal(gauge.html,said);assert(page2.names.has('counting'))
+ settle();guide.tick();assert(!page2.names.has('counting'));assert.equal(page2.figure.html,html)
+ // another floor has figures of its own
+ known=new Map();rich.floor++;guide.open(page2,rich,other);rich.floor--;assert.match(page2.figure.html,/…/)
+}
+// the window is empty until its first card has turned over, and its parts come up with it
+{
+ settle();known=new Map();await guide.figures(rich)
+ const fresh=page(id),parts=fresh.panel.children,light=()=>parts.map(node=>+(node.styles.opacity??1));let ms=1e6;flow.frame(ms)
+ guide.open(fresh,rich,'');assert.deepEqual(light(),[0,0,0,0]);guide.point(id);guide.tick();assert.deepEqual(light(),[0,0,0,0])
+ flow.frame(ms+=100);assert(light().every(v=>v>.1&&v<.9));flow.frame(ms+=200);assert.deepEqual(light(),[1,1,1,1])
+ // the next page of the same pack leaves them in sight, and an album shows them at once
+ guide.open(fresh,rich,'');assert.deepEqual(light(),[1,1,1,1]);const album=page(id);guide.open(album,rich,id);assert(album.panel.children.every(node=>!('opacity' in node.styles)))
+}
 // the run moves on while the cards that were left behind still lie on the table
 const kept=blank.figure.html
 run.pick(rich,id);assert.equal(rich.phase,'ready')

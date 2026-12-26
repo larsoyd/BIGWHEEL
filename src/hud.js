@@ -1,7 +1,8 @@
 // What the panels beside the wheel say of a run, whichever kind it is
 import {read,write} from './wire.js'
 import {coin} from './dealt.js'
-import {card,cost,isDealt,preview,secured,sheet,skulls,styleStatus,threatened,tiers,turnCount} from './run.js'
+import {card,cost,isDealt,preview,secured,sheet,skulls,styleStatus,suits,threatened,tiers,turnCount} from './run.js'
+import {suit} from './suits.js'
 import {signed,way} from './signs.js'
 const fmt=new Intl.NumberFormat('en-US').format
 const short=new Intl.NumberFormat('en-US',{notation:'compact',maximumSignificantDigits:3}).format
@@ -27,10 +28,12 @@ export function perk(s){
 // Every nudge that the wheel could take, from the far left to the far right
 export const moves=s=>(sheet(s).reach>1?[-2,-1,1,2]:[-1,1]).map(d=>({d,...preview(s,d)}))
 
+export const bets=suits.map((name,i)=>'<button data-id="'+i+'" class="bet" aria-keyshortcuts="'+(i+1)+'">'+suit(i)+'<b>'+name+'</b><span class="odds"></span></button>').join('')
+const SIDES={'-2':'Shift+A Shift+ArrowLeft','-1':'A ArrowLeft',1:'D ArrowRight',2:'Shift+D Shift+ArrowRight'}
 // The buttons of a nudge, each with what it does to the chips
 export const steering=(ways,left)=>'<div class="nudgeRow'+(ways.length>2?' wide':'')+'">'+ways.map(({d,valid,skull,n,points,delta})=>{
  const color=skull?'':way(delta)
- return '<button class="nudge '+(valid?'good':'')+'" data-nudge="'+d+'" title="'+(skull?'A skull is there, or wakes there with the target':'Move to '+fmt(n)+' for '+fmt(points)+' chips')+'"'+(valid?'':' disabled')+'><span>'+(d<0?'Left':'Right')+(ways.length>2?' '+Math.abs(d):'')+'</span><b'+(color&&' class="'+color+'"')+'>'+(skull?'Skull':signed(delta))+'</b></button>'
+ return '<button class="nudge '+(valid?'good':'')+'" data-nudge="'+d+'" aria-keyshortcuts="'+SIDES[d]+'" title="'+(skull?'A skull is there, or wakes there with the target':'Move to '+fmt(n)+' for '+fmt(points)+' chips')+'"'+(valid?'':' disabled')+'><span>'+(d<0?'Left':'Right')+(ways.length>2?' '+Math.abs(d):'')+'</span><b'+(color&&' class="'+color+'"')+'>'+(skull?'Skull':signed(delta))+'</b></button>'
 }).join('')+'</div><p>'+left+' nudge'+(left===1?'':'s')+' left this floor</p>'
 
 // The skulls to draw. Those that wake with the target stay off the wheel until a spin risks them,

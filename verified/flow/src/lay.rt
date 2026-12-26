@@ -1,0 +1,49 @@
+/// The latest moment of any timeline, about twelve days
+pub const LONGEST: u64 = 1000000000000;
+const WORDS: usize = 4096;
+
+/// Lays out the part at this word. Says where the next one begins and when this one ends
+fn part(words: &[u64], at: usize, start: u64, out: &mut Vec<u64>) -> Option<(usize, u64)>
+    requires inside { at ≤ length words.now }
+    requires early { start ≤ 1000000000000 }
+    ensures right { specs.Right words.now at start out.old result out.new }
+    ensures all { specs.All words.now at start result }
+{
+    if at >= words.len() {
+        return None;
+    }
+    if words[at] == 0 {
+        if at + 1 >= words.len() || words[at + 1] > LONGEST - start {
+            return None;
+        }
+        out.push(start);
+        return Some((at + 2, start + words[at + 1]));
+    }
+    if words[at] > 2 {
+        return None;
+    }
+    let (middle, half) = match part(words, at + 1, start, out) {
+        Some(found) => found,
+        None => return None,
+    };
+    let (next, end) = match part(words, middle, if words[at] == 1 { half } else { start }, out) {
+        Some(found) => found,
+        None => return None,
+    };
+    Some((next, if end < half { half } else { end }))
+}
+
+/// When each piece of a plan begins, in the order that they are written, and when the last one ends
+pub fn lay(words: &[u64]) -> Option<(Vec<u64>, u64)>
+    ensures right { (starts : List ℕ) (end : ℕ) → result ≡ Some (starts, end) → specs.Plan words.now starts end }
+    ensures all { (f : specs.Flow) → words.now ≡ specs.code f → length words.now ≤ 4096 → specs.span f ≤ 1000000000000 → result ≡ Some (specs.starts 0 f, specs.span f) }
+{
+    if words.len() > WORDS {
+        return None;
+    }
+    let mut out = Vec::new();
+    match part(words, 0, 0, &mut out) {
+        Some((next, end)) => if next == words.len() { Some((out, end)) } else { None },
+        None => None,
+    }
+}

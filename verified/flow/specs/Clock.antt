@@ -1,0 +1,11 @@
+-- The clock of the game stands still while nobody sees it, and a long stall counts as one second
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
+from RattleGenerated.Prelude use Bool, cond, leb, ltb
+from Rattle.flow.types use clock-Clock as Clock
+
+abbrev pub gap : (read seen : ℕ) → ℕ
+gap before read = cond (ltb (read - before) 1000000) (read - before) 1000000
+
+abbrev pub pass : Clock → (read : ℕ) → (seen : Bool) → Clock
+pass c read seen = cond (leb read c.read) c (record { read = read; now = c.now + cond seen (gap c.read read) 0 })

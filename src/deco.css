@@ -6,14 +6,16 @@
 /* The rim spans 90.7% of the square. Its projected center sits lower on the tilted 3D wheel. */
 #wheel{--rim:#ffc755;--hub-y:50%;--zoom:1;filter:drop-shadow(0 1.65em 1.08em #000a13b5) drop-shadow(0 0 .76em #ff943782) brightness(var(--wheel-light,1)) saturate(var(--wheel-color,1))}
 #wheel[data-renderer=three]{--hub-y:52.1%;--sink:calc(.517% * var(--heat));--zoom:calc(1 + .035 * var(--heat))}
-#game:has(> #wheel[data-renderer=three]) > .rays{translate:0 calc(1.85em + .53em * var(--heat))}
-#wheel:before,#game:not(.soft) #wheel:after{
+#game:has(> #wheel[data-renderer=three]) > .rays{translate:var(--x,0px) calc(var(--y,0px) + 1.85em + .53em * var(--heat))}
+#wheel:before,#game:not(.soft) #wheel>.ring,#game:not(.soft) #wheel:after{
  content:"";position:absolute;pointer-events:none;z-index:-1;left:50%;top:var(--hub-y);
  width:116%;height:116%;transform:translate(-50%,calc(-50% + var(--sink,0%))) scale(var(--zoom));will-change:transform,opacity;
  background:radial-gradient(closest-side,currentColor 76%,transparent 95%)
 }
 #wheel:before{color:var(--rim);opacity:calc(.21 + var(--heat)*.22)}
-#wheel:after{color:var(--energy);opacity:calc(var(--beat)*.3 + var(--heat)*.4 + var(--impact,0))}
+#wheel:after,#wheel>.ring{color:var(--energy)}
+#wheel:after{opacity:calc((var(--beat)*.3 + var(--heat)*.4 + var(--impact,0))*var(--share,1))}
+#wheel>.ring{opacity:calc((var(--beat)*.3 + var(--heat)*.4 + var(--impact,0))*(1 - var(--share,1)))}
 #brand{top:calc(50% - 47.15em);width:32.7em}
 #left{top:calc(50% - 23.88em);width:31.2em}
 #stats,.glass,#style,#relics,#nudgeInfo,.nudge,#cash,.tools button,#sheet.glass,#sheet .close,#sheet .action,#sheet .sub,#sheet .styles button,.claimed,#sheet .line,.slot.have.grade{
@@ -40,7 +42,7 @@
  text-shadow:0 .06em rgb(255 99 0 / var(--focus)),0 .095em var(--edge),0 0 .2em rgb(255 133 0 / var(--focus))
 }
 #stats.losing #score{--gold:color-mix(in srgb,#ff9a86 calc(100% * var(--hit)),#ff3d33);--edge:rgb(62 0 6 / min(1,1.55 * var(--focus)));text-shadow:0 .06em rgb(150 0 12 / var(--focus)),0 .095em var(--edge),0 0 .2em rgb(255 40 30 / calc(.7 * var(--focus)))}
-#stats.losing #fill{background:linear-gradient(#ff8f7d,#c4161c)}
+#stats.losing #fill{--top:#ff8f7d;--low:#c4161c}
 #stats.losing #fill:after{background:#ffd9cf;box-shadow:0 0 1.2em .56em #ff3226}
 #stats.counting{box-shadow:none;filter:drop-shadow(0 .45em .35em #0009158a) drop-shadow(0 0 calc(.4em + var(--focus)*1.51em) rgb(255 163 60 / calc(.56 * var(--focus))))}
 #stats #floor{position:absolute;left:8.6%;top:51%;height:13%;font:2.76em Tall;color:#fff4d7;text-shadow:0 .052em #111;letter-spacing:.018em;padding:0}
@@ -50,11 +52,12 @@
 #stats #bank{font:2.81em Tall;color:#ffde72}
 #stats #goal{font:2.41em Tall;padding:0;color:#ffebc5;opacity:1}
 #stats #track{border:1px solid #bc8143;position:absolute;top:65%;left:8.2%;right:8.2%;height:6%;margin:0;border-radius:.32em;background:#081822;box-shadow:none}
-#stats #fill{border-radius:0;background:#ffca44;box-shadow:0 0 1.3em #ff990098}
+#stats #fill{border-radius:0;--top:#ffca44;--low:#ffca44;box-shadow:0 0 1.3em #ff990098}
 #stats #spinrow{position:absolute;left:10.7%;right:10.7%;top:79.4%;height:10.9%}
 #remaining{font-size:2.16em;color:#ffecbe}
 #pips{gap:.41em}
 #pips i{border-radius:50%;width:1.63em;height:1.63em;border:.17em solid #ffc263;transform:none;background:#fffcca;box-shadow:inset 0 0 .42em #ff941c,0 0 .81em .11em #ff971b}
+#pips i{transition:background .2s,border-color .2s,box-shadow .2s}
 #pips i.spent{background:#121c1e;border-color:#976131;box-shadow:none}
 #relics{margin-top:1.53em;padding:1.22em 2.45em 1.6em;height:12.48em}
 .minor{color:#ffe0a2;text-shadow:0 .071em #150e0b;font-size:2.3em}
@@ -98,7 +101,7 @@
 .nudge b.gain{color:var(--gain)}
 .nudge b.cost{color:var(--cost)}
 .nudge:disabled{filter:saturate(.38) brightness(.77)}
-#cash{filter:drop-shadow(0 0 .86em #fca52b8a)}
+#cash{filter:drop-shadow(0 0 .86em #fca52b8a);transition:opacity .2s ease,scale .2s ease,display .2s allow-discrete,filter .3s}
 #cash.cash2{background:var(--panelArt) center / 100% 100% no-repeat}
 #console{top:calc(50% + 30.87em)}
 #spin{background:var(--push) center / 100% 100% no-repeat;height:13.32em;width:36em;border:0;box-shadow:none;border-radius:0;filter:drop-shadow(0 1em .58em #10020ac9);gap:0;overflow:visible}
@@ -112,7 +115,7 @@
 #sheet,.leaf{--corner:7em;--rim:round(calc(var(--corner)*.13),1px)}
 #sheet.glass{border:var(--rim) solid transparent;background:linear-gradient(#06292d 0 0) center/calc(100% - 2.6em) calc(100% - 2.6em) no-repeat padding-box;border-image:var(--case) 142 fill/round(var(--corner),1px);color:#fff3db;filter:drop-shadow(0 1.6em 2.4em #000a);scrollbar-width:thin;scrollbar-color:#ce9643 #0c3032}
 #modal,.backstage{background:#070713a3;backdrop-filter:blur(.36em)}
-#modal:not([hidden],.crossing):has(.checks,.deck){background:#07071378;transition:opacity .42s ease-in-out,display .42s allow-discrete}
+#modal:not([hidden],.crossing):has(.checks,.deck){background:#07071378}
 ::view-transition-group(root){animation-duration:.44s}
 #sheet p,#sheet h3{color:#ffeac4}
 #sheet .heading,#suitTitle .heading{color:#ffe099;text-shadow:0 .068em #914915,0 .126em #230c05}
@@ -141,7 +144,7 @@
 .g2{--card:var(--epic)}
 .g3{--card:var(--gold)}
 #sheet button[hidden]{display:none}
-#sheet [data-action=reroll]:disabled{opacity:.52}
+#sheet [data-action=reroll]:disabled{filter:opacity(.52)}
 #flare{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
 @media(max-aspect-ratio:11/10){
  #left{top:calc(50% - 55em);width:92em}
@@ -202,7 +205,7 @@
  #suits .bet[aria-pressed=true] .odds{color:#841921}
 }
 #danger.gone{opacity:0;visibility:hidden}
-#danger{transition:opacity .24s ease,visibility .24s;display:flex;align-items:center;justify-content:center;gap:.38em;font:2.06em/1 Tall;color:#f8db94;letter-spacing:.04em;text-transform:uppercase;margin-top:.65em;text-shadow:0 .085em .13em #000}
+#danger{transition:opacity .24s ease,visibility .24s,color .24s;display:flex;align-items:center;justify-content:center;gap:.38em;font:2.06em/1 Tall;color:#f8db94;letter-spacing:.04em;text-transform:uppercase;margin-top:.65em;text-shadow:0 .085em .13em #000}
 #danger b{font-family:Head;font-size:1.07em;color:#fff9df;margin-right:.31em}
 #danger .captainIcon{width:1.38em;height:1.38em;color:#ffdebd;filter:drop-shadow(0 .08em .08em #95001a)}
 #danger.exposed,#danger.exposed .captainIcon{color:#ff7f79}
@@ -247,7 +250,7 @@ body{background:#060d1b}
 #award .caption{font:28px Tall;letter-spacing:5px}
 #award .medal,#award .wings{transform-origin:330px 126px}
 #award .raysGold{transform-origin:0 0}
-#award span{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+#rim,#told{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
 @media(max-aspect-ratio:11/10){#award{top:calc(50% - 11.6em);width:74em}#award.extra{width:59em}}
 
 #secret:not([hidden]){position:absolute;top:calc(50% - 43.45em);left:50%;translate:-50% -50%;width:35em;height:11.2em;z-index:5;pointer-events:none;
@@ -268,7 +271,7 @@ body{background:#060d1b}
 #track .goalPin{left:100%;width:2em;height:2em;border-radius:50%;background:#230f18;box-shadow:0 0 0 .17em #ffa937,0 0 0 .26em #542314}
 #track .goalPin:before{content:"";position:absolute;inset:15%;background:#ffe9a8;clip-path:polygon(50% 0,65% 34%,100% 50%,65% 66%,50% 100%,35% 66%,0 50%,35% 34%)}
 #track.near .goalPin{background:#d64b0c;box-shadow:0 0 0 .17em #fff090,0 0 1.3em .37em #ff8200}
-#game #stats #track.filled #fill{background:#70ffe1;box-shadow:0 0 1em #38efca}
+#game #stats #track.filled #fill{--top:#70ffe1;--low:#70ffe1;transition:none;box-shadow:0 0 1em #38efca}
 #track.filled .goalPin{background:#0b5b52;box-shadow:0 0 0 .17em #b3fff5,0 0 1.25em .28em #32ffcc}
 #track.filled .goalPin:before{background:white;clip-path:polygon(0 53%,17% 36%,38% 58%,83% 10%,100% 27%,39% 91%)}
 #track .goalRay,#track .goalWave,#track .goalFlash{opacity:0}

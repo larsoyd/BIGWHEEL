@@ -28,8 +28,19 @@ export function cleared(s){
  return s
 }
 // Plays it with the worst ones, until it is over
+const worst=s=>s.phase==='ready'?spins(s).sort((a,b)=>alive(a)-alive(b)||a.bank-b.bank)[0]:shove(s,[-1,1].sort((a,b)=>preview(s,a).bank-preview(s,b).bank).find(d=>preview(s,d).valid))
 export function lost(s){
- for(let i=0;i<40&&alive(s);i++)s=s.phase==='ready'?spins(s).sort((a,b)=>alive(a)-alive(b)||a.bank-b.bank)[0]:shove(s,[-1,1].sort((a,b)=>preview(s,a).bank-preview(s,b).bank).find(d=>preview(s,d).valid))
+ for(let i=0;i<40&&alive(s);i++)s=worst(s)
  if(alive(s))throw Error('Could not lose floor '+(s.floor+1))
  return s
+}
+// Plays the poorest spins until one more ends the run without a skull, and tells which
+export function doomed(s){
+ for(let i=0;i<40;i++){
+  const end=s.phase==='ready'&&spins(s).find(end=>!alive(end)&&!end.prev.skull)
+  if(end)return {run:s,stop:end.idx}
+  s=spins(s).filter(alive).sort((a,b)=>a.bank-b.bank).find(next=>next.phase==='ready')
+  if(!s)break
+ }
+ throw Error('Could not play up to the last spin')
 }
