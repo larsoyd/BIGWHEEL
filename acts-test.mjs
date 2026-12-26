@@ -10,25 +10,25 @@ const {CARDS,actFor,actOf,bets,cleared,aboard,dealtRelic,front,isDealt,keyOf,nea
  export {picker,front} from './src/lobby.js'
  export {isDealt,newRun} from './src/run.js'
  export {aboard,cleared,dealtRelic,lost} from './perf/staged.mjs'`)
-const ALL=['free','ready','left','right','hearts','diamonds','spades','safe','open','rolls','lives','farLeft','farRight']
+const ALL=['free','ready','left','right','hearts','diamonds','spades','safe','open','rolls','lives','farLeft','farRight','vents']
 const allowed=seen=>Array.from({length:40},(_,n)=>n).filter(n=>taken(seen,n))
 const press=(name,shiftKey=false)=>({key:name,shiftKey})
 // What each fact offers, and that it offers nothing else
-const lone=[['ready',[]],['left',[2]],['right',[3]],['safe',[7]],['open',[]],['rolls',[]],['lives',[]],['farLeft',[19]],['farRight',[20]]]
+const lone=[['ready',[]],['left',[2]],['right',[3]],['safe',[7]],['open',[]],['rolls',[]],['lives',[]],['farLeft',[19]],['farRight',[20]],['vents',[]]]
 assert.deepEqual(allowed(sight({place:0})),[]);assert.deepEqual(allowed(sight({place:0,free:true})),[1])
 for(const [name,acts] of lone)assert.deepEqual(allowed(sight({place:0,free:true,[name]:true})),[1,...acts],name)
-for(const [i,name] of ['hearts','diamonds','spades'].entries()){
- assert.deepEqual(allowed(sight({place:0,free:true,ready:true,[name]:true})),[1,4+i],name)
+for(const [name,act] of [['hearts',4],['diamonds',5],['spades',6],['vents',21]]){
+ assert.deepEqual(allowed(sight({place:0,free:true,ready:true,[name]:true})),[1,act],name)
  assert.deepEqual(allowed(sight({place:0,free:true,[name]:true})),[1],name+' on a floor that is over')
 }
 const everything=Object.fromEntries(ALL.map(name=>[name,true]))
-assert.deepEqual(allowed(sight({place:0,...everything})),[1,2,3,4,5,6,7,19,20]);assert.deepEqual(allowed(sight({place:0,...everything,free:false})),[])
-assert.deepEqual(allowed(sight({place:2,cards:2})),[8,21,22]);assert.deepEqual(allowed(sight({place:2,cards:2,picked:1})),[8,9,21,22]);assert.deepEqual(allowed(sight({place:2,cards:3,picked:3,open:true})),[9,21,22,23])
-assert.deepEqual(allowed(sight({place:3,cards:3,open:true,rolls:2})),[17,21,22,23]);assert.deepEqual(allowed(sight({place:3,cards:3,open:true,rolls:0,lives:1})),[21,22,23]);assert.deepEqual(allowed(sight({place:5,lives:1})),[18]);assert.deepEqual(allowed(sight({place:5})),[])
+assert.deepEqual(allowed(sight({place:0,...everything})),[1,2,3,4,5,6,7,19,20,21]);assert.deepEqual(allowed(sight({place:0,...everything,free:false})),[])
+assert.deepEqual(allowed(sight({place:2,cards:2})),[8,31,32]);assert.deepEqual(allowed(sight({place:2,cards:2,picked:1})),[8,9,31,32]);assert.deepEqual(allowed(sight({place:2,cards:3,picked:3,open:true})),[9,31,32,33])
+assert.deepEqual(allowed(sight({place:3,cards:3,open:true,rolls:2})),[17,31,32,33]);assert.deepEqual(allowed(sight({place:3,cards:3,open:true,rolls:0,lives:1})),[31,32,33]);assert.deepEqual(allowed(sight({place:5,lives:1})),[18]);assert.deepEqual(allowed(sight({place:5})),[])
 assert.deepEqual(allowed(sight({place:10})),[8]);for(const place of [4,6,7,8,9])assert.deepEqual(allowed(sight({place,cards:3,picked:1,...everything})),[],'place '+place)
 // Letters count in either case, and only the arrows and their letters know shift
 for(const [a,b] of [['a','ArrowLeft'],['d','ArrowRight'],['A','ArrowLeft'],['D','ArrowRight']])for(const shift of [false,true])assert.equal(keyOf(press(a,shift)),keyOf(press(b,shift)))
-assert.equal(keyOf(press('F',true)),keyOf(press('f')));assert.equal(new Set(['1','9',' ','Enter','Escape','a','d','f','i','s','m','r'].map(k=>keyOf(press(k)))).size,12)
+assert.equal(keyOf(press('F',true)),keyOf(press('f')));assert.equal(new Set(['1','9',' ','Enter','Escape','a','d','f','i','s','m','r','v'].map(k=>keyOf(press(k)))).size,13)
 for(const k of ['0','q','Tab','Shift','F1','ArrowUp','10'])assert.equal(keyOf(press(k)),0,k)
 
 const some=n=>[3,8].slice(0,n).map(k=>dealtRelic(14,k))
@@ -39,7 +39,7 @@ const buttons=html=>[...html.matchAll(/<button\b([^>]*)>/g)].map(([,text])=>{
  return {id:own.id??'',dataset:Object.fromEntries(Object.entries(own).filter(([name])=>name.startsWith('data-')).map(([name,value])=>[camel(name.slice(5)),value])),
   classList:{contains:name=>(own.class??'').split(' ').includes(name)},card:/\bface\b/.test(own.class),keys:(own['aria-keyshortcuts']??'').split(' ').filter(Boolean)}
 })
-const strokes=['1','2','3','4','5',' ','Enter','Escape','ArrowLeft','ArrowRight','f','i','s','r'].flatMap(k=>k.startsWith('Arrow')?[press(k),press(k,true)]:[press(k)])
+const strokes=['1','2','3','4','5',' ','Enter','Escape','ArrowLeft','ArrowRight','f','i','s','r','v'].flatMap(k=>k.startsWith('Arrow')?[press(k),press(k,true)]:[press(k)])
 let told=0,reached=0
 // Each key that a button names does what the button does, and each key has a button that does the same
 function same(what,html,seen,far=()=>false){
@@ -56,7 +56,7 @@ function same(what,html,seen,far=()=>false){
  for(const n of allowed(seen))assert(acts.has(n),what+' has no button for act '+n)
 }
 const index=await readFile('src/index.html','utf8'),ways=[-2,-1,1,2].map(d=>({d,valid:true,n:50,points:50,delta:50}))
-same('cabinet',index+bets+steering(ways,2),sight({place:0,...everything}))
+same('cabinet',index+'<button id="valve" aria-keyshortcuts="V"></button>'+bets+steering(ways,2),sight({place:0,...everything}))
 const context={config:{enabled:true,music:true},choir:true,fast:false,soft:false,filter:-1,pairs:[]},page=(what,s,more={})=>{const {body,back=true}=pages[what]({s,...context,...more});return body+(back?'<button class="close" data-action="close"></button>':'')}
 for(const s of [newRun(),aboard(14,5,some(2))]){
  same('title',front(s,true,''),sight({place:1}));same('new title',front(s,false,''),sight({place:1}))

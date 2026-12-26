@@ -66,6 +66,7 @@ fn sight(words: &[u64]) -> Option<Sight>
         lives: flags / 1024 % 2 == 1,
         far_left: flags / 2048 % 2 == 1,
         far_right: flags / 4096 % 2 == 1,
+        vents: flags / 8192 % 2 == 1,
         cards: words[3],
         picked: words[4],
     })
