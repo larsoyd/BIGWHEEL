@@ -6,9 +6,10 @@ from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.proofs.Banks use holding, skulls_after, struck_same
 from Rattle.loot.crate.proofs.Leads use way_is, way_lands
 from Rattle.loot.specs use
-    Leads, Told, arrives, dead, has, land, lands, leave, saved, shut_way, skulls, struck, ways, worth
+    Leads, Told, arrives, dead, has, land, lands, leave, saved, shut_way, skulls, struck, ways, worth_by
 from Rattle.loot.types use
-    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Spot as Spot, rule-Rule as Rule
+    board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Spot as Spot, odds-Table as Table,
+    rule-Rule as Rule
 
 mod _ (f : Floor) (rules : List Rule) (m : Moment) (l : Landing) where
   abbrev pub reef : Bool
@@ -25,25 +26,25 @@ mod _ (f : Floor) (rules : List Rule) (m : Moment) (l : Landing) where
   stays bank =
       leave f (cond reef (record (holding m bank) { ward = m.ward - 1 }) (holding m bank)) l (struck f (holding m bank) rules l)
 
-  mod _ (cells : List ℕ) (s : Spot) where
+  mod _ (table : Table) (s : Spot) where
     -- A skull that sinks the spin, one that a relic wards off, and any other wedge
     pub data Rests : Type 0 where
       sunk : reef ≡ true → eqb m.ward 0 ≡ true → s ≡ record { way = shut_way; at = l.wedge; shut = l.skulls } → Rests
       spared :
-          reef ≡ true → eqb m.ward 0 ≡ false → Leads f rules cells (struck f m rules l) (leave f warded l (struck f m rules l)) s.way
+          reef ≡ true → eqb m.ward 0 ≡ false → Leads f rules table (struck f m rules l) (leave f warded l (struck f m rules l)) s.way
           → s.at ≡ (struck f m rules l).wedge → s.shut ≡ l.skulls → Rests
       plain :
-          reef ≡ false → Leads f rules cells (struck f m rules l) (leave f m l (struck f m rules l)) s.way
+          reef ≡ false → Leads f rules table (struck f m rules l) (leave f m l (struck f m rules l)) s.way
           → s.at ≡ (struck f m rules l).wedge → s.shut ≡ skulls f (leave f m l (struck f m rules l)) → Rests
 
     abbrev told_by : (sinking bare : Bool) → Type 0
     told_by sinking bare =
         cond (sinking && bare) (s ≡ record { way = shut_way; at = l.wedge; shut = l.skulls })
           (let next = leave f (cond sinking warded m) l (struck f m rules l) in
-            Leads f rules cells (struck f m rules l) next s.way × (s.at ≡ (struck f m rules l).wedge)
+            Leads f rules table (struck f m rules l) next s.way × (s.at ≡ (struck f m rules l).wedge)
             × (s.shut ≡ cond sinking l.skulls (skulls f next)))
 
-    pub rests : l.nudged ≡ false → Told f rules cells m l s → Rests
+    pub rests : l.nudged ≡ false → Told f rules table m l s → Rests
     rests flat told = go reef (eqb m.ward 0) refl refl
       where
         same : dead l ≡ reef
@@ -86,36 +87,36 @@ mod _ (f : Floor) (rules : List Rule) (m : Moment) (l : Landing) where
       sym (ap (λ c. (cond c (saved f l.wedge rules) (land f (holding m bank) rules l)).wedge) sunk)
 
   -- What a rested landing is worth, how full the bank is after it, where it lies and what it paid
-  mod _ (cells : List ℕ) (s : Spot) (bank : ℕ) (empty : m.bank ≡ 0) where
+  mod _ (table : Table) (s : Spot) (bank : ℕ) (empty : m.bank ≡ 0) where
     pub rests_worth :
-        Rests cells s
-        → arrives cells f.goal (ways f (m.turn + 1)) s.way bank ≡ cond sinks 0 (worth f rules (11 - m.turn) (stays bank))
+        Rests table s
+        → arrives table f.goal (ways f (m.turn + 1)) s.way bank ≡ cond sinks 0 (worth_by f rules table.grain (11 - m.turn) (stays bank))
     rests_worth (sunk first second is) =
-        ap (λ s'. arrives cells f.goal (ways f (m.turn + 1)) s'.way bank) is
-        ∙ sym (ap (λ c. cond c 0 (worth f rules (11 - m.turn) (stays bank))) (sinks_so true true first second))
+        ap (λ s'. arrives table f.goal (ways f (m.turn + 1)) s'.way bank) is
+        ∙ sym (ap (λ c. cond c 0 (worth_by f rules table.grain (11 - m.turn) (stays bank))) (sinks_so true true first second))
     rests_worth (spared first second leads at shut) =
-        way_is f rules cells warded l (struck f m rules l) s.way bank empty leads
-        ∙ ap (worth f rules (11 - m.turn)) (sym (stays_warded bank first))
-        ∙ sym (ap (λ c. cond c 0 (worth f rules (11 - m.turn) (stays bank))) (sinks_so true false first second))
+        way_is f rules table warded l (struck f m rules l) s.way bank empty leads
+        ∙ ap (worth_by f rules table.grain (11 - m.turn)) (sym (stays_warded bank first))
+        ∙ sym (ap (λ c. cond c 0 (worth_by f rules table.grain (11 - m.turn) (stays bank))) (sinks_so true false first second))
     rests_worth (plain first leads at shut) =
-        way_is f rules cells m l (struck f m rules l) s.way bank empty leads
-        ∙ ap (worth f rules (11 - m.turn)) (sym (stays_plain bank first))
-        ∙ sym (ap (λ c. cond c 0 (worth f rules (11 - m.turn) (stays bank))) (sinks_so false (eqb m.ward 0) first refl))
+        way_is f rules table m l (struck f m rules l) s.way bank empty leads
+        ∙ ap (worth_by f rules table.grain (11 - m.turn)) (sym (stays_plain bank first))
+        ∙ sym (ap (λ c. cond c 0 (worth_by f rules table.grain (11 - m.turn) (stays bank))) (sinks_so false (eqb m.ward 0) first refl))
 
-    pub rests_bank : bank ≤ 29000 → Rests cells s → lands s.way bank ≡ cond sinks bank (stays bank).bank
+    pub rests_bank : bank ≤ 29000 → Rests table s → lands s.way bank ≡ cond sinks bank (stays bank).bank
     rests_bank low (sunk first second is) =
         ap (λ s'. lands s'.way bank) is ∙ grind low
         ∙ sym (ap (λ c. cond c bank (stays bank).bank) (sinks_so true true first second))
     rests_bank low (spared first second leads at shut) =
-        way_lands f rules cells warded l (struck f m rules l) s.way bank empty leads
+        way_lands f rules table warded l (struck f m rules l) s.way bank empty leads
         ∙ ap (λ after. after.bank) (sym (stays_warded bank first))
         ∙ sym (ap (λ c. cond c bank (stays bank).bank) (sinks_so true false first second))
     rests_bank low (plain first leads at shut) =
-        way_lands f rules cells m l (struck f m rules l) s.way bank empty leads
+        way_lands f rules table m l (struck f m rules l) s.way bank empty leads
         ∙ ap (λ after. after.bank) (sym (stays_plain bank first))
         ∙ sym (ap (λ c. cond c bank (stays bank).bank) (sinks_so false (eqb m.ward 0) first refl))
 
-    pub rests_pays : Rests cells s → s.way.points ≡ cond sinks 0 (struck f (holding m bank) rules l).points
+    pub rests_pays : Rests table s → s.way.points ≡ cond sinks 0 (struck f (holding m bank) rules l).points
     rests_pays (sunk first second is) =
         ap (λ s'. s'.way.points) is
         ∙ sym (ap (λ c. cond c 0 (struck f (holding m bank) rules l).points) (sinks_so true true first second))
@@ -126,14 +127,14 @@ mod _ (f : Floor) (rules : List Rule) (m : Moment) (l : Landing) where
         ap (λ w. w.points) leads.0 ∙ ap (λ o. o.points) (sym (struck_same f m rules bank l))
         ∙ sym (ap (λ c. cond c 0 (struck f (holding m bank) rules l).points) (sinks_so false (eqb m.ward 0) first refl))
 
-    pub rests_at : l.nudged ≡ false → Rests cells s → s.at ≡ (struck f (holding m bank) rules l).wedge
+    pub rests_at : l.nudged ≡ false → Rests table s → s.at ≡ (struck f (holding m bank) rules l).wedge
     rests_at flat (sunk first second is) = ap (λ s'. s'.at) is ∙ skull_at bank flat first
     rests_at flat (spared first second leads at shut) = at ∙ ap (λ o. o.wedge) (sym (struck_same f m rules bank l))
     rests_at flat (plain first leads at shut) = at ∙ ap (λ o. o.wedge) (sym (struck_same f m rules bank l))
 
     -- The wedges that no nudge may enter are the same for every bank, unless the landing met the target
     pub rests_shut :
-        Rests cells s → (reef ≡ false → (stays bank).bank < f.goal) → s.shut ≡ cond reef l.skulls (skulls f (stays bank))
+        Rests table s → (reef ≡ false → (stays bank).bank < f.goal) → s.shut ≡ cond reef l.skulls (skulls f (stays bank))
     rests_shut (sunk first second is) short =
         ap (λ s'. s'.shut) is ∙ sym (ap (λ c. cond c l.skulls (skulls f (stays bank))) first)
     rests_shut (spared first second leads at shut) short =

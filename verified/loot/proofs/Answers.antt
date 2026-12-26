@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Answers ⦃this_target : ThisTarget⦄ where
+
+-- Counts too large for one number of the page arrive whole
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌%◌, ◌/◌, ◌^◌, ◌<◌
+from RattleGenerated.Prelude use List, [], ◌++◌, ◌∷◌, ◌≡◌
+from native.List use get_or
+from native.Nat use mod-lt
+from std.List use append_assoc
+from std.Path use ap, ◌∙◌
+from Rattle.loot.crate.needs use wire-write_count-returns-goal
+from Rattle.loot.specs use count_of, count_words
+
+pub wire-write_count-returns {𝓁} : wire-write_count-returns-goal {𝓁}
+wire-write_count-returns known =
+    let low = known.args.n % 281474976710656 in
+    let middle = known.args.n / 281474976710656 % 281474976710656 in
+    let high = known.args.n / 281474976710656 / 281474976710656 in
+    known.push-3.ensures.value ∙ ap (λ list. list ++ [ high ]) known.push-2.ensures.value
+    ∙ ap (λ list. (list ++ [ middle ]) ++ [ high ]) known.push.ensures.value
+    ∙ ap (λ list. list ++ [ high ]) (append_assoc known.args.out.old [ low ] [ middle ])
+    ∙ append_assoc known.args.out.old [ low, middle ] [ high ]
+
+pub count_back : (n : ℕ) → count_of (count_words n) ≡ n
+count_back n = omega
+
+-- Each word is a whole number that the page holds exactly
+pub count_small : (n : ℕ) → n < 2 ^ 128 → (i : ℕ) → get_or (count_words n) i 0 < 281474976710656
+count_small n fits zero = mod-lt n omega
+count_small n fits (suc zero) = mod-lt (n / 281474976710656) omega
+count_small n fits (suc (suc zero)) = omega fits
+count_small n fits (suc (suc (suc i))) = omega

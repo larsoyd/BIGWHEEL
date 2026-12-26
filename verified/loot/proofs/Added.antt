@@ -1,73 +1,76 @@
 -- A table with one more row, for a moment that it did not have yet
 
-from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
 from RattleGenerated.Prelude use List, Some, [], inl, inr, length, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
 from native.List use get_elem?, get_or, get_or-append_right, lengths
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_front
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.proofs.Keeps use kept_more, kept_on, solved_kept
-from Rattle.loot.specs use Filled, Kept, Solved, value
+from Rattle.loot.specs use Filled, Kept, Solved, packs, place, unit, value_by
 from Rattle.loot.types use board-Floor as Floor, field-Moment as Moment, odds-Table as Table, rule-Rule as Rule
 
 mod _
-    (f : Floor) (rules : List Rule) (t : Table) (m : Moment) (row : List ℕ) (filled : Filled f rules t)
-    (size : length row ≡ f.goal)
-    (known : (bank : ℕ) → bank < f.goal → get_or row bank 0 ≡ value f rules (record m { bank = bank }))
+    (f : Floor) (rules : List Rule) (t after : Table) (m : Moment) (row : List ℕ) (filled : Filled f rules t)
+    (size : length row ≡ packs t.grain f.goal)
+    (known : (bank : ℕ) → bank < f.goal
+      → get_or row (bank / unit t.grain) 0 ≡ value_by f rules t.grain (record m { bank = bank }))
+    (grain : after.grain ≡ t.grain) (shapes : after.shapes ≡ t.shapes ++ [ m ]) (cells : after.cells ≡ t.cells ++ row)
     where
   abbrev many : ℕ
   many = length t.shapes
 
-  whole : length (t.cells ++ row) ≡ suc many * f.goal
+  abbrev each : ℕ
+  each = packs t.grain f.goal
+
+  more : Kept t after
+  more = kept_more t after row grain cells
+
+  one_more : length after.shapes ≡ suc many
+  one_more = ap length shapes ∙ grind (lengths)
+
+  whole : length after.cells ≡ suc many * packs after.grain f.goal
   whole =
       let sum : length (t.cells ++ row) ≡ length t.cells + length row = grind (lengths) in
-      omega (sum, filled.0, size)
+      let all : length t.cells + length row ≡ suc many * each = omega (filled.0, size) in
+      ap length cells ∙ sum ∙ all ∙ sym (ap (λ g. suc many * packs g f.goal) grain)
 
-  pub row_solved : Solved f rules (t.cells ++ row) m (suc many)
+  row_solved : Solved f rules after m (suc many)
   row_solved =
       ( omega
       , omega (whole)
       , λ bank low.
-          let start : (suc many - 1) * f.goal ≡ many * f.goal = ap (λ n. n * f.goal) omega in
-          let at : (suc many - 1) * f.goal + bank ≡ length t.cells + bank = omega (start, filled.0) in
-          ap (λ n. get_or (t.cells ++ row) n 0) at
-          ∙ get_or-append_right t.cells row 0 (length t.cells + bank) omega
-          ∙ ap (λ n. get_or row n 0) omega
-          ∙ known bank low)
+          let at : place t f.goal (suc many) bank ≡ length t.cells + bank / unit t.grain =
+            ap (λ n. n * each + bank / unit t.grain) {x = suc many - 1} {y = many} omega
+            ∙ ap (λ n. n + bank / unit t.grain) (sym filled.0) in
+          ap (λ g. get_or after.cells ((suc many - 1) * packs g f.goal + bank / unit g) 0) grain
+          ∙ ap (λ list. get_or list (place t f.goal (suc many) bank) 0) cells
+          ∙ ap (λ n. get_or (t.cells ++ row) n 0) at
+          ∙ get_or-append_right t.cells row 0 (length t.cells + bank / unit t.grain) omega
+          ∙ ap (λ n. get_or row n 0) {y = bank / unit t.grain} omega ∙ known bank low
+          ∙ ap (λ g. value_by f rules g (record m { bank = bank })) (sym grain))
 
   same_shape : (s : Moment) → get_elem? [ m ] 0 ≡ Some s → m ≡ s
   same_shape s is = grind_qf is
 
-  rows_solved : (n : ℕ) (s : Moment) → get_elem? (t.shapes ++ [ m ]) n ≡ Some s → Solved f rules (t.cells ++ row) s (suc n)
+  rows_solved : (n : ℕ) (s : Moment) → get_elem? (t.shapes ++ [ m ]) n ≡ Some s → Solved f rules after s (suc n)
   rows_solved n s is = go omega
     where
-      go : (n < many) ⊎ ((n ≡ many) ⊎ (many < n)) → Solved f rules (t.cells ++ row) s (suc n)
+      go : (n < many) ⊎ ((n ≡ many) ⊎ (many < n)) → Solved f rules after s (suc n)
       go (inl before) =
-          solved_kept t.cells (t.cells ++ row) (kept_more t.cells row) f rules s (suc n)
-            (filled.1 n s (sym (at_front t.shapes [ m ] n before) ∙ is))
+          solved_kept t after more f rules s (suc n) (filled.1 n s (sym (at_front t.shapes [ m ] n before) ∙ is))
       go (inr (inl last)) =
-          subst (λ k. Solved f rules (t.cells ++ row) s (suc k)) (sym last)
-            (subst (λ s. Solved f rules (t.cells ++ row) s (suc many))
-              (same_shape s (sym (at_back t.shapes [ m ] n 0 (omega last)) ∙ is)) row_solved)
+          subst (λ k. Solved f rules after s (suc k)) (sym last)
+            (subst (λ s. Solved f rules after s (suc many)) (same_shape s (sym (at_back t.shapes [ m ] n 0 (omega last)) ∙ is))
+              row_solved)
       go (inr (inr past)) =
           let within : n < length (t.shapes ++ [ m ]) = at_bound (t.shapes ++ [ m ]) n is in
           let sum : length (t.shapes ++ [ m ]) ≡ many + 1 = grind (lengths) in
           absurd (omega (within, sum, past))
 
-  pub row_filled : (after : Table) → after.shapes ≡ t.shapes ++ [ m ] → after.cells ≡ t.cells ++ row → Filled f rules after
-  row_filled after shapes cells =
-      let sum : length (t.shapes ++ [ m ]) ≡ suc many = grind (lengths) in
-      ( ap length cells ∙ whole ∙ sym (ap (λ n. n * f.goal) (ap length shapes ∙ sum))
-      , λ n s is.
-          subst (λ list. Solved f rules list s (suc n)) (sym cells)
-            (rows_solved n s (ap (λ list. get_elem? list n) (sym shapes) ∙ is)))
-
   -- All that a solve promises, once its row is in the table
-  pub row_ends :
-      (after : Table) (old : List ℕ) → Kept old t.cells → after.shapes ≡ t.shapes ++ [ m ] → after.cells ≡ t.cells ++ row
-      → Filled f rules after × Kept old after.cells × Solved f rules after.cells m (length after.shapes)
-  row_ends after old kept shapes cells =
-      let sum : length (t.shapes ++ [ m ]) ≡ suc many = grind (lengths) in
-      ( row_filled after shapes cells
-      , subst (λ list. Kept old list) (sym cells) (kept_on old t.cells (t.cells ++ row) kept (kept_more t.cells row))
-      , subst (λ list. Solved f rules list m (length after.shapes)) (sym cells)
-        (subst (λ n. Solved f rules (t.cells ++ row) m n) (sym (ap length shapes ∙ sum)) row_solved))
+  pub row_ends : (old : Table) → Kept old t → Filled f rules after × Kept old after × Solved f rules after m (length after.shapes)
+  row_ends old kept =
+      ( ( whole ∙ sym (ap (λ n. n * packs after.grain f.goal) one_more)
+        , λ n s is. rows_solved n s (ap (λ list. get_elem? list n) (sym shapes) ∙ is))
+      , kept_on old t after kept more
+      , subst (Solved f rules after m) (sym one_more) row_solved)

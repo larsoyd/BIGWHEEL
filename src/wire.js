@@ -8,11 +8,11 @@ const rule='needs counts does size'.split(' ')
 export const fields={moment,play,entry,tail}
 export const phases=['ready','chance','escape','clear','passage','won','lost']
 export const stages=['style','floor','pack']
-export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,shares:9,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21,chart:22,recipe:23,tell:40,shape:41}
+export const orders={base:0,deal:1,pack:2,odds:3,card:4,power:5,older:6,cards:7,ties:8,shares:9,spin:10,nudge:11,look:12,cash:13,rise:14,take:15,offer:16,report:17,story:18,guess:19,sane:20,next:21,chart:22,recipe:23,worth:24,tell:40,shape:41}
 
 const row=(names,next)=>Object.fromEntries(names.map(name=>[name,next()]))
 const cards=next=>Array.from({length:next()},()=>({k:next(),rank:next(),face:next(),parts:Array.from({length:4},()=>row(rule,next)).filter(p=>p.does)}))
-const cells=(names,from)=>names.map(name=>+from[name])
+export const cells=(names,from)=>names.map(name=>+from[name])
 const none=[1,0,0,0]
 export const cardWords=c=>[c.k,c.rank,c.face,...Array.from({length:4},(_,i)=>c.parts[i]?cells(rule,c.parts[i]):none).flat()]
 // The question for the recipe of a card's model

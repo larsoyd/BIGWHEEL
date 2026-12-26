@@ -24,7 +24,7 @@ pub use crate::chart::{Seat, chart, only, recipe, seat, worth};
 pub use crate::classic::CLASSIC;
 pub use crate::deal::{Band, NOTHING, Relic, band, deep, draw, mechanics, most, power, prepare, relic, stream, trial};
 pub use crate::field::{Landing, Moment, TURNS, aim, counts, foreseen, glance, kinds, mood, open, skulls};
-pub use crate::odds::{Table, chance, clear, solve, table, ways, wins};
+pub use crate::odds::{EXACT, Grain, Table, Worth, chance, clear, solve, table, ways, weigh, wins};
 pub use crate::pay::{Outcome, first, land, leave, payout, saved};
 pub use crate::play::{Play, Throw, begin, cash, dangers, due, held, honest, look, nudge, outlook, retold, spin, veiled};
 pub use crate::rule::{Rule, asked, costs, has, tally, twists};

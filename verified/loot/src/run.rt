@@ -500,6 +500,22 @@ pub fn prospect(t: &mut Table, e: &Entry, build: &[Card]) -> Option<u64>
     chance(t, &f, &m, &rules)
 }
 
+/// The same as whole counts, from the start of the floor or from a later moment of it
+pub fn appraise(t: &mut Table, e: &Entry, build: &[Card], now: Option<Moment>, shift: u32) -> Option<Worth>
+    requires { length build.now ≤ 32 × shift ≤ 14 }
+{
+    let rules = rules(build, e.coin);
+    let mut e = *e;
+    e.held = owned(build);
+    e.scars = scars(build);
+    let f = floor(&e, &rules);
+    let m = match now {
+        Some(m) => m,
+        None => first(&f, &rules),
+    };
+    weigh(t, &f, &m, &rules, shift)
+}
+
 fn with(build: &[Card], card: &Card) -> Vec<Card>
     ensures { result ≡ build.now ++ [ card.now ] }
 {

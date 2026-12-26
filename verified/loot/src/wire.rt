@@ -359,6 +359,32 @@ pub fn write_run(run: &Run) -> Vec<u64>
     out
 }
 
+/// A count in three words of 48 bits, lowest first. The page reads no whole number above 2^53
+fn write_count(out: &mut Vec<u64>, n: u128)
+    ensures { out.new ≡ out.old ++ specs.count_words n }
+{
+    out.push((n % 281474976710656) as u64);
+    out.push((n / 281474976710656 % 281474976710656) as u64);
+    out.push((n / 281474976710656 / 281474976710656) as u64);
+}
+
+/// An exact count, both ends of one, or no room. A question that makes no sense gets a 0
+fn write_worth(said: Option<Worth>) -> Vec<u64>
+    ensures { result ≡ specs.worth_words said }
+{
+    let mut out = Vec::new();
+    match said {
+        Some(w) => {
+            out.push(if w.low == w.high { 1 } else { 2 });
+            write_count(&mut out, w.low);
+            write_count(&mut out, w.high);
+            write_count(&mut out, w.all);
+        }
+        None => out.push(3),
+    }
+    out
+}
+
 fn whether(done: bool, run: &Run) -> Vec<u64> {
     if done { write_run(run) } else { Vec::new() }
 }
@@ -463,6 +489,24 @@ pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64> {
         let e = read_entry(words, c);
         let build = read_cards(words, c, 24);
         return if c.sound & (build.len() > 0) { shares(&e, &build) } else { Vec::new() };
+    }
+    if what == 24 {
+        // in how many of all ways best play clears a floor, by a table of a given room
+        let e = read_entry(words, c);
+        let build = read_cards(words, c, 24);
+        let shift = next(words, c, 14) as u32;
+        let room = next(words, c, 16777216) as usize;
+        let now = if yes(words, c) { Some(read_moment(words, c)) } else { None };
+        if !c.sound {
+            return vec![0];
+        }
+        let whole = t.room;
+        clear(t);
+        t.room = room;
+        let said = appraise(t, &e, &build, now, shift);
+        clear(t);
+        t.room = whole;
+        return write_worth(said);
     }
     if (what == 22) | (what == 23) {
         // what every wedge pays with a card and without it, or one landing in full
