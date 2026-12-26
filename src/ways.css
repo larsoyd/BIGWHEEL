@@ -1,0 +1,120 @@
+/* The ways to the next floor: a gate at the left of its rules, and what it asks for below them */
+.lane0{--foil:#8ff3cf;--shade:#0f5a4c;--light:#2fd6a4}
+.lane1{--foil:#ffc27a;--shade:#8a3410;--light:#ff8a2b}
+.lane2{--foil:#ff9fd0;--shade:#7a1248;--light:#ff4f9e}
+.roads .table{margin:1.6em 0 1em}
+#modal.crossing .roads .table{margin:.5em 0 0}
+#sheet.deck.roads{width:min(178em,97vw)}
+#sheet .leaf.roads{--card:66}
+#sheet .roads .table .hand{flex:1 1 0;max-width:none;gap:2.4em}
+.deck.roads .turn>*{min-height:0}
+#sheet.deck.roads .reverse{min-height:52em}
+.way{display:grid;grid-template:"crest print" 1fr "foot foot" auto / 25em minmax(0,1fr);column-gap:2em;padding:2.4em 2.6em 2.6em;--text:1.8em;--figure:3.5em}
+.way:has(.effect:nth-child(7)){--text:1.62em}
+.way .badge{z-index:2}
+.way .crest{grid-area:crest;display:flex;flex-direction:column;align-items:center;gap:.7em}
+.way .kind{font-size:1.9em}
+.way .portal{position:relative;display:grid;place-items:center;width:23.5em;height:23.5em;margin-top:-.4em}
+.way .portal:before{content:"";position:absolute;inset:4%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--light) 58%,#0000),#0000)}
+.way .portal .art{position:relative;font-size:1em;width:100%;height:100%;filter:drop-shadow(0 .5em .35em #000a)}
+.way .name{white-space:normal;text-wrap:balance;font-size:min(3.2em,48em/var(--n));line-height:1.05;margin:0}
+.way .print{grid-area:print;margin:0;align-content:center}
+.way .foot{grid-area:foot;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1.6em;margin-top:1.5em}
+.toll{display:grid;grid-template-columns:max-content 1fr;align-content:center;justify-items:center;gap:.5em 2.4em;height:8.6em;padding:.2em 2em 0;border:0;border-image:var(--key) 58 fill/round(2.5em,1px);background:linear-gradient(#ecd8ad 0 0) center/calc(100% - 2em) calc(100% - 2em) no-repeat;filter:drop-shadow(0 .3em .22em #0009)}
+.toll small{font:var(--text)/1 Sign,Head;letter-spacing:.05em;text-transform:uppercase;color:#5b3a1b;white-space:nowrap}
+.toll .figures{font:var(--figure)/1 Sign,Head;color:#5b3a1b;white-space:nowrap}
+.toll .figures .even{--face:#fffdf6 35%,#ffcf7a 85%;--edge:#2a0b34}
+.way .claim{position:static;width:auto;height:auto;margin:0;padding:.95em 2em 1.05em;font:2.3em/1 Head;font-style:normal;letter-spacing:.045em;text-transform:uppercase;white-space:nowrap;color:#fff3bf;text-shadow:0 .065em #7f1707,0 .12em .12em #530300;background:var(--push) center/100% 100% no-repeat}
+/* A dealer takes the whole table: who they are, what they do, and how they are beaten */
+#sheet.deck.roads.seat{width:min(178em,97vw)}
+#sheet .leaf.roads.seat{--card:132}
+.way.foe{grid-template:"crest print rest" 1fr "foot foot foot" auto / 32em minmax(0,1fr) minmax(0,1fr);column-gap:3em}
+.way.foe .print{align-content:start}
+.way.foe .print+.print{grid-area:rest}
+.way.foe .portal{width:29em;height:29em}
+.way.foe .name{font-size:min(3.9em,62em/var(--n))}
+.way.foe .foot{grid-template-columns:auto auto;justify-content:center;gap:4em}
+.way.foe .toll{grid-template-columns:max-content max-content;column-gap:5em;padding-inline:4em}
+.stake{display:flex;align-items:center;gap:.7em;font:var(--text)/1 Sign,Head;color:#ffe0a2}
+.purse{display:inline-flex;gap:.16em;font-size:1em}
+.purse i{width:1.15em;height:1.15em;border-radius:50%;background:radial-gradient(circle at 38% 30%,#fff6bf,#ffc62e 45%,#c96a08);box-shadow:inset 0 0 0 .1em #ffe58a,0 .1em .1em #0009}
+.purse i.gone{background:#0a1c1f;box-shadow:inset 0 0 0 .1em #9a6a35}
+.moves{display:grid;gap:.2em;margin-top:.4em}
+.move{display:grid;grid-template-columns:7.6em minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:1em;padding:.7em .6em;border-radius:1em}
+.move+.move{border-top:.07em solid #c98f4855}
+.move>small{align-self:end;font:var(--text)/1 Sign,Head;color:#ffe0a2;white-space:nowrap}
+.move>.purse{grid-row:2;align-self:start;flex-wrap:wrap;margin-top:.4em;font-size:1.42em}
+.move>span:last-child{grid-area:1/2/3/3}
+.move .effect{padding:0}
+.move.told{background:color-mix(in srgb,var(--light) 24%,#0000);box-shadow:inset 0 0 0 .12em color-mix(in srgb,var(--light) 70%,#0000)}
+.move.told>small{color:#fff6d8}
+/* The same on a floor, where the player only reads it */
+#sheet.roads:not(.deck){width:min(104em,97vw)}
+#sheet.roads.seat:not(.deck){width:min(150em,97vw)}
+.way.posted{margin:1.6em 0;font-size:1em;filter:none}
+/* The rules of the floor beside those of the run */
+#house,#valve,#tallies{transition:opacity .2s ease,scale .2s ease,display .2s allow-discrete,filter .14s}
+:is(#house,#valve,#tallies)[hidden]{display:none!important;position:absolute;opacity:0;scale:.94;pointer-events:none}
+@starting-style{:is(#house,#valve,#tallies):not([hidden]){opacity:0;scale:.92}}
+#house{display:flex;align-items:center;gap:.92em;width:100%;min-height:12.39em;margin-top:1.44em;padding:1.2em 2.41em;text-align:left}
+#house .art{font-size:7.8em}
+#house>span{display:flex;flex-direction:column;gap:.3em;min-width:0}
+#house small{font:1.84em/1 Tall;letter-spacing:.104em;text-transform:uppercase;color:#eab85b}
+#house b{font:min(2.83em,35em/var(--n,1))/1.1 Head;letter-spacing:.025em;text-transform:uppercase;white-space:nowrap;color:#fff4cb}
+#house i{font-style:normal}
+#house>span>i{font:1.9em/1.15 Tall;color:#fff0d4;text-wrap:balance}
+#house.foe>span>i{color:#ffb3ac}
+#house .purse{font-size:1.5em}
+#tallies{display:grid;gap:.6em;margin-top:1.2em;padding:1.3em 2.2em}
+.count{display:flex;align-items:center;justify-content:space-between;gap:1.2em}
+.notches{display:flex;gap:.3em}
+.count small{font:1.95em/1 Tall;letter-spacing:.03em;color:#ffdf91}
+.notches i{width:1.9em;height:1.9em;border:.16em solid #976131;border-radius:.3em;background:#0a1c1f}
+.notches i.full{border-color:#ffe9a4;background:linear-gradient(145deg,#fff3b0,#ffb51f 60%,#e27405)}
+#valve{display:flex;align-items:center;justify-content:center;gap:1.4em;width:100%;height:8em;margin-top:1.2em;padding:0 1.6em;text-align:left;color:#ffdf91}
+#valve>span:last-child{display:grid;gap:.4em}
+#valve b{font:2.5em/1 Head;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+#valve small{font:1.95em/1 Tall;letter-spacing:.03em;color:#fff0d4}
+.manometer{position:relative;flex:none;width:5.8em;height:5.8em;border-radius:50%;background:radial-gradient(circle,#2c160e 11%,#0000 12%),conic-gradient(from -114deg,#2fa05a 0 114deg,#e9a51c 0 172deg,#cf2a2a 0 228deg,#0000 0),#f4e6c2;box-shadow:0 0 0 .32em #e9b458,0 0 0 .5em #6a3a10,0 .5em .5em #0009}
+.manometer:before{content:"";position:absolute;inset:17%;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fffbee,#eeddb0)}
+.manometer i{position:absolute;left:calc(50% - .2em);bottom:50%;width:.4em;height:42%;border-radius:.3em .3em 0 0;background:#7c1119;transform-origin:50% 100%;box-shadow:0 0 .2em #0007}
+.manometer:after{content:"";position:absolute;inset:40%;border-radius:50%;background:radial-gradient(circle at 38% 30%,#ffe9a4,#a35a12)}
+#valve:disabled{filter:saturate(.75) brightness(.9)}
+#valve[aria-pressed=true]{filter:drop-shadow(0 0 1em #ff9b3a) brightness(1.1)}
+@media(max-aspect-ratio:11/10){
+ #sheet .leaf.roads,#sheet .leaf.roads.seat{--card:58}
+ #sheet .roads .table .hand{grid-template-columns:minmax(0,1fr);gap:1.8em}
+ #sheet .turn .way,.way.posted{--text:1.95em;--figure:3.8em;grid-template:"crest print" 1fr "foot foot" auto / 15em minmax(0,1fr);padding:2em 2.2em 2.4em;column-gap:1.4em}
+ #sheet .way .crest{display:flex}
+ .way .name{align-self:center;text-align:center}
+ .way.foe .kind{align-self:center}
+ .way .portal{width:15em;height:15em}
+ .way .foot{margin-top:1em}
+ #sheet .turn .way.foe,.way.foe.posted{grid-template:"crest crest" auto "print print" auto "rest rest" auto "foot foot" auto / 1fr 1fr}
+ .way.foe .portal{width:20em;height:20em}
+ .way.foe .print+.print{margin-top:1em}
+ .way .foot{grid-template-columns:auto auto;justify-content:space-between;gap:.8em}
+ #sheet .way .claim{grid-area:auto;align-self:center;margin:0;width:auto;height:auto;font-size:2.15em;padding:.95em 1.6em 1.05em}
+ .toll{padding-inline:1.7em;column-gap:1.5em;height:7.8em;--text:1.7em;--figure:3.2em}
+ .way.foe .foot{justify-content:center;gap:3em}
+ /* the wheel is round, so the four corners beside it are free */
+ #house{position:absolute;inset:.6em 0 auto;height:auto;min-height:0;margin:0;padding:0;align-items:flex-start;justify-content:space-between;background:none!important;border:0!important;box-shadow:none;filter:none;pointer-events:none}
+ #house:before,#house:after{content:none}
+ #house>*{pointer-events:auto}
+ #house .art{font-size:15.5em;filter:drop-shadow(0 .03em .02em #000a)}
+ #house>span{max-width:22em;align-items:flex-end;text-align:right;gap:.4em}
+ #house>span,#tallies .count,#valve>span:last-child{padding:.45em .7em;border-radius:.7em;background:#06161dbf}
+ #house small{font-size:2.3em}
+ #house b{font-size:min(2.9em,45em/var(--n,1))}
+ #house>span>i{font-size:2.75em;line-height:1.08;text-shadow:0 .08em .12em #000}
+ #house .purse{font-size:1.7em}
+ #tallies,#valve{position:absolute;bottom:calc(100% + 13.2em);margin:0;padding:0;width:auto;height:auto;background:none!important;border:0!important;box-shadow:none}
+ #tallies{left:0;gap:.3em;justify-items:start}
+ #tallies .count{display:grid;justify-items:start;gap:.4em}
+ #tallies small{font-size:2.6em}
+ #valve{right:0;flex-direction:column;align-items:flex-end;gap:.8em;text-align:right}
+ #valve .manometer{width:11em;height:11em;margin-right:.6em}
+ #valve>span:last-child{gap:.2em}
+ #valve b{font-size:2.7em}
+ #valve small{font-size:2.4em}
+}

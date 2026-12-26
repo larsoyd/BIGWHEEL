@@ -1,6 +1,6 @@
 // Runs whose relics are dealt from a seed. The numbers in run are the truth, named fields show them
 import {ask} from './engine.js'
-import {cardWords,move,nameWords,orders,phases,read,readCards,renew,report,story} from './wire.js'
+import {cardWords,listWords,move,nameWords,orders,phases,read,readCards,renew,report,story,write} from './wire.js'
 import {claim} from './foundry.js'
 import {legible,lines,title} from './words.js'
 import {models} from './casts.js'
@@ -23,6 +23,15 @@ export function file(seed,card,rules=4){
  }
  return id
 }
+// The rules of a floor are one thing for the player, named and shaped after the first of their cards
+const LANE=4,HOUSE=112
+export function way(seed,site,group){
+ const own={...group[0],k:128*site+group[0].k},id=own.k.toString(36)+'_'+seed.toString(36)+'_4',parts=group.flatMap(c=>c.parts)
+ if(!shelf.has(id))shelf.set(id,{...own,id,parts,group,site,lane:(group[0].k-HOUSE)/LANE,name:String.fromCharCode(...ask(nameWords(seed,own))),model:claim(id,seed,own),lines:lines(parts,false,true)})
+ return id
+}
+// Four numbers in a row belong together
+export const ways=(seed,site,cards)=>cards.filter(c=>c.k%LANE===0).map(({k})=>way(seed,site,cards.filter(c=>c.k-c.k%LANE===k)))
 const sheets=new WeakMap()
 export function sheet(s){
  if(!sheets.has(s.run))sheets.set(s.run,report(s.run))
@@ -96,12 +105,12 @@ export const nameOf=id=>names[id]??known(id)?.name??''
 function landing(s,r){
  const p=r.play
  if(!p.rest)return null
- const before={bank:coin*p.before.bank,left:p.before.left,idx:p.origin,boost:p.pick},nudged=!!p.pushed
- if(p.rest===2&&!nudged)return {...structuredClone(trap),i:p.fell,boost:p.pick,before}
+ const pick=p.pick%3,vent=p.pick>2&&{vent:true},before={bank:coin*p.before.bank,left:p.before.left,idx:p.origin,boost:pick},nudged=!!p.pushed
+ if(p.rest===2&&!nudged)return {...structuredClone(trap),i:p.fell,boost:pick,...vent,before}
  const t=story(s.run),dead=p.rest===3&&!nudged
  const first=nudged&&t.parts.some(e=>e.does===38)?coin*p.first:0
- const steps=ladder(t,{who:by=>s.cards[by],dead,first,from:before.bank})
- return {points:t.points+first,hit:!!t.hit,i:t.wedge,n:dead?0:t.face,details:steps.map(e=>nameOf(e.id)+' '+e.sign),steps,boost:p.pick,nudged,spared:dead,
+ const steps=ladder(t,{who:by=>s.cards[by]??s.house,dead,first,from:before.bank})
+ return {points:t.points+first,hit:!!t.hit,i:t.wedge,n:dead?0:t.face,details:steps.map(e=>nameOf(e.id)+' '+e.sign),steps,boost:pick,...vent,nudged,spared:dead,
   base:t.base,mult:t.plus/2*t.times/2**t.halves,bonus:t.extras,flash:steps.some(e=>e.id===s.cards[0])?nameOf(s.cards[0]):'',link:'',before}
 }
 // Shows what a list of numbers says
@@ -109,9 +118,11 @@ export function settle(s,list){
  const r=read(list),p=r.play,m=p.now
  s.run=list
  s.stage=r.entry.site<6?1:2;s.floor=r.entry.site%6
- s.phase=['style',phases[p.phase],'draft'][r.stage]
+ s.phase=['style',phases[p.phase],'draft','route'][r.stage]
  s.cards=r.build.map(c=>file(r.seed,c,s.rules));s.rel=s.cards.slice(1);s.style=s.cards[0]??''
- s.choices=r.offers.map(c=>file(r.seed,c,s.rules))
+ // runs of an older make have neither ways nor a valve
+ if(r.age)Object.assign(s,{house:ways(r.seed,r.entry.site,r.house)[0]??'',valve:false})
+ s.choices=s.phase==='route'?ways(r.seed,r.entry.site+1,r.offers):r.offers.map(c=>file(r.seed,c,s.rules))
  s.bank=coin*m.bank;s.total=coin*r.total;s.spins=r.spins
  for(const k of ['left','turn','nudges','heat'])s[k]=m[k]
  s.last=m.last===3?-1:m.last;s.idx=p.wedge;s.reroll=sheet(s).rerolls;s.lives=r.lives;s.picks=r.picks
@@ -127,6 +138,8 @@ export function settle(s,list){
 // A run from the list that a deal came up with, which may have been worked out ahead
 export const begin=(words,best=0,wins=0)=>settle({rules:4,best,wins,boost:0,met:[]},words)
 export const deal=(seed,best,wins)=>begin(ask(orders.deal,seed,base()),best,wins)
+// The same with ways between the floors and a dealer on two of them, as new runs have it
+export const sail=(seed,best,wins)=>begin(ask(orders.sail,seed,base()),best,wins)
 // Puts a move to the rules and takes over what comes of it
 export function play(s,name,order,refusal){
  const next=move(name,s.run,order)
@@ -153,11 +166,20 @@ export function offer(s,cards){
  play(s,'offer',{cards:[cards.length,...cards.flatMap(cardWords)]},'Draft unavailable')
  for(const c of read(s.run).offers)if(!s.met.some(w=>w[0]===c.k))s.met.push(cardWords(c))
 }
-export const take=(s,id)=>play(s,'take',{a:s.choices.indexOf(id)},'Unknown relic')
-// The next floor's target once a card of the pack is taken, since some cards move it
-export function targetWith(s,id){
- const next=move('take',s.run,{a:s.choices.indexOf(id)})
- return report(next)[read(next).stage===2?'next':'goal']
+// Where the rules hold a card, or the first one of a way
+const slotOf=(s,id)=>s.phase==='route'?read(s.run).offers.findIndex(c=>c.k===known(id)?.group?.[0].k):s.choices.indexOf(id)
+export const take=(s,id)=>play(s,'take',{a:slotOf(s,id)},'Unknown relic')
+// The ways to the next floor, or the dealer who waits there. The seed settles them, not the player
+export const routeWords=s=>[orders.routes,read(s.run).seed,read(s.run).entry.site+1]
+export function lay(s,cards=readCards(ask(routeWords(s)))){
+ return play(s,'offer',{cards:listWords(cards)},'No way on')
+}
+export const enter=(s,id)=>play(s,'take',{a:slotOf(s,id)},'Unknown route')
+// The next floor's target once a card is taken, with the dealer who may bar that floor
+export function targetWith(s,id,barred=[]){
+ let next=move('take',barred.length?write({...read(s.run),picks:1}):s.run,{a:slotOf(s,id)})
+ if(barred.length)next=move('take',move('offer',next,{cards:listWords(barred)}),{a:0})
+ return report(next)[read(next).stage===1?'goal':'next']
 }
 // Every relic that this run has offered, in the order in which they came up
 export const offered=s=>{
@@ -170,7 +192,7 @@ export function recover(input){
  if(![run,met].every(Array.isArray)||![0,1,2].includes(boost)||!whole(best)||!whole(wins))return null
  const shown=readCards(ask(orders.cards,met.length,...met.flat())),checked=move('sane',renew(run))
  if(shown.length!==met.length||!checked.length)return null
- const {build,offers}=read(checked)
- if(![...build,...offers,...shown].every(card=>card.parts.length&&card.parts.every(legible)))return null
+ const {build,offers,house}=read(checked)
+ if(![...build,...offers,...house,...shown].every(card=>card.parts.length&&card.parts.every(legible)))return null
  return settle({rules:input.rules,best,wins,boost,met:shown.map(cardWords)},checked)
 }

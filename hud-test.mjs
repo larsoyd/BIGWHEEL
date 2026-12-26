@@ -75,6 +75,12 @@ s=run([rule(44,1,2**7),rule(1,3,2**4)]);{
  assert(all>16)
  outlooks(s).forEach(({pays},pick)=>assert(Math.abs(pays*all-odds.reduce((sum,n,i)=>sum+(reefs>>i&1?0:n*guess(s.run,i,pick,false).points),0))<1e-6))
 }
+// the averages follow the valve, which opens only while there is pressure
+s=run([rule(96,2,ALWAYS),rule(1,3,2**44)]);assert.deepEqual(outlooks({...s,valve:true}).map(e=>e.open),[false,false,false]);s=spin(s,1);{
+ const {odds,skulls:reefs}=sheet(s),all=odds.reduce((a,b)=>a+b,0),sums=by=>[0,1,2].map(pick=>odds.reduce((sum,n,i)=>sum+(reefs>>i&1?0:n*guess(s.run,i,pick+by,false).points),0)/all)
+ const shut=outlooks(s),open=outlooks({...s,valve:true})
+ sums(0).forEach((n,i)=>assert(Math.abs(shut[i].pays-n)<1e-6));sums(3).forEach((n,i)=>assert(Math.abs(open[i].pays-n)<1e-6));assert(open.every((e,i)=>e.open&&e.pays>shut[i].pays))
+}
 s=run([rule(67,1,OPENS)]);s=spin(s,1);assert.deepEqual(outlooks(s).map(e=>e.open),[0,1,2].map(i=>i!==read(s.run).play.pick))
 assert.deepEqual([0,12.4,137.5,9999.4,9999.5,12345,100000,1234567,45600000].map(about),['≈0','≈12','≈138','≈9,999','≈10K','≈12.3K','≈100K','≈1.23M','≈45.6M'])
 // a suit button has room for six characters, and suits a percent apart still read differently

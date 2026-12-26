@@ -141,4 +141,40 @@ for(const [counts,early] of [[0,true],[20,false],[22,false]]){
 // the playstyles of the next run are looked at too
 const next=dealt.deal(99,0,0);guide.watch(null,next);turn()
 assert.equal(asked.length,4);answer(9);turn();assert.equal(asked.length,0)
+// Ways between the floors: asked for while the floor before them is played, and never a second time
+{
+ const {known:card,lay,offer,sail,settle:put}=dealt,{fields,listWords,move,orders}=await import('./src/wire.js'),{percent}=await bundled("export {percent} from './src/words.js'")
+ const play=(s,site)=>{const r=read(s.run);Object.assign(r.entry,{site});r.play.now.bank=400;r.house=[];return put(s,write(r))}
+ const ready=(seed,site)=>{const s=sail(seed,0,0);run.pick(s,s.choices[0]);return play(s,site)}
+ const asks=kind=>asked.filter(({words})=>words[0]===kind).length,work=()=>{for(let n=0;asked.length||turns.length;n++){answer(5);turn();assert(n<3000)}}
+ for(const [seed,site,boss] of [[31,2,false],[32,4,true]]){
+  known=new Map();asked=[];turns=[]
+  const s=ready(seed,site),at='site '+site
+  assert.equal(guide.ahead(s),undefined,at+' nobody knows the ways yet');asked=[]
+  guide.watch(s);turn();assert.equal(asks(orders.routes),1,at);work()
+  const ids=guide.ahead(s);assert.equal(ids.length,boss?1:2,at)
+  // once the pack is open the odds of every way with every card are found out too
+  run.cashOut(s);offer(s,await guide.pack(s));const {picks}=read(s.run);guide.watch(s);turn();work()
+  assert.deepEqual(guide.ahead(s),ids,at)
+  const odds=s.choices.map(id=>{const view=page(id);guide.open(view,s,'');return view.figure.html})
+  assert(odds.every(html=>/%/.test(html)),at)
+  // a dealer who waits counts in the odds of the pack, a way that may not be taken does not
+  const r=read(s.run),said=move('next',s.run),next=Object.fromEntries(fields.entry.map((name,i)=>[name,said[i]]))
+  const cards=[...r.build,r.offers[0],...boss?card(ids[0]).group:[]],[own]=ask(orders.odds,Object.values(next),listWords(cards))
+  assert(odds[0].includes('>'+percent(own)+'<'),at+' odds='+odds[0]+' own='+percent(own))
+  const asking=picks===1&&shown(s,s.choices[0])
+  while(s.phase==='draft')run.pick(s,s.choices[0])
+  assert.equal(s.phase,'route',at);assert.deepEqual(guide.ahead(s),ids,at)
+  lay(s,await guide.roads(s));assert.deepEqual(s.choices,ids,at)
+  asked=[];if(picks===1)for(const id of ids){const view=page(id);guide.open(view,s,'');assert.match(view.figure.html,boss?/^<b.*%/:/%.*%/,at+' the odds of a way were not ready')}
+  // the window of the pack asked for what the next floor asks for, a dealer's price included
+  if(picks===1){const there=structuredClone(s),usual=run.sheet(s).next;if(boss)run.pick(there,ids[0]);assert.equal(asking,boss?run.targetFor(there):usual,at);if(boss)assert(asking>usual)}
+  guide.watch(s);turn();work()
+  const [first,last]=ids.map(id=>{const view=page(id);guide.open(view,s,'');return view.figure.html});assert.match(first,boss?/^<b.*%/:/%.*%/,at)
+  if(!boss)assert.notEqual(first,last,at+' both ways have the same odds')
+  await guide.figures(s)
+ }
+ // runs of an older make, and the last floor of all, have none
+ assert.deepEqual(guide.ahead(rich),[]);assert.deepEqual(guide.ahead(ready(33,11)),[])
+}
 console.log('[scout] ok')

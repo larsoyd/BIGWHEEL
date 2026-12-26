@@ -156,7 +156,7 @@ const here=text=>text.replace(/^Every floor /,'This floor ').replace(/ on every 
  .replace(/^Every pack has/,'The next pack has').replace('that each pack guarantees','that the next pack guarantees').replace(' as often in packs',' as often in the next pack').replace('to be offered a better pack','for a better next pack')
 export const lines=(parts,style,floor)=>parts.map(p=>{
  const {sign,head,say}=line(p),told=floor?say.map(here):say
- return {sign,icon:glyphOf(p.does),head,say:told,text:named(told.join(' '),'',style)}
+ return {sign,icon:glyphOf(p.does),head:floor?head.replace(/^Floors are/,'This floor is'):head,say:told,text:named(told.join(' '),'',style)}
 })
 
 const nouns=('Deck Medal Gem Key Cocktail Star Bell Chip Crown Flame Heart Sapphire Spade Seven Die Ticket Bolt Rocket Planet Storm Watch Bullseye Rainbow Heartbreak '+

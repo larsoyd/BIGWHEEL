@@ -34,6 +34,8 @@ fn reach(out: &mut Vec<u64>, f: &Floor, p: &Play, rules: &[Rule], right: bool, b
 
 /// All that a screen shows of the floor in play
 pub fn report(run: &Run) -> Vec<u64> {
+    // the rules of this floor end with it
+    let lasting = rules(&run.build, run.entry.coin);
     let (rules, f) = terms(run);
     let p = &run.play;
     let coin = run.entry.coin;
@@ -54,7 +56,7 @@ pub fn report(run: &Run) -> Vec<u64> {
     out.push(dangers(&f, p));
     out.push(run.rerolls as u64 + h.rerolls);
     out.push(held(p) as u64);
-    out.push(coin * floor(&coming(run), &rules).goal);
+    out.push(coin * floor(&coming(run), &lasting).goal);
     for i in 0..16 {
         out.push(coin * f.faces[i]);
     }

@@ -36,7 +36,9 @@ import {animatePrizes,names,prize} from './prizes.js'
 import {fortune} from './chance.js'
 import {errand} from './desk.js'
 import {store} from './store.js'
-import {begin,deal,offer,pack as draw} from './dealt.js'
+import {begin,lay,offer,pack as draw,sail,settle as adopt} from './dealt.js'
+import {gauges,isDealer} from './house.js'
+import {kindOf,sill,tallies,threat} from './ways.js'
 import {canNudge,card,cashOut,draft,glimpse,goals,guarantee,isDealt,launch,newRun,pick,rarity,readyStyle,recover,revive,secured,setStyle,sheet,shove,skulls,styles,suits,symbol,targetFor,threatened,tiers} from './run.js'
 import {about,bets,danger,isOver,moves,onWheel,outlooks,perk,pips,rises,status,steering} from './hud.js'
 import {looks,mount,pages,place as floorName} from './pages.js'
@@ -93,6 +95,7 @@ const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(cabinetWave),deskt
 const records=store(()=>localStorage,()=>{if(desktop)fetch('./keep',{method:'POST'}).catch(()=>{})})
 let started=false,screenName='home'
 // The next run is dealt ahead. The same three playstyles wait until it starts
+const AGE=1
 let next={seed:0,seen:false},deck=null,choice=''
 // The game can ask for less motion than the system does, and never for more
 const system=matchMedia('(prefers-reduced-motion: reduce)')
@@ -102,12 +105,13 @@ try{
  if(data?.state){
   state=recover(data);started=isActive(state,data.started);choir=data.choir??true;asked=!!data.soft;soft=asked||system.matches;fast=!!data.fast
   audioBus.config.enabled=data.config?.enabled!==false;audioBus.config.music=data.config?.music!==false
-  if(Number.isSafeInteger(data.next?.seed)&&data.next.seed>0)next={seed:data.next.seed,seen:!!data.next.seen}
+  // the playstyles that were seen under older rules are dealt anew
+  if(Number.isSafeInteger(data.next?.seed)&&data.next.seed>0)next={seed:data.next.seed,seen:!!data.next.seen&&data.next.age===AGE}
  }
 }catch{}
 let parked=null
 function save(){
- if(!records.save({started:parked?.started??started,state:parked?.state??spin?.outcome??state,choir,fast,soft:asked,next,config:audioBus.config}))location.reload()
+ if(!records.save({started:parked?.started??started,state:parked?.state??spin?.outcome??state,choir,fast,soft:asked,next:{...next,age:AGE},config:audioBus.config}))location.reload()
 }
 // Without a save the run is gone with the page, so the browser asks first
 if(!desktop)addEventListener('beforeunload',e=>{if(!records.safe&&isActive(state,started)&&!parked)e.preventDefault()})
@@ -132,7 +136,7 @@ function shuffle(){
  if(!next.seed)next={seed:fortune(),seen:false}
  const {seed}=next
  nextRun.run({work:()=>Promise.race([guide.deal(seed),patience()]),done(words){
-  deck=words?.length?begin(words,best,wins):deal(seed,best,wins)
+  deck=words?.length?begin(words,best,wins):sail(seed,best,wins)
   guide.watch(state,deck);models(deck.choices)
   if(screenName==='choose'&&!dialog)audition()
  }})
@@ -196,7 +200,7 @@ $('suits').innerHTML=bets
 $('help').innerHTML=icon('help');$('settings').innerHTML=icon('settings')
 let voyageChart
 function sceneFor(s){
- const boarding=crossing(s)&&(s.phase==='draft'||shuffling)
+ const boarding=crossing(s)&&(['draft','route'].includes(s.phase)||shuffling)
  const chart=chartOf(s)
  const sea=!!chart||boarding
  $('game').classList.toggle('blacktide',sea)
@@ -218,7 +222,8 @@ function fillSlot(node,id){
  node.title=[name+' · '+tiers[rarity(id)],...lines.map(line=>line.text)].join('\n')
  node.innerHTML=relic(id)
 }
-const slotOf=id=>$('slots').querySelector('[data-relic="'+id+'"]')
+// Where a thing that was taken belongs: a relic in its slot, a way on the plate of the floor
+const slotOf=id=>state.house===id?$('house'):$('slots').querySelector('[data-relic="'+id+'"]')
 // The picture of a taken card goes on to its slot, which shows its own from then on
 function toSlot(flight,id){
  flight.to(()=>rest(slotOf(id).querySelector('.art')),{scale:1/room,span:fast?.34:.46,done(){
@@ -271,7 +276,8 @@ function update(){
  const label=$('style').lastElementChild
  labelText(label.firstElementChild,!isDealt(s)&&readyStyle(s)?'Choose style':'Playstyle')
  markup(label.lastElementChild,toned(status(s)))
- $('style').disabled=$('stats').disabled=busy()
+ $('style').disabled=$('stats').disabled=$('house').disabled=busy()
+ house(s);counters(s)
  const odds=outlooks(s)
  Array.from($('suits').children).forEach((el,i)=>{
   el.setAttribute('aria-pressed',String(i===s.boost));labelText(el.lastElementChild,odds[i].open?about(odds[i].pays):'Rests')
@@ -288,6 +294,28 @@ function update(){
  S.classList.toggle('long',text.length>6);labelText($('spintext'),text)
  tipped();tip();giveFocus()
  save()
+}
+// The rules of this floor beside those of the run, for as long as there are any
+function house(s){
+ const node=$('house'),own=isDealt(s)&&!isOver(s)&&s.house
+ node.hidden=!own
+ if(!own)return
+ markup(node,sill(s));node.classList.toggle('foe',isDealer(own))
+ node.setAttribute('aria-label',[kindOf(own),card(own).name,threat(s)].filter(Boolean).join(' · '))
+}
+// What the rules make the player keep count of. What stands below makes room
+const SWING=228
+function counters(s){
+ const kept=isDealt(s)&&!isOver(s)?gauges(s):{},{pressure}=kept,rows=tallies(kept),valve=$('valve'),table=$('tallies'),[needle]=valve.firstElementChild.children
+ const lay=()=>{valve.hidden=!pressure;table.hidden=!rows}
+ if(valve.hidden===!!pressure||table.hidden===!!rows)flow.flip([$('nudges'),$('danger')],lay,{span:.24})
+ if(rows)markup(table,rows)
+ if(!pressure)return
+ const {n,all,opens}=pressure
+ valve.disabled=busy()||!opens;valve.setAttribute('aria-pressed',String(!!s.valve))
+ labelText(valve.querySelector('b'),!pressure.valve?'Pressure':s.valve?'Valve is open':'Open the valve')
+ labelText(valve.querySelector('small'),n+' of '+all+(pressure.valve?' pressure':''))
+ flow.move(needle,{turn:SWING*(n/all-.5)},{span:soft?0:.5,slow:true})
 }
 // A key that is locked while the wheel turns loses the focus, and gets it back once it is free
 let locked=null
@@ -312,6 +340,14 @@ function choose(i){
  keys.suit(i,sheet(state).kinds,state.idx,awake)
  if(!isDealt(state)&&state.style===3&&state.last>=0&&state.last!==i)keys.style()
  react.touch($('suits').children[i]);react.hit(.39,['#ff3589','#31dfff','#da6eff'][i])
+}
+// The next spin lets the pressure out, or keeps it
+function vent(){
+ state.valve=!state.valve
+ const open=outlooks(state)
+ if(!open[state.boost].open)state.boost=open.findIndex(suit=>suit.open)
+ sound(state.valve?'open':'close',.44);update();react.touch($('valve'));react.hit(.3,'#ffb22d')
+ say(state.valve?'The valve is open for the next spin.':'The valve is shut.')
 }
 function roll(dir=0){
  if(threatened(state)&&!dir){
@@ -616,7 +652,7 @@ function frame(ms){
   previousBeat=intensity;$('wheel').style.setProperty('--beat',intensity)
  }
  // Attract mode is visual only. It never advances the player's wheel or RNG
- const lobby=stage.at,boarding=dialog==='draft'&&crossing(state),away=lobby==='choose'&&opened&&!stage.rolling
+ const lobby=stage.at,boarding=['draft','route'].includes(dialog)&&crossing(state),away=lobby==='choose'&&opened&&!stage.rolling
  guide.tick()
  if(!away&&!boarding)render(life,heading.shown(),soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards??[],!soft&&spin&&!document.hidden?flair(state):-1,state.heat,dialOf(state),screenName?-1:state.fate??-1)
  const pirate=$('game').classList.contains('blacktide')
@@ -630,7 +666,7 @@ function frame(ms){
 // Which card of an album is looked at, and which pages hold a pack
 let looked='',filter=-1,shuffling=false,again=false,armed='',claimEnd=0,bellDemo=0
 const context=()=>({s:state,config:audioBus.config,choir,fast,soft,filter,looked,pending:shuffling,again,practice:!!parked,
- menu:!!screenName,system:system.matches,older:!isDealt(state)&&isActive(state,started),get pairs(){return isDealt(state)?guide.pairs(state):[]}})
+ menu:!!screenName,system:system.matches,get ahead(){return isDealt(state)?guide.ahead(state):[]},older:!isDealt(state)&&isActive(state,started),get pairs(){return isDealt(state)?guide.pairs(state):[]}})
 // Puts the next pack on the table. Mostly it was drawn and worked out while the floor was played,
 // otherwise the cards stay face down until the first one knows its figures
 const PATIENCE=1500,SWEEP=.34,patience=()=>new Promise(done=>setTimeout(done,PATIENCE))
@@ -666,6 +702,24 @@ function dealPack(covered=false){
   }
  })
 }
+// Lays out the ways to the next floor. Mostly they are known by the time the last card is picked
+function toWays(){
+ const s=state,from=s.run
+ return nextPack.run({
+  fits:()=>state===s&&s.run===from,wait:80,
+  late(){shuffling=true;show('route')},
+  async work(){
+   const cards=await guide.roads(s),next={...s}
+   lay(next,cards.length?cards:undefined)
+   await Promise.race([Promise.all([guide.figures(next),models(next.choices)]),patience()])
+   return next.run
+  },
+  done(run){
+   const placed=shuffling
+   shuffling=false;adopt(s,run);show('route',{placed,laid:!placed})
+  }
+ })
+}
 const page=glider($('sheet')),curtain=veil($('modal'),$('sheet'))
 // What has to be there before the tide goes out
 const harbor={
@@ -686,6 +740,7 @@ function show(what,table={}){
  settlePlate();surge.clear();orb.clear()
  const s=state
  if(what==='clear'){dealPack();return}
+ if(what==='route'&&!s.choices.length&&!shuffling){toWays();return}
  if(what==='passage'){
   // Keep the last Neon payout on its own stage. A reload during the
   // crossing resumes here until the exact three offers have been saved.
@@ -701,7 +756,7 @@ function show(what,table={}){
   })
   return
  }
- const boarding=what==='draft'&&crossing(s),onTable=what==='draft'||what==='sample',dealt=isDealt(s)
+ const boarding=['draft','route'].includes(what)&&crossing(s),onTable=['draft','route','sample'].includes(what),dealt=isDealt(s)
  if(boarding)sceneFor(s)
  $('modal').classList.toggle('crossing',boarding)
  if(pack){pack.cancel();pack=null}
@@ -732,6 +787,8 @@ function show(what,table={}){
  if(onTable&&!shuffling)openHand(what==='sample',boarding,{calm:boarding,lying:waiting,...table},hint)
  else if(!onTable)sheetNode.querySelector('button')?.focus({preventScroll:true})
  move()
+ // the ways come up side by side, there is nothing to turn over
+ if(what==='route'&&table.laid)sheetNode.querySelectorAll('.leaf:not(.past) .pocket').forEach((node,i)=>flow.move(node,{seen:1,y:0},{from:{seen:0,y:.05*innerHeight},span:.4,delay:.09*i}))
  for(const [node,was] of stays)if(node.isConnected)flow.settle(node,was,{as:node.nodeName==='P'?'text':'box',span:.34})
  if(stays.size)for(const node of sheetNode.querySelectorAll('.leaf:not(.past) .dealer>*'))flow.move(node,{seen:1},{...!stays.has(node)&&{from:{seen:0}},span:.2})
  save()
@@ -768,11 +825,11 @@ let parade=null
 function take(id){
  if(!pack.ready)pack.skip()
  parade?.skip()
- const hand=()=>[...$('sheet').querySelectorAll('.leaf:not(.past) .hand .pocket')],key=node=>node.querySelector('.face').dataset.action
- const art=$('sheet').querySelector('.leaf:not(.past) [data-action="take-'+id+'"] .medal .art')
+ const way=dialog==='route',hand=()=>[...$('sheet').querySelectorAll('.leaf:not(.past) .hand .pocket')],key=node=>node.querySelector('.face').dataset.action
+ const art=$('sheet').querySelector('.leaf:not(.past) [data-action="take-'+id+'"] :is(.medal,.portal) .art')
  const spots=new Map(hand().map(node=>[key(node),flow.spot(node)])),own=hand().find(node=>key(node)==='take-'+id),flight=art&&!soft?carry.take(art):null
  nextPack.cancel()
- medal.clear();pick(state,id);again=state.phase==='draft';if(!again)hazards=null
+ medal.clear();pick(state,id);again=state.phase==='draft';const ahead=state.phase==='route';if(!again&&!ahead)hazards=null
  react.relic(id);sound('advance',.37)
  // the picture is on its way there, or comes up where it belongs
  const expect=()=>{if(flight)slotOf(id).classList.add('awaited');else flow.move(slotOf(id).querySelector('.art'),{seen:1},{from:{seen:0},span:.2})}
@@ -783,7 +840,12 @@ function take(id){
   if(flight)toSlot(flight,id)
   return
  }
- guide.leave();close(false);expect();say(card(id).name+' is yours. '+floorOf(state))
+ if(ahead){
+  own.inert=true;show('route');update();expect();say(card(id).name+' is yours.')
+  if(flight)toSlot(flight,id)
+  return
+ }
+ guide.leave();close(false);expect();say((way?card(id).name+'. ':card(id).name+' is yours. ')+floorOf(state))
  keys.floor()
  audioBus.start()?.accent('insert',.49,1+.083*rarity(id))
  if(atSea(state))heading.face(()=>{ang=state.idx*step})
@@ -974,12 +1036,12 @@ function regard(e){
   else guide.point(action.slice(5))
  }
 }
-const places={draft:3,passage:4,won:5,lost:5,ports:6,debug:7,sample:10}
+const places={draft:3,route:3,passage:4,won:5,lost:5,ports:6,debug:7,sample:10}
 const hand=()=>[...document.querySelectorAll((dialog?'#sheet>.leaf:not(.past)':'#lobby>:not([inert])')+' .pocket:not([inert]) .face:enabled')]
 // Where the player is and what is offered there
 function around(){
  const s=state,place=screenName&&anim?.previewOnly?9:dialog?places[dialog]??8:screenName==='choose'?2:+!!screenName
- if(place)return sight({place,cards:hand().length,picked:place===2&&deck?deck.choices.indexOf(choice)+1:0,open:pack?.ready,rolls:s.reroll,lives:s.lives})
+ if(place)return sight({place,cards:hand().length,picked:place===2&&deck?deck.choices.indexOf(choice)+1:0,open:pack?.ready,rolls:dialog==='draft'&&s.reroll,lives:s.lives})
  const [hearts,diamonds,spades]=outlooks(s).map(suit=>suit.open),ways=canNudge(s)?moves(s).filter(way=>way.valid).map(way=>way.d):[]
  return sight({place,free:!busy(),ready:s.phase==='ready',hearts,diamonds,spades,left:ways.includes(-1),right:ways.includes(1),farLeft:ways.includes(-2),farRight:ways.includes(2),safe:secured(s)})
 }
@@ -1019,13 +1081,14 @@ document.addEventListener('focusin',regard)
 document.addEventListener('pointerdown',e=>{finger=e.pointerType==='touch'},true)
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
- if(e.target===$('modal')&&!['draft','passage','won','lost'].includes(dialog)){close();return}
+ if(e.target===$('modal')&&!['draft','route','passage','won','lost'].includes(dialog)){close();return}
  if(!b)return
  const own=b.dataset.action?.match(/^take-(.+)/)?.[1]
  // a finger can't point, so its first tap shows what goes with the card
- if(own&&finger&&isDealt(state)&&pack?.ready&&armed!==own&&!b.matches('[data-take]')){
-  armed=own;guide.point(own);sound('inspect',.34)
-  caption($('sheet').querySelector('.dealhint'),'Tap again to take it')
+ if(own&&finger&&isDealt(state)&&pack?.ready&&armed!==own&&!b.matches('[data-take]')&&hand().length>1){
+  armed=own;sound('inspect',.34)
+  if(dialog==='draft')guide.point(own)
+  caption($('sheet').querySelector('.dealhint'),dialog==='route'?'Tap again to go this way':'Tap again to take it')
   return
  }
  const n=actOf(b,hand())

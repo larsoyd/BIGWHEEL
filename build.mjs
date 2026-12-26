@@ -22,7 +22,7 @@ const uri=(file,type)=>{
 const font=(name,w)=>uri('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+w+'-normal.woff2','font/woff2')
 const style=read('src/ui.css','utf8').replace('SKYART',uri('art/promenade.webp','image/webp')).replace('BARLOW',font('barlow',700)).replaceAll('CONDENSED',font('barlow-condensed',700)).replace('READING',font('barlow-condensed',500)).replace('ANTON',font('anton',400))
 const skins=(read('src/deco.css','utf8')+'\n'+read('src/blacktide.css','utf8')).replace(/SKIN_([a-z0-9]+)/g,(_,name)=>uri('art/'+name+'.webp','image/webp'))
-let html=read('src/index.html','utf8').replace('STYLES',()=>style+'\n'+skins+'\n'+read('src/lobby.css','utf8')+'\n'+read('src/cards.css','utf8')).replace('<script>@@APP@@</script>',()=>hosted?'<script defer src="./game.js"></script>':'<script>'+js.outputFiles[0].text.replaceAll('</script>','<\\/script>')+'</script>')
+let html=read('src/index.html','utf8').replace('STYLES',()=>style+'\n'+skins+'\n'+read('src/lobby.css','utf8')+'\n'+read('src/cards.css','utf8')+'\n'+read('src/ways.css','utf8')).replace('<script>@@APP@@</script>',()=>hosted?'<script defer src="./game.js"></script>':'<script>'+js.outputFiles[0].text.replaceAll('</script>','<\\/script>')+'</script>')
 const deps=Object.keys(js.metafile.inputs)
 if(deps.filter(p=>p.endsWith('/three/build/three.core.js')).length!==1)throw Error('Expected one Three runtime')
 if(process.env.BW_META)write(process.env.BW_META,JSON.stringify(js.metafile,null,1))

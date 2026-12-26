@@ -105,7 +105,7 @@ export function draft(s,rng=fraction){
  play(s,'offer',{cards:ask(orders.pack,0,0,guarantee(s),0,run)},'Draft unavailable')
 }
 export function pick(s,id){
- if(isDealt(s)){dealt.take(s,id);return}
+ if(isDealt(s)){dealt[s.phase==='route'?'enter':'take'](s,id);return}
  if(s.phase!=='draft'||!s.choices.includes(id))throw Error('Unknown relic')
  play(s,'take',{a:s.choices.indexOf(id)},'Unknown relic')
  s.rules=2;s.prev=null
@@ -120,7 +120,7 @@ export function resolveSpin(s,i,nudged=false,die){
 // One spin of the wheel by chance. This and the moves below give a new state
 export function launch(s,random=chance){
  if(!isDealt(s))return resolveSpin(s,random(16),false,random(256))
- return dealt.play({...s},'spin',{...dealt.toss(s,random),pick:s.boost},'Spin unavailable')
+ return dealt.play({...s},'spin',{...dealt.toss(s,random),pick:s.boost+(s.valve?3:0)},'Spin unavailable')
 }
 // Shows where the next spin will stop, for relics that see ahead
 export const glimpse=(s,random=chance)=>dealt.play({...s},'look',dealt.toss(s,random),'Nothing to see')

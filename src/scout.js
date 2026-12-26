@@ -19,7 +19,7 @@ export function scout({hire=solver,later=spare}={}){
   later(()=>{due=false;for(const s of runs)seer.prepare(s)})
  }
  return {
-  pack:seer.pack,figures:seer.figures,deal:seer.run,open:panel.open,turn:panel.turn,
+  pack:seer.pack,figures:seer.figures,deal:seer.run,ahead:seer.ahead,roads:seer.roads,open:panel.open,turn:panel.turn,
   // The window follows with the next frame, whose models are drawn after it
   point(id){if(id&&id!==panel.at){panel.point(id);news=true}},
   get at(){return panel.at},

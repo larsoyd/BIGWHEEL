@@ -15,16 +15,18 @@ export function strongest(s,tiesOf){
  return pairs.sort((x,y)=>y.gain-x.gain).slice(0,medals.length).map((pair,i)=>({...pair,name:medals[i]}))
 }
 // What a card brings to a run, with the relics that it owes that to
-export function bondOf(s,id,{worth,at}){
+export function bondOf(s,id,{worth,at,house}){
  if(!worth)return worth
- const all=s.cards.includes(id)?s.cards:[...s.cards,id],told=bond(worth,at,s.cards.includes(id))
- return {...told,mates:told.mates.map(m=>({...m,id:all[m.i]}))}
+ const all=s.cards.includes(id)?s.cards:[...s.cards,id],told=bond(worth,at,s.cards.includes(id)),mates=new Map()
+ // the rules of a floor are one thing, however many cards they take
+ for(const {i,value} of told.mates)mates.set(all[i]??house,(mates.get(all[i]??house)??0)+value)
+ return {...told,mates:[...mates].map(([id,value])=>({id,value})).filter(m=>m.value).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value))}
 }
 const fmt=new Intl.NumberFormat('en-US').format
 const named=id=>'<b class="grade g'+card(id).rank+'">'+card(id).name+'</b>'
 // How far an average floor goes without the card and with it, against the target
 const sums=(before,after,way,goal,moved='')=>[['Floor without it',before,''],['Floor with it',after,way],['Target',goal,moved]].map(([name,n,css])=>'<span><small>'+name+'</small><b class="'+css+'">'+n+'</b></span>').join('')
-export const gauge=({floor,brings},goal,usual=goal)=>sums(fmt(floor-brings),fmt(floor),wayOf(brings),fmt(goal),wayOf(usual-goal))
+export const gauge=({floor,brings},goal,moved=wayOf(0))=>sums(fmt(floor-brings),fmt(floor),wayOf(brings),fmt(goal),moved)
 // The chart of the floor that a card is judged by, if that is at sea
 
 // Keeps the figures on the cards and in the window up to date with what the solver has found out
@@ -63,14 +65,18 @@ export function advisor({insight,lens}){
     write(key.lastElementChild,means.some(Boolean)?signed(means[n]):'');key.lastElementChild.className=wayOf(means[n])
    }
   }
-  const cell=payAt(chart,view,wedge),t=cell.state===2?pays({...view,wedge}):null,all=[...state.cards,id]
-  write(part('receipt'),t?receipt({view,face:t.face,steps:ladder(t,{who:by=>all[by],dead:false,first:t.first,from:t.bank}),pay:cell.pay,was:cell.was,mine:id,name:nameOf,lasts:cell.lasts,nudge:cell.nudge,spin:cell.spin}):
+  const cell=payAt(chart,view,wedge),t=cell.state===2?pays({...view,wedge}):null,all=state.cards.includes(id)?state.cards:[...state.cards,id]
+  write(part('receipt'),t?receipt({view,face:t.face,steps:ladder(t,{who:by=>all[by]??glass.house,dead:false,first:t.first,from:t.bank}),pay:cell.pay,was:cell.was,mine:id,name:nameOf,lasts:cell.lasts,nudge:cell.nudge,spin:cell.spin}):
    '<p>'+(cell.state?'A skull pays nothing':'This wedge never comes up')+'</p>')
   part('receipt').querySelectorAll('[data-pic]').forEach(picture)
  }
  function look(){
-  const {chart,pays}=lens(state,id),view=chart&&bestView(chart)
-  glass=view&&{chart,pays,view,wedge:topWedge(chart,view)}
+  glass=null
+  const {chart,pays,house}=lens(state,id),view=chart&&bestView(chart)
+  // the rules of the next floor are still on their way
+  if(!pays)return
+  seen=id
+  glass=view&&{chart,pays,house,view,wedge:topWedge(chart,view)}
   part('lens').classList.toggle('idle',!view)
   write(part('keys'),view?controls(chart):'')
   for(const own of panel.children)move(own,{seen:1},{span:.22})
@@ -95,8 +101,9 @@ export function advisor({insight,lens}){
   if(shown===now)return
   shown=now
   write(part('title'),named(id))
-  const pack=state.phase==='draft',usual=sheet(state)[pack?'next':'goal'],goal=pack&&state.choices.includes(id)?targetWith(state,id):usual
-  write(part('gauge'),known('gauge'+id,told!==undefined,told?gauge(told,goal,usual):sums(...told===null?['?','?']:['…','…'],'',fmt(goal),wayOf(usual-goal))))
+  const pack=state.phase==='draft',usual=sheet(state)[pack?'next':'goal'],offered=pack&&state.choices.includes(id),{house}=insight(state,id)
+  const goal=offered?targetWith(state,id,house?card(house).group:[]):usual,moved=wayOf(offered?usual-targetWith(state,id):0)
+  write(part('gauge'),known('gauge'+id,told!==undefined,told?gauge(told,goal,moved):sums(...told===null?['?','?']:['…','…'],'',fmt(goal),moved)))
   const value=new Map(told?.mates.map(m=>[m.id,m.value])),button=root.querySelector('[data-take]')
   if(button){button.dataset.action='take-'+id;write(button.querySelector('em'),'Take '+card(id).name)}
   for(const node of root.querySelectorAll('[data-mate]')){
@@ -104,7 +111,7 @@ export function advisor({insight,lens}){
    node.className=wayOf(n)
    write(node,n?glyph('Link')+signed(n):'')
   }
-  if(seen!==id){seen=id;look()}
+  if(seen!==id)look()
   // what does nothing on the wheel still moves the odds
   if(!glass)write(part('receipt'),'<span class="caption">Clear odds</span><span class="figures">'+chances(insight(state,id))+'</span>')
  }

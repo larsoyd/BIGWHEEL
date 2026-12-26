@@ -2,14 +2,17 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 Object.assign(globalThis,{document:{getElementById:()=>null},location:{protocol:'file:'},ResizeObserver:class{}})
-const {pages,looks,picker,front,dealt,run,practiceRun,names,FIRST,made,SPARE,aboard,cleared,relic,rule,named}=await bundled(`
+const {pages,looks,picker,front,dealt,run,practiceRun,names,FIRST,made,SPARE,aboard,cleared,relic,rule,underway,won,sill,tallies,threat,gauges,wire,named}=await bundled(`
  export {named} from './src/words.js'
  export {pages,looks} from './src/pages.js'
  export {picker,front} from './src/lobby.js'
  export * as dealt from './src/dealt.js'
  export * as run from './src/run.js'
  export {practiceRun} from './src/session.js'
- export {aboard,cleared,relic,rule} from './perf/staged.mjs'
+ export {aboard,cleared,relic,rule,underway,won} from './perf/staged.mjs'
+ export {sill,tallies,threat} from './src/ways.js'
+ export {gauges} from './src/house.js'
+ export * as wire from './src/wire.js'
  export {names} from './src/prizes.js'
  export {FIRST,made,SPARE} from './src/foundry.js'`)
 const strip=html=>html.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),count=(html,part)=>html.split(part).length-1
@@ -118,6 +121,50 @@ for(const [does,width] of [[69,2],[49,4]]){
  const s=cleared(aboard(14+width,3,[relic(4,rule(does,1))]))
  assert.equal(count(open('draft',s,{pending:true}).body,'pocket blank'),width)
  dealt.offer(s,dealt.pack(s));assert.equal(count(open('draft',s).body,'data-action="take-'),width)
+}
+// the ways to the next floor: each names its rules, its price and the floor that both lead to
+const heads=html=>[...html.matchAll(/class="act">(.*?)<\/span> <small>/g)].map(m=>strip(m[1])),lone=text=>text.replace(/^Floors are/,'This floor is')
+for(const [floor,next] of [[3,'Floor 3'],[7,'Smuggler’s Bay']]){
+ const s=underway(77,floor),at=open('route',s),cards=at.body.split('class="pocket"').slice(1)
+ assert.equal(at.head,'Choose your way');assert.equal(at.back,false);assert.equal(at.hint,'Both ways lead to '+next);assert.equal(cards.length,2);assert.match(at.css,/^wide deck roads$/)
+ cards.forEach((card,i)=>{
+  const id=s.choices[i],there=structuredClone(s),text=strip(card)
+  run.pick(there,id)
+  assert(text.includes(name(id)));assert(text.includes(['Steady way','Bold way'][i]));assert(card.includes('data-action="take-'+id+'" aria-keyshortcuts="'+(i+1)+'" disabled'))
+  assert(text.includes('Chips to clear Clear odds '+run.targetFor(there).toLocaleString('en-US')),text);assert(card.includes('data-chance="'+id+'"'));assert(card.includes('data-portal="'+id+'"'))
+  assert.deepEqual(heads(card),dealt.known(id).lines.map(l=>strip(lone(l.head))))
+  // the floor behind it shows the same rules without a price
+  const inside=open('house',there);assert.equal(inside.head,'Rules of this floor');assert.deepEqual(heads(inside.body),heads(card));assert(!inside.body.includes('data-action="take-'))
+  assert.equal(strip(sill(there)),['Steady way','Bold way'][i]+' '+name(id)+' '+heads(card)[0])
+  // what counts is shown as it stands and out of how much
+  const kept=gauges(there),bars=[...tallies(kept).matchAll(/<small>(\w+)<\/small>.*?aria-label="(\d) of (\d)"/g)].map(m=>m.slice(1).join())
+  assert.deepEqual(bars,[['Contract','contract'],['Crates','crates']].filter(([,k])=>kept[k]).map(([word,k])=>[word,kept[k].n,kept[k].all].join()))
+ })
+ assert.equal(count(open('route',{...s,choices:[]},{pending:true}).body,'pocket blank'),2)
+}
+{
+ const s=underway(77,6),[id]=s.choices,at=open('route',s),{parts}=dealt.known(id),size=does=>parts.find(p=>p.does===does)?.size??0,coins=html=>count(html,'<i></i>')
+ assert.equal(at.head,'A dealer waits');assert.match(at.css,/ seat$/);assert.equal(s.choices.length,1);assert(at.text.includes('Take a seat'));assert(!at.text.includes('Go this way'))
+ const [,crest,moves,helps]=/^(.*?)class="print">(.*?)class="print">(.*)$/s.exec(at.body),prices=[74,75,76].map(size).filter(Boolean)
+ assert.equal(coins(crest),size(73));assert.equal(coins(moves),prices.reduce((a,b)=>a+b));assert.equal(count(moves,'class="move"'),prices.length)
+ assert(!/effect (gain)/.test(moves),'a move that helps');assert(/effect gain/.test(helps));assert(!/effect (cost|twist)/.test(helps),'no way to beat a dealer')
+ run.pick(s,id)
+ const {tell,purse}=wire.read(s.run).play.now,inside=open('house',s),told=/class="move told"><small>Next<\/small>.*?class="act">(.*?)<\/span> <small>/s.exec(inside.body)
+ assert(tell>0);assert.equal(inside.head,'The dealer');assert.equal(count(inside.body,'move told'),1)
+ assert.equal(threat(s).split(', ')[0],'Next: '+strip(told[1]));assert.equal(count(sill(s),'<i></i>'),purse);assert(strip(sill(s)).startsWith(name(id)))
+ const mind=now=>{const r=wire.read(s.run);Object.assign(r.play.now,now);return threat(dealt.settle({...s},wire.write(r)))}
+ assert.equal(mind({tell:0,purse:0}),'Out of coins');assert.equal(mind({tell:0,purse:9}),'Bides their time')
+ assert.equal(count(open('route',{...s,phase:'route',choices:[],floor:4},{pending:true}).body,'pocket blank'),1)
+ assert.equal(threat(underway(77,3,0)),'')
+}
+// the pack says what comes next as soon as that is known
+{
+ const s=won(underway(77,3,0));dealt.offer(s,dealt.pack(s))
+ const there=structuredClone(s)
+ run.pick(there,there.choices[0]);dealt.lay(there);assert.equal(there.choices.length,2)
+ assert(open('draft',s,{ahead:there.choices}).sub.endsWith(' · Next: '+there.choices.map(name).join(' or ')))
+ assert(open('draft',s,{ahead:there.choices.slice(1)}).sub.endsWith(' · Next: '+name(there.choices[1])))
+ for(const ahead of [undefined,[]])assert(!open('draft',s,{ahead}).sub.includes('Next'))
 }
 // what a relic takes from the floor's chips shows in the change and not in the payout
 {

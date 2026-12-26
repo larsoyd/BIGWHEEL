@@ -2,13 +2,15 @@
 import {chartOf,charts,crossing,marksAtSea,seaPack} from './blacktide.js'
 import {blanks,brand,effect,face,pocket} from './cards.js'
 import {previewHand} from './deal.js'
-import {nameOf,offered} from './dealt.js'
+import {nameOf,offered,targetWith} from './dealt.js'
+import {dealerOf,isDealer} from './house.js'
 import {inscription} from './lettering.js'
 import {prize} from './prizes.js'
 import {card,collection,combos,fusions,guarantee,isDealt,rarity,readyStyle,sheet,styles,suits,symbol,targetFor,tiers} from './run.js'
 import {badgeFor} from './seaDial.js'
 import {lean,signed,toned,way} from './signs.js'
 import {medals,windowFrame} from './synergy.js'
+import {posted,road} from './ways.js'
 import {change} from './words.js'
 const fmt=new Intl.NumberFormat('en-US').format
 const btn=(text,act,css='action')=>'<button class="'+css+'" data-action="'+act+'">'+(css==='action'?inscription(text):text)+'</button>'
@@ -94,7 +96,7 @@ function stats({s}){
 }
 
 const many=['','one','two','three']
-function pack({s,pending,again}){
+function pack({s,pending,again,ahead}){
  const boarding=crossing(s),ship=seaPack(s),dealt=isDealt(s),sure=guarantee(s)
  const next=ship?charts[boarding?0:s.floor+1]:null,goal=dealt?sheet(s).next:next?.goal??targetFor({...s,rules:2,classic:false},s.floor+1)
  const width=pending?sheet(s).width??3:s.choices.length
@@ -105,11 +107,20 @@ function pack({s,pending,again}){
  return {back:false,css:'wide deck',
   head:again?'Pick '+many[s.picks]+' more':boarding?'Choose your treasure':ship?'Choose your loot':'Pick '+(s.picks>1?many[s.picks]+' relics':'a relic'),
   hint:boarding?'Take one treasure to set sail':'Pick '+many[s.picks||1]+' to keep · '+s.choices.map((_,i)=>i+1).join(' / '),
-  sub:(boarding?'Neon Royale':place(s))+' cleared · '+fmt(s.bank)+' chips'+(sure?' · One '+tiers[sure]+(sure<3?'+':'')+' guaranteed':''),
+  sub:(boarding?'Neon Royale':place(s))+' cleared · '+fmt(s.bank)+' chips'+(sure?' · One '+tiers[sure]+(sure<3?'+':'')+' guaranteed':'')+(ahead?.length?' · Next: '+ahead.map(id=>card(id).name).join(' or '):''),
   body:'<div class="table" style="--cards:'+width+'">'+arrival+'<div class="hand">'+hand+'</div>'+(dealt?windowFrame:'')+'</div>'+
    '<div class="dealer"><p class="dealhint">'+(pending?'Shuffling':'Opening pack')+'</p>'+(pending?'':btn('Skip reveal · Space','skip','sub'))+
    (dealt&&!pending?'<button disabled class="action" data-take>'+inscription('Take it')+'</button>':'<p class="nextfloor">'+(next?next.name:'Next floor')+' · '+fmt(goal)+' chips</p>')+
    (s.reroll?'<button disabled class="sub" data-action="reroll" aria-keyshortcuts="R">Reroll · '+s.reroll+' left</button>':'')+'</div>'}
+}
+
+// The ways to the next floor. Where a dealer bars it there is one, and nothing to choose
+function route({s,pending}){
+ const {stage,floor}=crossing(s)?{stage:2,floor:0}:{stage:s.stage,floor:s.floor+1},boss=floor===5,next=place({...s,stage,floor}),usual=sheet(s).next
+ const hand=pending?blanks(boss?1:2):s.choices.map((id,i)=>road(id,{key:i+1,goal:targetWith(s,id),usual})).join('')
+ return {back:false,css:'wide deck roads'+(boss?' seat':''),head:boss?'A dealer waits':'Choose your way',hint:boss?'Beat them to go on':'Both ways lead to '+next,
+  sub:place(s)+' cleared · Next: '+next,
+  body:'<div class="table" style="--cards:'+(boss?1:2)+'"><div class="hand">'+hand+'</div></div><div class="dealer"><p class="dealhint">'+(pending?boss?'The dealer is on their way':'Opening the gates':'')+'</p></div>'}
 }
 
 function help({older,s}){
@@ -124,7 +135,9 @@ function help({older,s}){
   ['<strong>No two runs are alike.</strong> Every new run deals its own relics and three playstyles. You keep your playstyle for the whole run. Rarer cards do more and cost less, and Legendary ones cost nothing.',
    '<strong>Read a card.</strong> The picture beside a line shows what it does. A green + line helps you, a red − line costs you and a ± line can do both. The last line is your chance to clear the next floor without the card and with it, worked out exactly for the best play.',
    '<strong>Look for combos.</strong> Each card says how well it fits your build. The plate shows what the card adds to an average floor, the ribbon how well it fits, and the row below which of your relics it owes that to.',
-   '<strong>See it on the wheel.</strong> The wheel beside the cards lights the wedges where a card pays, for the suit and the spin that you choose there. Point at a wedge to see how its payout comes about. Your strongest pairs earn medals under Artifacts.'],
+   '<strong>See it on the wheel.</strong> The wheel beside the cards lights the wedges where a card pays, for the suit and the spin that you choose there. Point at a wedge to see how its payout comes about. Your strongest pairs earn medals under Artifacts.',
+   '<strong>Choose your way.</strong> Between two floors you pick a steady way or a bold one. Its rules hold for one floor, and the plate below shows how they change your chance. On the last floor of each stage a dealer waits. The dealer pays for each move with coins and shows it one spin ahead.',
+   '<strong>Mind the valve.</strong> Some cards and ways build up pressure and pay it out when you spin with the valve open. Press V to open or shut it before a spin.'],
   'Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
   '<strong>Hidden bonuses.</strong> A normal spin can uncover a spare nudge, an extra spin or a pack reroll. One surprise per floor. Only rerolls carry forward.',
   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You start with one reroll per run. At '+(old?150:165)+'% of the target, one choice is Rare or better. At '+(old?200:225)+'%, one is Epic or better.'
@@ -141,7 +154,9 @@ const score=(s,practice)=>'<div class="value">'+fmt(s.total+s.bank)+'</div><p>Ru
  (practice?para('Debug · Score unranked'):para('Best <strong>'+fmt(s.best)+'</strong> &nbsp; Wins <strong>'+s.wins+'</strong>'))
 
 export const pages={
- stats,help,lost,draft:pack,
+ stats,help,lost,draft:pack,route,
+ house:({s})=>({css:'wide roads'+(isDealer(s.house)?' seat':''),head:isDealer(s.house)?'The dealer':'Rules of this floor',sub:place(s)+' · '+fmt(s.bank)+' / '+fmt(targetFor(s))+' chips',
+  body:posted(s.house,dealerOf(s)?.told)+btn('Resume','close')}),
  won:({s,practice})=>({back:false,head:'Seas conquered!',sub:'Both stages · All 12 floors cleared',
   body:'<div class="captain">'+prize('Dead Man’s Chest')+'</div>'+score(s,practice)+(practice?btn('Retry floor','retry'):btn('Play again','restart'))+'<div>'+btn('Main menu','home','sub')+'</div>'}),
  sample:()=>({css:'wide deck',head:'Legendary pack',sub:'Preview · No chips or relics spent',hint:'Preview only · No relics awarded',

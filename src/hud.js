@@ -38,7 +38,7 @@ export const steering=(ways,left)=>'<div class="nudgeRow'+(ways.length>2?' wide'
 
 // The skulls to draw. Those that wake with the target stay off the wheel until a spin risks them,
 // and a floor that is over keeps the ones it ended with
-export const isOver=s=>['clear','passage','draft','won'].includes(s.phase)
+export const isOver=s=>['clear','passage','draft','route','won'].includes(s.phase)
 const asleep=s=>{
  if(!isDealt(s))return skulls({...s,bank:0})
  const r=read(s.run)
@@ -50,10 +50,10 @@ export function danger(s){
  const spared=isDealt(s)&&read(s.run).play.now.ward>0
  return {exposed:!s.nudges&&!spared&&!s.lives,text:threatened(s)?'Nudge now':spared?'Relic saves':s.nudges?'Nudge saves':s.lives?'One more try':'Sudden death'}
 }
-// What a spin brings on average with each suit
+// What a spin brings on average with each suit, and with the valve as it is
 export function outlooks(s){
- const {suits,parts}=sheet(s)
- return suits.map(({open,pays})=>({open:!!open,pays:pays/parts}))
+ const {suits,valves,parts}=sheet(s)
+ return (s.valve?valves:suits).map(({open,pays})=>({open:!!open,pays:pays/parts}))
 }
 export const about=n=>'≈'+(n<9999.5?fmt(Math.floor(n+.5)):short(n))
 // What goes on in a floor that a player has to know before the next spin

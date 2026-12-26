@@ -17,7 +17,8 @@ export const kind=id=>tiers[card(id).rank]+(styled(id)?' playstyle':'')
 export const brand=id=>styled(id)?'Playstyle':tiers[card(id).rank]
 // Dots stand for a figure that is being worked out, a question mark for one that nobody can tell
 const figure=n=>n===undefined?'…':n===null?'?':percent(n)
-export function chances({now,after}={}){
+export function chances({now,after,only}={}){
+ if(only)return '<b class="even">'+figure(after)+'</b>'
  const shift=[now,after].every(Number.isFinite)?after-now:0
  return figure(now)+' <i>→</i> <b class="'+(Math.abs(shift)<500?'even':shift>0?'gain':'cost')+'">'+figure(after)+'</b>'
 }

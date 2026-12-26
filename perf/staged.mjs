@@ -1,7 +1,7 @@
 // Dealt runs in the middle of the game, for checks that need a certain floor or certain relics
 import {ask} from '../src/engine.js'
-import {base,deal} from '../src/dealt.js'
-import {cashOut,launch,pick,recover,secured,shove,preview} from '../src/run.js'
+import {base,deal,lay,offer,pack,sail} from '../src/dealt.js'
+import {cashOut,launch,pick,preview,recover,secured,shove,targetFor} from '../src/run.js'
 import {orders,read,readCards,write} from '../src/wire.js'
 const OPENS=2**29
 export const rule=(does,size=1,needs=OPENS)=>({needs,counts:0,does,size})
@@ -26,6 +26,27 @@ export function cleared(s){
  if(!secured(s))throw Error('Could not clear floor '+(s.floor+1))
  cashOut(s)
  return s
+}
+// Leaves the floor with just enough chips
+export function won(s){
+ const run=read(s.run);run.play.now.bank=Math.ceil(targetFor(s)/25)+4
+ const rich=recover({state:{...s,run:write(run)}})
+ cashOut(rich)
+ return rich
+}
+// A run with ways between its floors, played up to the choice of the way to this floor, or onto it
+export function underway(seed,floor,lane){
+ let s=sail(seed,0,0)
+ pick(s,s.choices[0])
+ for(let site=0;;site++){
+  s=won(s);offer(s,pack(s))
+  while(s.phase==='draft')pick(s,s.choices[0])
+  lay(s)
+  const last=site+2===floor
+  if(last&&lane===undefined)return s
+  pick(s,s.choices[last?Math.min(lane,s.choices.length-1):0])
+  if(last)return s
+ }
 }
 // Plays it with the worst ones, until it is over
 const worst=s=>s.phase==='ready'?spins(s).sort((a,b)=>alive(a)-alive(b)||a.bank-b.bank)[0]:shove(s,[-1,1].sort((a,b)=>preview(s,a).bank-preview(s,b).bank).find(d=>preview(s,d).valid))

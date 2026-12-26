@@ -164,6 +164,12 @@ setup   $('style').dataset.relic=
 engine  $('style').innerHTML= · the picture lands there
 browser $('style').disabled=
 browser $('stats').disabled=
+browser $('house').disabled=
+browser node.hidden= · fades by its style
+covered node.classList.toggle('foe' · a new floor begins behind the page
+engine  valve.hidden= · what stands below makes room
+engine  table.hidden= · what stands below makes room
+browser valve.disabled=
 browser el.disabled=
 browser $('nudges').classList.toggle('open'
 setup   $('steer').inert= · no look of its own
@@ -213,7 +219,7 @@ setup   skip.inert= x2 · no look of its own
 browser reroll.disabled=
 browser button.disabled=
 engine  slotOf(id).classList.add('awaited' · the picture is still on its way
-setup   own.inert= · no look of its own
+setup   own.inert= x2 · no look of its own
 browser $('result').className='show'
 engine  plate.classList.add('awaited' · the picture is still on its way
 setup   plate.style.animation='none' · measured without its movement
