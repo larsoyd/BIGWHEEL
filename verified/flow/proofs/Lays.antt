@@ -1,0 +1,199 @@
+-- Reading a written plan from left to right finds the plan, its starts and its end
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_at
+from Rattle.flow.specs use All, Flow, Plan, Right, after, beside, code, piece, span, starts
+from RattleGenerated.Prelude use
+    List, None, Option, Some, [], cond, drop, eqb, inl, inr, length, max, refl, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use drop-drop, drop_left, drop_of_length-le, get_elem?, length-append
+from native.Nat use le_refl, zero-add
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- What follows a part that is written here
+pub behind : (words : List ℕ) (at : ℕ) (f : Flow) (rest : List ℕ) → drop at words ≡ code f ++ rest
+    → drop (at + length (code f)) words ≡ rest
+behind words at f rest here = sym (drop-drop (length (code f)) at words) ∙ ap (drop (length (code f))) here ∙ drop_left (code f) rest
+
+-- The word that stands here is the first of the plan
+pub first_word : (words : List ℕ) (at : ℕ) {w v : ℕ} (rest : List ℕ) → get_elem? words at ≡ Some w
+    → drop at words ≡ v ∷ rest → w ≡ v
+first_word words at rest is here = grind only (drop_at words at is, here)
+
+pub then_words : (words : List ℕ) (at : ℕ) {w v : ℕ} (rest : List ℕ) → get_elem? words at ≡ Some w
+    → drop at words ≡ v ∷ rest → drop (at + 1) words ≡ rest
+then_words words at rest is here =
+    let next : at + 1 ≡ suc at = omega in
+    let split : _ ∷ drop (suc at) words ≡ _ ∷ rest = sym (drop_at words at is) ∙ here in
+    ap (λ n. drop n words) next ∙ ap (drop 1) split
+
+pub all_end : (words : List ℕ) (at start : ℕ) → length words ≤ at → All words at start None
+all_end words at start short (piece long) rest here _ = absurd (grind only (drop_of_length-le words short, here))
+all_end words at start short (after g h) rest here _ = absurd (grind only (drop_of_length-le words short, here))
+all_end words at start short (beside g h) rest here _ = absurd (grind only (drop_of_length-le words short, here))
+
+pub all_big : (words : List ℕ) (at start : ℕ) {w : ℕ} → get_elem? words at ≡ Some w → 2 < w → All words at start None
+all_big words at start is big (piece long) rest here _ = absurd (omega (first_word words at _ is here, big))
+all_big words at start is big (after g h) rest here _ = absurd (omega (first_word words at _ is here, big))
+all_big words at start is big (beside g h) rest here _ = absurd (omega (first_word words at _ is here, big))
+
+pub all_piece : (words : List ℕ) (at start : ℕ) {long : ℕ} → get_elem? words at ≡ Some 0 → get_elem? words (at + 1) ≡ Some long
+    → All words at start (Some (at + 2, start + long))
+all_piece words at start is next (piece l) rest here _ =
+    ap (λ n. Some (at + 2, start + n)) (first_word words (at + 1) rest next (then_words words at _ is here))
+all_piece words at start is next (after g h) rest here _ = absurd (omega (first_word words at _ is here))
+all_piece words at start is next (beside g h) rest here _ = absurd (omega (first_word words at _ is here))
+
+pub all_cut : (words : List ℕ) (at start : ℕ) → get_elem? words at ≡ Some 0
+    → (length words ≤ at + 1) ⊎ ((l : ℕ) × (get_elem? words (at + 1) ≡ Some l) × (1000000000000 - start < l)) → All words at start None
+all_cut words at start is (inl short) (piece l) rest here _ =
+    absurd (grind only (drop_of_length-le words short, then_words words at _ is here))
+all_cut words at start is (inr far) (piece l) rest here fits =
+    absurd (omega (first_word words (at + 1) rest far.1 (then_words words at _ is here), far.2, fits))
+all_cut words at start is why (after g h) rest here _ = absurd (omega (first_word words at _ is here))
+all_cut words at start is why (beside g h) rest here _ = absurd (omega (first_word words at _ is here))
+
+-- Both parts of a plan are read where they stand
+abbrev pub second : (w half start : ℕ) → ℕ
+second w half start = cond (eqb w 1) half start
+
+pub halves : (words : List ℕ) (at start w v : ℕ) (g h : Flow) (rest : List ℕ) → get_elem? words at ≡ Some w
+    → drop at words ≡ v ∷ (code g ++ code h) ++ rest → drop (at + 1) words ≡ code g ++ (code h ++ rest)
+halves words at start w v g h rest is here = then_words words at _ is here ∙ append_assoc (code g) (code h) rest
+
+pub all_none : (words : List ℕ) (at start : ℕ) {w : ℕ} → get_elem? words at ≡ Some w → w ≢ 0
+    → All words (at + 1) start None → All words at start None
+all_none words at start is part first (piece l) rest here _ = absurd (part (first_word words at _ is here))
+all_none words at start is part first (after g h) rest here fits =
+    absurd (grind only (first g (code h ++ rest) (halves words at start _ 1 g h rest is here) (omega fits)))
+all_none words at start is part first (beside g h) rest here fits =
+    absurd (grind only (first g (code h ++ rest) (halves words at start _ 2 g h rest is here) (grind only fits)))
+
+-- What the first part says is where the second one stands
+pub met : (words : List ℕ) (at start : ℕ) (g h : Flow) (rest : List ℕ) {middle half : ℕ}
+    → drop (at + 1) words ≡ code g ++ (code h ++ rest) → start + span g ≤ 1000000000000 → All words (at + 1) start (Some (middle, half))
+    → (drop middle words ≡ code h ++ rest) × (middle ≡ at + 1 + length (code g)) × (half ≡ start + span g)
+met words at start g h rest {middle} {half} here fits first =
+    let same : Some (middle, half) ≡ Some (at + 1 + length (code g), start + span g) = first g (code h ++ rest) here fits in
+    let spot : middle ≡ at + 1 + length (code g) = grind only same in
+    let time : half ≡ start + span g = grind only same in
+    (ap (λ n. drop n words) spot ∙ behind words (at + 1) g (code h ++ rest) here, spot, time)
+
+pub all_half : (words : List ℕ) (at start : ℕ) {w middle half later : ℕ} → get_elem? words at ≡ Some w → w ≢ 0
+    → later ≡ second w half start → All words (at + 1) start (Some (middle, half)) → All words middle later None → All words at start None
+all_half words at start is part turn first next (piece l) rest here _ = absurd (part (first_word words at _ is here))
+all_half words at start is part turn first next (after g h) rest here fits =
+    let m = met words at start g h rest (halves words at start _ 1 g h rest is here) (omega fits) first in
+    absurd (grind only (next h rest m.0 (grind only (first_word words at _ is here, turn, m.2, fits))))
+all_half words at start is part turn first next (beside g h) rest here fits =
+    let m = met words at start g h rest (halves words at start _ 2 g h rest is here) (grind only fits) first in
+    absurd (grind only (next h rest m.0 (grind only (first_word words at _ is here, turn, m.2, fits))))
+
+pub all_both : (words : List ℕ) (at start : ℕ) {w middle half later end next last : ℕ} → get_elem? words at ≡ Some w → w ≢ 0
+    → later ≡ second w half start → last ≡ max half end
+    → All words (at + 1) start (Some (middle, half)) → All words middle later (Some (next, end)) → All words at start (Some (next, last))
+all_both words at start is part turn ends first then (piece l) rest here _ = absurd (part (first_word words at _ is here))
+all_both words at start is part turn ends first then (after g h) rest here fits =
+    let m = met words at start g h rest (halves words at start _ 1 g h rest is here) (omega fits) first in
+    let one = first_word words at _ is here in
+    let n = then h rest m.0 (grind only (one, turn, m.2, fits)) in
+    grind only (n, one, turn, ends, m.1, m.2, length-append (code g) (code h))
+all_both words at start is part turn ends first then (beside g h) rest here fits =
+    let m = met words at start g h rest (halves words at start _ 2 g h rest is here) (grind only fits) first in
+    let two = first_word words at _ is here in
+    let n = then h rest m.0 (grind only (two, turn, m.2, fits)) in
+    grind only (n, two, turn, ends, m.1, m.2, length-append (code g) (code h))
+
+pub right_none : (words : List ℕ) (at start : ℕ) {old new : List ℕ} → Right words at start old None new
+right_none words at start next end is = absurd (grind only is)
+
+pub right_piece : (words : List ℕ) (at start : ℕ) {long : ℕ} {old new : List ℕ} → get_elem? words at ≡ Some 0
+    → get_elem? words (at + 1) ≡ Some long → long ≤ 1000000000000 - start → start ≤ 1000000000000 → at + 1 < length words → new ≡ old ++ [ start ]
+    → Right words at start old (Some (at + 2, start + long)) new
+right_piece words at start {long} is next short early inside pushed n e same =
+    let spot : n ≡ at + 2 = grind only same in
+    let time : e ≡ start + long = grind only same in
+    let one : suc at ≡ at + 1 = omega in
+    let two : suc (at + 1) ≡ at + 2 = omega in
+    let here : drop at words ≡ 0 ∷ long ∷ drop (at + 2) words
+          = drop_at words at is ∙ ap (λ l. 0 ∷ l) (ap (λ k. drop k words) one ∙ drop_at words (at + 1) next ∙ ap (λ k. long ∷ drop k words) two) in
+    (piece long, here ∙ ap (λ k. 0 ∷ long ∷ drop k words) (sym spot), pushed, time, omega (spot, inside), omega (time, short, early))
+
+-- What was read as a first and a second part is one plan
+pub joins : (words : List ℕ) (at start : ℕ) {w middle half later next end last : ℕ} {old between new : List ℕ} (g h : Flow)
+    → get_elem? words at ≡ Some w → w ≢ 0 → w ≤ 2 → later ≡ second w half start → last ≡ max half end
+    → drop (at + 1) words ≡ code g ++ drop middle words → between ≡ old ++ starts start g → half ≡ start + span g
+    → drop middle words ≡ code h ++ drop next words → new ≡ between ++ starts later h → end ≡ later + span h
+    → (f : Flow) × (drop at words ≡ code f ++ drop next words) × (new ≡ old ++ starts start f) × (last ≡ start + span f)
+joins words at start {w} {middle} {half} {later} {next} {old = old} g h is part small turn ends here one half_is there two end_is =
+    let step : suc at ≡ at + 1 = omega in
+    let line : drop at words ≡ w ∷ (code g ++ code h) ++ drop next words
+          = drop_at words at is ∙ ap (λ k. w ∷ drop k words) step ∙ ap (λ l. w ∷ l) (here ∙ ap (λ l. code g ++ l) there ∙ sym (append_assoc (code g) (code h) (drop next words))) in
+    let ways : (w ≡ 1) ⊎ (w ≡ 2) = grind only (part, small) in
+    elim ways [
+      | inl w1 ↦
+        let at_half : later ≡ start + span g = grind only (turn, w1, half_is) in
+        (after g h, line ∙ ap (λ v. v ∷ (code g ++ code h) ++ drop next words) w1,
+          two ∙ ap (λ l. l ++ starts later h) one ∙ append_assoc old (starts start g) (starts later h)
+            ∙ ap (λ t. old ++ (starts start g ++ starts t h)) at_half,
+          grind only (ends, end_is, at_half, half_is))
+      | inr w2 ↦
+        let at_start : later ≡ start = grind only (turn, w2) in
+        (beside g h, line ∙ ap (λ v. v ∷ (code g ++ code h) ++ drop next words) w2,
+          two ∙ ap (λ l. l ++ starts later h) one ∙ append_assoc old (starts start g) (starts later h)
+            ∙ ap (λ t. old ++ (starts start g ++ starts t h)) at_start,
+          grind only (ends, end_is, at_start, half_is))
+    ]
+
+pub right_both : (words : List ℕ) (at start : ℕ) {w middle half later next end last : ℕ} {old between new : List ℕ}
+    → get_elem? words at ≡ Some w → w ≢ 0 → w ≤ 2 → later ≡ second w half start → last ≡ max half end
+    → Right words (at + 1) start old (Some (middle, half)) between → Right words middle later between (Some (next, end)) new
+    → Right words at start old (Some (next, last)) new
+right_both words at start {next = next} {end = end} is part small turn ends first then n e same =
+    let one = first _ _ refl in
+    let two = then _ _ refl in
+    let f = joins words at start one.0 two.0 is part small turn ends one.1 one.2 one.3 two.1 two.2 two.3 in
+    let spot : next ≡ n = grind only same in
+    let time : _ ≡ e = grind only (same) in
+    (f.0, f.1 ∙ ap (λ k. code f.0 ++ drop k words) spot, f.2, sym time ∙ f.3, omega (spot, two.4), grind only (time, ends, one.5, two.5))
+
+-- A line of numbers is the code of one plan at most
+pub one_plan : (f g : Flow) (r s : List ℕ) → code f ++ r ≡ code g ++ s → (f ≡ g) × (r ≡ s)
+one_plan (piece a) (piece b) r s same =
+    let a_is : a ≡ b = grind only same in
+    (ap piece a_is, ap (drop 2) same)
+one_plan (piece a) (after g h) r s same = absurd (grind only same)
+one_plan (piece a) (beside g h) r s same = absurd (grind only same)
+one_plan (after a b) (piece c) r s same = absurd (grind only same)
+one_plan (after a b) (beside g h) r s same = absurd (grind only same)
+one_plan (beside a b) (piece c) r s same = absurd (grind only same)
+one_plan (beside a b) (after g h) r s same = absurd (grind only same)
+one_plan (after a b) (after g h) r s same =
+    let tail : code a ++ (code b ++ r) ≡ code g ++ (code h ++ s)
+          = sym (append_assoc (code a) (code b) r) ∙ ap (drop 1) same ∙ append_assoc (code g) (code h) s in
+    let one = one_plan a g (code b ++ r) (code h ++ s) tail in
+    let two = one_plan b h r s one.1 in
+    (ap (λ k. after k b) one.0 ∙ ap (after g) two.0, two.1)
+one_plan (beside a b) (beside g h) r s same =
+    let tail : code a ++ (code b ++ r) ≡ code g ++ (code h ++ s)
+          = sym (append_assoc (code a) (code b) r) ∙ ap (drop 1) same ∙ append_assoc (code g) (code h) s in
+    let one = one_plan a g (code b ++ r) (code h ++ s) tail in
+    let two = one_plan b h r s one.1 in
+    (ap (λ k. beside k b) one.0 ∙ ap (beside g) two.0, two.1)
+
+pub plan_right : (words out : List ℕ) (next end : ℕ) → next ≡ length words → Right words 0 0 [] (Some (next, end)) out → Plan words out end
+plan_right words out next end whole right =
+    let r = right _ _ refl in
+    let past : length words ≤ next = omega whole in
+    (r.0, r.1 ∙ ap (λ l. code r.0 ++ l) (drop_of_length-le words past) ∙ append-nil (code r.0), r.2, r.3 ∙ zero-add (span r.0))
+
+pub plan_all : (words out : List ℕ) (f : Flow) (r : Option (ℕ × ℕ)) → words ≡ code f → span f ≤ 1000000000000
+    → All words 0 0 r → Right words 0 0 [] r out → (r ≡ Some (length words, span f)) × (out ≡ starts 0 f)
+plan_all words out f r is short all right =
+    let found : r ≡ Some (length (code f), span f)
+          = all f [] (is ∙ sym (append-nil (code f))) (omega short) ∙ ap (λ n. Some (n, 0 + span f)) (zero-add (length (code f)))
+              ∙ ap (λ n. Some (length (code f), n)) (zero-add (span f)) in
+    let sized : r ≡ Some (length words, span f) = found ∙ ap (λ l. Some (length l, span f)) (sym is) in
+    let read = right _ _ sized in
+    let same = one_plan f read.0 [] [] (append-nil (code f) ∙ sym is ∙ read.1 ∙ ap (λ l. code read.0 ++ l) (drop_of_length-le words (le_refl (length words)))) in
+    (sized, read.2 ∙ ap (starts 0) (sym same.0))

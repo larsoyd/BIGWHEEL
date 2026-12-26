@@ -1,0 +1,62 @@
+-- One mover for each thing, and who has lost a thing can never move it again
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.flow.specs use claim, holds, pass, release
+from Rattle.flow.types use clock-Clock as Clock, deed-Deeds as Deeds
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use elements, get_or, length-set, set
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub one_owner : (d : Deeds) (thing a b : ℕ) → holds d thing a ≡ true → holds d thing b ≡ true → a ≡ b
+one_owner d thing a b first second = grind_qf
+
+abbrev pub Owned : Deeds → Type 0
+Owned d = (thing : ℕ) → get_or d.held thing 0 ≤ d.last
+
+-- What can happen to the deeds: somebody takes a thing, or lets go with a ticket
+abbrev pub happens : Deeds → (thing ticket : ℕ) → Deeds
+happens d thing zero = (claim d thing).1
+happens d thing (suc t) = release d thing (suc t)
+
+pub set_at : (l : List ℕ) (i j v : ℕ) → (get_or (set l i v) j 0 ≡ get_or l j 0) ⊎ ((get_or (set l i v) j 0 ≡ v) × (i ≡ j))
+set_at [] i j v = inl refl
+set_at (x ∷ l) zero zero v = inr (refl, refl)
+set_at (x ∷ l) zero (suc j) v = inl refl
+set_at (x ∷ l) (suc i) zero v = inl refl
+set_at (x ∷ l) (suc i) (suc j) v = elim (set_at l i j v) [ inl same ↦ inl same | inr new ↦ inr (new.0, ap suc new.1) ]
+
+pub stays_owned : (d : Deeds) (thing ticket : ℕ) → Owned d → Owned (happens d thing ticket)
+stays_owned d thing zero well other = grind (well other, set_at d.held thing other (d.last + 1))
+stays_owned d thing (suc t) well other = grind (well other, set_at d.held thing other 0)
+
+pub last_grows : (d : Deeds) (thing ticket : ℕ) → d.last ≤ (happens d thing ticket).last
+last_grows d thing zero = grind_qf
+last_grows d thing (suc t) = grind_qf
+
+-- A ticket that has lost its thing stays without it, whatever happens
+pub stays_lost : (d : Deeds) (other thing ticket mine : ℕ) → mine ≤ d.last → holds d thing mine ≡ false → holds (happens d other ticket) thing mine ≡ false
+stays_lost d other thing zero mine given lost = grind (set_at d.held other thing (d.last + 1), length-set)
+stays_lost d other thing (suc t) mine given lost = grind (set_at d.held other thing 0, length-set)
+
+abbrev pub story : Deeds → List (ℕ × ℕ) → Deeds
+story d [] = d
+story d (e ∷ events) = story (happens d e.0 e.1) events
+
+pub never_again : (d : Deeds) (events : List (ℕ × ℕ)) (thing mine : ℕ) → mine ≤ d.last → holds d thing mine ≡ false
+    → holds (story d events) thing mine ≡ false
+never_again d [] thing mine given lost = lost
+never_again d (e ∷ events) thing mine given lost =
+    never_again (happens d e.0 e.1) events thing mine (omega (given, last_grows d e.0 e.1)) (stays_lost d e.0 thing e.1 mine given lost)
+
+-- To take a thing ends the hold of whoever had it
+pub taken_over : (d : Deeds) (thing old new : ℕ) → Owned d → (claim d thing).0 ≡ Some new → holds d thing old ≡ true
+    → (holds (claim d thing).1 thing new ≡ true) × (holds (claim d thing).1 thing old ≡ false)
+taken_over d thing old new well took had = grind (well thing, set_at d.held thing thing (d.last + 1), length-set, elements)
+
+-- The clock never goes back, stands still while nobody looks, and never leaps
+pub clock_on : (c : Clock) (read : ℕ) (seen : Bool) → (c.now ≤ (pass c read seen).now) × ((pass c read seen).now ≤ c.now + 1000000)
+clock_on c read seen = grind_qf
+
+pub clock_still : (c : Clock) (read : ℕ) → (pass c read false).now ≡ c.now
+clock_still c read = grind_qf

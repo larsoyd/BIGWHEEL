@@ -1,0 +1,103 @@
+use crate::clock::*;
+use crate::deed::*;
+use crate::lay::*;
+use crate::play::*;
+
+/// The largest number that a page can hold without rounding it
+const EXACT: u64 = 9007199254740991;
+/// The words of a player, before its cues
+const PLAYER: usize = 7;
+
+fn flag(on: bool) -> u64 {
+    if on { 1 } else { 0 }
+}
+
+/// Two words for each cue, from this word on
+fn cues(words: &[u64], from: usize) -> Vec<Cue> {
+    let mut list = Vec::new();
+    let mut i = from;
+    while i < words.len() && words.len() - i >= 2 {
+        list.push(Cue { at: words[i], must: words[i + 1] != 0 });
+        i += 2;
+    }
+    list
+}
+
+/// A player as it was told before. Nothing that could not have been told is read
+fn player(words: &[u64], from: usize, many: usize) -> Option<Play>
+    ensures sane { (p : types.play-Play) → result ≡ Some p → p.at ≤ p.end × p.next ≤ many × p.end ≤ 1000000000000 }
+{
+    if from >= words.len() || words.len() - from < PLAYER {
+        return None;
+    }
+    let (at, since, end, next) = (words[from], words[from + 1], words[from + 2], words[from + 3]);
+    if at > end || end > LONGEST || next > many as u64 || since > EXACT {
+        return None;
+    }
+    let (back, held, over) = (words[from + 4] != 0, words[from + 5] != 0, words[from + 6] != 0);
+    Some(Play { at, since, end, next: next as usize, back, held, over })
+}
+
+fn tell(play: Play, out: &mut Vec<u64>) {
+    out.push(play.at);
+    out.push(play.since);
+    out.push(play.end);
+    out.push(play.next as u64);
+    out.push(flag(play.back));
+    out.push(flag(play.held));
+    out.push(flag(play.over));
+}
+
+/// Answers one question of the page. An empty answer is a no
+pub fn answer(deeds: &mut Deeds, words: &[u64]) -> Vec<u64> {
+    let mut out = Vec::new();
+    let size = words.len();
+    if size < 2 {
+        return out;
+    }
+    match words[0] {
+        1 => if size == 5 && words[1] <= EXACT && words[3] <= EXACT && words[4] <= EXACT {
+            let clock = pass(Clock { read: words[3], now: words[4] }, words[1], words[2] != 0);
+            out.push(clock.read);
+            out.push(clock.now);
+        },
+        2 => if let Some((starts, end)) = lay(&words[1..]) {
+            out.push(end);
+            for &start in &starts {
+                out.push(start);
+            }
+        },
+        3 => if size >= 3 && words[1] <= LONGEST && words[2] <= EXACT {
+            if let Some(play) = begin(&cues(words, 3), words[1], words[2]) {
+                tell(play, &mut out);
+            }
+        },
+        4 => if size >= 10 && words[1] <= 5 && words[2] <= EXACT {
+            let list = cues(words, 10);
+            if let Some(play) = player(words, 3, list.len()) {
+                let (next, came) = order(play, &list, words[1] as u8, words[2]);
+                tell(next, &mut out);
+                for &cue in &came {
+                    out.push(cue as u64);
+                }
+            }
+        },
+        5 => if let Some(play) = player(words, 2, size) {
+            out.push(place(play, words[1]));
+        },
+        6 => if words[1] < 65536 {
+            if let Some(ticket) = claim(deeds, words[1] as usize) {
+                out.push(ticket);
+            }
+        },
+        7 => if size == 3 && words[1] < 65536 {
+            out.push(flag(holds(deeds, words[1] as usize, words[2])));
+        },
+        8 => if size == 3 && words[1] < 65536 {
+            release(deeds, words[1] as usize, words[2]);
+            out.push(1);
+        },
+        _ => {}
+    }
+    out
+}

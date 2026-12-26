@@ -1,0 +1,145 @@
+#[derive(Clone, Copy)]
+pub struct Cue {
+    pub at: u64,
+    /// This one comes on every way out, also when the rest is skipped or dropped
+    pub must: bool,
+}
+
+#[derive(Clone, Copy)]
+pub struct Play {
+    /// The place on the timeline, and the moment when it was there
+    pub at: u64,
+    pub since: u64,
+    pub end: u64,
+    /// The first cue that has not come yet
+    pub next: usize,
+    pub back: bool,
+    pub held: bool,
+    pub over: bool,
+}
+
+/// What can be asked of a player. Any other number only brings it to now
+pub const TICK: u8 = 0;
+pub const SKIP: u8 = 1;
+pub const DROP: u8 = 2;
+pub const TURN: u8 = 3;
+pub const HOLD: u8 = 4;
+pub const GO: u8 = 5;
+
+/// How many cues at the head of the list are due at this place
+fn ready(cues: &[Cue], at: u64) -> usize
+    ensures { result ≡ specs.ready cues.now at }
+{
+    let mut n = 0;
+    for cue in cues {
+        if cue.at > at {
+            break;
+        }
+        n += 1;
+    }
+    n
+}
+
+/// Where the player stands when the clock says now
+pub fn place(play: Play, now: u64) -> u64
+    requires { play.at ≤ play.end }
+    ensures { result ≡ specs.place play now }
+{
+    if play.held || play.over || now <= play.since {
+        return play.at;
+    }
+    let gone = now - play.since;
+    if play.back {
+        if gone < play.at { play.at - gone } else { 0 }
+    } else if gone < play.end - play.at {
+        play.at + gone
+    } else {
+        play.end
+    }
+}
+
+/// The cues that still have to come, from this one on
+fn musts(cues: &[Cue], from: usize, out: &mut Vec<usize>)
+    requires { from ≤ length cues.now }
+    ensures { out.new ≡ out.old ++ specs.musts (drop from cues.now) from }
+{
+    for i in from..cues.len() {
+        if cues[i].must {
+            out.push(i);
+        }
+    }
+}
+
+/// A new player, unless a cue is out of order or behind the end
+pub fn begin(cues: &[Cue], end: u64, now: u64) -> Option<Play>
+    ensures { result ≡ specs.begin cues.now end now }
+{
+    let mut last = 0;
+    for cue in cues {
+        if cue.at < last || cue.at > end {
+            return None;
+        }
+        last = cue.at;
+    }
+    Some(Play { at: 0, since: now, end, next: 0, back: false, held: false, over: false })
+}
+
+/// Brings a player to now and adds the cues that it passes, by number and in order
+fn come(play: Play, cues: &[Cue], now: u64, out: &mut Vec<usize>) -> Play
+    requires { specs.sound cues.now play }
+    ensures player { result ≡ specs.moved play cues.now now }
+    ensures passed { out.new ≡ out.old ++ specs.came play cues.now now }
+{
+    let mut p = play;
+    p.at = place(play, now);
+    if now > play.since {
+        p.since = now;
+    }
+    if !play.held && !play.back {
+        let due = ready(cues, p.at);
+        for i in play.next..due {
+            out.push(i);
+        }
+        if due > play.next {
+            p.next = due;
+        }
+    }
+    p
+}
+
+/// Brings the player to now, then does what is asked. Answers with the cues that came
+pub fn order(play: Play, cues: &[Cue], what: u8, now: u64) -> (Play, Vec<usize>)
+    requires { specs.sound cues.now play }
+    ensures { result ≡ specs.order play cues.now what now }
+{
+    let mut out = Vec::new();
+    if play.over {
+        return (play, out);
+    }
+    let mut p = come(play, cues, now, &mut out);
+    let goal = if p.back { 0 } else { p.end };
+    if p.held || p.at != goal {
+        match what {
+            SKIP => p.at = goal,
+            DROP => {}
+            TURN => {
+                p.back = !p.back;
+                return (p, out);
+            }
+            HOLD => {
+                p.held = true;
+                return (p, out);
+            }
+            GO => {
+                p.held = false;
+                return (p, out);
+            }
+            _ => return (p, out),
+        }
+    }
+    musts(cues, p.next, &mut out);
+    p.next = cues.len();
+    p.since = 0;
+    p.over = true;
+    (p, out)
+}

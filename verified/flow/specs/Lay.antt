@@ -1,0 +1,40 @@
+-- A plan of movement: pieces one after another, or side by side
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from RattleGenerated.Prelude use List, None, Option, Some, [], drop, length, max, ◌++◌, ◌∷◌, ◌≡◌
+
+pub data Flow : Type 0 where
+  piece : ℕ → Flow
+  after : Flow → Flow → Flow
+  beside : Flow → Flow → Flow
+
+abbrev pub span : Flow → ℕ
+span (piece long) = long
+span (after f g) = span f + span g
+span (beside f g) = max (span f) (span g)
+
+-- When every piece begins, in the order that they are written
+abbrev pub starts : ℕ → Flow → List ℕ
+starts at (piece _) = at ∷ []
+starts at (after f g) = starts at f ++ starts (at + span f) g
+starts at (beside f g) = starts at f ++ starts at g
+
+-- How a plan is written down as numbers
+abbrev pub code : Flow → List ℕ
+code (piece long) = 0 ∷ long ∷ []
+code (after f g) = 1 ∷ (code f ++ code g)
+code (beside f g) = 2 ∷ (code f ++ code g)
+
+-- An answer comes from a plan that is really written there, with its starts and its end
+abbrev pub Right : List ℕ → (at start : ℕ) → List ℕ → Option (ℕ × ℕ) → List ℕ → Type 0
+Right words at start old result new = (next end : ℕ) → result ≡ Some (next, end)
+    → (f : Flow) × (drop at words ≡ code f ++ drop next words) × (new ≡ old ++ starts start f) × (end ≡ start + span f)
+      × (next ≤ length words) × (end ≤ 1000000000000)
+
+-- Every plan that is written there and short enough has its answer
+abbrev pub All : List ℕ → (at start : ℕ) → Option (ℕ × ℕ) → Type 0
+All words at start result = (f : Flow) (rest : List ℕ) → drop at words ≡ code f ++ rest → start + span f ≤ 1000000000000
+    → result ≡ Some (at + length (code f), start + span f)
+
+abbrev pub Plan : List ℕ → List ℕ → ℕ → Type 0
+Plan words begins end = (f : Flow) × (words ≡ code f) × (begins ≡ starts 0 f) × (end ≡ span f)

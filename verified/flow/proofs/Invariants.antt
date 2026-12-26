@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use drop, length, ⊤, ◌++◌, ◌≡◌
+from Rattle.flow.crate.given use lay-part-size-type, play-begin-given, play-come-given, play-musts-given, play-ready-given, wire-cues-given
+from Rattle.flow.specs use count, musts, orderly, ready
+
+abbrev pub play-ready {𝓁} : play-ready-given {𝓁, _}
+play-ready = record {
+  loop-cue = λ now. (ready now.cues.now now.at ≡ now.n + ready now.cue-iterator now.at)
+      × (now.n + length now.cue-iterator ≡ length now.cues.now);
+}
+
+abbrev pub play-musts {𝓁} : play-musts-given {𝓁, _}
+play-musts = record {
+  loop-i = λ now. (now.i ≤ length now.cues.now)
+      × (now.out.old ++ musts (drop now.i now.cues.now) now.i ≡ now.args.out.old ++ musts (drop now.from now.cues.now) now.from);
+}
+
+abbrev pub play-begin {𝓁} : play-begin-given {𝓁, _}
+play-begin = record { loop-cue = λ now. orderly now.cues.now 0 now.end ≡ orderly now.cue-iterator now.last now.end; }
+
+abbrev pub play-come {𝓁} : play-come-given {𝓁, _}
+play-come = record {
+  loop-i = λ now. now.out.old ++ count now.i (now.due - now.i) ≡ now.args.out.old ++ count now.play.next (now.due - now.play.next);
+}
+
+abbrev pub lay-part-size {𝓁} : lay-part-size-type {𝓁}
+lay-part-size = λ words at _ _. length words.now - at
+
+abbrev pub wire-cues {𝓁} : wire-cues-given {𝓁, _}
+wire-cues = record { loop-i = λ _. ⊤; loop-i-measure = λ now. length now.words - now.i; }

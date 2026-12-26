@@ -1,0 +1,23 @@
+/// A longer gap between two readings counts as this much
+pub const LEAP: u64 = 1000000;
+
+#[derive(Clone, Copy)]
+pub struct Clock {
+    /// What the clock of the machine said last
+    pub read: u64,
+    /// The time of the game
+    pub now: u64,
+}
+
+/// Time only passes while somebody can see it, and never backwards
+pub fn pass(clock: Clock, read: u64, seen: bool) -> Clock
+    requires { clock.now ≤ 2 ^ 62 }
+    ensures { result ≡ specs.pass clock read seen }
+{
+    if read <= clock.read {
+        return clock;
+    }
+    let gap = read - clock.read;
+    let more = if !seen { 0 } else if gap < LEAP { gap } else { LEAP };
+    Clock { read, now: clock.now + more }
+}

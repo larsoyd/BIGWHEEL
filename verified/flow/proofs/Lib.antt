@@ -1,0 +1,148 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Lays
+pub mod Owners
+pub mod Endings
+pub mod Frames
+pub mod Plays
+pub mod Ticks
+
+from Prim.Native.Nat use ◌+◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements, with_lists
+from Rattle.flow.crate.needs use
+    play-come-loop-i-preserved-goal, play-come-returns-clause-passed-goal, play-musts-loop-i-preserved-goal, play-musts-returns-goal,
+    lay-lay-returns-clause-all-goal, lay-lay-returns-clause-right-goal, lay-part-returns-clause-all-goal, lay-part-returns-clause-right-goal,
+    lay-part-returns-in-None-2-clause-all-goal, lay-part-returns-in-None-clause-all-goal, lay-part-returns-then-words-eq0-clause-all-goal,
+    lay-part-returns-then-words-eq0-clause-right-goal, lay-part-returns-then-words-gt2-clause-all-goal,
+    lay-part-returns-then-words-start-clause-all-goal
+from Rattle.flow.crate.proofs.Lays use all_big, all_both, all_cut, all_end, all_half, all_none, all_piece, plan_all, plan_right, right_both, right_none, right_piece, second
+from Rattle.flow.crate.proofs.Plays use count_none, count_step, musts_step, ready_within
+from Rattle.flow.specs use All, Plan, Right, code, span, starts
+from RattleGenerated.Prelude use [], None, Some, cond, eqb, inl, inr, length, max, refl, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use drop_of_length-le, get_elem?
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub ruleset default_tactic = (auto, with_elements, with_lists, all_end, right_none, ready_within, drop_of_length-le)
+
+pub lay-part-returns-then-words-start-clause-all {𝓁} : lay-part-returns-then-words-start-clause-all-goal {𝓁}
+lay-part-returns-then-words-start-clause-all known =
+    let head : get_elem? known.args.words.now known.args.at ≡ Some 0
+          = known.element-words.is ∙ ap (λ v. Some v) known.if-words-eq0.is in
+    all_cut known.args.words.now known.args.at known.args.start head
+      (elim known.after-if-at-len-then-words-eq0.branch [
+        | inl way ↦ inl (grind only (way.if-at-len-then-words-eq0.is, known.len-then-words-eq0.ensures.value))
+        | inr way ↦ inr (way.element-words-2.value, way.element-words-2.is, way.if-words-start.is)
+      ])
+
+pub lay-part-returns-then-words-eq0-clause-right {𝓁} : lay-part-returns-then-words-eq0-clause-right-goal {𝓁}
+lay-part-returns-then-words-eq0-clause-right known =
+    right_piece known.args.words.now known.args.at known.args.start (known.element-words.is ∙ ap (λ v. Some v) known.if-words-eq0.is)
+      known.element-words-2.is known.if-words-start.is known.requires.early
+      (grind only (known.if-at-len-then-words-eq0.is, known.len-then-words-eq0.ensures.value)) known.push.ensures.value
+
+pub lay-part-returns-then-words-eq0-clause-all {𝓁} : lay-part-returns-then-words-eq0-clause-all-goal {𝓁}
+lay-part-returns-then-words-eq0-clause-all known =
+    all_piece known.args.words.now known.args.at known.args.start (known.element-words.is ∙ ap (λ v. Some v) known.if-words-eq0.is)
+      known.element-words-2.is
+
+pub lay-part-returns-then-words-gt2-clause-all {𝓁} : lay-part-returns-then-words-gt2-clause-all-goal {𝓁}
+lay-part-returns-then-words-gt2-clause-all known = all_big known.args.words.now known.args.at known.args.start known.element-words.is known.if-words-gt2.is
+
+pub lay-part-returns-in-None-clause-all {𝓁} : lay-part-returns-in-None-clause-all-goal {𝓁}
+lay-part-returns-in-None-clause-all known =
+    all_none known.args.words.now known.args.at known.args.start known.element-words.is known.if-words-eq0.is
+      (subst (λ r. All known.args.words.now (known.args.at + 1) known.args.start r) known.in-None.is known.part.ensures.all)
+
+pub lay-part-returns-in-None-2-clause-all {𝓁} : lay-part-returns-in-None-2-clause-all-goal {𝓁}
+lay-part-returns-in-None-2-clause-all known =
+    let turn : known.if-words-eq1.value ≡ second known.element-words.value known.in-Some.field-0.1 known.args.start
+          = elim known.if-words-eq1.branch [
+            | inl way ↦ grind only (way.if-words-eq1.is, way.value-is)
+            | inr way ↦ grind only (way.if-words-eq1.is, way.value-is)
+          ] in
+    all_half known.args.words.now known.args.at known.args.start known.element-words.is known.if-words-eq0.is turn
+      (subst (λ r. All known.args.words.now (known.args.at + 1) known.args.start r) known.in-Some.is known.part.ensures.all)
+      (subst (λ r. All known.args.words.now known.in-Some.field-0.0 known.if-words-eq1.value r) known.in-None-part.is known.part-2.ensures.all)
+
+pub lay-part-returns-clause-all {𝓁} : lay-part-returns-clause-all-goal {𝓁}
+lay-part-returns-clause-all known =
+    let turn : known.if-words-eq1.value ≡ second known.element-words.value known.in-Some.field-0.1 known.args.start
+          = elim known.if-words-eq1.branch [
+            | inl way ↦ grind only (way.if-words-eq1.is, way.value-is)
+            | inr way ↦ grind only (way.if-words-eq1.is, way.value-is)
+          ] in
+    let last : known.if-end-half.value ≡ max known.in-Some.field-0.1 known.in-Some-part.field-0.1
+          = elim known.if-end-half.branch [
+            | inl way ↦ grind only (way.if-end-half.is, way.value-is)
+            | inr way ↦ grind only (way.if-end-half.is, way.value-is)
+          ] in
+    all_both known.args.words.now known.args.at known.args.start known.element-words.is known.if-words-eq0.is turn last
+      (subst (λ r. All known.args.words.now (known.args.at + 1) known.args.start r) known.in-Some.is known.part.ensures.all)
+      (subst (λ r. All known.args.words.now known.in-Some.field-0.0 known.if-words-eq1.value r) known.in-Some-part.is known.part-2.ensures.all)
+
+pub lay-part-returns-clause-right {𝓁} : lay-part-returns-clause-right-goal {𝓁}
+lay-part-returns-clause-right known =
+    let turn : known.if-words-eq1.value ≡ second known.element-words.value known.in-Some.field-0.1 known.args.start
+          = elim known.if-words-eq1.branch [
+            | inl way ↦ grind only (way.if-words-eq1.is, way.value-is)
+            | inr way ↦ grind only (way.if-words-eq1.is, way.value-is)
+          ] in
+    let last : known.if-end-half.value ≡ max known.in-Some.field-0.1 known.in-Some-part.field-0.1
+          = elim known.if-end-half.branch [
+            | inl way ↦ grind only (way.if-end-half.is, way.value-is)
+            | inr way ↦ grind only (way.if-end-half.is, way.value-is)
+          ] in
+    right_both known.args.words.now known.args.at known.args.start known.element-words.is known.if-words-eq0.is known.if-words-gt2.is turn last
+      (subst (λ r. Right known.args.words.now (known.args.at + 1) known.args.start known.args.out.old r known.borrow-part.new) known.in-Some.is known.part.ensures.right)
+      (subst (λ r. Right known.args.words.now known.in-Some.field-0.0 known.if-words-eq1.value known.borrow-part.new r known.args.out.new) known.in-Some-part.is known.part-2.ensures.right)
+
+pub play-musts-loop-i-preserved {𝓁} : play-musts-loop-i-preserved-goal {𝓁}
+play-musts-loop-i-preserved known = grind (musts_step known.args.cues.now known.loop-i.i known.element-cues.is, append_assoc)
+
+pub play-musts-returns {𝓁} : play-musts-returns-goal {𝓁}
+play-musts-returns known = grind (drop_of_length-le known.args.cues.now, append-nil)
+
+pub play-come-loop-i-preserved {𝓁} : play-come-loop-i-preserved-goal {𝓁}
+play-come-loop-i-preserved known = grind (count_step known.loop-i.i known.ready-due.result known.loop-i-test.is, append_assoc)
+
+pub play-come-returns-clause-passed {𝓁} : play-come-returns-clause-passed-goal {𝓁}
+play-come-returns-clause-passed known = grind (count_none, append-nil)
+
+pub lay-lay-returns-clause-right {𝓁} : lay-lay-returns-clause-right-goal {𝓁}
+lay-lay-returns-clause-right known starts end is = elim known.match-part.branch [
+    | inl way ↦ elim way.if-next-len.branch [
+      | inl whole ↦
+        let same : Some (known.borrow-part.new, way.in-Some.field-0.1) ≡ Some (starts, end)
+              = sym whole.value-is ∙ sym way.value-is ∙ is in
+        let read : Right known.args.words.now 0 0 [] (Some way.in-Some.field-0) known.borrow-part.new
+              = subst (λ o. Right known.args.words.now 0 0 o (Some way.in-Some.field-0) known.borrow-part.new) known.new-out.ensures.value
+                (subst (λ r. Right known.args.words.now 0 0 known.new-out.result r known.borrow-part.new) way.in-Some.is known.part.ensures.right) in
+        let plan : Plan known.args.words.now known.borrow-part.new way.in-Some.field-0.1
+              = plan_right known.args.words.now known.borrow-part.new way.in-Some.field-0.0 way.in-Some.field-0.1
+                (whole.if-next-len.is ∙ way.len-in-Some.ensures.value) read in
+        let list_is : known.borrow-part.new ≡ starts = grind only same in
+        let end_is : way.in-Some.field-0.1 ≡ end = grind only same in
+        subst (λ e. Plan known.args.words.now starts e) end_is (subst (λ l. Plan known.args.words.now l way.in-Some.field-0.1) list_is plan)
+      | inr part ↦ absurd (grind only (part.value-is, way.value-is, is))
+    ]
+    | inr way ↦ absurd (grind only (way.value-is, is))
+  ]
+
+pub lay-lay-returns-clause-all {𝓁} : lay-lay-returns-clause-all-goal {𝓁}
+lay-lay-returns-clause-all known f is short fits =
+    let read : Right known.args.words.now 0 0 [] known.part.result known.borrow-part.new
+          = subst (λ o. Right known.args.words.now 0 0 o known.part.result known.borrow-part.new) known.new-out.ensures.value known.part.ensures.right in
+    let found = plan_all known.args.words.now known.borrow-part.new f known.part.result is fits known.part.ensures.all read in
+    elim known.match-part.branch [
+      | inl way ↦
+        let same : Some way.in-Some.field-0 ≡ Some (length known.args.words.now, span f) = sym way.in-Some.is ∙ found.0 in
+        let whole : way.in-Some.field-0.0 ≡ length known.args.words.now = grind only same in
+        let end_is : way.in-Some.field-0.1 ≡ span f = grind only same in
+        elim way.if-next-len.branch [
+          | inl good ↦ way.value-is ∙ good.value-is ∙ ap (λ l. Some (l, way.in-Some.field-0.1)) found.1 ∙ ap (λ e. Some (starts 0 f, e)) end_is
+          | inr bad ↦ absurd (bad.if-next-len.is (whole ∙ sym way.len-in-Some.ensures.value))
+        ]
+      | inr way ↦ absurd (grind only (way.in-None.is, found.0))
+    ]
