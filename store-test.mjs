@@ -39,7 +39,8 @@ const taken=copy(table);const next=recover({state:taken});pick(next,next.choices
 const older=newRun(400,2),olderSpun=launch(older,n=>n===256?255:5%n)
 const pairs=[[run,spun],[table,next],[older,olderSpun],[lost(aboard(9,5,[relic(4,rule(6))])),newRun(900,1)],[newRun(),run]]
 // and one step of each kind from whole dealt runs, up to a win at sea, under both of their rulesets
-for(const rules of [3,4]){
+const rulesets=process.argv[2]?[+process.argv[2]]:[3,4]
+for(const rules of rulesets){
  const steps=new Map()
  for(const seed of [1675665,2408768]){
   let last=null
@@ -49,7 +50,7 @@ for(const rules of [3,4]){
  for(const step of ['1style1ready','1ready1ready','1ready1clear','1clear1draft','1draft1ready','1ready1escape','1escape1ready','1ready1lost','1ready1passage','1passage1draft','1draft2ready','2ready2ready','2ready2won'])assert(steps.has(step),rules+' never '+step)
  pairs.push(...steps.values())
 }
-for(const rules of [3,4])assert(pairs.filter(([a])=>a.rules===rules).length>12)
+for(const rules of rulesets)assert(pairs.filter(([a])=>a.rules===rules).length>12)
 for(const [a,b] of pairs)for(const s of [a,b])assert(restore({state:copy(s)}),'a position of the test is refused')
 
 // every way to go wrong at every write, from the record of an older version and from two copies
