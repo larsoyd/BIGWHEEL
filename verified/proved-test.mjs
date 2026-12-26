@@ -6,6 +6,7 @@ import {emitted,lift} from './emitted.mjs'
 import {open} from './module.mjs'
 import {sums} from './sources.mjs'
 import {TALKS,digest,heard,references} from './talks.mjs'
+import {TAPES,tape} from './flow/tapes.mjs'
 import {ask,compiled,voice} from '../src/engine.js'
 import {orders} from '../src/wire.js'
 
@@ -50,6 +51,9 @@ if(part!==undefined){
  // the lifter knows these instructions and refuses all others
  const known=Array.from({length:256},(_,code)=>code).filter(code=>{try{lift(Uint8Array.of(0,code,1,1,1))}catch(error){return error.message!=='An unknown instruction 0x'+code.toString(16)}return true})
  assert.deepEqual(known,[0x02,0x0b,0x0d,0x0f,0x1b,0x20,0x21,0x41,0x42,0x50,0x51,0x52,0x54,0x5a,0x72,0x7c,0x7d,0x82,0x86,0x88])
+
+ // The clock was asked all of its tapes, whose answers have a test of their own
+ assert.deepEqual([proved.clock.tapes,proved.clock.asked],[TAPES,Array.from({length:TAPES},(_,seed)=>tape(seed).questions.length).reduce((a,b)=>a+b)],'other tapes than the native clock got'+again)
 
  // The interface has a version, and each question is on the list by one number
  assert(references.length>5)
