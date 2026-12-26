@@ -1,0 +1,30 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
+from Rattle.look.crate.needs use
+    aslant-returns-clause-clean-goal, crowd-returns-clause-clean-goal, neighbour-returns-clause-clean-goal,
+    ragged-returns-clause-clean-goal, stray-returns-clause-clean-goal
+
+pub ruleset default_tactic = (auto)
+
+pub stray-returns-clause-clean {𝓁} : stray-returns-clause-clean-goal {𝓁}
+stray-returns-clause-clean known _ i p here =
+  known.loop-i.invariant i (omega (at_bound _ i here, known.loop-i-test.is, known.len.ensures.value)) p here
+
+pub neighbour-returns-clause-clean {𝓁} : neighbour-returns-clause-clean-goal {𝓁}
+neighbour-returns-clause-clean known _ j above b here =
+  known.loop-j.invariant.1 j above (omega (at_bound _ j here, known.loop-j-test.is, known.len.ensures.value)) b here
+
+pub crowd-returns-clause-clean {𝓁} : crowd-returns-clause-clean-goal {𝓁}
+crowd-returns-clause-clean known _ i j below a b here there =
+  known.loop-i.invariant i j (omega (at_bound _ i here, known.loop-i-test.is, known.len.ensures.value)) below a b here there
+
+pub aslant-returns-clause-clean {𝓁} : aslant-returns-clause-clean-goal {𝓁}
+aslant-returns-clause-clean known _ i p here =
+  known.loop-i.invariant i (omega (at_bound _ i here, known.loop-i-test.is, known.len.ensures.value)) p here
+
+pub ragged-returns-clause-clean {𝓁} : ragged-returns-clause-clean-goal {𝓁}
+ragged-returns-clause-clean known _ i a b first here =
+  known.loop-i.invariant i (omega (at_bound _ i here, known.loop-i-test.is, known.len.ensures.value)) a b first here

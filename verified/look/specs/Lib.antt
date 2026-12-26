@@ -1,0 +1,39 @@
+-- What a page has to keep to before its look is worth a discussion
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use inl, inr, ◌⊎◌
+from Rattle.look.types use Place
+
+-- One colour is that many tenths as bright as the other
+abbrev pub Reads : ℕ → ℕ → ℕ → Type 0
+Reads ink ground tenths = (ground * tenths ≤ ink * 10) ⊎ (ink * tenths ≤ ground * 10)
+
+abbrev pub Inside : Place → Place → Type 0
+Inside a frame = (frame.left ≤ a.left) × (a.right ≤ frame.right) × (frame.top ≤ a.top) × (a.bottom ≤ frame.bottom)
+
+abbrev pub Apart : Place → Place → ℕ → Type 0
+Apart a b gap = (a.right + gap ≤ b.left) ⊎ (b.right + gap ≤ a.left) ⊎ (a.bottom + gap ≤ b.top) ⊎ (b.bottom + gap ≤ a.top)
+
+-- Both sides leave the same room, but for the slack
+abbrev pub Middle : ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Middle from to start end slack = (from + to ≤ start + end + slack) × (start + end ≤ from + to + slack)
+
+abbrev pub Centred : Place → Place → ℕ → ℕ → Type 0
+Centred a frame across down = Middle a.left a.right frame.left frame.right across × Middle a.top a.bottom frame.top frame.bottom down
+
+abbrev pub Even : ℕ → ℕ → ℕ → Type 0
+Even a b slack = (a ≤ b + slack) × (b ≤ a + slack)
+
+-- What is centred inside a frame shows two margins that differ by the slack at most
+pub margins : (a b s e slack : ℕ) → s ≤ a → a ≤ b → b ≤ e → Middle a b s e slack
+  → (a - s ≤ e - b + slack) × (e - b ≤ a - s + slack)
+margins a b s e slack h1 h2 h3 m = (omega (h1, h2, h3, m.0, m.1), omega (h1, h2, h3, m.0, m.1))
+
+-- Boxes on either side of a line can't cover each other: no point is in both
+pub nothing-shared : (a b : Place) (x y : ℕ) → Apart a b 1
+  → (a.left ≤ x) × (x ≤ a.right) × (a.top ≤ y) × (y ≤ a.bottom)
+  → (b.left ≤ x) × (x ≤ b.right) × (b.top ≤ y) × (y ≤ b.bottom) → ⊥
+nothing-shared a b x y (inl h) p q = omega (h, p.1, q.0)
+nothing-shared a b x y (inr (inl h)) p q = omega (h, q.1, p.0)
+nothing-shared a b x y (inr (inr (inl h))) p q = omega (h, p.3, q.2)
+nothing-shared a b x y (inr (inr (inr h))) p q = omega (h, q.3, p.2)

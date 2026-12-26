@@ -3,11 +3,13 @@ import {readFileSync,readdirSync} from 'node:fs'
 const here=new URL('.',import.meta.url).pathname
 // Each crate by its folder, in the order that they are built
 export const crates=[['wheel','src'],['loot','loot/src'],['door','loot/door']]
+// What measures a page, which only its tests load
+export const measures=[['look','look/src'],['sight','look/door']]
 export const files=folder=>readdirSync(here+folder).filter(name=>/\.r[ts]$/.test(name)).sort().map(name=>[name,readFileSync(here+folder+'/'+name,'utf8')])
 // Names the sources that a build was made from
-export function mark(){
+export function mark(list=crates){
  const hash=createHash('sha256')
- for(const [,folder] of crates)for(const [name,text] of files(folder))hash.update(folder+'/'+name+'\n'+text)
+ for(const [,folder] of list)for(const [name,text] of files(folder))hash.update(folder+'/'+name+'\n'+text)
  return hash.digest('hex').slice(0,16)
 }
 const clause=/^\s*(?:requires|ensures|ghost)\b[^{\n]*\{/m

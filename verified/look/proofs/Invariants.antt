@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.look.crate.given use aslant-given, crowd-given, neighbour-given, ragged-given, stray-given
+from Rattle.look.specs use Apart, Centred, Even, Inside
+from Rattle.look.types use Place
+from RattleGenerated.Prelude use Some, length, ℕ, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_elem?
+
+abbrev pub stray {𝓁} : stray-given {𝓁, _}
+stray = record {
+  loop-i = λ now. (j : ℕ) → j < now.i → (p : Place × Place) → get_elem? now.boxes.now j ≡ Some p → Inside p.0 p.1;
+  loop-i-measure = λ now. length now.boxes - now.i;
+}
+
+abbrev pub neighbour {𝓁} : neighbour-given {𝓁, _}
+neighbour = record {
+  loop-j = λ now. (now.from ≤ now.j) × ((k : ℕ) → now.from ≤ k → k < now.j → (b : Place) → get_elem? now.boxes.now k ≡ Some b → Apart now.a b now.gap);
+  loop-j-measure = λ now. length now.boxes - now.j;
+}
+
+abbrev pub crowd {𝓁} : crowd-given {𝓁, _}
+crowd = record {
+  loop-i = λ now. (k j : ℕ) → k < now.i → k < j → (a b : Place) → get_elem? now.boxes.now k ≡ Some a → get_elem? now.boxes.now j ≡ Some b → Apart a b now.gap;
+  loop-i-measure = λ now. length now.boxes - now.i;
+}
+
+abbrev pub aslant {𝓁} : aslant-given {𝓁, _}
+aslant = record {
+  loop-i = λ now. (j : ℕ) → j < now.i → (p : Place × Place) → get_elem? now.boxes.now j ≡ Some p → Centred p.0 p.1 now.across now.down;
+  loop-i-measure = λ now. length now.boxes - now.i;
+}
+
+abbrev pub ragged {𝓁} : ragged-given {𝓁, _}
+ragged = record {
+  loop-i = λ now. (j : ℕ) → j < now.i → (a b : ℕ) → get_elem? now.edges.now 0 ≡ Some a → get_elem? now.edges.now j ≡ Some b → Even a b now.slack;
+  loop-i-measure = λ now. length now.edges - now.i;
+}
