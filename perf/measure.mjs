@@ -93,6 +93,8 @@ export function measure(root){
   ['.hub b','.hub'],['.turns small','.keys'],['.turns','.keys'],['#sheet h3','#sheet'],['.over','#sheet']])pair(a,b)
  for(const f of ['.receipt','.suitKey','.hub','.nudgedKey'])pair(f,f,{down:true})
  pair('.gauge','.gauge',{down:true,across:false})
+ // the row of cards, or the album, fills its page from side to side
+ for(const e of sheet.querySelectorAll('.table,.album,.hand')){const b=box(e);if(b[2]>b[0]&&!e.parentElement.closest('.table')?.getClientRects().length)middle(where(e)+' in the page','',[b[0],0,b[2],0],[box(sheet)[0],0,box(sheet)[2],0],2*em,false)}
  // the disc of an effect stands beside the middle of its sentence
  for(const e of sheet.querySelectorAll('.effect:has(.sign)')){const s=e.querySelector('.sign'),list=texts.filter(t=>e.contains(t.e));if(!list.length||!seen(e)||!shown(e,box(e)))continue
   const own=box(s),b=join(list.map(t=>[t.ink[0],t.caps[0],t.ink[2],t.caps[1]]));middle('sign beside effect',list[0].text,[own[0],b[1],own[2],b[3]],own,list[0].size,true)}

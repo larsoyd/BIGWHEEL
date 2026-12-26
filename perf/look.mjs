@@ -43,13 +43,16 @@ try{
  const {evaluate,page}=browser,until=async(test,ms=12000)=>{for(const end=Date.now()+ms;Date.now()<end;await pause(50))if(await evaluate('!!('+test+')').catch(()=>false))return;throw Error('never came: '+test)}
  const photo=async()=>Buffer.from((await page('Page.captureScreenshot',{format:'png'})).data,'base64')
  const quiet="!document.querySelector('#sheet').getAnimations({subtree:true}).some(a=>a.playState==='running'&&a.effect.getComputedTiming().endTime<1e5)"
- async function judge(name){
+ const places=`[...document.querySelectorAll('#sheet *')].map(e=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.width].map(Math.round)}).join()`
+ async function judge(name,again=3){
   await until(quiet,4000)
-  const told=await evaluate('('+measure+')("#sheet")')
+  const before=await evaluate(places),told=await evaluate('('+measure+')("#sheet")')
   const taken=shots&&await photo()
   await evaluate(`document.head.append(Object.assign(document.createElement('style'),{id:'bare',textContent:${JSON.stringify(HIDE)}}));new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1))))`)
   const image=await loadImage(await photo()),k=image.width/told.wide,sheet=createCanvas(image.width,image.height),c=sheet.getContext('2d');c.drawImage(image,0,0)
+  const moved=await evaluate(places)!==before
   await evaluate("document.querySelector('#bare').remove()")
+  if(moved){if(!again)throw Error('never stood still');await pause(200);return judge(name,again-1)}
   // the brightest and the darkest colour that a text stands on, without single specks
   const ground=([l,t,r,b])=>{const x=Math.max(0,Math.floor(l*k)),y=Math.max(0,Math.floor(t*k)),w=Math.min(image.width-x,Math.ceil((r-l)*k)),h=Math.min(image.height-y,Math.ceil((b-t)*k));if(w<1||h<1)return null
    const {data}=c.getImageData(x,y,w,h),all=[];for(let i=0;i<data.length;i+=4)all.push([.2126*data[i]+.7152*data[i+1]+.0722*data[i+2],data[i]<<16|data[i+1]<<8|data[i+2]])

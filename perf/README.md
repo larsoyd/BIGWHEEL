@@ -97,6 +97,15 @@ Eighteen scenes each run in a browser of their own. The check fails if a shader 
 | `sail` `lives` | the crossing, and a floor that is played again |
 | `pack` `pair` `gold` `loss` `windfall` `gallery` `sea` | runs from older saves |
 
+## Texts that overlap, sit off centre or fade
+
+```console
+node perf/look.mjs perf-results/site size=1920x1080 shots=perf-results
+node perf/look.mjs perf-results/site size=3440x1440 hands=1-12
+```
+
+Opens the pack, inventory, gallery and dialog pages and measures the ink of every text, plate and picture. The proved rules in `verified/look` then say what leaves its frame, comes too close, is off centre, uneven or hard to read. `hands` plays random runs, where the long texts are. `only` names scenes and `shots` keeps pictures of pages with a fault. `look-test.mjs` breaks each rule once without a browser. The check says nothing about taste.
+
 ## Neon Artifacts
 
 During a run, **Relics → Artifacts** opens the nine-piece collection. Select a piece to see its animation and activation condition. Hidden rewards use Nudge, Spin and Reroll. Supernova, Black Hole, Aurora, Arc Flash, Showtime and Skeleton Crew are medals for the pairs of cards that help each other the most. In runs from older saves they still belong to six fixed pairs of relics. In the collection grid, the game draws compact animation sheets. Individual pieces and reward toasts use the shared 3D icon renderer when available. Reduced motion holds a still pose.

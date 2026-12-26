@@ -78,7 +78,9 @@ Packs at sea draw from 18 relics that never show up in Neon Royale. After the th
 
 **A card shows your real odds.** The figures below its text are your chance to clear the next floor without it and with it, for the best possible play. A **?** means that the wheel has changed too much for an exact answer.
 
-**The window beside the cards** shows the three of your relics that matter most to a card: the line that counts, a landing, and what that landing pays with and without the card. The strip below marks every relic you have, green if the two help each other, red if they get in each other's way.
+**Each card adds up.** The number on its plate is what the relic adds to an average floor. Below it stand its own part, with every effect beside a green disc for a gain or a red one for a cost, and the part that comes from the relics you hold, one by one. The parts always sum to the number on the plate. A ribbon says it in words, from *Superb combo* to *Hurts this build*.
+
+**The window beside the cards** compares your average floor without the relic, with it, and the target. The small wheel shows which wedges change for each suit, spin and nudge. Point at a wedge to see how it pays, step by step. The inventory and the gallery show the same for relics you own.
 
 **Drafts.** Three face-down cards arrive together and turn over one at a time. A Legendary pauses the deal for its own buildup, gold rays, flying foil and crowd response. Press Space or Enter during a reveal to skip to the choice, then 1, 2 or 3 to pick. No relic appears twice in a pack, and a reroll excludes the cards on the table. At 165% of the target one card is at least Rare, at 225% at least Epic. You keep the guarantee on a reroll. A relic that would lift the next floor by too much is passed over. The limit runs from 20 points for a Common to 42 for a Legendary and grows with each floor and relic. Relics can change the size, odds and guarantee of a pack.
 
@@ -121,10 +123,11 @@ The game runs its rules from the folder `verified`. They are written in [Rattle]
 | Payouts, banks and all other numbers of a run stay in range | `loot/src` |
 | A saved run comes back unchanged, and no question can break the rules | `loot/proofs/Words.antt` |
 | For the older relics, no two skulls lie side by side and there is always a legal move | `specs/Safety.antt` |
+| A page passes only if its boxes stay in their frames, keep apart and are centred, and its colours can be read | `look/src` |
 | The curve that slows the wheel starts at 0, ends at 1 and never falls, over the real numbers | `motion` |
 
-* `node verified/wasm.mjs` rebuilds `src/rules.js` with `rustc` and its `wasm32-unknown-unknown` target. `npm test` fails if the file is older than the rules.
-* `bazel build //loot:loot //:wheel //cli:bigwheel`, from `verified`, checks the proofs. It expects a built Rattle checkout next to this repository.
+* `node verified/wasm.mjs` rebuilds `src/rules.js` and `verified/look/rules.js` with `rustc` and its `wasm32-unknown-unknown` target. `npm test` fails if either is older than its sources.
+* `bazel build //loot:loot //look:look //:wheel //cli:bigwheel`, from `verified`, checks the proofs. It expects a built Rattle checkout next to this repository.
 * `npm test` also compares older runs with results in `verified/plays.json` that a native build of the first rules recorded. `node verified/compare.mjs PROGRAM 2000` plays 2,000 fresh voyages through that program.
 * `antt check src`, from `verified/motion`, checks the curve with AnTT's Mathlib.
 * `node meshes.mjs FOLDER` writes all 300 meshes as OBJ files for Bob, Blender or another inspector. Without a folder it only checks them.
