@@ -12,7 +12,7 @@ import {atSea,chartOf,crossing,finalFloor,marksAtSea,markAt} from './blacktide.j
 import {badgeFor} from './seaDial.js'
 import {front,picker} from './lobby.js'
 import {isActive,startRun,practiceRun} from './session.js'
-import {CARDS,actFor,actOf,sight,taken} from './acts.js'
+import {CARDS,actFor,actOf,nearest,sight,taken} from './acts.js'
 import {earned,floorOf,foretold,refusal,rim,stopped} from './spoken.js'
 import {fitLabels} from './lettering.js'
 import {hush,surprise} from './windfall.js'
@@ -894,7 +894,7 @@ function close(cue=true){
  dialog='';shuffling=false;curtain.down()
  focusLayer()
  update()
- if(!screenName)reached(opener)?opener.focus({preventScroll:true}):react.focus(S)
+ if(!screenName)react.focus(reached(opener)?opener:S)
 }
 let returnTo='',opener=null
 const foyer=$('lobby')
@@ -1043,11 +1043,11 @@ function around(){
  const s=state,place=screenName&&anim?.previewOnly?9:dialog?places[dialog]??8:screenName==='choose'?2:+!!screenName
  if(place)return sight({place,cards:hand().length,picked:place===2&&deck?deck.choices.indexOf(choice)+1:0,open:pack?.ready,rolls:dialog==='draft'&&s.reroll,lives:s.lives})
  const [hearts,diamonds,spades]=outlooks(s).map(suit=>suit.open),ways=canNudge(s)?moves(s).filter(way=>way.valid).map(way=>way.d):[]
- return sight({place,free:!busy(),ready:s.phase==='ready',hearts,diamonds,spades,left:ways.includes(-1),right:ways.includes(1),farLeft:ways.includes(-2),farRight:ways.includes(2),safe:secured(s)})
+ return sight({place,free:!busy(),ready:s.phase==='ready',hearts,diamonds,spades,left:ways.includes(-1),right:ways.includes(1),farLeft:ways.includes(-2),farRight:ways.includes(2),safe:secured(s),vents:isDealt(s)&&s.phase==='ready'&&gauges(s).pressure?.opens})
 }
 const deeds={
  2:()=>roll(-1),3:()=>roll(1),4:()=>choose(0),5:()=>choose(1),6:()=>choose(2),7:leaveFloor,8:()=>pack?.skip(),9:()=>door(foyer.querySelector(':scope>:not([inert]) .launch').dataset.door),
- 10:()=>door('back'),11:()=>close(),12:()=>show('settings'),16:()=>show('debug'),17(){sound('reroll',.54);dealPack()},19:()=>roll(-2),20:()=>roll(2),
+ 10:()=>door('back'),11:()=>close(),12:()=>show('settings'),16:()=>show('debug'),17(){sound('reroll',.54);dealPack()},19:()=>roll(-2),20:()=>roll(2),21:vent,
  1(node,pointed){if(!pointed)switchFX.tap();roll()},
  13(node){if(!dialog)looked=node?.closest('.slot.have')?.dataset.relic??'';show('relics')},
  // a dealt playstyle stays for the whole run, so its key shows what it does
@@ -1076,12 +1076,18 @@ function refuse([place,flags],n){
  tipped();markup($('hint'),why);react.touch($('hint'));say(why)
  tipped=flow.later(1.6,tip)
 }
+// The key that a finger meant, if nothing else lies under the finger, not even a locked key
+function missed({clientX,clientY}){
+ if(!finger||document.elementFromPoint(clientX,clientY)?.closest('button,#wheel'))return
+ const seen=node=>{const r=node.getBoundingClientRect();return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
+ return nearest([...document.querySelectorAll('button')].filter(node=>reached(node)&&seen(node)),clientX,clientY)
+}
 document.addEventListener('pointerover',regard)
 document.addEventListener('focusin',regard)
 document.addEventListener('pointerdown',e=>{finger=e.pointerType==='touch'},true)
 document.addEventListener('click',e=>{
- const b=e.target.closest('button')
- if(e.target===$('modal')&&!['draft','route','passage','won','lost'].includes(dialog)){close();return}
+ const b=e.target.closest('button')??missed(e)
+ if(!b&&e.target===$('modal')&&!['draft','route','passage','won','lost'].includes(dialog)){close();return}
  if(!b)return
  const own=b.dataset.action?.match(/^take-(.+)/)?.[1]
  // a finger can't point, so its first tap shows what goes with the card

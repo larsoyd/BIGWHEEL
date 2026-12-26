@@ -12,6 +12,7 @@ export const planted=[
  {kind:'under',file:'src/ui.css',edits:[["#carry{position:absolute;inset:0;z-index:7;","#carry{position:absolute;inset:0;z-index:5;"]],scene:'take'},
  {kind:'stall',file:'src/main.js',edits:[[" flow.frame(ms)\n"," if((frame.count=(frame.count??0)+1)%30>3)flow.frame(ms)\n"]],scene:'hasty'},
  {kind:'pop',file:'src/glide.js',edits:[["flow.move(node,{seen:1},{from:{seen:0},span:time*.62,delay:time*.16})",""]],scene:'pages'},
+ {kind:'pop',file:'src/lobby.css',edits:[["#game[data-lobby] :is(#award,#secret){transition",":is(#award,#secret){transition"]],scene:'bonus'},
  {kind:'size',file:'src/glide.js',edits:[["sheet.append(old)\n    frame(from,to,moving)","sheet.append(old)\n    frame(to,to,{})"]],scene:'pages'},
  {kind:'blank',file:'src/prizes.js',edits:[["   if(node.lastPaint===pose)continue\n","   if(node.lastPaint===pose||node.lastPaint===undefined&&(node.asked=(node.asked??0)+1)<12)continue\n"]],scene:'pages'},
  {kind:'drift',file:'src/audio.js',edits:[["deck('pin'+((j*7+offset)%10),t+s,","deck('pin'+((j*7+offset)%10),t+s*1.03,"]]}

@@ -6,19 +6,19 @@ from RattleGenerated.Prelude use Bool, List, [], cond, eqb, false, leb, ltb, not
 from Rattle.flow.types use act-Sight as Sight
 
 -- Keys: 1 to 9 digits, 10 space, 11 enter, 12 escape, 13 and 14 left and right, 15 F, 16 I, 17 S,
--- 18 M, 19 R, 20 and 21 left and right with shift
+-- 18 M, 19 R, 20 and 21 left and right with shift, 22 V
 abbrev pub digit : (key : ℕ) → Bool
 digit key = leb 1 key && leb key 9
 
--- Act 20 + n is card n. Cards counts the ones that can be chosen by now, from the first on
+-- Act 30 + n is card n. Cards counts the ones that can be chosen by now, from the first on
 abbrev pub card : Sight → (n : ℕ) → ℕ
-card s n = cond (leb 1 n && leb n s.cards) (20 + n) 0
+card s n = cond (leb 1 n && leb n s.cards) (30 + n) 0
 
 -- Acts: 1 spin, 2 and 3 nudge, 4 to 6 suit, 7 leave the floor, 8 skip the deal, 9 go on, 10 back,
--- 11 close, 12 settings, 13 relics, 14 playstyle, 15 sound, 16 the tests, 19 and 20 nudge by two
+-- 11 close, 12 settings, 13 relics, 14 style, 15 sound, 16 tests, 19 and 20 nudge by two, 21 valve
 abbrev pub cabinet : (key : ℕ) → ℕ
 cabinet key = cond (leb 1 key && leb key 3) (3 + key) (cond (eqb key 10) 1 (cond (eqb key 12) 12 (cond (eqb key 13) 2
-    (cond (eqb key 14) 3 (cond (eqb key 15) 7 (cond (eqb key 16) 13 (cond (eqb key 17) 14 (cond (eqb key 20) 19 (cond (eqb key 21) 20 0)))))))))
+    (cond (eqb key 14) 3 (cond (eqb key 15) 7 (cond (eqb key 16) 13 (cond (eqb key 17) 14 (cond (eqb key 20) 19 (cond (eqb key 21) 20 (cond (eqb key 22) 21 0))))))))))
 
 abbrev pub on : (key : ℕ) → Bool
 on key = eqb key 10 || eqb key 11
@@ -44,14 +44,14 @@ heard s key = cond (eqb key 18) 15 (cond (eqb s.place 0) (cabinet key) (cond (eq
 -- The acts that change a run or lead to one, each where it is offered
 abbrev pub offers : Sight → (act : ℕ) → Bool
 offers s act = cond (eqb act 1) true (cond (eqb act 2) s.left (cond (eqb act 3) s.right (cond (eqb act 4) (s.ready && s.hearts)
-    (cond (eqb act 5) (s.ready && s.diamonds) (cond (eqb act 6) (s.ready && s.spades) (cond (eqb act 7) s.safe (cond (eqb act 19) s.far_left (cond (eqb act 20) s.far_right false))))))))
+    (cond (eqb act 5) (s.ready && s.diamonds) (cond (eqb act 6) (s.ready && s.spades) (cond (eqb act 7) s.safe (cond (eqb act 19) s.far_left (cond (eqb act 20) s.far_right (eqb act 21 && s.ready && s.vents)))))))))
 
 abbrev pub wheel : Sight → (act : ℕ) → Bool
 wheel s act = eqb s.place 0 && s.free && offers s act
 
 abbrev pub table : Sight → (act : ℕ) → Bool
 table s act = cond (eqb act 8) ((eqb s.place 2 || eqb s.place 3 || eqb s.place 10) && not s.open)
-    ((eqb s.place 2 || eqb s.place 3) && ltb 20 act && leb act (20 + s.cards))
+    ((eqb s.place 2 || eqb s.place 3) && ltb 30 act && leb act (30 + s.cards))
 
 abbrev pub onward : Sight → (act : ℕ) → Bool
 onward s act = eqb act 9 && (eqb s.place 1 || eqb s.place 2 && ltb 0 s.picked)

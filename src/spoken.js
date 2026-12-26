@@ -1,4 +1,5 @@
 import {chartOf} from './blacktide.js'
+import {gauges} from './house.js'
 import {canNudge,secured,sheet,skulls,suits,symbol,targetFor} from './run.js'
 // What the wheel and the counters show, in words for a player who does not see them
 const fmt=new Intl.NumberFormat('en-US').format
@@ -36,5 +37,9 @@ export const foretold=s=>'The next stop is '+(skulls(s).includes(s.fate)?'a ':''
 export function refusal(s,act){
  if(act===7)return 'Reach '+fmt(targetFor(s))+' chips first'
  if(act>3&&act<7)return s.phase==='ready'?suits[act-4]+' rest on this spin':'Nudge first'
+ if(act===21){
+  const {pressure}=gauges(s)
+  return s.phase!=='ready'?'Nudge first':!pressure?'Nothing here builds up pressure':!pressure.valve?'Nothing you have uses the valve':'No pressure yet'
+ }
  return !s.nudges?'No nudges left':canNudge(s)?'No way to that side':'Spin before you nudge'
 }

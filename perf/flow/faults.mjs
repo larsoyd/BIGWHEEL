@@ -37,12 +37,12 @@ try{
  const control=judge(site,'control',[...new Set(list.map(f=>f.scene))])
  console.log('[fault] kind=none told='+(control.kinds.join()||'nothing')+(control.broken&&' broken='+control.broken))
  if(control.kinds.length||control.broken)throw Error('The untouched build is not clean')
- for(const {kind,file,edits,scene} of list){
-  const clean=await readFile(file,'utf8'),other=join(temporary,'site-'+kind)
+ for(const [n,{kind,file,edits,scene}] of list.entries()){
+  const clean=await readFile(file,'utf8'),other=join(temporary,'site-'+n)
   let text=clean
   for(const [old,own] of edits){if(text.split(old).length!==2)throw Error('no single place for '+kind+' in '+file);text=text.replace(old,()=>own)}
   await writeFile(file,text);make(other);await writeFile(file,clean)
-  const {kinds,broken}=judge(other,kind,[scene]),caught=!broken&&kinds.includes(kind)
+  const {kinds,broken}=judge(other,n+'-'+kind,[scene]),caught=!broken&&kinds.includes(kind)
   missed+=!caught
   console.log('[fault] kind='+kind+' scene='+(scene??'clicks')+' caught='+(caught?'yes':'no')+' told='+(kinds.join()||'nothing')+(broken&&' broken='+broken))
  }

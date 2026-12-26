@@ -9,7 +9,7 @@ from std.Path use ap, sym, ◌∙◌
 
 abbrev pub key_of : (act : ℕ) → ℕ
 key_of act = cond (eqb act 1) 10 (cond (eqb act 2) 13 (cond (eqb act 3) 14 (cond (leb act 6) (act - 3)
-    (cond (eqb act 7) 15 (cond (eqb act 8) 10 (cond (eqb act 9) 11 (cond (leb act 18) 19 (cond (leb act 20) (act + 1) (act - 20)))))))))
+    (cond (eqb act 7) 15 (cond (eqb act 8) 10 (cond (eqb act 9) 11 (cond (leb act 18) 19 (cond (leb act 21) (act + 1) (act - 30)))))))))
 
 -- A mouse and a finger press the button of an act. This is the key that does the same
 pub has_a_key : (s : Sight) (act : ℕ) → s.cards ≤ 9 → taken s act ≡ true → heard s (key_of act) ≡ act
@@ -17,7 +17,7 @@ has_a_key s act few offered = grind_qf
 
 -- What turns the wheel, changes the suit or leaves the floor
 abbrev pub on_wheel : (act : ℕ) → Bool
-on_wheel act = leb 1 act && leb act 7 || eqb act 19 || eqb act 20
+on_wheel act = leb 1 act && leb act 7 || eqb act 19 || eqb act 20 || eqb act 21
 
 -- While the wheel turns or the first figures are counted none of these is taken, so a press that
 -- comes in twice counts once. Behind a page none is taken either
@@ -28,7 +28,7 @@ pub covered : (s : Sight) (act : ℕ) → s.place ≢ 0 → on_wheel act ≡ tru
 covered s act away own = grind_qf
 
 -- A card that can't be chosen yet is not taken, whoever asks for it
-pub face_down : (s : Sight) (act : ℕ) → 20 + s.cards < act → taken s act ≡ false
+pub face_down : (s : Sight) (act : ℕ) → 30 + s.cards < act → taken s act ≡ false
 face_down s act later = grind_qf
 
 -- One way to show a run, whatever it draws, plays or leaves out: what it shows of a run, and what

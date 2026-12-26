@@ -303,6 +303,9 @@ tuned   stage.style.opacity=
 engine  spent[0].style.opacity=
 setup   game.dataset.energy= · a mark for tests
 knock   el.animate(
+cut     document.activeElement?.classList.remove('quiet' · the ring of the focus says at once where the player is
+cut     node.classList.toggle('quiet' · the ring of the focus says at once where the player is
+cut     node.classList.remove('quiet' · the ring of the focus says at once where the player is
 # run.js
 setup   older.before( · a list and no page
 # scout.js

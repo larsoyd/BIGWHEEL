@@ -123,6 +123,8 @@ function route({s,pending}){
   body:'<div class="table" style="--cards:'+(boss?1:2)+'"><div class="hand">'+hand+'</div></div><div class="dealer"><p class="dealhint">'+(pending?boss?'The dealer is on their way':'Opening the gates':'')+'</p></div>'}
 }
 
+// A line breaks between two hints and never inside one
+const hints=list=>list.map(hint=>hint.replaceAll(' ','&nbsp;')).join('&nbsp; ')
 function help({older,s}){
  const old=older&&s.rules!==2
  return {head:'How to play',body:[
@@ -141,7 +143,7 @@ function help({older,s}){
   'Spin again as soon as the score starts rising. The large counter and music follow your total run score. The smaller number shows this floor.',
   '<strong>Hidden bonuses.</strong> A normal spin can uncover a spare nudge, an extra spin or a pack reroll. One surprise per floor. Only rerolls carry forward.',
   '<strong>Build your run.</strong> Choose one permanent relic per cleared floor. You start with one reroll per run. At '+(old?150:165)+'% of the target, one choice is Rare or better. At '+(old?200:225)+'%, one is Epic or better.'
- ].map(text=>line(para(text))).join('')+'<p>1 / 2 / 3 · Suit &nbsp; A / D · Nudge &nbsp; Space · Spin &nbsp; F · Leave floor'+(older?'':' &nbsp; Shift + A / D · Two wedges')+'<br>R · Reroll &nbsp; I · Relics &nbsp; S · Playstyle &nbsp; M · Sound &nbsp; Esc · Settings</p>'+btn('Got it','close')}
+ ].map(text=>line(para(text))).join('')+'<p>'+hints(['1 / 2 / 3 · Suit','A / D · Nudge','Space · Spin','F · Leave floor',...older?[]:['Shift + A / D · Two wedges']])+'<br>'+hints(['R · Reroll',...older?[]:['V · Valve'],'I · Relics','S · Playstyle','M · Sound','Esc · Settings'])+'</p>'+btn('Got it','close')}
 }
 
 function lost({s,practice}){

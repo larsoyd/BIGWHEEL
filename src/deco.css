@@ -253,14 +253,15 @@ body{background:#060d1b}
 #rim,#told{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
 @media(max-aspect-ratio:11/10){#award{top:calc(50% - 11.6em);width:74em}#award.extra{width:59em}}
 
-#secret:not([hidden]){position:absolute;top:calc(50% - 43.45em);left:50%;translate:-50% -50%;width:35em;height:11.2em;z-index:5;pointer-events:none;
- display:flex;align-items:center;gap:1.56em;justify-content:center;color:#ffe387;background:var(--panelArt) center/100% 100% no-repeat;
+#secret{position:absolute;top:calc(50% - 43.45em);left:50%;translate:-50% -50%;width:35em;height:11.2em;z-index:5;pointer-events:none;
+ align-items:center;gap:1.56em;justify-content:center;color:#ffe387;background:var(--panelArt) center/100% 100% no-repeat;
  filter:drop-shadow(0 .56em .32em #020516c4) drop-shadow(0 0 1.4em #1fffcbb3)}
+#secret:not([hidden]){display:flex}
 #secret i{display:grid;place-items:center;width:8em;height:8em;background:var(--gilt) center/100% 100% no-repeat}
 #secret svg{width:52%;height:52%;color:#91ffdf}
 #secret small,#secret b{display:block;letter-spacing:.12em;text-transform:uppercase;font:2.2em/1.1 Tall;letter-spacing:.13em}
 #secret b{font:4.14em/1.17 Head;color:#8effdb;letter-spacing:.045em;text-shadow:0 .05em #13694b}
-@media(max-aspect-ratio:11/10){#secret:not([hidden]){top:calc(50% - 49em);width:45em;height:12.2em}}
+@media(max-aspect-ratio:11/10){#secret{top:calc(50% - 49em);width:45em;height:12.2em}}
 
 /* Brass contacts mark 25%, 50%, 75% and 90%. The emerald end stop
    remains lit for the rest of the floor, including extra spins. */
@@ -314,7 +315,7 @@ body{background:#060d1b}
 /* Physical prizes use the same camera as the live relics. */
 #secret i{font-size:1em;width:10.2em;height:10.2em;background:radial-gradient(ellipse,#29efce42,transparent 70%);flex:none}
 #secret .art{font-size:10.1em;filter:drop-shadow(0 .033em .02em #170121) drop-shadow(0 0 .046em #fff4b377)}
-#secret:not([hidden]){width:39em;gap:1.05em}
+#secret{width:39em;gap:1.05em}
 .artcase{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em;margin:1.4em auto;width:min(100%,63em)}
 .artcase button,.artifactModel{background:radial-gradient(ellipse at 50% 45%,#205066,#0b1d32 63%,#090c1d);border:1px solid #af8750;border-radius:1em;box-shadow:inset 0 0 0 .26em #091a28,inset 0 0 0 .34em #a57d4966}
 .artcase button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.28em;color:#ffe3a2;padding:.74em .2em;font-size:1em;position:relative}

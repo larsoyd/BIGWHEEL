@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict'
 import {bundled} from './bundled.mjs'
 Object.assign(globalThis,{document:{getElementById:()=>null},location:{protocol:'file:'},ResizeObserver:class{}})
-const {aboard,canNudge,dealtRelic,dialOf,earned,floorOf,foretold,launch,markAt,newRun,nums,onWheel,practiceRun,refusal,resolveSpin,rim,skulls,stopped,symbol}=await bundled(`
+const {aboard,relic,rule,canNudge,dealtRelic,dialOf,earned,floorOf,foretold,launch,markAt,newRun,nums,onWheel,practiceRun,refusal,resolveSpin,rim,skulls,stopped,symbol}=await bundled(`
  export * from './src/spoken.js'
  export * from './src/run.js'
  export {onWheel} from './src/hud.js'
  export {dialOf} from './src/dial.js'
  export {markAt} from './src/blacktide.js'
  export {practiceRun} from './src/session.js'
- export {aboard,dealtRelic} from './perf/staged.mjs'`)
+ export {aboard,dealtRelic,relic,rule} from './perf/staged.mjs'`)
 const some=(seed,n)=>[3,8,12,20,30,36,40,55,60,64,70].slice(0,n).map(k=>dealtRelic(seed,k))
 const kinds=['hearts','diamonds','spades','gold'],loads={'a chest':'cache','a cannon':'cannon','a cutlass':'saber'}
 const met=new Set
@@ -61,6 +61,13 @@ assert.equal(heard({...newRun(),idx:3})[0],'75 spades');assert.equal(heard({...n
 {
  const s=resolveSpin(newRun(),3)
  assert.equal(refusal(s,7),'Reach 500 chips first');assert.equal(refusal(newRun(),2),'Spin before you nudge');assert.equal(refusal({...s,nudges:0},3),'No nudges left');assert(canNudge(s));assert.equal(refusal(s,19),'No way to that side')
+ // the valve says what it lacks
+ {
+  let k=4
+  const vents=(...parts)=>aboard(31,2,[relic(k++,...parts)]),fills=rule(96,2,1),pays=rule(1,3,2**44)
+  assert.equal(refusal(vents(rule(34)),21),'Nothing here builds up pressure');assert.equal(refusal(vents(fills),21),'Nothing you have uses the valve')
+  const s=vents(fills,pays);assert.equal(refusal(s,21),'No pressure yet');assert.equal(refusal({...s,phase:'escape'},21),'Nudge first')
+ }
  assert.equal(refusal(s,5),'Diamonds rest on this spin');assert.equal(refusal({...s,phase:'escape'},4),'Nudge first')
 }
 console.log('[spoken] ok met='+[...met].join())

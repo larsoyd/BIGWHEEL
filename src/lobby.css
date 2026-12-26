@@ -1,6 +1,6 @@
 /* Title sequence. The cabinet, skyline, light rig and 3D marque stay live. */
 #game[data-lobby] :is(#cash,#warning,#award,#secret,#result,#skyFX,#effects):not(.faint){display:none;opacity:0}
-:is(#award,#secret){transition:display .12s allow-discrete}
+#game[data-lobby] :is(#award,#secret){transition:display .12s allow-discrete}
 /* too faint to see, but painted, so no gradient or shadow is new when the game opens */
 .away{opacity:.001;pointer-events:none!important}
 #game[data-lobby] #spin span:after{animation-play-state:paused}
@@ -34,7 +34,7 @@
 .billboard .carry{font:2.18em/1.4 Tall;letter-spacing:.06em;text-shadow:0 .1em .14em #000;margin:1.03em 0 -.36em}
 .launch{display:grid;place-items:center;grid-template-columns:100%;width:47em;height:15.5em;margin:2.55em auto 1em;background:var(--push) center /100% 100% no-repeat;filter:drop-shadow(0 1em .7em #0d020dcc) drop-shadow(0 0 1.7em #ff371e60);text-transform:uppercase}
 .launch .inscription{position:relative;top:-5%;width:54%;font:4.7em/1 Head;letter-spacing:.044em;color:#fff2ba;text-shadow:0 .055em #bc5e12,0 .11em #480404,0 .16em .18em #430009}
-.launch:hover:enabled,.launch:focus-visible{filter:drop-shadow(0 0 1.25em #ff5b2b) brightness(1.17);transform:scale(1.048)}
+.launch:hover:enabled,.launch:focus-visible:where(:not(.quiet)){filter:drop-shadow(0 0 1.25em #ff5b2b) brightness(1.17);transform:scale(1.048)}
 .launch:active:enabled{transform:translateY(.57em) scale(.976,.92);filter:brightness(1.35)}
 .billboard:has(.carry) .launch{margin:1em auto .6em}
 .billboard nav{display:flex;justify-content:center;gap:1.15em}
@@ -57,7 +57,7 @@
 .audition .launch:disabled{filter:saturate(.3) brightness(.7)}
 .audition .ticket{position:absolute;left:5em;bottom:3.7em;font-size:2.31em}
 .audition .ticket[data-door=skip]{left:auto;right:5em}
-#lobby button:focus-visible{outline:.26rem solid #fff4bf;outline-offset:.26rem;border-radius:1.2em}
+#lobby button:focus-visible:where(:not(.quiet)){outline:.26rem solid #fff4bf;outline-offset:.26rem;border-radius:1.2em}
 #lobby .launch:focus-visible{border-radius:50%}
 @media(max-aspect-ratio:11/10){
  #game{--house:0px;--table:0px}
