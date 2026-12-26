@@ -13,7 +13,8 @@ function tokens(text,contracts){
   const [token]=lex.exec(text),here=JSON.stringify(text.slice(at,at+60))
   at+=token.length
   if(/^(\s|\/\/|\/\*)/.test(token))continue
-  if(!clauses.includes(token)){
+  // always is a contract only before the name of what it watches
+  if(!clauses.includes(token)||token==='always'&&!/^\s+(?!as\b)\w/.test(text.slice(at))){
    assert(!owed||token==='{'||token===';','a contract without a body: '+here)
    owed=false;out.push(token)
    continue
@@ -51,7 +52,7 @@ for(const [name,text] of sources){
  kept.forEach((token,i)=>{
   const path=kept[i+1]===':'&&kept[i+2]===':'?token+'::'+kept[i+3]:token
   assert(!foreign.test(token)&&!foreign.test(path),name+' uses '+path)
-  if(kept[i+1]==='!'&&'([{'.includes(kept[i+2])&&/^\w+$/.test(token))assert(macros.has(token),name+' uses '+token+'!')
+  if(kept[i+1]==='!'&&'([{'.includes(kept[i+2])&&/^(?!(?:if|while|match|return|in)$)\w+$/.test(token))assert(macros.has(token),name+' uses '+token+'!')
  })
  tally.files++;tally.tokens+=kept.length;tally.contracts+=text.match(/^\s*(requires|ensures|ghost)\b/gm)?.length??0
 }
@@ -70,18 +71,20 @@ pub fn f(a: u8) -> u8
     requires { a ≤ 3 }
     ensures same { (i : ℕ) → result ≡ a }
 {
-    let b = { a };
+    let always = { a };
+    let b = if always as u16 > 1 { always } else { a };
     b
 }
 `
 audit(sample)
 const spoilt={
- 'a line of code goes':t=>plain(t).replace('    let b = { a };\n',''),
- 'a contract takes the body along':t=>plain(t).replace(/\{\n    let b[^]*?\n\}/,''),
+ 'a line of code goes':t=>plain(t).replace('    let always = { a };\n',''),
+ 'a contract takes the body along':t=>plain(t).replace(/\{\n    let always[^]*?\n\}/,''),
  'a contract stays':t=>plain(t)+'fn g()\n    ensures { true }\n{}',
+ 'a contract on what is written stays':t=>plain(t)+'fn g()\n    always io { true }\n{}',
  'a field goes':t=>plain(t).replace('    pub a: u8,\n',''),
  'a number changes':t=>plain(t).replace('u8','u16'),
- 'two lines change places':t=>plain(t).replace('{ a };\n    b','b;\n    { a }'),
+ 'two lines change places':t=>plain(t).replace(/(    let always.*\n)(.*\n)/,'$2$1'),
  'nothing is taken off':t=>t
 }
 for(const [fault,made] of Object.entries(spoilt)){

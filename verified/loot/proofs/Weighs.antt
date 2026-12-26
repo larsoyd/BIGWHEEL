@@ -225,7 +225,7 @@ odds-crown-loop-p-preserved known =
     let bank = known.args.bank in
     let p = known.loop-p.p in
     let value : ℕ → ℕ = λ p. tried_by t f m all b p bank in
-    step (λ n. known.if-open.best ≡ best_pick (may_pick f m) value n) p 3 _ known.loop-p-test.is omega
+    step (λ n. known.if-open.best ≡ best_pick (may_pick f m) value n) p 6 _ known.loop-p-test.is omega
       (elim known.if-open.branch
         [ inl way ↦
             let tried : way.tried_at-n.result ≡ value p =
@@ -259,14 +259,14 @@ odds-crown-returns known =
     let b = known.args.b.now in
     let all = known.args.all in
     let bank = known.args.bank in
-    let ends : known.loop-p.p ≡ 3 = omega in
+    let ends : known.loop-p.p ≡ 6 = omega in
     let blind : b.peek ≡ false = blinded b.peek f.twice m.turn known.if-twice-turn.is known.requires.blind in
     known.loop-p.invariant ∙ ap (best_pick (may_pick f m) (λ p. tried_by t f m all b p bank)) ends
     ∙ sym
         (ap
           (λ c.
             cond c (summed 16 (λ i. get_or f.odds i 0 * chosen_by t f m all b i bank))
-              (best_pick (may_pick f m) (λ p. tried_by t f m all b p bank) 3))
+              (best_pick (may_pick f m) (λ p. tried_by t f m all b p bank) 6))
           blind)
 
 short : (goal bank : ℕ) → bank < goal → leb goal bank ≡ false

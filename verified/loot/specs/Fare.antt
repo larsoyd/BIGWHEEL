@@ -64,15 +64,16 @@ abbrev pub only_if : Bool → Option Play → Option Play
 only_if c o = cond c o None
 
 mod _ (f : Floor) (rules : List Rule) where
-  -- The moves: three picks, a look ahead, keeping a landing, and four nudges
+  -- The moves: six picks, then a look ahead, keeping a landing, and four nudges
+  abbrev pub resting : Play → (move : ℕ) → Throw → Option Play
+  resting p zero throw = only_if (eqb p.rest 0) (look f p rules throw.roll)
+  resting p (suc zero) throw = only_if (ltb 0 p.rest && eqb p.phase 0) (Some (rests p.now (still p.found)))
+  resting p (suc (suc k)) throw =
+      only_if (ltb 0 p.rest && eqb p.now.turn (p.before.turn + 1)) (nudge f p rules (eqb (k % 2) 1) (k / 2 + 1))
+
   abbrev pub turned : Play → (move : ℕ) → Throw → Option Play
-  turned p zero throw = only_if (eqb p.rest 0 && ltb p.now.turn 12) (spin f p rules 0 throw)
-  turned p (suc zero) throw = only_if (eqb p.rest 0 && ltb p.now.turn 12) (spin f p rules 1 throw)
-  turned p (suc (suc zero)) throw = only_if (eqb p.rest 0 && ltb p.now.turn 12) (spin f p rules 2 throw)
-  turned p (suc (suc (suc zero))) throw = only_if (eqb p.rest 0) (look f p rules throw.roll)
-  turned p (suc (suc (suc (suc zero)))) throw =
-      only_if (ltb 0 p.rest && eqb p.phase 0) (Some (rests p.now (still p.found)))
-  turned p (suc (suc (suc (suc (suc k))))) throw = only_if (ltb 0 p.rest && eqb p.now.turn (p.before.turn + 1)) (nudge f p rules (eqb (k % 2) 1) (k / 2 + 1))
+  turned p move throw =
+      cond (ltb move 6) (only_if (eqb p.rest 0 && ltb p.now.turn 12) (spin f p rules move throw)) (resting p (move - 6) throw)
 
   abbrev pub any_move : Play → (move roll : ℕ) → Option Play
   any_move p move roll = turned p move (dice f roll)
@@ -88,11 +89,11 @@ mod _ (f : Floor) (rules : List Rule) where
 
     -- What the best play of a floor is worth, summed over all rolls, each as likely as the next
     unfoldable pub fare_of : (turns : ℕ) → Play → ℕ
-    fare_of = best_worth (chances f) 9 any_move stops
+    fare_of = best_worth (chances f) 12 any_move stops
 
     -- The same as a share, where each move rounds to one side
     unfoldable pub fare : (up : Bool) → Play → ℕ
-    fare up p = near_worth (chances f) 9 any_move stops up (to_come p) p
+    fare up p = near_worth (chances f) 12 any_move stops up (to_come p) p
 
     -- What one move is worth if the best play follows
     abbrev pub move_worth : (up : Bool) → Play → (move : ℕ) → ℕ

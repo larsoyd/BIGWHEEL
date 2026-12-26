@@ -1,12 +1,12 @@
 -- A survey goes through the landings of a spin one by one, and what it knew of earlier ones stays true
 
-from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌-◌, ◌<◌
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌-◌, ◌/◌, ◌<◌
 from RattleGenerated.Prelude use Bool, List, cond, eqb, false, inl, inr, length, refl, true, ◌&&◌, ◌≡◌, ◌⊎◌
 from native.List use elements, get_or, lengths, set
-from std.Path use subst, sym
+from std.Path use subst, sym, ◌∙◌
 from Rattle.loot.crate.proofs.Leads use leads_bound
 from Rattle.loot.specs use
-    Bound, Laid, Leads, Moved, Told, dead, has, land, leave, saved, seen_as, shut_spot, shut_way, skulls, struck, total,
+    Bound, Laid, Leads, Moved, Told, dead, has, land, leave, may_pick, saved, seen_as, shut_spot, shut_way, skulls, struck, total,
     ways
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, odds-Board as Board, odds-Spot as Spot,
@@ -77,6 +77,24 @@ mod _
       let l = seen_as f rules m view x true fled in
       leads_bound f rules table spent l (land f spent rules l) w size sum early known
 
+  -- A pick that is shut asks for nothing
+  pub laid_past :
+      (table : Table) (b : Board) (x : ℕ) → may_pick f m (x / 16) ≡ false → Laid f rules table m view x b
+      → Laid f rules table m view (suc x) b
+  laid_past table b x shut_ known =
+      ( known.0
+      , λ i low open_. known.1 i (before i low open_) open_
+      , λ some i low open_. known.2 some i (before i low open_) open_)
+    where
+      before : (i : ℕ) → i < suc x → may_pick f m (i / 16) ≡ true → i < x
+      before i low open_ =
+          let place : (i < x) ⊎ (i ≡ x) = omega in
+          elim place
+            [ inl less ↦ less
+            | inr same ↦
+                let both : true ≡ false = sym (subst (λ n. may_pick f m (n / 16) ≡ true) same open_) ∙ shut_ in
+                absurd (grind_qf only (both)) ]
+
   mod _
       (table : Table) (b : Board) (x : ℕ) (s : Spot) (stays : x < length b.stay) (known : Laid f rules table m view x b)
       (told : Told f rules table m (seen_as f rules m view x false false) s)
@@ -86,9 +104,12 @@ mod _
         spread shut_spot (λ _ s'. Bound table f.goal (ways f (m.turn + 1)) s'.way) b.stay x s stays
           (told_bound table (seen_as f rules m view x false false) s told) i (λ _. known.0.0 i)
 
-    stay_told : (i : ℕ) → i < suc x → Told f rules table m (seen_as f rules m view i false false) (get_or (set b.stay x s) i shut_spot)
+    stay_told :
+        (i : ℕ) → i < suc x → may_pick f m (i / 16) ≡ true
+        → Told f rules table m (seen_as f rules m view i false false) (get_or (set b.stay x s) i shut_spot)
     stay_told i low =
-        spread shut_spot (λ i s'. Told f rules table m (seen_as f rules m view i false false) s') b.stay x s stays told i
+        spread shut_spot (λ i s'. may_pick f m (i / 16) ≡ true → Told f rules table m (seen_as f rules m view i false false) s')
+          b.stay x s stays (λ _. told) i
           (elim [ inl before ↦ known.1 i before | inr past ↦ absurd (omega (low, past)) ])
 
     -- Without a nudge in hand only the landing itself counts
@@ -113,8 +134,10 @@ mod _
               spread shut_way (λ _ w. Bound table f.goal (ways f (m.turn + 1)) w) b.fled x three flees
                 (moved_bound table x true three second) i (λ _. known.0.2 i))
         , stay_told
-        , λ _ i low.
-            ( spread shut_way (λ i w. Moved f rules table m view i false w) b.moved x two moves first i
-              (elim [ inl before ↦ (known.2 some i before).0 | inr past ↦ absurd (omega (low, past)) ])
-            , spread shut_way (λ i w. Moved f rules table m view i true w) b.fled x three flees second i
-              (elim [ inl before ↦ (known.2 some i before).1 | inr past ↦ absurd (omega (low, past)) ])))
+        , λ _ i low open_.
+            ( spread shut_way (λ i w. may_pick f m (i / 16) ≡ true → Moved f rules table m view i false w) b.moved x two moves
+                (λ _. first) i
+                (elim [ inl before ↦ (λ open_. (known.2 some i before open_).0) | inr past ↦ absurd (omega (low, past)) ]) open_
+            , spread shut_way (λ i w. may_pick f m (i / 16) ≡ true → Moved f rules table m view i true w) b.fled x three flees
+                (λ _. second) i
+                (elim [ inl before ↦ (λ open_. (known.2 some i before open_).1) | inr past ↦ absurd (omega (low, past)) ]) open_))

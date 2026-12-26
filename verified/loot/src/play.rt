@@ -44,7 +44,7 @@ pub struct Play {
     /// The floor's hidden bonus and its turn: 1 is a spin, 2 a nudge and 3 a reroll
     pub found: u8,
     pub found_turn: u8,
-    ghost places: { pick < 3 × fell < 16 × wedge < 16 × origin < 16 × stood < 16 × shut < 65536 × fate ≤ 16 },
+    ghost places: { pick < 6 × fell < 16 × wedge < 16 × origin < 16 × stood < 16 × shut < 65536 × fate ≤ 16 },
     ghost state: { rest ≤ 3 × phase ≤ 6 × pushed ≤ 2 × first ≤ 40000000000 },
     ghost bonus: { found ≤ 3 × found_turn ≤ 12 },
     ghost spun: { 0 < rest → 0 < before.left × now.turn ≡ before.turn + 1 },
@@ -203,7 +203,7 @@ pub fn look(f: &Floor, p: &Play, rules: &[Rule], roll: u64) -> Option<Play>
 }
 
 fn landing(f: &Floor, p: &Play, pick: u8, wedge: u8) -> Landing
-    requires { pick < 3 × wedge < 16 }
+    requires { pick < 6 × wedge < 16 }
     ensures { result ≡ specs.landing f.now p.now pick wedge }
 {
     Landing { pick, wedge, nudged: false, fled: false, skulls: skulls(f, &p.now), view: view(f, p.now.bank) }
@@ -222,7 +222,7 @@ pub fn blanked(o: &Outcome) -> Outcome
 {
     let mut out = *o;
     out.points = 0;
-    out.totals = [0; 32];
+    out.totals = [0; TOTALS];
     out
 }
 
@@ -239,7 +239,7 @@ fn with_first(f: &Floor, p: &Play, o: &Outcome) -> Outcome
 
 /// The wedge that a spin falls on. When it falls twice, the one that pays more counts
 fn fallen(f: &Floor, p: &Play, rules: &[Rule], pick: u8, throw: &Throw) -> u8
-    requires { pick < 3 }
+    requires { pick < 6 }
     ensures { result ≡ specs.fallen f.now p.now rules.now pick throw.now }
     ensures small { result < 16 }
 {
@@ -257,7 +257,7 @@ fn fallen(f: &Floor, p: &Play, rules: &[Rule], pick: u8, throw: &Throw) -> u8
 
 /// Spins with the picked suit. A low die uncovers the floor's hidden bonus
 pub fn spin(f: &Floor, p: &Play, rules: &[Rule], pick: u8, throw: &Throw) -> Option<Play>
-    requires { pick < 3 }
+    requires { pick < 6 }
     ensures { result ≡ specs.spin f.now p.now rules.now pick throw.now }
 {
     if (p.phase != READY) | (p.now.left == 0) | !open(f, &p.now, pick) || veiled(f, p, rules) {
@@ -391,7 +391,7 @@ pub fn retold(f: &Floor, p: &Play, rules: &[Rule]) -> (Landing, Outcome)
 
 /// What a pick pays, summed over all parts of the wheel
 pub fn outlook(f: &Floor, p: &Play, rules: &[Rule], pick: u8) -> u64
-    requires { pick < 3 }
+    requires { pick < 6 }
     ensures small { result ≤ 1280000000000 }
 {
     let mut sum = 0;
@@ -412,6 +412,7 @@ fn equal(a: &Moment, b: &Moment) -> bool
         & (a.last == b.last) & (a.hit == b.hit) & (a.heat == b.heat) & (a.seen == b.seen) & (a.landed == b.landed)
         & (a.lamps == b.lamps) & (a.grow == b.grow) & (a.rust == b.rust) & (a.charge == b.charge) & (a.lull == b.lull)
         & (a.alert == b.alert) & (a.keep == b.keep) & (a.ward == b.ward)
+        & (a.steam == b.steam) & (a.hold == b.hold) & (a.quest == b.quest) & (a.purse == b.purse) & (a.tell == b.tell)
 }
 
 /// Whether the last landing leads to the moment and the phase that a saved floor claims

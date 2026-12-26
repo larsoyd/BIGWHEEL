@@ -67,7 +67,7 @@ unfoldable pub struck : Floor → Moment → List Rule → Landing → Outcome
 struck f m rules l = cond (dead l) (saved f l.wedge rules) (land f m rules l)
 
 abbrev pub blanked : Outcome → Outcome
-blanked o = record o { points = 0; totals = replicate 32 0 }
+blanked o = record o { points = 0; totals = replicate 40 0 }
 
 -- What a nudge adds when a relic pays both landings
 abbrev pub with_first : Floor → Play → Outcome → Outcome

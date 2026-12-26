@@ -170,10 +170,11 @@ fn valve(kit: &mut Kit, inks: &Inks, r: N, at: At) {
     let stem = kit.put(stem, at);
     kit.show(stem, inks.trim, 40, 0);
     let on = (at.0, at.1, at.2 + N(110));
-    let rim = kit.hoop(r.cent(84), r.cent(13), 36);
+    let fine = if r < N(160) { 20 } else { 36 };
+    let rim = kit.hoop(r.cent(84), r.cent(13), fine);
     let bar = kit.block(r.cent(168), r.cent(18), r.cent(16), ZERO);
     let other = kit.set(bar, HERE, (ZERO, ZERO, N(900)));
-    let hub = kit.ball(r.cent(24), r.cent(24), r.cent(20), 16);
+    let hub = kit.ball(r.cent(24), r.cent(24), r.cent(20), fine / 2);
     let wheel = kit.group(&[rim, bar, other, hub]);
     let wheel = kit.put(wheel, on);
     let turn = kit.hinge(0, on, 2, ZERO, N(-2700));
@@ -220,7 +221,7 @@ fn purse(kit: &mut Kit, inks: &Inks, r: N, at: At) {
 /// What sits in front says what the card waits for
 pub fn front(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
     let (at, r) = (body.front, body.face);
-    if role.stores && kit.chance(70) {
+    if role.stores && (role.cue == STEAM || kit.chance(70)) {
         return gauge(kit, inks, r, at);
     }
     match role.cue {
@@ -237,7 +238,8 @@ pub fn front(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
         NUDGE => arrows(kit, inks, r, at, false),
         SWITCH => arrows(kit, inks, r, at, true),
         PURSE => purse(kit, inks, r, at),
-        CARGO => valve(kit, inks, r, at),
+        CARGO | STEAM => valve(kit, inks, r, at),
+        HOLD => crate_box(kit, r * N(2), (at.0, at.1, at.2 - r.cent(20)), ZERO),
         _ => {
             let on = plate(kit, inks, r.cent(74), at);
             kit.see(sight::JEWEL);
@@ -246,6 +248,72 @@ pub fn front(kit: &mut Kit, inks: &Inks, role: &Role, body: &Body) {
             kit.show(gem, inks.glow, 1, 0);
         }
     }
+}
+
+/// A wooden box with a frame and a brace across its front
+fn crate_box(kit: &mut Kit, size: N, at: At, turn: N) {
+    kit.see(sight::CASE);
+    let (half, bar) = (size.cent(50), size.cent(17));
+    let core = kit.block(size.cent(92), size.cent(92), size.cent(92), size.cent(3));
+    let core = kit.set(core, at, (ZERO, turn, ZERO));
+    kit.show(core, 0, 30, 0);
+    let edge = half - bar.cent(50);
+    let rail = kit.block(size, bar, size, size.cent(3));
+    let (low, high) = (kit.put(rail, (ZERO, -edge, ZERO)), kit.put(rail, (ZERO, edge, ZERO)));
+    let post = kit.block(bar, size.cent(80), size, ZERO);
+    let (left, right) = (kit.put(post, (-edge, ZERO, ZERO)), kit.put(post, (edge, ZERO, ZERO)));
+    let brace = kit.block(bar, size.cent(104), size.cent(97), ZERO);
+    let brace = kit.set(brace, HERE, (ZERO, ZERO, N(-450)));
+    let wood = kit.group(&[low, high, left, right, brace]);
+    let wood = kit.set(wood, at, (ZERO, turn, ZERO));
+    kit.show(wood, 2, 30, 0);
+}
+
+/// Two or three boxes, one on the other
+fn crates(kit: &mut Kit, r: N, at: At) {
+    let size = r.cent(160);
+    let turn = kit.between(-200, 200);
+    crate_box(kit, size, above(at, size.cent(46)), turn);
+    let next = kit.between(-350, 350);
+    let shift = kit.between(-30, 30);
+    crate_box(kit, size.cent(74), (at.0 + shift, at.1 + size.cent(131), at.2), next);
+}
+
+/// The wheel of a valve, lying flat on its stem
+fn handwheel(kit: &mut Kit, inks: &Inks, r: N, at: At) {
+    kit.see(sight::VALVE);
+    let stem = kit.turned(16, &[(r.cent(60), N(-20)), (r.cent(60), N(30)), (r.cent(26), N(60)), (r.cent(26), N(190))]);
+    let stem = kit.put(stem, at);
+    kit.show(stem, inks.trim, 40, 0);
+    let up = above(at, N(180));
+    let rim = kit.hoop(r.cent(130), r.cent(19), 36);
+    let bar = kit.block(r.cent(258), r.cent(26), r.cent(24), ZERO);
+    let bars = kit.round(bar, 3, ZERO);
+    let hub = kit.ball(r.cent(38), r.cent(38), r.cent(34), 16);
+    let wheel = kit.group(&[rim, bars, hub]);
+    let wheel = kit.set(wheel, up, (N(900), ZERO, ZERO));
+    let turn = kit.hinge(0, up, 1, ZERO, N(2700));
+    kit.show(wheel, 3, 50, turn);
+}
+
+/// A pipe on the left with a valve and a puff over its mouth
+pub fn vent(kit: &mut Kit, inks: &Inks, body: &Body) {
+    let (x, y, z) = (-body.side.0, body.side.1, body.side.2);
+    let out = x - N(170);
+    let pipe = kit.tube(N(56), N(56), 12, 4, &[(x + N(90), y, z), (x - N(100), y, z), (out, y + N(70), z), (out, y + N(230), z)]);
+    let lip = kit.hoop(N(62), N(26), 18);
+    let lip = kit.set(lip, (out, y + N(226), z), (N(900), ZERO, ZERO));
+    let pipes = kit.group(&[pipe, lip]);
+    kit.show(pipes, inks.trim, 60, 0);
+    let rise = kit.slider(0, 1, ZERO, N(70));
+    let mut puffs = Vec::new();
+    for (dx, dy, r) in [(0, 250, 62), (-46, 330, 78), (34, 390, 88)] {
+        let ball = kit.ball(N(r), N(r), N(r), 12);
+        puffs.push(kit.put(ball, (out + N(dx), y + N(dy), z)));
+    }
+    let puff = kit.group(&puffs);
+    kit.show(puff, 8, 60, rise);
+    valve(kit, inks, N(118), (x - N(40), y, z + N(50)));
 }
 
 fn coins(kit: &mut Kit, inks: &Inks, r: N, at: At) {
@@ -402,6 +470,8 @@ pub fn top(kit: &mut Kit, inks: &Inks, gain: u8, body: &Body) {
         WHEEL => wheel(kit, inks, r, at),
         SIGHT => lens(kit, inks, r, at),
         SHELTER => roof(kit, inks, r, at),
+        PRESSURE => handwheel(kit, inks, r, at),
+        FREIGHT => crates(kit, r, at),
         _ => crown(kit, inks, r, at),
     }
 }

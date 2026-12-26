@@ -3,15 +3,17 @@ mod Rows ⦃this_target : ThisTarget⦄ where
 
 -- The loops that fill the rows of the solver's table
 
-from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
 from RattleGenerated.Prelude use cond, drop, false, inl, inr, leb, length, ltb, max, min, take, true, ◌++◌, ◌||◌, ◌≡◌
 from native.List use get_or, lengths, set
+from native.Nat use mul_assoc, pow-succ'
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.needs use
     odds-gather-loop-k-preserved-goal, odds-gather-overflow_add-sum-goal, odds-gather-overflow_mul-sum-goal,
     odds-lift-loop-k-preserved-goal, odds-rise-loop-bank-preserved-goal, odds-rise-loop-k-2-init-goal,
     odds-rise-loop-k-2-preserved-goal, odds-rise-loop-k-preserved-goal, odds-rise_past-loop-bank-preserved-goal,
-    odds-rise_past-returns-then-gain-eq0-goal, odds-ways-overflow_mul-n-goal, odds-ways-returns-goal
+    odds-rise_past-returns-then-gain-eq0-goal, odds-ways-loop-k-preserved-goal, odds-ways-overflow_mul-n-goal,
+    odds-ways-returns-goal
 from Rattle.loot.crate.proofs.Board use read_is
 from Rattle.loot.crate.proofs.Grains use packs_one
 from Rattle.loot.crate.proofs.Sums use factor_low, nothing_left, ways_fit
@@ -152,6 +154,17 @@ odds-ways-overflow_mul-n known =
     let more = factor_low known.loop-k.n f.parts known.loop-k.k omega known.loop-k-test.is in
     let all = ways_fit f known.args.turn omega omega known.requires.1 in
     omega (more, all, known.loop-k.invariant)
+
+pub odds-ways-loop-k-preserved {𝓁} : odds-ways-loop-k-preserved-goal {𝓁}
+odds-ways-loop-k-preserved known =
+    let k = known.loop-k.k in
+    let n = known.loop-k.n in
+    let parts = known.args.f.now.parts in
+    let next : (k + 1) % 2 ^ 8 ≡ suc k = grind_qf only (known.loop-k-test.is) in
+    let more : 12 - k ≡ suc (12 - suc k) = omega in
+    ap (λ i. known.n.result * parts ^ (12 - i)) next ∙ ap (λ n. n * parts ^ (12 - suc k)) known.n.is
+    ∙ mul_assoc n parts (parts ^ (12 - suc k)) ∙ ap (λ x. n * x) (sym (pow-succ' parts (12 - suc k)))
+    ∙ ap (λ i. n * parts ^ i) (sym more) ∙ known.loop-k.invariant
 
 pub odds-ways-returns {𝓁} : odds-ways-returns-goal {𝓁}
 odds-ways-returns known =

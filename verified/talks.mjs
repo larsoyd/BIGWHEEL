@@ -100,11 +100,13 @@ function apart(roll){
 function crafted(roll){
  const none=[1,0,0,0],fits=(...part)=>ask(orders.cards,1,3,0,3,part,none,none,none).length>0,some=list=>list[roll(list.length)],upto=n=>Array.from({length:n},(_,i)=>i)
  const needs=upto(53).map(i=>2**i).filter(n=>fits(n,0,1,1)),always=needs.at(-1)*2-1,counts=upto(99).filter(n=>fits(1,n,1,1)),sizes=[1,2,3,5,9,16,60,1000,2**20].filter(n=>fits(1,0,1,n))
- const blank=read(ask(orders.deal,1+roll(LAST),d.base())),effects=upto(256).filter(n=>fits(1,0,n,1))
+ const blanks=[ask(orders.deal,1+roll(LAST),d.base()),ask(orders.sail,1+roll(LAST),d.base())].map(read),effects=upto(256).filter(n=>fits(1,0,n,1))
  for(const does of [...effects,...effects]){
   const copies=1+roll(5),part=()=>[roll(3)?always:some(needs)+some(needs),roll(4)?0:some(counts),roll(3)?does:1+roll(does),some(sizes)]
   const relics=upto(copies).map(i=>({k:i+1+(roll(20)?0:roll(140)),rank:roll(4),face:i+1,parts:upto(1+roll(4)).map(part).map(([needs,counts,does,size])=>({needs,counts,does,size}))}))
-  const pack=write({...blank,seed:roll(WORD),stage:2,picks:1,build:[blank.offers[0],...relics.slice(1)],offers:relics.slice(0,1),entry:{...blank.entry,site:roll(11)}})
+  // four numbers in a row are the rules of one floor
+  const blank=some(blanks),house=blank.age&&roll(2)?upto(1+roll(4)).map(i=>({k:112+i,rank:0,face:0,parts:upto(1+roll(4)).map(part).map(([needs,counts,does,size])=>({needs,counts,does,size}))})):[]
+  const pack=write({...blank,house,seed:roll(WORD),stage:2,picks:1,build:[blank.offers[0],...relics.slice(1)],offers:relics.slice(0,1),entry:{...blank.entry,site:roll(11)}})
   for(const card of relics){
    for(const words of [shapeWords,seenWords])ask(words(roll(WORD),card))
    if(!roll(4))ask(nameWords(roll(WORD),card))
@@ -124,7 +126,7 @@ function crafted(roll){
  }
 }
 // Cards for every place in the deck. A strength is worked out for each, which takes its time
-function cards(roll){for(let i=0;i<100;i++)ask(orders.card,d.base(),roll(WORD),roll(80))}
+function cards(roll){for(let i=0;i<120;i++)ask(orders[['card','cast','tries'][i%3]],d.base(),roll(WORD),roll(80))}
 // The same question with a number off, missing or too many. The rules have to refuse it alike
 function damage(words,roll){
  const at=roll(words.length),odd=[0,1,2,3,255,256,65536,LAST,WORD,WORD+1,2**40+1,MOST,-1,.5,NaN]

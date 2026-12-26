@@ -12,6 +12,8 @@ pub const NUDGE: u8 = 7;
 pub const SWITCH: u8 = 8;
 pub const PURSE: u8 = 9;
 pub const CARGO: u8 = 10;
+pub const STEAM: u8 = 11;
+pub const HOLD: u8 = 12;
 
 /// What it gives
 pub const RAISE: u8 = 1;
@@ -22,6 +24,8 @@ pub const WHEEL: u8 = 5;
 pub const SIGHT: u8 = 6;
 pub const SHELTER: u8 = 7;
 pub const FORTUNE: u8 = 8;
+pub const PRESSURE: u8 = 9;
+pub const FREIGHT: u8 = 10;
 
 /// What it costs
 pub const WEIGHT: u8 = 1;
@@ -42,6 +46,8 @@ pub struct Role {
     pub toll: u8,
     /// Whether something in it adds up from spin to spin
     pub stores: bool,
+    /// Whether a valve lets out what it stores
+    pub vents: bool,
     pub rank: u8,
     pub sea: bool,
     pub style: bool,
@@ -59,6 +65,8 @@ fn cue(fact: u8) -> u8 {
         10 | 11 | 19 | 20 | 36 => SWITCH,
         22 | 25 | 33 | 34 => PURSE,
         28 => CARGO,
+        44 | 45 => STEAM,
+        47 | 48 => HOLD,
         _ => ALWAYS,
     }
 }
@@ -71,6 +79,8 @@ fn gain(does: u8) -> u8 {
         12 | 16 | 41 | 43 | 44 | 45 | 80 | 81 | 82 => WHEEL,
         46 => SIGHT,
         10 | 33 | 34 | 35 | 54 | 56 => SHELTER,
+        96 => PRESSURE,
+        97 => FREIGHT,
         17 | 18 | 32 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 55 | 57 => FORTUNE,
         _ => CHIPS,
     }
@@ -80,14 +90,14 @@ fn toll(does: u8) -> u8 {
     match does {
         28 | 29 | 67 | 69 | 70 | 71 | 72 => LOCK,
         26 | 27 | 65 => SPIKES,
-        24 | 25 | 66 => DRAIN,
+        24 | 25 | 66 | 100 | 101 => DRAIN,
         _ => WEIGHT,
     }
 }
 
 /// Reads the rules of a card. The fact that says most comes from the first line that has one
 pub fn role(parts: &[Rule], rank: u8, sea: bool, style: bool) -> Role {
-    let mut out = Role { cue: ALWAYS, suit: 4, number: 0, gain: 0, also: 0, toll: 0, stores: false, rank, sea, style };
+    let mut out = Role { cue: ALWAYS, suit: 4, number: 0, gain: 0, also: 0, toll: 0, stores: false, vents: false, rank, sea, style };
     for rule in parts {
         if rule.does == 0 {
             continue;
@@ -102,10 +112,11 @@ pub fn role(parts: &[Rule], rank: u8, sea: bool, style: bool) -> Role {
             out.also = gain(rule.does);
         }
         let taken = (rule.counts == 4) | (rule.counts == 5) | (rule.counts == 12) | (rule.counts == 14);
-        if (rule.counts > 0 && !taken) || (rule.does >= 7 && rule.does <= 9) || rule.does == 13 {
+        if (rule.counts > 0 && !taken) || (rule.does >= 7 && rule.does <= 9) || rule.does == 13 || rule.does == 96 {
             out.stores = true;
         }
-        for k in 1..44u8 {
+        out.vents = out.vents | has(rule.needs, 44);
+        for k in 1..49u8 {
             if !has(rule.needs, k) || cue(k) == ALWAYS {
                 continue;
             }
@@ -115,7 +126,9 @@ pub fn role(parts: &[Rule], rank: u8, sea: bool, style: bool) -> Role {
             if (k == 21) | (k == 31) {
                 out.suit = 0;
             }
-            if out.cue == ALWAYS || (out.cue == MATCH && cue(k) != MATCH) {
+            // pressure says most, and a match or a miss says least
+            let plain = (out.cue == MATCH) | (out.cue == MISS);
+            if out.cue == ALWAYS || (plain && cue(k) != out.cue) || cue(k) == STEAM {
                 out.cue = cue(k);
                 out.number = match k {
                     8 => 75,

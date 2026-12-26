@@ -1,4 +1,4 @@
-// Paints the models of dealt cards side by side
+// Paints the models of cards side by side, with AGE=0 those of the first dealt runs
 import {readFileSync,writeFileSync} from 'node:fs'
 import {ask} from '../src/engine.js'
 import {model,picture} from '../src/modeler.js'
@@ -10,13 +10,13 @@ if(!out)throw Error('usage: node forge/look.mjs OUT.png [first seed | first seed
 const sights=[...readFileSync(new URL('../verified/form/src/sight.rt',import.meta.url),'utf8').matchAll(/^pub const (\w+): u64/gm)].map(m=>m[1])
 const shows=words=>sights.filter((_,i)=>words[i>>5]/2**(i%32)%2>=1)
 const inks=JSON.parse(readFileSync(new URL('../art/rig.json',import.meta.url))).pal.flatMap(h=>h.match(/../g).map(s=>parseInt(s,16)/255))
-const base=ask(orders.base),numbered=i=>i%5===4?100+i%3:(i*37)%72
-const deal=(seed,k)=>readCards([1,...ask(orders.card,...base,seed,k)])[0]
+const base=ask(orders.base),make=process.env.AGE==='0'?orders.card:orders.cast,numbered=i=>i%5===4?100+i%3:(i*37)%72
+const deal=(seed,k)=>readCards([1,...ask(make,...base,seed,k)])[0]
 // a first seed may come with the thing that all of the models should be, as in 1:HAMMER
 const [first,only]=which.split(':'),picks=[]
 if(which.includes('/'))picks.push(...which.split(',').map(pair=>pair.split('/').map(Number)))
 else for(let i=0;picks.length<asked;i++){
- const seed=Number(first)+i,k=numbered(i),words=ask(orders.card,...base,seed,k)
+ const seed=Number(first)+i,k=numbered(i),words=ask(make,...base,seed,k)
  if(words.length&&(!only||shows(ask(seenWords(seed,readCards([1,...words])[0]))).includes(only)))picks.push([seed,k])
 }
 const count=picks.length,across=Math.min(count,Math.floor(1900/side)),down=Math.ceil(count/across)

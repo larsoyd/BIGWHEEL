@@ -1,6 +1,6 @@
 -- A plain count of how often best play clears a floor. Of the rules it knows only the game's own moves
 
-from Prim.Native.Nat use suc, zero, ℕ
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
 from RattleGenerated.Prelude use Bool, List, None, Option, Some, cond, eqb, false, leb, max, true, ◌&&◌, ◌||◌
 from Rattle.loot.specs.Odds use summed, ways
 from Rattle.loot.specs.Play use can_cash, look, nudge, spin, veiled
@@ -15,8 +15,12 @@ abbrev pub led_to : (Play → ℕ) → Option Play → ℕ
 led_to count None = 0
 led_to count (Some p) = count p
 
-abbrev pub best_third : (ℕ → ℕ) → ℕ
-best_third h = max (h 0) (max (h 1) (h 2))
+-- The best of the three suits, with the valve shut or open
+abbrev pub best_suit : (ℕ → ℕ) → ℕ
+best_suit h = max (h 0) (max (h 1) (h 2))
+
+abbrev pub best_spin : (ℕ → ℕ) → ℕ
+best_spin h = max (best_suit h) (best_suit (λ pick. h (3 + pick)))
 
 mod _ (f : Floor) (rules : List Rule) where
   -- Either side, one wedge or two
@@ -40,9 +44,9 @@ mod _ (f : Floor) (rules : List Rule) where
       cond (finished p) (ways f p.now.turn)
         (cond (veiled f p rules)
           (summed f.parts λ a.
-            best_third λ pick.
+            best_spin λ pick.
               led_to (λ seen. led_to (rested (played n)) (spin f seen rules pick (thrown 0 0))) (look f p rules a))
-          (best_third λ pick.
+          (best_spin λ pick.
             cond (f.twice && eqb p.now.turn 0)
               (summed f.parts λ a. summed f.parts λ b. led_to (rested (played n)) (spin f p rules pick (thrown a b)))
               (summed f.parts λ a. led_to (rested (played n)) (spin f p rules pick (thrown a 0)))))

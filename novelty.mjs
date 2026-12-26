@@ -1,5 +1,5 @@
 // How new the relics of many runs are, in names, shapes, colours and rules
-// FIRST RUNS [--fixed], where fixed reads the names and models that were tied to an effect
+// FIRST RUNS [--fixed] with the old fixed names and models, AGE=0 takes the first dealt runs
 import {availableParallelism} from 'node:os'
 import {isMainThread,parentPort,Worker,workerData} from 'node:worker_threads'
 import {ask} from './src/engine.js'
@@ -10,11 +10,11 @@ const numbers=[...Array.from({length:72},(_,k)=>k),100,101,102],letters=name=>na
 const add=(map,key,n=1)=>map.set(key,(map.get(key)??0)+n)
 const kept=()=>({cards:0,none:0,twins:0,refused:0,names:new Map,pairs:new Map,classes:new Map})
 function sample(first,runs,fixed){
- const out=kept(),base=ask(orders.base)
+ const out=kept(),base=ask(orders.base),make=process.env.AGE==='0'?orders.card:orders.cast
  for(let seed=first;seed<first+runs;seed++){
   const seen=new Set
   for(const k of numbers){
-   const dealt=ask(orders.card,...base,seed,k)
+   const dealt=ask(make,...base,seed,k)
    if(!dealt.length){out.none++;continue}
    const [card]=readCards([1,...dealt]),effect=card.parts[0].does
    let name,body,colours

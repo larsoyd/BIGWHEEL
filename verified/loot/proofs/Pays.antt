@@ -4,8 +4,9 @@ mod Pays ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use suc, ◌%◌, ◌+◌
 from RattleGenerated.Prelude use refl, ◌≡◌
 from Rattle.loot.crate.needs use
-    pay-counted-returns-goal, pay-counted-returns-then-t-eq0-goal, pay-first-returns-goal, pay-land-returns-goal,
-    pay-leave-invariant_of-result-goal, pay-leave-overflow_add-result-4-goal, pay-leave-returns-goal,
+    pay-counted-returns-goal, pay-counted-returns-then-t-eq0-goal, pay-did-returns-clause-small-goal, pay-did-returns-goal,
+    pay-first-returns-goal, pay-land-returns-goal,
+    pay-leave-invariant_of-result-goal, pay-leave-returns-goal,
     pay-paid-invariant_of-result-goal, pay-paid-overflow_add-base-2-goal, pay-paid-overflow_add-base-3-goal,
     pay-paid-overflow_add-base-goal, pay-paid-returns-goal, pay-raised-loop-k-init-goal,
     pay-raised-loop-k-preserved-goal, pay-raised-returns-goal, pay-saved-returns-goal, pay-sent-loop-by-init-goal,
@@ -30,7 +31,7 @@ pay-first-returns known = grind (read_is, lengths)
 
 pub pay-leave-returns {𝓁} : pay-leave-returns-goal {𝓁}
 unfolding leave
-pay-leave-returns known = grind (read_is, lengths)
+pay-leave-returns known = grind_qf
 
 pub pay-paid-returns {𝓁} : pay-paid-returns-goal {𝓁}
 unfolding paid
@@ -144,11 +145,12 @@ pay-paid-overflow_add-base-3 known =
       , known.ranges.m-invariant.gains
       , total_fits known.args.t.now 1 known.element-t.value known.requires refl known.element-t.is)
 
-pub pay-leave-overflow_add-result-4 {𝓁} : pay-leave-overflow_add-result-4-goal {𝓁}
-pay-leave-overflow_add-result-4 known =
-    omega
-      ( known.ranges.m-invariant.gains
-      , total_fits known.args.o.now.totals 30 known.element-t-14.value known.ranges.o-invariant.sums refl known.element-t-14.is)
+pub pay-did-returns {𝓁} : pay-did-returns-goal {𝓁}
+pay-did-returns known = sym (read_is known.args.t.now known.args.k known.element-t.value known.element-t.is)
+
+pub pay-did-returns-clause-small {𝓁} : pay-did-returns-clause-small-goal {𝓁}
+pay-did-returns-clause-small known =
+    total_fits known.args.t.now known.args.k known.element-t.value known.requires.2 known.requires.1 known.element-t.is
 
 pub pay-leave-invariant_of-result {𝓁} : pay-leave-invariant_of-result-goal {𝓁}
 pay-leave-invariant_of-result known = record {
@@ -162,4 +164,5 @@ pay-leave-invariant_of-result known = record {
       , grind_qf);
     gains = (grind_qf, grind_qf, grind_qf);
     skulls = (grind_qf, grind_qf);
+    gauges = (grind_qf, grind_qf, grind_qf, grind_qf, grind_qf);
   }

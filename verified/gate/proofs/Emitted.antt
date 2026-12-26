@@ -22,7 +22,7 @@ plays = then (get 0) (then (put 18446744073709551606) (then add (then (put 12) (
 abbrev pub moves : Code
 moves = then (get 0) (then (put 20) (then same (then (get 0) (then (put 18446744073709551606) (then add (then (put 7) (then less (then or done))))))))
 
--- function 130
+-- function 133
 abbrev pub newest : Code
 newest = block (then (get 0) (then (put 2) (then other (leave 0 (then (put 2) (then (put 1) (then (get 2) (then (put 2) (then same (then select (then (put 1) (then (get 1) (then (get 3) (then other (then select (then (put 1) (then (get 1) (then (get 4) (then same (then select give)))))))))))))))))))) (then (put 2) (then (put 0) (then (get 2) (then (put 2) (then same (then select done))))))
 

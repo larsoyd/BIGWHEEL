@@ -89,7 +89,7 @@
 .face,.inventory .entry{--text:1.65em}
 .effect i{font-style:normal;color:var(--way)}
 /* What an effect does as a picture, with its sign on the rim */
-.glyph{display:inline-block;width:1em;height:1em;background:var(--glyphs) calc(var(--x)*100%/6) calc((var(--y) + 4*var(--dye,0))*100%/11)/700% 1200% no-repeat;text-decoration:none;flex:none}
+.glyph{display:inline-block;width:1em;height:1em;background:var(--glyphs) calc(var(--x)*100%/6) calc((var(--y) + 5*var(--dye,0))*100%/14)/700% 1500% no-repeat;text-decoration:none;flex:none}
 .sign{display:grid;place-items:center;width:1.72em;height:1.72em;border-radius:50%;background:radial-gradient(circle at 50% 30%,var(--disc,#2a5a5e,#0b2a2e));box-shadow:inset 0 .06em .04em #ffffff40,inset 0 -.05em .05em #0006,0 .1em .14em #000b}
 .sign .glyph{font-size:1.36em}
 .sign>i{display:none}

@@ -11,7 +11,7 @@ from Rattle.loot.crate.proofs.Banks use leave_turn
 from Rattle.loot.crate.proofs.Counts use blind, played_on, played_over, played_turn, summed_flat
 from Rattle.loot.crate.proofs.Sums use summed_low, summed_same
 from Rattle.loot.specs use
-    Plan, Push, answered, begin, best_nudge, best_third, cleared, due, fall, falls_twice_now, finished, first, follow,
+    Plan, Push, answered, begin, best_nudge, best_spin, best_suit, cleared, due, fall, falls_twice_now, finished, first, follow,
     led_to, look, may_pick, nudge, nudge_landing, nudge_moment, nudge_outcome, nudge_play, nudge_start, on_skull, picks,
     played, pushes, reachable, rested, rolls_of, rolls_with, settle, spin, spin_landed, spin_landing, spin_lost, share,
     spin_outcome, spin_start, spun_by, stuck, summed, thrown, veiled, ways
@@ -285,13 +285,20 @@ mod _ (f : Floor) (rules : List Rule) (plan : Plan) (n : ℕ) where
             ∙ apart (veiled f p rules) seen_part bare_part
             ∙ sym (ap (λ c. cond (veiled f p rules) (plan_seen won_after p) (plan_blind won_after p c)) once)
 
--- The best of three picks is no less than any of them
-third_low : (h : ℕ → ℕ) (pick : ℕ) → h (min pick 2) ≤ best_third h
-third_low h zero = grind_qf
-third_low h (suc zero) = grind_qf
-third_low h (suc (suc k)) =
-    let last : min (suc (suc k)) 2 ≡ 2 = omega in
-    subst (λ i. h i ≤ best_third h) (sym last) (grind_qf)
+-- The best of six picks is no less than any of them
+pick_low : (h : ℕ → ℕ) (pick : ℕ) → h (min pick 5) ≤ best_spin h
+pick_low h pick =
+    let low : min pick 5 < 6 = omega in
+    any (min pick 5) low
+  where
+    any : (k : ℕ) → k < 6 → h k ≤ best_spin h
+    any zero low = omega
+    any (suc zero) low = omega
+    any (suc (suc zero)) low = omega
+    any (suc (suc (suc zero))) low = omega
+    any (suc (suc (suc (suc zero)))) low = omega
+    any (suc (suc (suc (suc (suc zero))))) low = omega
+    any (suc (suc (suc (suc (suc (suc k)))))) low = absurd (omega low)
 
 follow_low :
     (count high : Play → ℕ) (goes : Play → Play) (q : Play) (o : Option Play) (most : ℕ)
@@ -339,12 +346,12 @@ mod _ (f : Floor) (rules : List Rule) where
     seen_low :
         (known : List ℕ) (o : Option Play) → Gives (λ seen. seen.now.turn ≡ p.now.turn) o
         → led_to (λ seen. led_to (count known) (spin f seen rules (picks f rules plan past n seen) (thrown 0 0))) o
-          ≤ best_third (λ pick. led_to (λ seen. led_to high (spin f seen rules pick (thrown 0 0))) o)
+          ≤ best_spin (λ pick. led_to (λ seen. led_to high (spin f seen rules pick (thrown 0 0))) o)
     seen_low known None gives = omega
     seen_low known (Some seen) gives =
         omega
           ( spin_low known seen (picks f rules plan past n seen) (thrown 0 0) gives
-          , third_low (λ pick. led_to high (spin f seen rules pick (thrown 0 0))) (plan.pick past n seen))
+          , pick_low (λ pick. led_to high (spin f seen rules pick (thrown 0 0))) (plan.pick past n seen))
 
     blind_low : plan_blind f rules plan n past count p (falls_twice_now f rules p) ≤ blind f rules high p
         (picks f rules plan past n p)
@@ -374,20 +381,20 @@ mod _ (f : Floor) (rules : List Rule) where
         best : ℕ
         best =
             summed f.parts
-              (λ a. best_third λ pick. led_to (λ seen. led_to high (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+              (λ a. best_spin λ pick. led_to (λ seen. led_to high (spin f seen rules pick (thrown 0 0))) (look f p rules a))
         by_sight :
             (seen : Bool)
             → cond seen (plan_seen f rules plan n past count p)
                 (plan_blind f rules plan n past count p (falls_twice_now f rules p))
-              ≤ cond seen best (best_third (blind f rules high p))
+              ≤ cond seen best (best_spin (blind f rules high p))
         by_sight true =
             summed_low f.parts
               (λ a.
                 led_to (λ seen. led_to (count (a ∷ past)) (spin f seen rules (picks f rules plan past n seen) (thrown 0 0)))
                   (look f p rules a))
-              (λ a. best_third λ pick. led_to (λ seen. led_to high (spin f seen rules pick (thrown 0 0))) (look f p rules a))
+              (λ a. best_spin λ pick. led_to (λ seen. led_to high (spin f seen rules pick (thrown 0 0))) (look f p rules a))
               (λ a _. seen_low (a ∷ past) (look f p rules a) (look_reached p a))
-        by_sight false = omega (blind_low, third_low (blind f rules high p) (plan.pick past n p))
+        by_sight false = omega (blind_low, pick_low (blind f rules high p) (plan.pick past n p))
 
   mod _ (plan : Plan) where
     cleared_over :
@@ -470,18 +477,44 @@ mod _ (f : Floor) (rules : List Rule) where
               , played_on f rules n p is)
 
 -- The pick that gives the most, and the nudge that does if one gives more than the landing
-top_third : (ℕ → ℕ) → ℕ
-top_third h = cond (leb (max (h 1) (h 2)) (h 0)) 0 (cond (leb (h 2) (h 1)) 1 2)
+top_suit : (ℕ → ℕ) → ℕ
+top_suit h = cond (leb (max (h 1) (h 2)) (h 0)) 0 (cond (leb (h 2) (h 1)) 1 2)
 
-top_third_is : (h : ℕ → ℕ) → h (min (top_third h) 2) ≡ best_third h
-unfolding top_third
-top_third_is h = by_most (leb (max (h 1) (h 2)) (h 0)) (leb (h 2) (h 1)) refl refl
+top_suit_is : (h : ℕ → ℕ) → h (min (top_suit h) 2) ≡ best_suit h
+unfolding top_suit
+top_suit_is h = by_most (leb (max (h 1) (h 2)) (h 0)) (leb (h 2) (h 1)) refl refl
   where
     by_most : (a b : Bool) → leb (max (h 1) (h 2)) (h 0) ≡ a → leb (h 2) (h 1) ≡ b
-        → h (min (cond a 0 (cond b 1 2)) 2) ≡ best_third h
+        → h (min (cond a 0 (cond b 1 2)) 2) ≡ best_suit h
     by_most true b one two = grind_qf only (one)
     by_most false true one two = grind_qf only (one, two)
     by_most false false one two = grind_qf only (one, two)
+
+top_suit_low : (h : ℕ → ℕ) → top_suit h ≤ 2
+unfolding top_suit
+top_suit_low h = grind_qf only
+
+-- The best suit with the valve shut, or the best one with it open
+abbrev wide : (ℕ → ℕ) → (pick : ℕ) → ℕ
+wide h pick = h (3 + pick)
+
+top_spin : (ℕ → ℕ) → ℕ
+top_spin h = cond (leb (best_suit (wide h)) (best_suit h)) (top_suit h) (3 + top_suit (wide h))
+
+top_spin_is : (h : ℕ → ℕ) → h (min (top_spin h) 5) ≡ best_spin h
+unfolding top_spin
+top_spin_is h = by_half (leb (best_suit (wide h)) (best_suit h)) refl
+  where
+    by_half : (c : Bool) → leb (best_suit (wide h)) (best_suit h) ≡ c
+        → h (min (cond c (top_suit h) (3 + top_suit (wide h))) 5) ≡ max (best_suit h) (best_suit (wide h))
+    by_half true is =
+        let less : best_suit (wide h) ≤ best_suit h = grind_qf only (is) in
+        let place : min (top_suit h) 5 ≡ min (top_suit h) 2 = omega (top_suit_low h) in
+        ap h place ∙ top_suit_is h ∙ omega (less)
+    by_half false is =
+        let less : best_suit h < best_suit (wide h) = grind_qf only (is) in
+        let place : min (3 + top_suit (wide h)) 5 ≡ 3 + min (top_suit (wide h)) 2 = omega (top_suit_low (wide h)) in
+        ap h place ∙ top_suit_is (wide h) ∙ omega (less)
 
 abbrev to_right : (Bool → Bool → ℕ) → Bool
 to_right h = leb (max (h false false) (h false true)) (max (h true false) (h true true))
@@ -544,8 +577,8 @@ mod _ (f : Floor) (rules : List Rule) where
   best_plan = record {
       pick = λ _ n p.
         cond (ltb 0 p.fate)
-            (top_third (λ pick. led_to (rested f rules (played f rules n)) (spin f p rules pick (thrown 0 0))))
-          (top_third (blind f rules (rested f rules (played f rules n)) p));
+            (top_spin (λ pick. led_to (rested f rules (played f rules n)) (spin f p rules pick (thrown 0 0))))
+          (top_spin (blind f rules (rested f rules (played f rules n)) p));
       first = λ _ n q. top_push (played f rules n q) (λ right far. led_to (again n) (nudge f q rules right (cond far 2 1)));
       second =
           λ _ n q. top_push (played f rules n q)
@@ -573,24 +606,24 @@ mod _ (f : Floor) (rules : List Rule) where
     pick_ahead :
         (seen : Play) → ltb 0 seen.fate ≡ true
         → picks f rules best_plan past n seen
-            ≡ min (top_third (λ pick. led_to after_turn (spin f seen rules pick (thrown 0 0)))) 2
+            ≡ min (top_spin (λ pick. led_to after_turn (spin f seen rules pick (thrown 0 0)))) 5
     unfolding best_plan
     pick_ahead seen is =
         ap
           (λ c.
             min
-              (cond c (top_third (λ pick. led_to after_turn (spin f seen rules pick (thrown 0 0))))
-                (top_third (blind f rules after_turn seen))) 2) is
+              (cond c (top_spin (λ pick. led_to after_turn (spin f seen rules pick (thrown 0 0))))
+                (top_spin (blind f rules after_turn seen))) 5) is
 
     pick_blind : (p : Play) → ltb 0 p.fate ≡ false
-        → picks f rules best_plan past n p ≡ min (top_third (blind f rules after_turn p)) 2
+        → picks f rules best_plan past n p ≡ min (top_spin (blind f rules after_turn p)) 5
     unfolding best_plan
     pick_blind p is =
         ap
           (λ c.
             min
-              (cond c (top_third (λ pick. led_to after_turn (spin f p rules pick (thrown 0 0))))
-                (top_third (blind f rules after_turn p))) 2) is
+              (cond c (top_spin (λ pick. led_to after_turn (spin f p rules pick (thrown 0 0))))
+                (top_spin (blind f rules after_turn p))) 5) is
 
     mod _
       (p : Play) (count : List ℕ → Play → ℕ)
@@ -606,12 +639,12 @@ mod _ (f : Floor) (rules : List Rule) where
       seen_best :
           (known : List ℕ) (o : Option Play) → Gives (λ seen. (seen.now.turn ≡ p.now.turn) × (ltb 0 seen.fate ≡ true)) o
           → led_to (λ seen. led_to (count known) (spin f seen rules (picks f rules best_plan past n seen) (thrown 0 0))) o
-            ≡ best_third (λ pick. led_to (λ seen. led_to after_turn (spin f seen rules pick (thrown 0 0))) o)
+            ≡ best_spin (λ pick. led_to (λ seen. led_to after_turn (spin f seen rules pick (thrown 0 0))) o)
       seen_best known None gives = omega
       seen_best known (Some seen) gives =
           let h : ℕ → ℕ = λ pick. led_to after_turn (spin f seen rules pick (thrown 0 0)) in
           spin_same known seen (picks f rules best_plan past n seen) (thrown 0 0) gives.0 ∙ ap h (pick_ahead seen gives.1)
-          ∙ top_third_is h
+          ∙ top_spin_is h
 
       blind_same :
           plan_blind f rules best_plan n past count p (falls_twice_now f rules p)
@@ -645,24 +678,24 @@ mod _ (f : Floor) (rules : List Rule) where
           best : ℕ
           best =
               summed f.parts
-                (λ a. best_third λ pick. led_to (λ seen. led_to after_turn (spin f seen rules pick (thrown 0 0)))
+                (λ a. best_spin λ pick. led_to (λ seen. led_to after_turn (spin f seen rules pick (thrown 0 0)))
                     (look f p rules a))
           by_sight :
               (seen : Bool)
               → cond seen (plan_seen f rules best_plan n past count p)
                   (plan_blind f rules best_plan n past count p (falls_twice_now f rules p))
-                ≡ cond seen best (best_third (blind f rules after_turn p))
+                ≡ cond seen best (best_spin (blind f rules after_turn p))
           by_sight true =
               summed_same f.parts
                 (λ a.
                   led_to
                     (λ seen. led_to (count (a ∷ past)) (spin f seen rules (picks f rules best_plan past n seen) (thrown 0 0)))
                     (look f p rules a))
-                (λ a. best_third λ pick. led_to (λ seen. led_to after_turn (spin f seen rules pick (thrown 0 0)))
+                (λ a. best_spin λ pick. led_to (λ seen. led_to after_turn (spin f seen rules pick (thrown 0 0)))
                     (look f p rules a))
                 (λ a _. seen_best (a ∷ past) (look f p rules a) (look_ahead p a))
           by_sight false =
-              blind_same ∙ ap (blind f rules after_turn p) (pick_blind p unknown) ∙ top_third_is (blind f rules after_turn p)
+              blind_same ∙ ap (blind f rules after_turn p) (pick_blind p unknown) ∙ top_spin_is (blind f rules after_turn p)
 
   -- That plan clears a floor on exactly as many rolls as the count of best play says
   pub best_plan_is :

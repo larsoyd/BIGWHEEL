@@ -4,7 +4,7 @@ import {ask} from './src/engine.js'
 import {nameWords,orders,readCards,seenWords} from './src/wire.js'
 import {absent,readings,sights} from './names.mjs'
 const RUNS=150,base=ask(orders.base),letters=name=>name.toLowerCase().replace(/[^a-z]/g,'')
-const pool=Array.from({length:75},(_,i)=>ask(orders.card,...base,900+i,i<72?i:28+i)).filter(w=>w.length).map(w=>readCards([1,...w])[0])
+const pool=Array.from({length:75},(_,i)=>ask(i%2?orders.cast:orders.card,...base,900+i,i<72?i:28+i)).filter(w=>w.length).map(w=>readCards([1,...w])[0])
 const call=(seed,card)=>String.fromCharCode(...ask(nameWords(seed,card)))
 const marks=(low,high)=>sights.filter((_,i)=>[low,high][i>>5]/2**(i%32)%2>=1)
 // A flame on a rocket or a heart in a pan is only a detail of the thing

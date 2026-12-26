@@ -32,9 +32,9 @@ export function plainWorth(run,prize,{lost=0,limit=2e6,dice}){
   if(!run.play.now.left)return 0n
   const faces=run.play.found?[[255,sides]]:dice
   const land=(from,pick,a,b=0)=>faces.reduce((sum,[die,n])=>{const after=step('spin',from,{pick,a,b,die});return after?sum+BigInt(n)*best(after):sum},0n)
-  if(report(write(run)).veiled)return rolls.reduce((sum,[a,n])=>{const seen=step('look',run,{a});return sum+BigInt(n)*most([0,1,2].map(pick=>land(seen,pick,a)))},0n)
+  if(report(write(run)).veiled)return rolls.reduce((sum,[a,n])=>{const seen=step('look',run,{a});return sum+BigInt(n)*most([0,1,2,3,4,5].map(pick=>land(seen,pick,a)))},0n)
   const double=twice&&!run.play.now.turn,falls=double?rolls.flatMap(([a,n])=>rolls.map(([b,m])=>[a,n*m,b])):rolls.map(([a,n])=>[a,n])
-  return most([0,1,2].map(pick=>falls.reduce((sum,[a,n,b])=>sum+BigInt(n)*land(run,pick,a,b),0n)))
+  return most([0,1,2,3,4,5].map(pick=>falls.reduce((sum,[a,n,b])=>sum+BigInt(n)*land(run,pick,a,b),0n)))
  }
  return {sum:spun(run),all:all(run.play.now.turn),states:known.size}
 }

@@ -798,7 +798,7 @@ pub fn stack(kit: &mut Kit, inks: &Inks) -> Body {
         face: ZERO,
         top: (ZERO, tallest + thick.cent(44), ZERO),
         crown: if many == 1 { r.cent(50) } else { ZERO },
-        side: (r, N(-220), ZERO),
+        side: (if many == 1 { r } else { r.cent(204) }, N(-220), ZERO),
         wide: many == 1,
         foot: (ZERO, N(-440) - thick.cent(46), ZERO),
         stance: if many == 1 { r.cent(80) } else { ZERO },

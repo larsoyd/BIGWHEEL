@@ -179,23 +179,23 @@ mod _ (f : Floor) (rules : List Rule) where
           ahead : ℕ
           ahead =
               summed 16
-                (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 3)
+                (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 6)
           blind : ℕ
-          blind = best_pick (may_pick f m) (picked f rules next m) 3
+          blind = best_pick (may_pick f m) (picked f rules next m) 6
           go : (seen : Bool) → foreseen f m (view f m.bank) rules ≡ seen
               → cond (foreseen f m (view f m.bank) rules) ahead blind ≤ ways f m.turn
           go true is =
               let single = seen_once (f.twice && eqb m.turn 0) (peeks rules (mood f m (view f m.bank))) is in
               subst (λ c. cond c ahead blind ≤ ways f m.turn) (sym is)
                 (subst (λ n. ahead ≤ n) (ways_one f size sum m.turn early single)
-                  (one_low f size sum (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 3)
+                  (one_low f size sum (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick next i) 6)
                     (ways f (m.turn + 1))
                     (λ i.
-                      best_low (may_pick f m) (λ pick. landed f rules m pick next i) 3 (ways f (m.turn + 1))
+                      best_low (may_pick f m) (λ pick. landed f rules m pick next i) 6 (ways f (m.turn + 1))
                         (λ pick _. landed_low pick i))))
           go false is =
               subst (λ c. cond c ahead blind ≤ ways f m.turn) (sym is)
-                (best_low (may_pick f m) (picked f rules next m) 3 (ways f m.turn) (λ pick _. picked_low pick))
+                (best_low (may_pick f m) (picked f rules next m) 6 (ways f m.turn) (λ pick _. picked_low pick))
 
   worth_last : (m : Moment) → worth f rules 0 m ≤ ways f m.turn
   unfolding worth

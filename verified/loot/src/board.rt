@@ -43,12 +43,22 @@ pub struct Floor {
     pub chest: u64,
     /// What a wedge with a skull is worth to the wedges around it
     pub bones: u64,
+    /// The dealer's purse as the floor opens, what his moves cost and how he chooses among them
+    pub stake: u8,
+    pub moves: [u8; 3],
+    pub temper: u8,
+    /// How many steps the contract of the floor has
+    pub quest: u8,
+    /// Crates that came along from the floor before
+    pub hold: u8,
     ghost terms: { site < 12 × 4 ≤ goal × goal ≤ 29000 × skulls ≤ 4 × later ≤ 2 × drift < 16 × bones ≤ 40 },
     ghost steps: { 1 ≤ pace × pace ≤ 2 × 1 ≤ reach × reach ≤ 2 },
     ghost coins: { (round ≡ 4 × chest ≡ 10) ⊎ (round ≡ 100 × chest ≡ 250) },
     ghost shares: { specs.total odds ≡ parts × 1 ≤ parts × parts ≤ 31 },
     ghost wheel: { (i : ℕ) → get_or faces i 0 ≤ 65535 × get_or marks i 0 ≤ 3 × get_or odds i 0 ≤ 2 },
     ghost lists: { specs.Small fixed },
+    ghost dealer: { stake ≤ 9 × temper ≤ 3 × ((i : ℕ) → get_or moves i 0 ≤ 9) },
+    ghost goods: { quest ≤ 6 × hold ≤ 6 },
     ghost seen: { (bank : ℕ) → bank < goal → specs.has views (specs.glimpse reads goal round bank) ≡ true },
 }
 
@@ -62,6 +72,7 @@ pub const TALLIES: u8 = 6;
 const HALF: u8 = 7;
 const QUARTER: u8 = 8;
 const HUNDREDS: u8 = 9;
+pub const VALVE: u8 = 10;
 
 /// The view of a bank that has met the target
 pub const PAID: u8 = 8;
@@ -216,6 +227,7 @@ fn asks(r: &Rule) -> u64
         | on(has(n, 25), HALF)
         | on(r.counts == 11, QUARTER)
         | on(has(n, 34), HUNDREDS)
+        | on(has(n, 44), VALVE)
 }
 
 fn reads(rules: &[Rule]) -> u64
@@ -251,9 +263,11 @@ pub struct Entry {
     pub escapes: u64,
     pub nudged: u64,
     pub matches: u64,
+    /// Crates that came along from the floor before
+    pub hold: u8,
     ghost terms: { site < 12 × (coin ≡ 1 ⊎ coin ≡ 25) × 4 ≤ aim × aim ≤ 14500 },
     ghost cards: { held ≤ 24 × scars ≤ 24 × rerolls ≤ 9 × nudges ≤ 5 × spins ≤ 12 },
-    ghost past: { surplus ≤ 10000000000000 × golds ≤ 1000000000000 × escapes ≤ 1000000000000 × nudged ≤ 1000000000000 × matches ≤ 1000000000000 },
+    ghost past: { surplus ≤ 10000000000000 × golds ≤ 1000000000000 × escapes ≤ 1000000000000 × nudged ≤ 1000000000000 × matches ≤ 1000000000000 × hold ≤ 6 },
 }
 
 /// The target of a floor in its smallest chip. Dealt relics are at their best on the third floor
@@ -366,6 +380,15 @@ pub fn floor(e: &Entry, rules: &[Rule]) -> Floor
         round,
         chest: 250 / e.coin,
         bones: capped(asked(rules, BONES), 40),
+        stake: capped(asked(rules, STAKE), 9) as u8,
+        moves: [
+            capped(asked(rules, COST), 9) as u8,
+            capped(asked(rules, COST + 1), 9) as u8,
+            capped(asked(rules, COST + 2), 9) as u8,
+        ],
+        temper: capped(asked(rules, TEMPER), 3) as u8,
+        quest: capped(asked(rules, STEPS), 6) as u8,
+        hold: e.hold,
     }
 }
 

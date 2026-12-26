@@ -95,7 +95,7 @@ mod _ (old new : Table) (kept : Kept old new) where
         (m : Moment) (view many : ℕ) (b : Board) → Laid f rules old m view many b → Laid f rules new m view many b
     laid_kept m view many b known =
         ( sound_kept f.goal (ways f (m.turn + 1)) b known.0
-        , λ x low. told_kept m (seen_as f rules m view x false false) (get_or b.stay x shut_spot) (known.1 x low)
-        , λ some x low.
-            ( moved_kept m view x false (get_or b.moved x shut_way) (known.2 some x low).0
-            , moved_kept m view x true (get_or b.fled x shut_way) (known.2 some x low).1))
+        , λ x low open_. told_kept m (seen_as f rules m view x false false) (get_or b.stay x shut_spot) (known.1 x low open_)
+        , λ some x low open_.
+            ( moved_kept m view x false (get_or b.moved x shut_way) (known.2 some x low open_).0
+            , moved_kept m view x true (get_or b.fled x shut_way) (known.2 some x low open_).1))

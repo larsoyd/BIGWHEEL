@@ -1,3 +1,5 @@
+ghost { from native.List use get_or };
+
 use crate::field::*;
 use crate::rule::*;
 use crate::board::*;
@@ -15,7 +17,7 @@ pub struct Outcome {
     pub extras: u64,
     /// What it collects from wedges further on
     pub also: u64,
-    pub totals: [u64; 32],
+    pub totals: [u64; TOTALS],
     ghost terms: { wedge < 16 × points ≤ 40000000000 },
     ghost shares: { base ≤ 2097152 × extras ≤ 2097152 × also ≤ 40000000000 },
     ghost sums: { specs.Fit totals },
@@ -55,7 +57,7 @@ fn raised(points: u64, sizes: u64) -> u64
 }
 
 /// What a wedge pays for the totals that its rules came to
-fn paid(f: &Floor, m: &Moment, l: &Landing, hit: bool, t: &[u64; 32]) -> Outcome
+fn paid(f: &Floor, m: &Moment, l: &Landing, hit: bool, t: &[u64; TOTALS]) -> Outcome
     requires { specs.Fit t.now }
     ensures { result ≡ specs.paid f.now m.now l.now hit t.now }
 {
@@ -206,6 +208,48 @@ fn lamps_after(f: &Floor, m: &Moment, kinds: u8) -> u8
     if !has(f.reads, LAMPS) | (lamps == 7) { 0 } else { lamps }
 }
 
+/// How much a landing did of one kind
+fn did(t: &[u64; TOTALS], k: usize) -> u64
+    requires { k < 40 × specs.gathers k ≡ false × specs.Fit t.now }
+    ensures { result ≡ get_or t.now k 0 }
+    ensures small { result ≤ 1048576 }
+{
+    t[k]
+}
+
+/// An open valve lets all pressure out, and this landing already counts for the next charge
+fn steam(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> u8
+    ensures { result ≡ specs.steam_after f.now m.now l.now o.now }
+    ensures small { result ≤ 6 }
+{
+    let kept = if l.pick < 3 { m.steam as u64 } else { 0 };
+    capped(less(kept + did(&o.totals, 32), did(&o.totals, 36)), FULL) as u8
+}
+
+fn hold(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> u8
+    ensures { result ≡ specs.hold_after f.now m.now l.now o.now }
+    ensures small { result ≤ 6 }
+{
+    capped(less(m.hold as u64 + did(&o.totals, 33), did(&o.totals, 37)), FULL) as u8
+}
+
+/// The steps of a contract, which starts over once it is met
+fn quest(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> u8
+    ensures { result ≡ specs.quest_after f.now m.now l.now o.now }
+    ensures small { result ≤ 5 }
+{
+    let steps = less(m.quest as u64 + did(&o.totals, 35), did(&o.totals, 39));
+    if steps < f.quest as u64 { steps as u8 } else { 0 }
+}
+
+/// The dealer's purse before he pays for his next move
+fn purse(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> u8
+    ensures { result ≡ specs.purse_after f.now m.now l.now o.now }
+    ensures small { result ≤ 9 }
+{
+    if f.stake == 0 { 0 } else { capped(less(m.purse as u64 + did(&o.totals, 38), did(&o.totals, 34)), RICH) as u8 }
+}
+
 /// What the next spin starts from. Whatever no relic reads is forgotten
 pub fn leave(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> Moment
     requires { 0 < m.now.left }
@@ -216,32 +260,39 @@ pub fn leave(f: &Floor, m: &Moment, l: &Landing, o: &Outcome) -> Moment
     let k = kinds(f, o.wedge);
     let dead = has(l.skulls, l.wedge) & !l.nudged;
     let turn = m.turn + 1;
-    let bank = banked(m.bank, o.points, t[13], t[22], t[23]);
+    let bank = banked(m.bank, o.points, did(t, 13), did(t, 22), did(t, 23));
     let rest = less(m.left as u64, f.pace as u64);
-    let left = capped(less(rest + t[6], t[25]), less(TURNS as u64, turn as u64)) as u8;
-    let nudges = capped(less(m.nudges as u64 + t[5], t[24]), 5) as u8;
+    let left = capped(less(rest + did(t, 6), did(t, 25)), less(TURNS as u64, turn as u64)) as u8;
+    let nudges = capped(less(m.nudges as u64 + did(t, 5), did(t, 24)), 5) as u8;
     let traded = f.trade & (left == 0) & (nudges > 0) & (turn < TURNS) & (bank < f.goal);
-    let warm = capped((if t[26] > 0 { 0 } else { m.heat as u64 + o.hit as u64 }) + t[9], 12) as u8;
-    let alert = capped(t[27], 2) as u8;
+    let left = if traded { 1 } else { left };
+    let (tell, purse) = announce(f, purse(f, m, l, o), left, turn);
+    let warm = capped((if did(t, 26) > 0 { 0 } else { m.heat as u64 + o.hit as u64 }) + did(t, 9), 12) as u8;
+    let alert = capped(did(t, 27), 2) as u8;
     Moment {
         bank,
-        left: if traded { 1 } else { left },
+        left,
         turn,
-        beat: ((m.beat as u64 + 1 + capped(t[18], 11)) % 12) as u8,
+        beat: ((m.beat as u64 + 1 + capped(did(t, 18), 11)) % 12) as u8,
         nudges: if traded { nudges - 1 } else { nudges },
-        last: if has(f.reads, LAST) { l.pick } else { 3 },
+        last: if has(f.reads, LAST) { l.pick % 3 } else { 3 },
         hit: has(f.reads, STREAK) & o.hit,
         heat: if has(f.reads, WARMTH) { warm } else { 0 },
-        seen: if has(f.reads, SEEN) & (t[17] == 0) { m.seen | k } else { 0 },
+        seen: if has(f.reads, SEEN) & (did(t, 17) == 0) { m.seen | k } else { 0 },
         landed: if has(f.reads, ECHO) { k } else { 0 },
         lamps: if dead { m.lamps } else { lamps_after(f, m, k) },
-        grow: capped(m.grow + t[7], 40000),
-        rust: capped(m.rust + t[30], 40000),
-        charge: capped((if o.hit { 0 } else { m.charge }) + t[8], 8),
-        lull: t[10] > 0,
+        grow: capped(m.grow + did(t, 7), 40000),
+        rust: capped(m.rust + did(t, 30), 40000),
+        charge: capped((if o.hit { 0 } else { m.charge }) + did(t, 8), 8),
+        lull: did(t, 10) > 0,
         alert,
         keep: if (bank >= f.goal) | (alert > 0) { kept(f, turn, o.wedge) } else { 16 },
         ward: m.ward,
+        steam: steam(f, m, l, o),
+        hold: hold(f, m, l, o),
+        quest: quest(f, m, l, o),
+        purse,
+        tell,
     }
 }
 
@@ -250,26 +301,32 @@ pub fn first(f: &Floor, rules: &[Rule]) -> Moment
     ensures { result ≡ specs.first f.now rules.now }
     ensures opens { result.turn ≡ 0 × 0 < result.left }
 {
-    let t = tally(rules, OPENS, &f.fixed);
-    let left = capped(less(5 + t[6], t[25]), 9);
+    let t = &tally(rules, OPENS, &f.fixed);
+    let left = larger(capped(less(5 + did(t, 6), did(t, 25)), 9), 2) as u8;
+    let (tell, purse) = announce(f, f.stake, left, 0);
     Moment {
-        bank: capped(t[4], 40000),
-        left: larger(left, 2) as u8,
+        bank: capped(did(t, 4), 40000),
+        left,
         turn: 0,
         beat: 0,
-        nudges: capped(less(1 + t[5], t[24]), 5) as u8,
+        nudges: capped(less(1 + did(t, 5), did(t, 24)), 5) as u8,
         last: 3,
         hit: false,
-        heat: if has(f.reads, WARMTH) { capped(t[9], 12) as u8 } else { 0 },
+        heat: if has(f.reads, WARMTH) { capped(did(t, 9), 12) as u8 } else { 0 },
         seen: 0,
         landed: 0,
         lamps: 0,
-        grow: capped(t[7], 40000),
-        rust: capped(t[30], 40000),
-        charge: capped(t[8], 8),
-        lull: t[10] > 0,
+        grow: capped(did(t, 7), 40000),
+        rust: capped(did(t, 30), 40000),
+        charge: capped(did(t, 8), 8),
+        lull: did(t, 10) > 0,
         alert: 0,
         keep: 16,
         ward: capped(asked(rules, WARD), 3) as u8,
+        steam: capped(less(did(t, 32), did(t, 36)), FULL) as u8,
+        hold: capped(less(f.hold as u64 + did(t, 33), did(t, 37)), FULL) as u8,
+        quest: 0,
+        purse,
+        tell,
     }
 }

@@ -111,12 +111,12 @@ mod _ (t : Table) (f : Floor) (m : Moment) (all : ℕ) (b : Board) where
         (summed 16 λ i. get_or f.odds i 0 * climbed t f all b (16 * pick + i) bank)
 
   abbrev pub chosen_by : (wedge bank : ℕ) → ℕ
-  chosen_by wedge bank = best_pick (may_pick f m) (λ pick. climbed t f all b (16 * pick + wedge) bank) 3
+  chosen_by wedge bank = best_pick (may_pick f m) (λ pick. climbed t f all b (16 * pick + wedge) bank) 6
 
   abbrev pub judged : (bank : ℕ) → ℕ
   judged bank =
       cond b.peek (summed 16 λ i. get_or f.odds i 0 * chosen_by i bank)
-        (best_pick (may_pick f m) (λ pick. tried_by pick bank) 3)
+        (best_pick (may_pick f m) (λ pick. tried_by pick bank) 6)
 
 abbrev pub Kept : (old new : Table) → Type 0
 Kept old new =
@@ -174,14 +174,14 @@ mod _ (f : Floor) (rules : List Rule) where
       let o = land f from rules (seen_as m view x true fled) in
       Leads t o (leave f from (seen_as m view x true fled) o) w
 
-  -- What is known of the landings of a spin up to a place
+  -- What is known of the landings of a spin up to a place, for the picks that are allowed
   abbrev pub Laid : Table → Moment → (view many : ℕ) → Board → Type 0
   Laid t m view many b =
       Sound t f.goal (ways f (m.turn + 1)) b
-      × ((x : ℕ) → x < many → Told t m (seen_as m view x false false) (get_or b.stay x shut_spot))
-      × (0 < m.nudges → (x : ℕ) → x < many
+      × ((x : ℕ) → x < many → may_pick f m (x / 16) ≡ true → Told t m (seen_as m view x false false) (get_or b.stay x shut_spot))
+      × (0 < m.nudges → (x : ℕ) → x < many → may_pick f m (x / 16) ≡ true
         → Moved t m view x false (get_or b.moved x shut_way) × Moved t m view x true (get_or b.fled x shut_way))
 
   abbrev pub Surveyed : Table → Moment → (view : ℕ) → Board → Type 0
   Surveyed t m view b =
-      (b.skulls ≡ skulls f m) × (b.nudges ≡ ltb 0 m.nudges) × (b.peek ≡ foreseen f m view rules) × Laid t m view 48 b
+      (b.skulls ≡ skulls f m) × (b.nudges ≡ ltb 0 m.nudges) × (b.peek ≡ foreseen f m view rules) × Laid t m view 96 b

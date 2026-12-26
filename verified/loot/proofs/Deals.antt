@@ -176,6 +176,7 @@ deal-trial-returns known n some =
         escapes = known.at.result / 4;
         nudged = known.at.result;
         matches = 2 * known.at.result;
+        hold = 0;
       } in
     let even : e ≡ trial_entry site = grind_qf only (known.goal.ensures.value, known.at.is) in
     trial_same relic known.element-value.value known.args.k site add plus n known.element-value.is known.element-value-2.is

@@ -113,16 +113,16 @@ mod _
   pub spun_more : spun f rules less m ≤ spun f rules more m
   spun_more =
       either_more (foreseen f m (view f m.bank) rules)
-        (summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick less i) 3))
-        (best_pick (may_pick f m) (picked f rules less m) 3)
-        (summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick more i) 3))
-        (best_pick (may_pick f m) (picked f rules more m) 3)
-        (summed_more (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick less i) 3)
-          (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick more i) 3)
+        (summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick less i) 6))
+        (best_pick (may_pick f m) (picked f rules less m) 6)
+        (summed 16 (λ i. get_or f.odds i 0 * best_pick (may_pick f m) (λ pick. landed f rules m pick more i) 6))
+        (best_pick (may_pick f m) (picked f rules more m) 6)
+        (summed_more (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick less i) 6)
+          (λ i. best_pick (may_pick f m) (λ pick. landed f rules m pick more i) 6)
           (λ i.
-            best_more (may_pick f m) (λ pick. landed f rules m pick less i) (λ pick. landed f rules m pick more i) 3
+            best_more (may_pick f m) (λ pick. landed f rules m pick less i) (λ pick. landed f rules m pick more i) 6
               (λ pick. landed_more pick i)))
-        (best_more (may_pick f m) (picked f rules less m) (picked f rules more m) 3 picked_more)
+        (best_more (may_pick f m) (picked f rules less m) (picked f rules more m) 6 picked_more)
 
 mod _ (f : Floor) (rules : List Rule) where
   mod _ (g : Grain) where

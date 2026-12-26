@@ -19,7 +19,7 @@ grown_fits old does amount fit small = grind (set_grows old amount)
 pub nothing_fits : (k : ℕ) → fits k 0 ≡ true
 nothing_fits k = grind_qf
 
-pub blank_fits : Fit (set (replicate 32 0) 3 1)
+pub blank_fits : Fit (set (replicate 40 0) 3 1)
 blank_fits k = grind (elements, lengths, nothing_fits k)
 
 pub set_fits : (totals : List ℕ) (does total : ℕ) → Fit totals → fits does total ≡ true → Fit (set totals does total)

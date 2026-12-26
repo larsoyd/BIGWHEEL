@@ -15,7 +15,7 @@ all p [] = true
 all p (x ∷ xs) = p x && all p xs
 
 abbrev pub twists : ℕ → Bool
-twists does = leb 80 does
+twists does = leb 80 does && ltb does 96
 
 -- A gain or nothing
 abbrev pub harmless : ℕ → Bool
@@ -26,7 +26,7 @@ gains does = ltb 0 does && harmless does
 
 -- A line that a save can hold
 abbrev pub Line : Rule → Type 0
-Line r = (r.needs ≤ 17592186044415) × (r.counts ≤ 26) × (r.does ≤ 95) × (r.by ≡ 0)
+Line r = (r.needs ≤ 9007199254740991) × (r.counts ≤ 29) × (r.does ≤ 103) × (r.by ≡ 0)
 
 abbrev pub Lines : List Rule → Type 0
 Lines parts = (i : ℕ) → (r : Rule) → get_elem? parts i ≡ Some r → Line r
@@ -104,6 +104,7 @@ trial_entry site = record {
   escapes = site / 4;
   nudged = site;
   matches = 2 * site;
+  hold = 0;
 }
 
 abbrev pub filler : (add plus : ℕ) → Relic

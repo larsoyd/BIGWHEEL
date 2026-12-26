@@ -13,9 +13,9 @@ from Rattle.loot.crate.proofs.Rule use blank_fits, grown_fits, has_or, set_fits
 from Rattle.loot.specs use
     Adds, Fit, Risen, Rises, aim, amount, asked, bank_after, base_of, best_of, better, blanked, charged, chosen, costs,
     counted, counts, dead, extras_of, facts, fall, fallen, fires, first, fits, freed_gain, gathered, gathers, glance,
-    grown, harmless, has, heard, land, landing, leads, leave, limit, kept_rule, matches, mood, most, moved, multiple,
+    grown, harmless, has, heard, land, landing, lands_on, leads, leave, limit, kept_rule, matches, mood, most, moved, multiple,
     new_gain, no_rule, nudge_landing, nudge_outcome, nudge_start, nudges_after, on, paid, payout, plus_of, points_at,
-    points_of, raised, saved, sent, settled, skulls, spin_landing, spin_lost, spin_outcome, spins_after, struck, taken,
+    points_of, raised, saved, sent, settled, sheds, skulls, slot_of, spin_landing, spin_lost, spin_outcome, spins_after, struck, taken,
     tallied, tally, times_of, topped, totals_as, treasure, whole
 from Rattle.loot.types use
     board-Floor as Floor, field-Landing as Landing, field-Moment as Moment, pay-Outcome as Outcome, play-Play as Play,
@@ -47,7 +47,11 @@ grown_up kind old new by up =
           (sym (has_or old x i) ∙ ap (λ n. has n i) (sym (collected kind old by set)) ∙ is)
     , λ plain. grind_qf only (plain, up.0, up.2 plain, mul-le-mul_right (1 + by) (up.2 plain)))
 
-gained : (kind old by : ℕ) → harmless kind ≡ true → fits kind old ≡ true → Rises kind old (grown old kind by)
+-- What gains has a total of its own that gains
+gain_slot : (does : ℕ) → harmless does ≡ true → sheds (slot_of does) ≡ false
+gain_slot does gain = grind_qf only (gain)
+
+gained : (kind old by : ℕ) → sheds kind ≡ false → fits kind old ≡ true → Rises kind old (grown old kind by)
 gained kind old by gain fit =
     ( λ cost. absurd (grind_qf only (cost, gain))
     , λ set i is.
@@ -96,13 +100,15 @@ fit_if false a b first second = second
 
 -- The totals once a rule is counted
 abbrev after : Rule → (counts totals : List ℕ) → List ℕ
-after r counts totals = set totals r.does (grown (get_or totals r.does 0) r.does (amount r counts))
+after r counts totals =
+    set totals (slot_of r.does) (grown (get_or totals (slot_of r.does) 0) (slot_of r.does) (amount r counts))
 
 step_fits : (r : Rule) (facts : ℕ) (counts t : List ℕ) → Fit t → Fit (cond (heard r facts) (after r counts t) t)
 step_fits r facts counts t fit =
-    let old = get_or t r.does 0 in
+    let kind = slot_of r.does in
+    let old = get_or t kind 0 in
     fit_if (heard r facts) (after r counts t) t
-      (set_fits t r.does (grown old r.does (amount r counts)) fit (grown_fits old r.does (amount r counts) (fit r.does) omega)) fit
+      (set_fits t kind (grown old kind (amount r counts)) fit (grown_fits old kind (amount r counts) (fit kind) omega)) fit
 
 risen_here : (t : List ℕ) (kind new : ℕ) → Rises kind (get_or t kind 0) new → Risen t (set t kind new)
 risen_here t kind new here =
@@ -123,16 +129,19 @@ risen_on a b c first second =
 
 after_up : (r : Rule) (counts t u : List ℕ) → Risen t u → Risen (after r counts t) (after r counts u)
 after_up r counts t u up =
-    let old = get_or t r.does 0 in
-    let new = get_or u r.does 0 in
-    risen_at t u r.does (grown old r.does (amount r counts)) (grown new r.does (amount r counts)) up
-      (grown_up r.does old new (amount r counts) (up.1 r.does))
+    let kind = slot_of r.does in
+    let old = get_or t kind 0 in
+    let new = get_or u kind 0 in
+    risen_at t u kind (grown old kind (amount r counts)) (grown new kind (amount r counts)) up
+      (grown_up kind old new (amount r counts) (up.1 kind))
 
 after_gain : (r : Rule) (counts t u : List ℕ) → harmless r.does ≡ true → Fit u → Risen t u → Risen t (after r counts u)
 after_gain r counts t u gain fit up =
-    let old = get_or u r.does 0 in
+    let kind = slot_of r.does in
+    let old = get_or u kind 0 in
     risen_on t u (after r counts u) up
-      (risen_here u r.does (grown old r.does (amount r counts)) (gained r.does old (amount r counts) gain (fit r.does)))
+      (risen_here u kind (grown old kind (amount r counts))
+        (gained kind old (amount r counts) (gain_slot r.does gain) (fit kind)))
 
 wider_up :
     (c d : Bool) (a b t u : List ℕ) → (c ≡ true → d ≡ true) → Risen a b → Risen t b → Risen t u
@@ -145,7 +154,7 @@ wider_up false false a b t u wide both late none = none
 still_heard :
     (r : Rule) (needs facts : ℕ) → (fires r facts ≡ true → fires (record r { needs = needs }) facts ≡ true)
     → heard r facts ≡ true → heard (record r { needs = needs }) facts ≡ true
-still_heard r needs facts wide is = kept (ltb r.does 32 && ltb r.counts 27) (fires r facts) (fires (record r { needs = needs }) facts) wide is
+still_heard r needs facts wide is = kept (lands_on r.does && ltb r.counts 30) (fires r facts) (fires (record r { needs = needs }) facts) wide is
   where
     kept : (a b c : Bool) → (b ≡ true → c ≡ true) → (a && b) ≡ true → (a && c) ≡ true
     kept true b c wide is = wide is
@@ -174,7 +183,7 @@ tallied_up {facts} (freed_gain r needs gain wide adds) counts t u up fit =
 pub tally_up :
     {facts : ℕ} {xs ys : List Rule} (counts : List ℕ) → Adds facts xs ys → Risen (tally xs facts counts) (tally ys facts counts)
 tally_up counts adds =
-    let start = set (replicate 32 0) 3 1 in
+    let start = set (replicate 40 0) 3 1 in
     tallied_up adds counts start start (refl, λ k. still k (get_or start k 0)) blank_fits
 
 -- Lasting effects count whatever the facts are
