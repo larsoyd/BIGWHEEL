@@ -24,7 +24,7 @@ const broken={
  'too high':[p=>p.middles[0].box=[150,98.4,190,112.4],'off centre'],
  'ragged edge':[p=>p.lines[0].list[2]=118.6,'uneven'],
  'hidden by a scroll bar':[p=>p.scrolls.push({at:'sheet',by:12}),'scrolls'],
- 'too small':[p=>p.texts[0].size=17,'small'],
+ 'too small':[p=>p.texts[0].size=14,'small'],
  'faint on its ground':[p=>p.texts[0].color='rgb(60, 90, 90)','faint'],
  'faint on its tag':[p=>p.texts[1].color='rgb(20, 90, 50)','faint'],
  'gain on red':[p=>p.texts[1].ground='#c3222d,#860b17','wrong colour'],

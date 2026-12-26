@@ -70,8 +70,12 @@
 .purpose{display:block;margin-bottom:.3em;text-align:center;font:var(--text)/1.15 Sign,Head;letter-spacing:.02em;color:#ffe0a2}
 .effect{--way:var(--twist);display:grid;grid-template-columns:.82em 1fr;align-items:center;padding:.36em .1em;border-top:.05em solid #c98f4833;font:var(--text)/1.22 Sign,Head;letter-spacing:.022em;color:#ffeabb;text-shadow:0 .05em #b26a26,0 .1em #4b1d08,0 .17em .08em #0009}
 .effect:first-child{border-top:0}
-.effect:has(.sign){grid-template-columns:1.72em 1fr;gap:.55em;min-height:1.72em}
-.effect>span:last-child{text-wrap:balance}
+.effect:has(.sign){grid-template-columns:1.72em 1fr auto;gap:.55em;min-height:1.72em}
+.effect .say{text-wrap:balance}
+.effect:not(:has(b)) .say{grid-column:2/-1}
+.effect.brief>b{white-space:nowrap}
+/* The words of a card are small beside its numbers and its name */
+.face,.inventory .entry{--text:1.65em}
 .effect i{font-style:normal;color:var(--way)}
 /* What an effect does as a picture, with its sign on the rim */
 .glyph{display:inline-block;width:1em;height:1em;background:var(--glyphs) calc(var(--x)*100%/6) calc((var(--y) + 4*var(--dye,0))*100%/11)/700% 1200% no-repeat;text-decoration:none;flex:none}
@@ -89,7 +93,7 @@
 .mate{display:grid;justify-items:center;gap:.35em}
 .mate .art{font-size:1em;width:4.6em;height:4.6em;filter:drop-shadow(0 .2em .15em #0009)}
 .mate b{font-size:var(--text)}
-.mate small{display:grid;align-content:center;height:2.3em;font:var(--text)/1 Sign,Head;color:#ffe0a2}
+.mate small{display:grid;align-content:center;height:2.79em;font:var(--text)/1 Sign,Head;color:#ffe0a2}
 .chance{display:flex;align-items:baseline;justify-content:space-between;margin-top:.6em;padding-top:.45em;border-top:.07em solid #c98f48;font:var(--text)/1.1 Sign,Head;letter-spacing:.02em;color:#ffe0a2;white-space:nowrap}
 .face:not(.told) .chance{margin-top:auto}
 .figures{font-size:1em}
@@ -123,9 +127,9 @@
 #sheet.deck:has(.pocket:nth-child(4)){width:min(210em,96vw)}
 /* Beside the window a card is wider, so that long effects take fewer lines */
 @media(min-aspect-ratio:11/10){
- #sheet:is(.deck,.shelf):has(.synergy){--card:32}
- #sheet.deck:has(.synergy){width:min(185em,96vw)}
- #sheet.deck:has(.synergy):has(.pocket:nth-child(2):last-child){width:min(152em,96vw)}
+ #sheet:is(.deck,.shelf):has(.synergy){--card:30}
+ #sheet.deck:has(.synergy){width:min(179em,96vw)}
+ #sheet.deck:has(.synergy):has(.pocket:nth-child(2):last-child){width:min(148em,96vw)}
  #sheet.deck:has(.synergy):has(.pocket:nth-child(4)){--card:30;width:min(210em,97.5vw)}
 }
 #sheet.deck:not(:has(.synergy)){width:min(100em,96vw)}

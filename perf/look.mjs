@@ -1,5 +1,5 @@
 // Counts texts on the relic pages that are cut off, crowded, off centre, small or faint
-import {mkdtemp,cp,rm,writeFile} from 'node:fs/promises'
+import {mkdtemp,cp,readFile,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
@@ -9,7 +9,7 @@ import {faults,measure} from './measure.mjs'
 import {aboard,cleared,dealtRelic,relic,rule} from './staged.mjs'
 import {inject,launch} from './transport.mjs'
 const [build,...rest]=process.argv.slice(2),value=name=>rest.find(a=>a.startsWith(name+'='))?.slice(name.length+1)
-if(!build)throw Error('Usage: node perf/look.mjs SITE_FOLDER [size=1920x1080] [only=SCENE,SCENE] [hands=FROM-TO] [shots=FOLDER] [css=FILE] [save=FILE]')
+if(!build)throw Error('Usage: node perf/look.mjs SITE_FOLDER [size=1920x1080] [only=SCENE,SCENE] [hands=FROM-TO] [shots=FOLDER] [css=FILE] [save=FILE] [state=FILE]')
 const [width,height]=(value('size')??'3440x1440').split('x').map(Number),only=value('only')?.split(','),shots=value('shots')
 const deck=[3,8,12,20,30,36,40,55,60,64,70],some=(seed,n)=>deck.slice(0,n).map(k=>dealtRelic(seed,k))
 const held=(seed,n)=>Array.from({length:n},(_,i)=>dealtRelic(seed,(7*i+seed)%72))
@@ -17,10 +17,12 @@ const drawn=s=>{offer(s,pack(s));pick(s,s.choices[0]);return s},over=i=>`.table 
 const button=text=>`[...document.querySelectorAll('#sheet button')].find(b=>b.offsetParent&&/${text}/i.test(b.textContent))`
 const older={...newRun(),floor:3,rel:['double','slide','vip']}
 const packs=n=>({points:Array.from({length:n},(_,i)=>i+1)}),bags=n=>({open:'#relics',tiles:n})
+const mine=value('state')?JSON.parse(await readFile(value('state'),'utf8')).state:null
 const scenes={
  pack2:[cleared(aboard(83,3,[relic(4,rule(69,1))])),packs(2)],pack3:[cleared(aboard(14,2,some(14,2))),packs(3)],pack4:[cleared(aboard(63,3,[relic(4,rule(49,1)),...some(14,2)])),packs(4)],
  pack8:[cleared(aboard(14,8,some(14,8))),packs(3)],pack10:[cleared(aboard(14,10,some(14,10))),packs(3)],
- boarding:[cleared(aboard(103,5,held(103,5))),packs(3)],bag2:[aboard(14,3,some(14,2)),bags(3)],bag5:[aboard(14,6,some(14,5)),bags(6)],bag11:[aboard(14,11,some(14,11)),bags(12)],
+ boarding:[cleared(aboard(103,5,held(103,5))),packs(3)],boarding3:[cleared(aboard(14,5,some(14,5))),packs(3)],boarding4:[cleared(aboard(63,5,[relic(4,rule(49,1)),...some(14,4)])),packs(4)],
+ mine:[mine,packs(4)],bag2:[aboard(14,3,some(14,2)),bags(3)],bag5:[aboard(14,6,some(14,5)),bags(6)],bag11:[aboard(14,11,some(14,11)),bags(12)],
  album:[drawn(cleared(aboard(14,8,some(14,8)))),{open:'#relics',press:'gallery'}],artifacts:[aboard(14,6,some(14,5)),{open:'#relics',press:'artifacts'}],
  olderpack:[{...older,phase:'draft',choices:['hot','key','echo']},packs(0)],olderbag:[{...older,phase:'ready',choices:[]},{open:'#relics'}],
  settings:[aboard(14,6,some(14,5)),{open:'#settings'}],help:[aboard(14,6,some(14,5)),{open:'#help'}],stats:[aboard(14,6,some(14,5)),{open:'#stats'}],styles:[aboard(14,6,some(14,5)),{open:'#style'}]
@@ -31,7 +33,7 @@ for(let seed=from;seed<=to;seed++){
  const floor=1+seed%10
  try{scenes['hand'+seed]=seed%2?[cleared(aboard(seed,floor,held(seed,floor))),packs(3)]:[aboard(seed,floor,held(seed,floor)),bags(Math.min(4,floor+1))]}catch(e){console.log('[look] hand='+seed+' skipped: '+e.message)}
 }
-const names=Object.keys(scenes).filter(n=>only?only.includes(n):!to||n.startsWith('hand')),temporary=await mkdtemp(join(tmpdir(),'bws-look-')),site=join(temporary,'content'),pause=ms=>new Promise(r=>setTimeout(r,ms))
+const names=Object.keys(scenes).filter(n=>only?only.includes(n):(!to||n.startsWith('hand'))&&(mine||n!=='mine')),temporary=await mkdtemp(join(tmpdir(),'bws-look-')),site=join(temporary,'content'),pause=ms=>new Promise(r=>setTimeout(r,ms))
 const HIDE='*{color:#0000!important;text-shadow:none!important;-webkit-text-stroke:0!important;transition:none!important;animation-play-state:paused!important}'
 const total={},pages={}
 let browser,worst=0

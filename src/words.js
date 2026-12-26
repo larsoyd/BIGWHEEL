@@ -3,7 +3,7 @@ import {glyphOf} from './glyphs.js'
 const facts=[
  ['Every spin',1,''],['Matches',2,'that match'],['Misses',2,'that miss'],['Gold',1,'on gold'],
  ['Hearts',2,'on hearts'],['Diamonds',2,'on diamonds'],['Spades',2,'on spades'],
- ['Numbers up to 50',2,'on 50 or less'],['75s',2,'on a 75'],['Numbers from 100 up',2,'on 100 or more'],
+ ['Numbers up to 50',2,'on 50 or less'],['Wedges with 75',2,'on a 75'],['Numbers from 100 up',2,'on 100 or more'],
  ['Switching suits',1,'after a suit switch'],['Keeping your suit',1,'with the same pick again'],
  ['Your first spin',1,'on your first spin'],['Your last spin',1,'on your last spin'],['Your last two spins',2,'on your last two spins'],
  ['Every second spin',1,'on every second spin'],['Every third spin',1,'on every third spin'],
@@ -16,7 +16,7 @@ const facts=[
  ['Wedges within 3 of gold',2,'within 3 of gold'],['Every fourth spin',1,'on every fourth spin'],
  ['Spins below the target',2,'below the target'],['Spins while your chips end in 00',2,'while your chips end in 00'],
  ['Spins before your second match',2,'before your second match'],['Completing all three suits',1,'when all three suits are in'],
- ['A skull that spares you',1,''],['Double spins',2,'on a double spin'],['A lone spin',1,'on a lone spin'],['50s',2,'on a 50'],
+ ['A skull that spares you',1,''],['Double spins',2,'on a double spin'],['A lone spin',1,'on a lone spin'],['Wedges with 50',2,'on a 50'],
  ['Spins after the first',2,'after the first spin'],['The suit after your pick',1,'on the suit after your pick'],['Nudges off a skull',2,'when nudged off a skull']
 ]
 // Which of two facts reads best as the subject
@@ -104,10 +104,44 @@ export function line({needs,counts,does,size}){
  }[does]()
  return s.text+' '+what
 }
+// The same facts at a glance, when it counts and a tag with what it does
+const every=tag=>()=>['Every floor',tag]
+const glances={
+ 4:n=>['Every floor starts with','+'+fmt(n*25)+' chips'],5:every('+1 nudge'),6:every('+1 spin'),19:every('+1 reroll'),
+ 24:every('−1 nudge'),25:every('−1 spin'),71:every('−1 reroll'),33:every('1 skull less'),65:every('1 skull more'),
+ 32:n=>['Chips you need',n+'% less'],64:n=>['Chips you need',n+'% more'],34:()=>['One skull a floor only costs the spin'],35:()=>['No extra skulls after the target'],
+ 36:()=>['Unused nudges become spins'],37:()=>['Nudge up to','2 wedges'],38:()=>['A nudged spin pays both wedges'],39:()=>['First spin lands twice, the better one counts'],
+ 40:n=>['Other wedges count a skull as',fmt(n*25)],47:()=>['Packs guarantee','+1 rarity'],48:()=>['Better packs','20% cheaper'],
+ 49:()=>['Packs','+1 card'],69:()=>['Packs','−1 card'],50:()=>['From the next pack take','2 cards'],51:()=>['Epics and Legendaries','2× as often'],
+ 52:()=>['Hidden bonuses','2× as often'],53:()=>['Hidden bonuses are always spins'],54:()=>['Replay one lost floor per run'],
+ 55:()=>['Copies the gains of {relic}'],56:()=>['Removes the cost of {relic}'],57:()=>['{relic} works on every spin'],72:()=>['Turns off {relic}'],
+ 66:()=>['Each turn of the wheel uses','2 spins'],67:()=>['Never the same suit twice in a row'],70:()=>['No more Legendaries in packs'],
+ 80:n=>['Numbers move on, suits stay',plural(n,'wedge')],81:()=>['High and low numbers swap'],82:n=>['Skulls move every spin',plural(n,'wedge')]
+}
+export function glance({needs,counts,does,size}){
+ if(glances[does]&&needs===OPENS)return glances[does](size)
+ const s=subject(needs),v=(one,many)=>s.text+' '+(s.plural?many:one),copy=source[counts],each=s.text+(counts&&!copy?', '+per[counts]:'')
+ const chips=fmt(size*25),share=size*10+'%',times=size>1?size+'× ':''
+ return {
+  1:()=>copy?[v('adds','add')+' '+copy,times.trim()]:[each,'+'+chips],2:()=>[each,'+'+half(size)+'×'],
+  3:()=>counts?[each,'+'+plural(size,'payout')]:[each,'×'+(size+1)],4:()=>copy?[v('gives','give')+' '+copy,times+'as chips']:[each,'+'+chips+' chips'],
+  5:()=>[each,'+1 nudge'],6:()=>[each,'+1 spin'],7:()=>[each+': all numbers this floor','+'+chips],8:()=>[each+': your next match','×'+(size+1)],
+  9:()=>[each,'+1 match'],10:()=>[each+': skulls sleep','1 spin'],11:()=>[v('counts','count')+' as a match if better'],12:()=>[v('moves','move')+' on if better',plural(size,'wedge')],
+  13:()=>[each+': your floor chips','+'+share],14:()=>[v('pays','pay')+' at least',chips],15:()=>[v('rounds','round')+' up to the next',fmt(size*50)],
+  16:()=>[s.text+' also '+(s.plural?'pay':'pays')+' the wedge',size>8?16-size+' back':size+' on'],17:()=>[v('makes','make')+' every suit new again'],
+  18:()=>[v('counts','count')+' twice toward every 2nd, 3rd and 4th spin'],19:()=>[each,'+1 reroll'],
+  20:()=>copy?[v('loses','lose')+' '+copy,times.trim()]:[each,'−'+chips],21:()=>[each,'×½'],22:()=>copy?[v('costs','cost')+' '+copy,times+'as chips']:[each,'−'+chips+' chips'],
+  23:()=>[each+': your floor chips','−'+share],24:()=>[each,'−1 nudge'],25:()=>[each,'−1 spin'],26:()=>[v('resets','reset')+' your match count'],
+  27:()=>[each+': next spin','+1 skull'],28:()=>[v('pays','pay')+' at most',size*5+'% of target'],29:()=>[v('doesn’t','don’t')+' count as a match'],
+  30:()=>[each+': all numbers this floor','−'+chips],41:()=>[s.text+' also '+(s.plural?'count':'counts')+' as '+suits[size-3]],42:()=>[v('counts','count')+' as at least',chips],
+  43:()=>[v('carries','carry')+' '+loads[size]],44:()=>[each,'2× as often'],45:()=>[s.text+' never '+(s.plural?'come':'comes')+' up'],
+  46:()=>[each+': see the result before you pick'],68:()=>[v('counts','count')+' as at most',chips]
+ }[does]()
+}
 export const kind=does=>does>=80?0:does>=20&&does<32||does>=64?-1:1
 // A playstyle acts on the first relic where a relic acts on the pick before it
 const firsts={55:'Also has the gains of your first relic',56:'Your first relic loses its cost',57:'Your first relic works on every spin',72:'Your first relic stops working'}
-export const lines=(parts,style)=>parts.map(p=>({sign:kind(p.does),icon:glyphOf(p.does),text:style&&firsts[p.does]||line(p)}))
+export const lines=(parts,style)=>parts.map(p=>({sign:kind(p.does),icon:glyphOf(p.does),text:style&&firsts[p.does]||line(p),glance:glance(p)}))
 
 const nouns=('Deck Medal Gem Key Cocktail Star Bell Chip Crown Flame Heart Sapphire Spade Seven Die Ticket Bolt Rocket Planet Storm Watch Bullseye Rainbow Heartbreak '+
  'Cherries Horseshoe Clover Hourglass Moon Top Magnet Scarab Potion Drum Eye Eclipse Doubloon Chest Cannon Compass Helm Pearl Cutlass Anchor Rum '+

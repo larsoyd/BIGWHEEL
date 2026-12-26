@@ -63,7 +63,9 @@ for(let seed=1;seed<14;seed++){
    const {name,lines}=run.card(s.cards[i]),entry=row.split('</button>')[0]
    assert(entry.includes('<b>'+name+'</b>'))
    assert(entry.includes('<small>'+(i?run.tiers[run.card(s.cards[i]).rank]:'Playstyle')+'</small>'))
-   for(const line of lines)assert(strip(entry).includes(line.text),line.text)
+   // a card that acts on another names it: the pick before, or the first relic for a playstyle
+   const other=s.cards.length<2?i?'the relic before it':'your first relic':run.card(s.cards[i?i-1:1]).name
+   for(const {glance:[say,tag=''],text} of lines){const told=(say+' '+tag).trim().replace('{relic}',other);assert(strip(entry).includes(told),told);assert(entry.includes('title="'+text+'"'),text)}
    assert.equal(count(entry,'class="glyph"'),lines.length)
   })
   assert.equal(count(mine.body,'Clear odds'),1);assert.equal(count(mine.body,'class="face '),1);assert.equal(count(mine.body,'class="synergy"'),1);assert.equal(looks('relics',s,'',-1),s.style)

@@ -54,11 +54,15 @@ export const controls=chart=>'<div class="suits" role="group" aria-label="Suit y
  '<button class="nudgedKey" data-lens="nudged" aria-label="After a nudge" title="After a nudge">'+glyph('Nudge')+'Nudged</button>'
 const pictures={match:'Match',grow:'Rise',rust:'Fall',charge:'Bolt',cannon:'Twin',cache:'Chest',saber:'Times'}
 const more=(n,word)=>n?' <span class="'+wayOf(n)+'"><b>'+signed(n)+'</b> '+word+(Math.abs(n)>1?'s':'')+'</span>':''
-// How a landing pays, step by step, and without the card. A long chain keeps its largest steps
-const PLACES=7
+// How a landing pays, step by step. A long chain keeps the largest steps that fit
+const ROOM=32,DIGIT=.46
+const span=(kept,rest,face,pay)=>2*DIGIT*(fmt(face).length+fmt(pay).length+2)+kept.reduce((sum,e)=>sum+DIGIT*e.sign.length+1.6,0)+(rest?3.2:0)
 export function receipt({view,face,steps,pay,was,name,mine,lasts,nudge,spin}){
  const moved=steps.map((e,i)=>e.id===mine?Infinity:Math.abs(e.total-(steps[i-1]?.total??face)))
- const shown=steps.length>PLACES?[...moved.keys()].sort((a,b)=>moved[b]-moved[a]||a-b).slice(0,PLACES-1):[...moved.keys()],kept=steps.filter((e,i)=>shown.includes(i)),rest=steps.length-kept.length
+ const ranked=[...moved.keys()].sort((a,b)=>moved[b]-moved[a]||a-b)
+ let kept=steps
+ while(kept.length>1&&span(kept,kept.length<steps.length,face,pay)>ROOM){ranked.pop();kept=steps.filter((e,i)=>ranked.includes(i))}
+ const rest=steps.length-kept.length
  const row=kept.map(e=>'<li class="step '+(e.id===mine?'mine ':'')+(/^[−÷≤]/.test(e.sign)?'cost':'gain')+'" title="'+name(e.id)+'">'+
   (pictures[e.id]?glyph(pictures[e.id]):'<span class="pic" data-pic="'+e.id+'"></span>')+'<b>'+e.sign.replace('≤','max ')+'</b></li>').join('')+(rest?'<li class="rest">'+rest+' more</li>':'')
  return '<span class="caption">'+suits[view.pick]+' on spin '+(view.turn+1)+(view.nudged?', nudged':'')+'</span>'+

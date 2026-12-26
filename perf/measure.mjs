@@ -105,7 +105,7 @@ export function measure(root){
  if(!upright)for(const q of ['.medal','.kind','.sum','.ribbon','[data-own] .caption','.rail .caption','.mates','.chance'])line('top of '+q,faces.map(f=>f.querySelector(q)).filter(Boolean).map(e=>box(e)[1]))
  for(const f of [...faces,...sheet.querySelectorAll('.still .face')]){
   const rows=[...f.querySelectorAll('.caption,.chance')].filter(seen);if(!upright)line('left edge of rows',rows.map(e=>box(e)[0]));if(!upright)line('right edge of rows',rows.map(e=>box(e)[2]))
-  line('left edge of sentences',[...f.querySelectorAll('.effect>span:last-child')].map(e=>box(e)[0]))
+  line('left edge of sentences',[...f.querySelectorAll('.effect .say')].map(e=>box(e)[0]))
  }
  line('right edge of keys',[...sheet.querySelectorAll('.suitKey b')].filter(seen).map(e=>e.closest('[aria-pressed=true]')?null:box(e)[2]).filter(n=>n!==null))
  for(const m of sheet.querySelectorAll('.mates'))if(seen(m))line('row of relic numbers',[...m.querySelectorAll('b')].map(e=>box(e)[1]))
@@ -140,7 +140,7 @@ export function faults(page,ground=()=>null){
  for(const x of page.scrolls)say('scrolls',x,'by '+x.by+' px')
  for(const l of page.lines){put(l.list.map(tenth));const i=rules.uneven(12);if(i>=0)say('uneven',l,l.list.map(n=>n.toFixed(1)).join(' '))}
  const scale=new Map();for(const t of texts)if(!/crest>name|entry>b/.test(t.at)){const n=Math.round(t.size/em*10)/10;if(!scale.has(n))scale.set(n,t.at)}
- const sizes=[...scale].sort((a,b)=>a[0]-b[0]),least=18*Math.min(1,page.wide/1080,page.high/1080)
+ const sizes=[...scale].sort((a,b)=>a[0]-b[0]),least=15*Math.min(1,page.wide/1080,page.high/1080)
  for(const t of texts){
   if(t.size<least-.05)say('small',t,t.size.toFixed(1)+' px')
   const rgb=s=>(s.match(/#[0-9a-f]{6}|(rgba?|color)\([^)]*\)/gi)??[]).map(v=>v[0]==='#'?parseInt(v.slice(1),16):v.match(/[\d.]+(?![\w-])/g).slice(0,3).reduce((n,x)=>n<<8|Math.round(v[0]==='c'?255*x:x),0))

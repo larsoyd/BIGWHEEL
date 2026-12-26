@@ -76,6 +76,20 @@
 #modal.crossing #sheet .face:focus-visible{outline-color:#84fff4}
 #modal.crossing #sheet .nextfloor{color:#85fff2}
 #game:not(.soft) #modal.crossing .arrival{animation:arrive .75s ease-out both}
+/* The page is as wide as its cards, the ship beside them and the window need */
+@media(min-aspect-ratio:11/10){
+ #modal.crossing #sheet:has(.synergy){--wide:182;width:calc(var(--wide)*1em);font-size:calc(min(97vw/var(--wide),1dvh)*var(--fit,1))}
+ #modal.crossing #sheet:has(.synergy):has(.pocket:nth-child(3)){--wide:214}
+ #modal.crossing #sheet:has(.synergy):has(.pocket:nth-child(4)){--wide:246}
+}
+/* Four cards leave no room beside them on most screens, so the ship becomes a strip above */
+@media(min-aspect-ratio:11/10) and (max-aspect-ratio:21/10){
+ #modal.crossing #sheet:has(.synergy):has(.pocket:nth-child(4)){--wide:206}
+ .crossing .table:has(.pocket:nth-child(4)){flex-wrap:wrap;row-gap:1.2em}
+ .crossing .table:has(.pocket:nth-child(4)) .arrival{width:100%;display:flex;align-items:center;justify-content:center;gap:2.4em}
+ .crossing .table:has(.pocket:nth-child(4)) .arrival :is(#landfall,.bonusTitle,.seaGuide .art){display:none}
+ .crossing .table:has(.pocket:nth-child(4)) .seaGuide{margin:0;padding:.5em .4em}
+}
 @keyframes arrive{from{opacity:0;translate:0 4em}to{opacity:1;translate:none}}
 @media(max-aspect-ratio:11/10){
  #game.blacktide #sky{background-position:12% center}

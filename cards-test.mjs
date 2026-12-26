@@ -28,20 +28,21 @@ for(let seed=1;seed<60;seed++){
  dealt.take(s,styles[seed%3])
  const ids=[...styles,...dealt.pack({...s,run:s.run},0,0).map(c=>dealt.file(seed*977,c))]
  for(const id of ids){
-  const {name,lines,rank,model}=run.card(id),html=face(id,{badge:'2',goal:'Clear next floor',odds:{now:620000,after:710000}})
+  const {name,lines,rank,model}=run.card(id),html=face(id,{prior:styles.includes(id)?'':'Lucky Star',badge:'2',goal:'Clear next floor',odds:{now:620000,after:710000}})
   const kind=run.tiers[rank]
   // the number of a key needs the room that the word for a playstyle takes
   assert.equal(face(id).includes(kind+' playstyle<'),styles.includes(id));assert(!html.includes('playstyle<'))
   // rarity and type, then the name, a line for each effect and what the card does to the odds
   let last=at(html,kind)
-  for(const text of [name,...lines.map(l=>signs[l.sign][1]+' '+l.text),'Clear next floor 62% → 71%']){
+  for(const text of [name,...lines.map(l=>signs[l.sign][1]+' '+l.glance.join(' ').replace('{relic}',styles.includes(id)?'your first relic':'Lucky Star')),'Clear next floor 62% → 71%']){
    const now=at(html,text);assert(now>last,text+' comes too early');last=now
   }
   assert.equal(html.match(/class="effect /g).length,lines.length)
-  for(const {sign} of lines){const [css]=signs[sign];assert(html.includes('class="effect '+css+'"'));met[css]++}
+  for(const {sign} of lines){const [css]=signs[sign];assert(html.includes('class="effect '+css+' brief"'));met[css]++}
   if(rank===3)assert(lines.every(l=>l.sign===1),name+' is Legendary and has a cost')
-  // a playstyle has no pick before it, so what it does to a relic is said of the first one
+  // the whole sentence stays as a hint, a playstyle speaks of the first relic
   const deck=known(id).parts.findIndex(p=>[55,56,57,72].includes(p.does))
+  for(const {text} of lines)assert(html.includes('title="'+text+'"'),text)
   if(deck>=0){assert.match(lines[deck].text,styles.includes(id)?/first relic/:/pick before it/);met.deck=(met.deck??0)+1}
   assert(html.includes('data-model="'+names.indexOf(model)+'"')&&names.includes(model));assert(html.includes('class="face grade g'+rank+'"'))
   cards++
@@ -114,12 +115,13 @@ for(let seed=3;seed<24;seed+=4){
  assert.equal(new Set(top.map(p=>p.name)).size,top.length);assert.equal(new Set(top.map(p=>[p.a,p.b].sort().join())).size,top.length)
  assert(top.every(p=>names.includes(p.name)))
 }
-// a long chain keeps the card itself and the largest steps in order, and counts the others
+// a long chain keeps the card itself and the largest steps that fit, and counts the others
 {
- const chain=n=>receipt({view:{turn:0,pick:0},face:100,steps:Array.from({length:n},(_,i)=>({id:'c'+i,sign:'+'+(i+1),total:100+(i+1)*(i+2)/2})),pay:500,was:100,name:id=>id,mine:'c0'})
- const signs=html=>[...html.matchAll(/<b>\+(\d+)<\/b>/g)].map(m=>+m[1])
+ const chain=(n,long='')=>receipt({view:{turn:0,pick:0},face:100,steps:Array.from({length:n},(_,i)=>({id:'c'+i,sign:'+'+(i+1)+long,total:100+(i+1)*(i+2)/2})),pay:500,was:100,name:id=>id,mine:'c0'})
+ const signs=html=>[...html.matchAll(/<b>\+(\d+)(?:,000)?<\/b>/g)].map(m=>+m[1])
  assert.deepEqual(signs(chain(7)),[1,2,3,4,5,6,7]);assert.doesNotMatch(chain(7),/more</)
- assert.deepEqual(signs(chain(10)),[1,6,7,8,9,10]);assert.match(chain(10),/>4 more</)
+ assert.deepEqual(signs(chain(10)),[1,4,5,6,7,8,9,10]);assert.match(chain(10),/>2 more</)
+ assert.deepEqual(signs(chain(10,',000')),[1,8,9,10]);assert.match(chain(10,',000'),/>6 more</)
 }
 // in a pack each candidate takes the next place of its own build, also the fourth
 {
