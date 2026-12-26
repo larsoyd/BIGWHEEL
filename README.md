@@ -123,16 +123,17 @@ The game runs its rules from the folder `verified`. They are written in [Rattle]
 | Payouts, banks and all other numbers of a run stay in range | `loot/src` |
 | A saved run comes back unchanged, and no question can break the rules | `loot/proofs/Words.antt` |
 | For the older relics, no two skulls lie side by side and there is always a legal move | `specs/Safety.antt` |
+| What a card says of an effect, read back, gives exactly that effect, its number and its colour | `tell/src` |
 | A page passes only if its boxes stay in their frames, keep apart and are centred, and its colours can be read | `look/src` |
 | The curve that slows the wheel starts at 0, ends at 1 and never falls, over the real numbers | `motion` |
 
 * `node verified/wasm.mjs` rebuilds `src/rules.js` and `verified/look/rules.js` with `rustc` and its `wasm32-unknown-unknown` target. `npm test` fails if either is older than its sources.
-* `bazel build //loot:loot //look:look //:wheel //cli:bigwheel`, from `verified`, checks the proofs. It expects a built Rattle checkout next to this repository.
+* `bazel build //loot:loot //tell:tell //look:look //:wheel //cli:bigwheel`, from `verified`, checks the proofs. It expects a built Rattle checkout next to this repository.
 * `npm test` also compares older runs with results in `verified/plays.json` that a native build of the first rules recorded. `node verified/compare.mjs PROGRAM 2000` plays 2,000 fresh voyages through that program.
 * `antt check src`, from `verified/motion`, checks the curve with AnTT's Mathlib.
 * `node meshes.mjs FOLDER` writes all 300 meshes as OBJ files for Bob, Blender or another inspector. Without a folder it only checks them.
 
-The proofs cover the source of the rules. The compiled module, the makeup of a pack, card texts, drawing and sound are tested but not proved.
+The proofs cover the source of the rules. The compiled module, the makeup of a pack, the words on a card, drawing and sound are tested but not proved.
 
 ## Blender
 

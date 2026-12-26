@@ -1,0 +1,112 @@
+#![targets("x86_64-linux")]
+#![total]
+
+use loot::{costs, has, twists};
+
+/// A line of a card before it has words: the facts in reading order, and the number to print
+#[derive(Drop)]
+pub struct Line {
+    /// 1 for a gain, 2 for a cost and 0 for what can be either
+    pub way: u8,
+    pub facts: Vec<u8>,
+    pub counts: u8,
+    pub does: u8,
+    pub shown: u64,
+    /// A wedge that is told as so many places back
+    pub back: bool,
+}
+
+/// Facts as they are read out: a match first, then where the wheel stops, then the moment
+const ORDER: [u8; 44] = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 40, 30, 21, 31, 23, 26, 28, 19, 20, 42, 10, 11, 17, 43, 18, 36, 37, 12, 13, 14, 15, 16, 32,
+    41, 27, 22, 33, 25, 24, 34, 35, 38, 39, 0,
+    29,
+];
+
+/// The facts of a set in reading order, or nothing if one of them has no words
+pub fn spoken(needs: u64) -> Option<Vec<u8>>
+    ensures whole { (facts : List ℕ) → result ≡ Some facts → specs.weight facts ≡ needs }
+{
+    let mut left = needs;
+    let mut facts = Vec::new();
+    for i in 0..44 {
+        let k = ORDER[i] % 64;
+        if has(left, k) {
+            left -= 1 << k;
+            facts.push(k);
+        }
+    }
+    if left == 0 { Some(facts) } else { None }
+}
+
+/// Whether an effect takes over a number of the wheel, so many times
+fn copies(counts: u8) -> bool
+    ensures { result ≡ specs.copies counts }
+{
+    (counts == 4) | (counts == 5) | (counts == 12) | (counts == 14)
+}
+
+/// What one step of an effect is worth in print
+fn unit(does: u8, counts: u8) -> u64
+    ensures { result ≡ specs.unit does counts }
+    ensures some { 0 < result }
+{
+    if copies(counts) {
+        return 1;
+    }
+    match does {
+        1 | 4 | 7 | 14 | 20 | 22 | 30 | 40 | 42 | 68 => 25,
+        15 => 50,
+        13 | 23 => 10,
+        28 => 5,
+        _ => 1,
+    }
+}
+
+/// A factor is printed with the payout itself in it, unless it is counted
+fn itself(does: u8, counts: u8) -> u64
+    ensures { result ≡ specs.itself does counts }
+{
+    if (does == 8) | ((does == 3) & (counts == 0)) { 1 } else { 0 }
+}
+
+/// The number to print. More than half way round the wheel is told as so many places back
+pub fn printed(does: u8, counts: u8, size: u16) -> (u64, bool)
+    ensures { result ≡ specs.printed does counts size }
+{
+    if (does == 16) & (size > 8) & (size < 16) {
+        (16 - size as u64, true)
+    } else {
+        (size as u64 * unit(does, counts) + itself(does, counts), false)
+    }
+}
+
+/// An effect as a line of a card
+pub fn tell(needs: u64, counts: u8, does: u8, size: u16) -> Option<Line>
+    ensures whole { (line : types.Line) → result ≡ Some line → specs.heard line ≡ (needs, counts, does, size) }
+    ensures honest { (line : types.Line) → result ≡ Some line → line.way ≡ specs.way does }
+{
+    let facts = spoken(needs)?;
+    let (shown, back) = printed(does, counts, size);
+    let way = if costs(does) { 2 } else if twists(does) { 0 } else { 1 };
+    Some(Line { way, facts, counts, does, shown, back })
+}
+
+/// The line as numbers for the page: way, effect, count, number, back and the facts
+pub fn answer(words: &[u64]) -> Vec<u64> {
+    let mut out = Vec::new();
+    if words.len() != 4 || words[1] > 255 || words[2] > 255 || words[3] > 65535 {
+        return out;
+    }
+    if let Some(line) = tell(words[0], words[1] as u8, words[2] as u8, words[3] as u16) {
+        out.push(line.way as u64);
+        out.push(line.does as u64);
+        out.push(line.counts as u64);
+        out.push(line.shown);
+        out.push(line.back as u64);
+        for &k in &line.facts {
+            out.push(k as u64);
+        }
+    }
+    out
+}

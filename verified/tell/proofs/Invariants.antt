@@ -1,0 +1,12 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌+◌
+from RattleGenerated.Prelude use ◌≡◌
+from Rattle.tell.crate.given use spoken-given
+from Rattle.tell.specs use weight
+
+abbrev pub spoken {𝓁} : spoken-given {𝓁, _}
+spoken = record {
+  loop-i = λ now. weight now.facts + now.left ≡ now.needs;
+}

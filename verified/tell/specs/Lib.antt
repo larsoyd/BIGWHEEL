@@ -1,0 +1,39 @@
+-- How a player reads a line back, written without a look at how it was made
+
+from Prim.Native.Nat use ℕ, suc, zero, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, eqb, false, leb, ltb, refl, true, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌
+from Rattle.loot.specs.Rule use costs
+from Rattle.tell.types use Line
+
+-- The set that a list of facts names
+abbrev pub weight : List ℕ → ℕ
+weight [] = 0
+weight (k ∷ rest) = 2 ^ k + weight rest
+
+abbrev pub copies : ℕ → Bool
+copies counts = eqb counts 4 || eqb counts 5 || eqb counts 12 || eqb counts 14
+
+abbrev pub unit : (does counts : ℕ) → ℕ
+unit does counts = cond (copies counts) 1
+    (cond (eqb does 1 || eqb does 4 || eqb does 7 || eqb does 14 || eqb does 20 || eqb does 22 || eqb does 30 || eqb does 40
+        || eqb does 42 || eqb does 68) 25
+      (cond (eqb does 15) 50 (cond (eqb does 13 || eqb does 23) 10 (cond (eqb does 28) 5 1))))
+
+abbrev pub itself : (does counts : ℕ) → ℕ
+itself does counts = cond (eqb does 8 || (eqb does 3 && eqb counts 0)) 1 0
+
+abbrev pub printed : (does counts size : ℕ) → ℕ × Bool
+printed does counts size =
+    cond (eqb does 16 && ltb 8 size && ltb size 16) (16 - size, true) (size * unit does counts + itself does counts, false)
+
+-- The strength behind a printed number
+abbrev pub strength : (does counts shown : ℕ) → Bool → ℕ
+strength does counts shown back = cond back (16 - shown) ((shown - itself does counts) / unit does counts)
+
+abbrev pub heard : Line → ℕ × ℕ × ℕ × ℕ
+heard line = (weight line.facts, line.counts, line.does, strength line.does line.counts line.shown line.back)
+
+-- Green helps, red costs, and blue is for what can do both
+abbrev pub way : ℕ → ℕ
+way does = cond (costs does) 2 (cond (leb 80 does) 0 1)

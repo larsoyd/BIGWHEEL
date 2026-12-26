@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌^◌
+from RattleGenerated.Prelude use List, [], refl, ◌++◌, ◌∷◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Auto use auto, with_powers
+from Rattle.tell.specs use weight
+
+pub weight-append : (xs : List ℕ) (k : ℕ) → weight (xs ++ [ k ]) ≡ weight xs + 2 ^ k
+weight-append [] k = omega
+weight-append (x ∷ xs) k = grind (weight-append xs k)
+
+pub ruleset default_tactic = (auto, with_powers, weight-append)
