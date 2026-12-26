@@ -67,7 +67,7 @@ if (!headless && !app.requestSingleInstanceLock()) {
   app.on('second-instance',activate)
   app.on('window-all-closed',() => app.quit())
   app.whenReady().then(() => {
-    protocol.handle('game',assetHandler(join(__dirname,'content'),files))
+    protocol.handle('game',assetHandler(join(__dirname,'content'),files,() => session.defaultSession.flushStorageData()))
     session.defaultSession.setPermissionRequestHandler((_contents,_permission,callback) => callback(false))
     session.defaultSession.setPermissionCheckHandler(() => false)
     session.defaultSession.on('will-download',event => event.preventDefault())

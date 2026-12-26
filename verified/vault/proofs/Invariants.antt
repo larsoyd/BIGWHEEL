@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌<◌
+from RattleGenerated.Prelude use take, ◌++◌, ◌≡◌
+from Rattle.vault.crate.given use stamp-given, whole-given
+from Rattle.vault.specs use stamp as stamped
+
+abbrev pub stamp {𝓁} : stamp-given {𝓁, _}
+stamp = record {
+  loop-w = λ now. (stamped now.sum now.w-iterator ≡ stamped 0 now.words.now) × (now.sum < 281474976710656);
+}
+
+abbrev pub whole {𝓁} : whole-given {𝓁, _}
+whole = record {
+  loop-w = λ now. now.all ++ now.w-iterator ≡ take 3 now.said.now ++ now.text.now;
+}

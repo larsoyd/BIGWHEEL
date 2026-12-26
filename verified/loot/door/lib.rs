@@ -11,6 +11,8 @@ const DRAW: u64 = 50;
 const SEED: u64 = 51;
 // who still waits for an answer
 const WAIT: u64 = 52;
+// whether a save is whole, and what to write next
+const SAVE: u64 = 53;
 
 struct Desk {
     words: Vec<f64>,
@@ -46,6 +48,7 @@ pub extern "C" fn ask() -> usize {
             Some(&DRAW) => draws::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             Some(&SEED) => draws::sown(&words[1..]).iter().map(|&n| n as f64).collect(),
             Some(&WAIT) => desk::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
+            Some(&SAVE) => vault::answer(&words[1..]).iter().map(|&n| n as f64).collect(),
             _ => draws::seal(&words, answer(&mut desk.table, &draws::hide(&words))).iter().map(|&n| n as f64).collect(),
         };
         desk.words.len()

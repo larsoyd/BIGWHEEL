@@ -27,6 +27,7 @@ import {bonus} from './bonus.js'
 import {animatePrizes,names,prize} from './prizes.js'
 import {fortune} from './chance.js'
 import {errand} from './desk.js'
+import {store} from './store.js'
 import {begin,deal,offer,pack as draw} from './dealt.js'
 import {canNudge,card,cashOut,draft,glimpse,goals,guarantee,isDealt,launch,newRun,pick,rarity,readyStyle,recover,revive,secured,setStyle,sheet,shove,skulls,styles,suits,symbol,targetFor,threatened,tiers,wrap} from './run.js'
 import {about,danger,isOver,moves,onWheel,outlooks,perk,pips,rises,status,steering} from './hud.js'
@@ -76,14 +77,15 @@ function playAward(cue,delay){
  medal.show(cue,delay,state.floor+1,soft)
 
 }
-const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(cabinetWave),storeKey='BigWheel.Neon.3'
+const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(cabinetWave),desktop=location.protocol==='game:'
+// The desktop version keeps what is saved in memory for a while unless it is told to write it down
+const records=store(()=>localStorage,()=>{if(desktop)fetch('./keep',{method:'POST'}).catch(()=>{})})
 let started=false,screenName='home'
 // The next run is dealt ahead. The same three playstyles wait until it starts
 let next={seed:0,seen:false},deck=null,choice=''
-let choir=true,state=newRun(),soft=matchMedia('(prefers-reduced-motion: reduce)').matches,fast=false,stored=null
+let choir=true,state=newRun(),soft=matchMedia('(prefers-reduced-motion: reduce)').matches,fast=false
 try{
- stored=localStorage.getItem(storeKey)
- const data=JSON.parse(stored)
+ const data=records.load()
  if(data?.state){
   state=recover(data);started=isActive(state,data.started);choir=data.choir??true;soft=data.soft??soft;fast=!!data.fast
   audioBus.config.enabled=data.config?.enabled!==false;audioBus.config.music=data.config?.music!==false
@@ -92,13 +94,10 @@ try{
 }catch{}
 let parked=null
 function save(){
- try{
-  const snapshot=JSON.stringify({started:parked?.started??started,state:parked?.state??spin?.outcome??state,choir,fast,soft,next,config:audioBus.config})
-  if(snapshot===stored)return
-  if(localStorage.getItem(storeKey)!==stored){location.reload();return}
-  localStorage.setItem(storeKey,snapshot);stored=snapshot
- }catch{}
+ if(!records.save({started:parked?.started??started,state:parked?.state??spin?.outcome??state,choir,fast,soft,next,config:audioBus.config}))location.reload()
 }
+// Without a save the run is gone with the page, so the browser asks first
+if(!desktop)addEventListener('beforeunload',e=>{if(!records.safe&&isActive(state,started)&&!parked)e.preventDefault()})
 let render=display($('wheel'),!soft),ang=state.idx*step,lastTime=0,spin=null,settle=-3,dialog='',lastWin=0,anim=null
 const accent=(...args)=>{if(!soft&&!document.hidden)render.cue?.(...args)}
 document.addEventListener('visibilitychange',()=>render.reset?.())
@@ -740,7 +739,7 @@ function lobby(name,from=''){
  $('result').className='';$('result').textContent=''
  $('game').dataset.lobby=name
  if(name==='choose')audition()
- else foyer.innerHTML=front(state,isActive(state,started),icon('sound'))
+ else foyer.innerHTML=front(state,isActive(state,started),icon('sound'),records.note)
  foyer.hidden=false;refreshSound();focusLayer();fitLabels()
  if(from)sound(name==='home'?'open':'style',.46)
 }
@@ -811,7 +810,7 @@ function door(action){
   else lobby('home','choose')
  }else if(action==='start'||action==='resume')enterGame(action==='start')
  else if(action==='sound')mute()
- else if(action==='quit'&&location.protocol==='game:')window.close()
+ else if(action==='quit'&&desktop)window.close()
  else if(action==='settings'||action==='help')show(action)
 }
 function mute(){

@@ -11,9 +11,10 @@ const ornament='<i class="filigree" aria-hidden="true"></i>'
 const frame='<div class="trim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
 const pip='<svg class="pip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0 15 9 24 12 15 15 12 24 9 15 0 12 9 9Z" fill="currentColor"/></svg>'
 const desktop=location.protocol==='game:'
-export function front(state,active,icon){
+export function front(state,active,icon,note=''){
  return frame+'<section class="billboard" aria-label="Big Wheel main menu">'+
   (active?'<p class="carry">'+(crossing(state)&&['draft','passage'].includes(state.phase)?'Set sail for Blacktide':'Stage '+state.stage+' · Floor '+(state.floor+1)+' / 6')+' &nbsp; ◆ &nbsp; '+fmt(state.total+state.bank)+' chips &nbsp; ◆ &nbsp; '+(isDealt(state)?card(state.style):styles[state.style]).name+'</p>':'')+
+  (note?'<p class="carry" role="status">'+note+'</p>':'')+
   primary(active?'Continue':'New run',active?'resume':'choose')+
   '<nav>'+(active?link('New run','choose'):'')+link('How to play','help')+link('Settings','settings')+'</nav>'+
   '</section><footer class="marqueeFoot"><span>Best run <b>'+fmt(state.best)+'</b></span>'+pip+'<span>Wins <b>'+fmt(state.wins)+'</b></span></footer>'+

@@ -1,0 +1,81 @@
+-- A save on the disk, and what any run of writes does to it, also when they fail or tear
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, [], cond, eqb, false, length, not, ◌&&◌, ◌∷◌
+
+abbrev pub stamp : ℕ → List ℕ → ℕ
+stamp sum [] = sum
+stamp sum (w ∷ rest) = stamp ((sum * 28411 + w % 281474976710656) % 281474976710656) rest
+
+abbrev pub whole : List ℕ → Bool
+whole (format ∷ number ∷ from_ ∷ size ∷ own ∷ text) =
+    eqb format 1 && (eqb size (length text) && eqb (stamp 0 (format ∷ number ∷ from_ ∷ text)) own)
+whole _ = false
+
+abbrev pub newest : (main print spare own from_ : ℕ) → ℕ
+newest main print spare own from_ =
+    cond (eqb main 2) (cond (eqb spare 2 && (eqb from_ print && not (eqb own print))) 2 1) (cond (eqb spare 2) 2 0)
+
+abbrev pub act : (place main kept same mine : ℕ) → ℕ
+act place main kept same mine =
+    cond (eqb mine 0) 4
+      (cond (eqb main 1 && eqb kept 0) 3
+        (cond (eqb place 2) 2 (cond (eqb place 1 && not (eqb same 0)) 0 1)))
+
+abbrev pub answer : List ℕ → List ℕ
+answer [] = []
+answer (what ∷ rest) =
+    cond (eqb what 0) [ stamp 0 rest ]
+      (cond (eqb what 1) [ cond (whole rest) 1 0 ] (cond (eqb what 2) (planned rest) []))
+  where
+    planned : List ℕ → List ℕ
+    planned (main ∷ print ∷ spare ∷ own ∷ from_ ∷ kept ∷ same ∷ mine ∷ []) =
+        [ newest main print spare own from_, act (newest main print spare own from_) main kept same mine ]
+    planned _ = []
+
+-- A place on the disk. The value stands for the whole position that its text holds
+pub record Place : Type 0 where
+  pub kind : ℕ
+  pub print : ℕ
+  pub from_ : ℕ
+  pub value : ℕ
+
+pub record Disk : Type 0 where
+  pub main : Place
+  pub spare : Place
+  pub kept : ℕ
+
+-- One write of a page that wants to keep a position, under the stamp that its text has.
+-- The disk may refuse the write (0), do it (1), or leave torn junk behind
+pub record Try : Type 0 where
+  pub value : ℕ
+  pub print : ℕ
+  pub mine : ℕ
+  pub how : ℕ
+  pub junk : ℕ
+
+abbrev pub put : Try → (old new : Place) → Place
+put t old new =
+    cond (eqb t.how 0) old
+      (cond (eqb t.how 1) new (record { kind = 1; print = t.junk; from_ = t.junk; value = t.junk }))
+
+abbrev pub place : Disk → ℕ
+place d = newest d.main.kind d.main.print d.spare.kind d.spare.print d.spare.from_
+
+-- What the player gets back when the page opens on this disk
+abbrev pub shown : Disk → Option ℕ
+shown d = cond (eqb (place d) 1) (Some d.main.value) (cond (eqb (place d) 2) (Some d.spare.value) None)
+
+abbrev pub todo : Disk → Try → ℕ
+todo d t = act (place d) d.main.kind d.kept (cond (eqb d.main.value t.value) 1 0) t.mine
+
+abbrev pub after : Disk → Try → Disk
+after d t =
+    cond (eqb (todo d t) 1)
+      (record { main = d.main; spare = put t d.spare (record { kind = 2; print = t.print; from_ = d.main.print; value = t.value }); kept = d.kept })
+      (cond (eqb (todo d t) 2) (record { main = put t d.main d.spare; spare = d.spare; kept = d.kept })
+        (cond (eqb (todo d t) 3) (record { main = d.main; spare = d.spare; kept = cond (eqb t.how 1) 1 d.kept }) d))
+
+abbrev pub end : Disk → List Try → Disk
+end d [] = d
+end d (t ∷ more) = end (after d t) more
