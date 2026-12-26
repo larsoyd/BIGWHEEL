@@ -5,7 +5,7 @@ body{margin:0;background:#10012c;color:white;font:16px Barlow,Arial,sans-serif;o
 button{color:inherit;font:inherit;border:0;cursor:pointer;background:none;padding:0;transition:filter .14s,transform .15s;touch-action:manipulation}
 button:hover:enabled{filter:brightness(1.17);transform:translateY(-.14em)}
 button:active:enabled{transform:translateY(.16em) scale(.978)}
-button:focus-visible{outline:3px solid white;outline-offset:4px}button:disabled{cursor:default}
+button:focus-visible{outline:3px solid white;outline-offset:4px}button.quiet{outline:none}button:disabled{cursor:default}
 strong,b,h1,h2{font-weight:normal}
 svg{display:block;width:100%;height:100%;overflow:visible}
 /* the camera shake moves finished layers, without this every one is redrawn on every frame of it */

@@ -27,6 +27,16 @@ export function cleared(s){
  cashOut(s)
  return s
 }
+// Plays the best spins until one more reaches the target, and tells which
+export function closing(s){
+ for(let i=0;i<40;i++){
+  if(s.phase!=='ready'){s=shove(s,[-1,1].find(d=>preview(s,d).valid));continue}
+  const end=spins(s).find(end=>alive(end)&&secured(end))
+  if(end)return {run:s,stop:end.idx}
+  s=spins(s).filter(alive).sort((a,b)=>b.bank-a.bank)[0]
+ }
+ throw Error('Could not come close to the target of floor '+(s.floor+1))
+}
 // Plays it with the worst ones, until it is over
 const worst=s=>s.phase==='ready'?spins(s).sort((a,b)=>alive(a)-alive(b)||a.bank-b.bank)[0]:shove(s,[-1,1].sort((a,b)=>preview(s,a).bank-preview(s,b).bank).find(d=>preview(s,d).valid))
 export function lost(s){

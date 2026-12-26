@@ -38,3 +38,10 @@ export function unsettled(source,register){
  for(const place of known.keys())if(!seen.has(place))wrong.push('gone '+place)
  return wrong
 }
+// Things that a style shows on after they are hidden, whose place hangs on their being shown
+const PLACE=/^(?:position|inset|top|right|bottom|left|width|height|translate|transform|scale|rotate|margin|padding|font|font-size)$/
+export function torn(css){
+ const rules=[...css.replace(/[/][*].*?[*][/]/gs,'').matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(([,where,does])=>({where,does}))
+ const held=new Set(rules.filter(({does})=>/transition:[^;]*\bdisplay\b/.test(does)).flatMap(({where})=>where.match(/#[\w-]+/g)??[]))
+ return rules.flatMap(({where,does})=>[...held].filter(id=>where.includes(id+':not([hidden]')).flatMap(id=>does.split(';').map(line=>line.split(':')[0].trim()).filter(name=>PLACE.test(name)).map(name=>id+' '+name)))
+}

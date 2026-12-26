@@ -105,7 +105,13 @@ export function reactions(audio,soft){
   const grade=rarity(id)
   ui(grades[grade],volume);hit(.47+.24*grade,shades[grade])
  }
- // Gives a key the focus that it had, without the sound of getting there
- function focus(node){back=true;node.focus({preventScroll:true});back=false}
+ // Gives a key the focus without a sound, and with a ring only for who goes from key to key
+ let going=false
+ document.addEventListener('keydown',event=>{if(event.key==='Tab'){going=true;document.activeElement?.classList.remove('quiet')}},true)
+ document.addEventListener('pointerdown',()=>{going=false},true)
+ function focus(node){
+  node.classList.toggle('quiet',!going);node.addEventListener('blur',()=>node.classList.remove('quiet'),{once:true})
+  back=true;node.focus({preventScroll:true});back=false
+ }
  return {level,hit,tick,touch,relic,place,focus}
 }

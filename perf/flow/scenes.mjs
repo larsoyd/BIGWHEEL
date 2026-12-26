@@ -1,10 +1,10 @@
 // What the lab plays, and the things whose way it follows
-import {aboard,cleared,dealtRelic,doomed,relic,rule} from '../staged.mjs'
+import {aboard,cleared,closing,dealtRelic,doomed,relic,rule} from '../staged.mjs'
 const deck=[3,8,12,20,30,36,40,55,60,64,70],some=(seed,n)=>deck.slice(0,n).map(k=>dealtRelic(seed,k))
 export const tracked=[
  ['wheel','#wheel'],['brand','#brand'],['left','#left'],['right','#right'],['tools','.tools'],['console','#console'],['sheet','#sheet'],['tide','#tide'],
  ['billboard','.billboard'],['art','.medal .art','action'],['kept','#slots .slot .art, #style .art','relic'],['card','.leaf:not(.past) .pocket','.face action'],['seat','#lobby .pocket','.face action'],
- ['slot','#slots .slot'],['picture','.carried'],['plate','.claimed'],['style','#style'],['score','#score'],['award','#award'],['warning','#warning'],
+ ['slot','#slots .slot'],['picture','.carried'],['plate','.claimed'],['style','#style'],['score','#score'],['award','#award'],['secret','#secret'],['warning','#warning'],
  ['part','.leaf .tile .entry>b, .leaf .dial:not(:empty), .leaf .receipt, .leaf .close, .leaf .action, .leaf .dealer>button'],['words','.leaf .dealer>p']
 ]
 // What flies lies above the pages
@@ -23,7 +23,7 @@ const deposit=(after,until)=>[...['left','slot','kept','style','score'].map(name
 const settled=['card','seat'].map(name=>({name,kind:'layer'})),jumps=['teleport','size','speed','stall','reset']
 const inside="!document.querySelector('#game').dataset.lobby&&!document.querySelector('#spin').disabled"
 const enter=async({click,until,run})=>{await click('[data-door=resume]');await until(inside);await run(1,false)}
-const end=doomed(aboard(14,3,some(14,2)))
+const end=doomed(aboard(14,3,some(14,2))),goal=closing(aboard(14,3,some(14,2)))
 const packOf=n=>`document.querySelectorAll('.leaf:not(.past) .hand.still .face:enabled').length>=${n}`
 export const scenes={
  // from the title to the choice of a style, and with it into the game
@@ -98,6 +98,14 @@ export const scenes={
  // what the wheel does not take yet is told under its key, and then the line says again what to do
  refused:{state:()=>aboard(14,3,some(14,2)),async play(t){
   await enter(t);await t.key('f');await t.run(.7);await t.key('ArrowLeft');await t.run(2.4)
+ }},
+ // a spin uncovers a hidden bonus, whose plate springs back from its largest size
+ bonus:{waits:1,cuts:[...struck,...deposit(3,5),{name:'secret',kind:'size',after:2.5,until:2.7}],wanted:['secret'],state:()=>aboard(14,3,some(14,2)),async play(t){
+  await enter(t);await t.evaluate('opening.stop(4,0)');await t.key(' ');await t.run(6.5)
+ }},
+ // a spin reaches the target, and the medal of the floor comes
+ goal:{waits:1,cuts:[...struck,...deposit(2.3,6.7)],wanted:['award'],state:()=>goal.run,async play(t){
+  await enter(t);await t.evaluate('opening.stop('+goal.stop+')');await t.key(' ');await t.run(9)
  }},
  // the payout and its sound begin with the frame that meets the landing
  spin:{waits:1,cuts:[...struck,...deposit(3,5)],state:()=>aboard(14,3,some(14,2)),async play(t){

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {bundled} from './bundled.mjs'
 Object.assign(globalThis,{document:{getElementById:()=>null},location:{protocol:'file:'},ResizeObserver:class{}})
-const {CARDS,actFor,actOf,bets,cleared,aboard,dealtRelic,front,isDealt,keyOf,lost,newRun,pages,picker,sight,steering,taken}=await bundled(`
+const {CARDS,actFor,actOf,bets,cleared,aboard,dealtRelic,front,isDealt,keyOf,nearest,lost,newRun,pages,picker,sight,steering,taken}=await bundled(`
  export * from './src/acts.js'
  export {bets,steering} from './src/hud.js'
  export {pages} from './src/pages.js'
@@ -71,8 +71,15 @@ for(const site of [2,6,9]){
  for(const open of [false,true])same('pack of floor '+site,page('draft',{...s,reroll:1}),sight({place:3,cards:3,open,rolls:1}))
 }
 for(const lives of [0,1])same('end',page('lost',{...lost(aboard(14,2,some(1))),lives}),sight({place:5,lives}),n=>n===18&&!lives)
-// The page that explains the game names every key that the rules know
-const taught=pages.help({s:newRun(),...context}).body.split('<p>1 /')[1]
-for(const name of ['A / D','Space','F ·','R ·','I ·','S ·','M ·','Esc','Shift'])assert(taught.includes(name),'How to play leaves out '+name)
+// A finger that just misses a small key still means it, and the nearer one of two
+const box=(name,x,y,width,height)=>({name,getBoundingClientRect:()=>({x,y,width,height})}),keys=[box('close',100,100,14,14),box('reroll',130,96,76,21),box('take',130,140,90,60)]
+for(const [x,y,name] of [[107,107,'close'],[86,107,'close'],[84,107],[107,128,'close'],[107,130],[123,107,'close'],[131,107,'reroll'],[168,86,'reroll'],[168,84],[207,106],[168,127,'reroll'],[168,130],[221,170],[219,170,'take'],[168,202]])
+ assert.equal(nearest(keys,x,y)?.name,name,x+' '+y)
+const pair=[box('left',100,100,14,14),box('right',122,100,14,14)]
+assert.equal(nearest(pair,117,107).name,'left');assert.equal(nearest(pair,119,107).name,'right');assert.equal(nearest([],0,0),undefined)
+assert.equal(nearest([box('upper',100,100,14,14),box('lower',100,122,14,14)],107,119).name,'lower')
+// The page that explains the game names every key, and none is torn from its meaning
+const taught=pages.help({s:newRun(),...context}).body.split('<p>').at(-1).split('</p>')[0].split(/ |<br>/).map(hint=>hint.replaceAll('&nbsp;',' ').trim())
+assert.deepEqual(taught,['1 / 2 / 3 · Suit','A / D · Nudge','Space · Spin','F · Leave floor','Shift + A / D · Two wedges','R · Reroll','I · Relics','S · Playstyle','M · Sound','Esc · Settings'])
 assert(told>40&&reached>100)
 console.log('[acts] ok keys='+told+' reached='+reached)

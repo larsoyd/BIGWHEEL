@@ -7,7 +7,7 @@ let ms=1000
 const page={},heard={}
 function node(){
  const kept=new Map(),marks=new Set(),kin=[],style=new Proxy({setProperty:(name,v)=>kept.set(name,String(v)),removeProperty:name=>kept.delete(name),getPropertyValue:name=>kept.get(name)??''},{get:(o,name)=>o[name]??kept.get(name)??'',set:(o,name,v)=>(kept.set(name,String(v)),true)})
- const own={style,kept,kin,dataset:{},hidden:false,inert:false,parent:null,className:'',width:9,height:9,getContext:()=>pen,setAttribute(){},getAnimations:()=>[],animate:()=>{const run={cancel(){run.off=true;own.faked=undefined},commitStyles(){kept.set('opacity',String(own.faked));kept.set('transform','raised')}};(own.runs??=[]).push(run);return run},
+ const own={style,kept,kin,dataset:{},hidden:false,inert:false,parent:null,className:'',width:9,height:9,getContext:()=>pen,setAttribute(){},getAnimations:()=>[],animate:(frames,options)=>{const run={frames,options,cancel(){run.off=true;own.faked=undefined},commitStyles(){kept.set('opacity',String(own.faked));kept.set('transform','raised')}};(own.runs??=[]).push(run);return run},
   classList:{add:(...names)=>names.forEach(name=>marks.add(name)),remove:(...names)=>names.forEach(name=>marks.delete(name)),toggle:(name,on)=>on?marks.add(name):marks.delete(name),contains:name=>marks.has(name)},
   append(...more){for(const n of more){n.parent=own;kin.push(n)}},after(n){own.parent?.append(n)},remove(){if(own.parent)own.parent.kin.splice(own.parent.kin.indexOf(own),1);own.parent=null},
   querySelector:name=>own[name]??=node(),children:[],addEventListener(name,run){(own.on??={})[name]=run}}
@@ -16,7 +16,7 @@ function node(){
 }
 const listen=(name,run)=>(heard[name]??=[]).push(run),tell=(name,event={})=>heard[name].forEach(run=>run(event))
 Object.assign(globalThis,{performance:{now:()=>ms},innerWidth:1920,innerHeight:1080,devicePixelRatio:1,location:{protocol:'file:'},ResizeObserver:class{},addEventListener:listen,Image:class{},
- document:{getElementById:id=>id==='game'||id in page?page[id]??=node():null,createElement:node,createElementNS:node,addEventListener(){}}})
+ document:{getElementById:id=>id==='game'||id in page?page[id]??=node():null,createElement:node,createElementNS:node,activeElement:null,addEventListener:listen}})
 globalThis.window=globalThis
 for(const id of ['game','wheel','globe','cut','lights','suits'])page[id]=node()
 page.wheel.parent=page.lights.parent=page.game
@@ -106,6 +106,9 @@ const rest='translate(0%,0%) rotate(0rad) scale(1)'
  const [plate,medal]=[page.secret,page.award]=[node(),node()];page.track=node();medal.lastElementChild=node();const audio={start(){}},show=()=>surprise('spin',audio,{hit(){}},false)
  hushSurprise();show();plate.faked=.7;hushSurprise();assert(!plate.hidden);near(+plate.style.opacity,.7);assert.equal(plate.style.transform,'raised');const [most]=follow(.06,()=>[+plate.style.opacity]);assert(most<.3&&+plate.style.opacity>0);follow(.1,()=>[0]);assert(plate.hidden);assert.equal(plate.style.transform,'')
  show();plate.faked=.5;hushSurprise();follow(.05,()=>[0]);show();follow(.3,()=>[0]);assert(!plate.hidden);assert(!plate.runs.at(-1).off);assert.equal(plate.style.opacity,'')
+ // it stays gone at the end of its way, however late the page hears of that
+ const way=plate.runs.at(-1);assert.equal(way.options.fill,'forwards');assert.equal(way.frames.at(-1).opacity,0)
+ way.onfinish();assert(plate.hidden&&way.off);show();assert(!plate.hidden&&!plate.runs.at(-1).off)
  const award=awardDisplay(()=>{}),cue={kind:'clear',span:1};medal.querySelector('.headline').getComputedTextLength=()=>100;medal.querySelector('.headline').removeAttribute=()=>{};award.clear();award.show(cue,0,3,false);medal.faked=.6;const parts=['.medal','.wings','.raysGold','.shine'].map(name=>medal.querySelector(name).runs.at(-1))
  award.clear();near(+medal.style.opacity,.6);assert(!medal.hidden&&parts.every(run=>!run.off),'its parts jump back while it can be seen');follow(.2,()=>[0]);assert(medal.hidden&&parts.every(run=>run.off))
  award.show(cue,0,3,false);medal.faked=.6;award.clear();follow(.05,()=>[0]);award.show(cue,0,4,false);follow(.3,()=>[0]);assert(!medal.hidden&&!medal.runs.at(-1).off);assert.equal(medal.querySelector('.wings').runs.filter(run=>!run.off).length,1)
@@ -125,5 +128,14 @@ const rest='translate(0%,0%) rotate(0rad) scale(1)'
 {// a hit shakes the wheel from its own moment on, not from the frame that met it
  const shake=late=>{const react=reactions({ui(){},level(){}},()=>false);react.hit(1,'#fff',late);react.tick(flow.shownAt(),0,0);const first=page.wheel.style.translate;follow(4/60-late,()=>[0]);react.tick(flow.shownAt(),0,0);return [first,page.wheel.style.translate]}
  const [still,own]=shake(0),[met,late]=shake(2/60);assert.equal(still,'');assert.notEqual(met,'','the frame that meets it shows where it is by then');assert.notEqual(own,'');assert.equal(late,own)
+}
+{// a key that the game gives the focus to wears no ring, unless the player goes from key to key
+ for(const name of ['focusin','keydown','pointerdown'])heard[name]=[]
+ const sounds=[],react=reactions({ui:cue=>sounds.push(cue),level(){}},()=>false),at=()=>document.activeElement
+ const enter=key=>{at()?.on?.blur?.();document.activeElement=key;tell('focusin',{target:key})},key=()=>{const own=Object.assign(node(),{closest:()=>null,matches:()=>true});own.focus=()=>enter(own);return own}
+ const [spin,sound]=[key(),key()],quiet=()=>at().classList.contains('quiet'),press=name=>tell('keydown',{key:name})
+ react.focus(spin);assert(quiet());assert.deepEqual(sounds,[]);press('f');assert(quiet())
+ press('Tab');assert(!quiet(),'the ring shows where the way begins');enter(sound);assert(!quiet());assert.deepEqual(sounds,['hover'])
+ react.focus(spin);assert(!quiet(),'who goes by tab still sees where he is');tell('pointerdown',{target:spin,button:0});react.focus(sound);assert(quiet());enter(spin);assert(!quiet()&&!sound.classList.contains('quiet'))
 }
 console.log('[stage] ok')

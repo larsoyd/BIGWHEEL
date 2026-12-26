@@ -1,7 +1,7 @@
 // Nothing in the source changes the page unless it is settled how the change is shown
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {places,unsettled} from './perf/flow/moves.mjs'
+import {places,torn,unsettled} from './perf/flow/moves.mjs'
 const source=Object.fromEntries(readdirSync('src').filter(name=>name.endsWith('.js')).map(name=>[name,readFileSync('src/'+name,'utf8')])),register=readFileSync('perf/flow/moves.txt','utf8')
 assert.deepEqual(unsettled(source,register),[])
 // each kind of change is found, whatever it is written on
@@ -15,5 +15,10 @@ assert.deepEqual(planted('hud.js',"\n$('x').hidden=true"),["unsettled hud.js $('
 assert.deepEqual(unsettled({...source,'tokens.js':''},register).map(line=>line.split(' ')[0]),['gone','gone','gone'])
 for(const line of ['cut     a.hidden=','cut     a.hidden= · it looks fine','moved   a.hidden='])assert.match(unsettled({'x.js':'a.hidden=1'},'# x.js\n'+line)[0],/^unclear x\.js/)
 assert.deepEqual(unsettled({'x.js':'a.hidden=1'},'# x.js\ncut     a.hidden= · the graphics card is gone'),[])
+// What a style still shows for a while after it was hidden keeps its place until it is gone
+const sheet=readdirSync('src').filter(name=>name.endsWith('.css')).map(name=>readFileSync('src/'+name,'utf8')).join('\n')
+assert.deepEqual(torn(sheet),[]);assert.deepEqual(torn(sheet+'\n@media(width>9px){#secret:not([hidden]){top:0}}'),['#secret top'])
+assert.deepEqual(torn('#a,.b #c{transition:opacity 1s,display 1s allow-discrete} #c:not([hidden]){color:red;display:grid;left:1em;width:2em} #d:not([hidden]){top:0}'),['#c left','#c width'])
+assert.deepEqual(torn('#a{transition:display 1s allow-discrete} /* #a:not([hidden]) */ #b{top:0}'),[])
 const ways=register.split('\n').filter(line=>line&&!line.startsWith('#')).map(line=>line.split(' ')[0]),count=way=>ways.filter(own=>own===way).length
 console.log('[moves] places='+ways.length+' engine='+count('engine')+' browser='+count('browser')+' cuts='+count('cut')+' ok')

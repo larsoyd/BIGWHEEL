@@ -20,7 +20,7 @@ export function surprise(kind,audio,react,soft){
   const motion=['translateY(-28%) scale(.67)','translateY(2%) scale(1.055)','scale(1)','translateY(-23%) scale(.95)']
   fade.forEach((v,i)=>v.transform=motion[i])
  }
- current=node.animate(fade,{duration:1510})
- current.onfinish=()=>{node.hidden=true;current=null}
+ const run=current=node.animate(fade,{duration:1510,fill:'forwards'})
+ run.onfinish=()=>{node.hidden=true;run.cancel();current=null}
  return '+1 '+label
 }
