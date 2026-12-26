@@ -1,0 +1,203 @@
+-- A rewind gives what a replay of all moves gives, and takes back exactly what was added
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, false, inl, inr, leb, length, ltb, min, refl, take, true, ⊤, ◌&&◌, ◌++◌, ◌∷◌,
+    ◌≡◌, ◌⊎◌
+from native.List use length-append, length-take_of_le, take-append-drop, take-length, take-append_of_le, take-take
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.past.specs use Fits, Journal, Kept, Sound, Turn, add, back, best, cut, go, near, on, places, told, until
+
+nothing : {S E : Type 0} (step : E → S → Option S) (moves : List E) → go step None moves ≡ None
+nothing step [] = refl
+nothing step (e ∷ more) = refl
+
+pub by_parts :
+    {S E : Type 0} (step : E → S → Option S) (from_ : Option S) (first more : List E)
+    → go step from_ (first ++ more) ≡ go step (go step from_ first) more
+by_parts step None [] more = refl
+by_parts step None (e ∷ first) more = sym (nothing step more)
+by_parts step (Some s) [] more = refl
+by_parts step (Some s) (e ∷ first) more = by_parts step (step e s) first more
+
+some_is : {A : Type 0} {a b : A} → Some a ≡ Some b → a ≡ b
+some_is is = grind_qf only (is)
+
+none_is : {A : Type 0} {a : A} → None ≡ Some a → ⊥
+none_is is = grind_qf only (is)
+
+-- What holds of a kept position: it lies within the moves and is what they lead to
+abbrev Fit : {S E : Type 0} → (step : E → S → Option S) → S → List E → Kept S → Type 0
+Fit step start moves m = (m.at_ ≤ length moves) × (go step (Some start) (take m.at_ moves) ≡ Some m.state)
+
+best_fits :
+    {S E : Type 0} (step : E → S → Option S) (start : S) (moves : List E) (b : Kept S) (n : ℕ) (kept : List (Kept S))
+    → Fit step start moves b → b.at_ ≤ n → Fits step start moves kept
+    → Fit step start moves (best b n kept) × ((best b n kept).at_ ≤ n)
+best_fits {S} {E} step start moves b n [] fit low all = (fit, low)
+best_fits {S} {E} step start moves b n (m ∷ rest) fit low all =
+    pick (leb m.at_ n && ltb b.at_ m.at_) refl (λ b fit low. best_fits step start moves b n rest fit low all.2)
+  where
+    pick :
+        (c : Bool) → (leb m.at_ n && ltb b.at_ m.at_) ≡ c
+        → ((b : Kept S) → Fit step start moves b → b.at_ ≤ n
+          → Fit step start moves (best b n rest) × ((best b n rest).at_ ≤ n))
+        → Fit step start moves (best (cond c m b) n rest) × ((best (cond c m b) n rest).at_ ≤ n)
+    pick true is go_on = go_on m (all.0, all.1) (grind_qf only (is))
+    pick false is go_on = go_on b fit low
+
+-- Going back by the nearest kept position is the same as playing the first n moves again
+pub replay_agrees :
+    {S E : Type 0} (step : E → S → Option S) (j : Journal S E) (n : ℕ) → Sound step j → n ≤ length j.moves
+    → back step j n ≡ go step (Some j.start) (take n j.moves)
+replay_agrees step j n sound low =
+    let b = best (record { at_ = 0; state = j.start }) n j.kept in
+    let ok : Fit step j.start j.moves b × (b.at_ ≤ n) =
+      best_fits step j.start j.moves (record { at_ = 0; state = j.start }) n j.kept (omega, refl) omega sound.1 in
+    let less : min b.at_ n ≡ b.at_ = omega (ok.1) in
+    let there : go step (Some j.start) (take b.at_ (take n j.moves)) ≡ Some b.state =
+      ap (go step (Some j.start)) (take-take b.at_ n j.moves ∙ ap (λ k. take k j.moves) less) ∙ ok.0.1 in
+    let in_ : leb n (length j.moves) ≡ true = grind in
+    ap (λ c. cond c (go step (Some b.state) (drop b.at_ (take n j.moves))) None) in_
+    ∙ ap (λ s. go step s (drop b.at_ (take n j.moves))) (sym there)
+    ∙ sym (by_parts step (Some j.start) (take b.at_ (take n j.moves)) (drop b.at_ (take n j.moves)))
+    ∙ ap (go step (Some j.start)) (take-append-drop b.at_ (take n j.moves))
+
+-- The rule that the tool asks finds the same kept position
+pub near_is_best :
+    {S : Type 0} (b : Kept S) (n : ℕ) (kept : List (Kept S)) → near b.at_ n (places kept) ≡ (best b n kept).at_
+near_is_best b n [] = refl
+near_is_best b n (m ∷ rest) = pick (leb m.at_ n && ltb b.at_ m.at_) (near_is_best m n rest) (near_is_best b n rest)
+  where
+    pick :
+        (c : Bool) → near m.at_ n (places rest) ≡ (best m n rest).at_ → near b.at_ n (places rest) ≡ (best b n rest).at_
+        → near (cond c m.at_ b.at_) n (places rest) ≡ (best (cond c m b) n rest).at_
+    pick true one two = one
+    pick false one two = two
+
+still_fits :
+    {S E : Type 0} (step : E → S → Option S) (start : S) (moves : List E) (e : E) (kept : List (Kept S))
+    → Fits step start moves kept → Fits step start (moves ++ [ e ]) kept
+still_fits step start moves e [] all = tt
+still_fits step start moves e (m ∷ rest) all =
+    ( omega (all.0, length-append moves [ e ])
+    , ap (go step (Some start)) (take-append_of_le m.at_ moves [ e ] all.0) ∙ all.1
+    , still_fits step start moves e rest all.2 )
+
+sound_after :
+    {S E : Type 0} (step : E → S → Option S) (j : Journal S E) (e : E) (s : S) (keep : Bool)
+    → Sound step j → step e j.now ≡ Some s → Sound step (add j e s keep)
+sound_after {S} {E} step j e s keep sound is = (whole, kept keep)
+  where
+    whole : go step (Some j.start) (j.moves ++ [ e ]) ≡ Some s
+    whole = by_parts step (Some j.start) j.moves [ e ] ∙ ap (λ now. go step now [ e ]) sound.0 ∙ ap (λ now. go step now []) is
+    size : length (j.moves ++ [ e ]) ≡ length j.moves + 1
+    size = length-append j.moves [ e ]
+    kept :
+        (c : Bool)
+        → Fits step j.start (j.moves ++ [ e ]) (cond c (record { at_ = length j.moves + 1; state = s } ∷ j.kept) j.kept)
+    kept true =
+        ( omega size
+        , ap (λ n. go step (Some j.start) (take n (j.moves ++ [ e ]))) (sym size)
+          ∙ ap (go step (Some j.start)) (take-length (j.moves ++ [ e ])) ∙ whole
+        , still_fits step j.start j.moves e j.kept sound.1 )
+    kept false = still_fits step j.start j.moves e j.kept sound.1
+
+all_until :
+    {S E : Type 0} (step : E → S → Option S) (start : S) (moves : List E) (kept : List (Kept S))
+    → Fits step start moves kept → until (length moves) kept ≡ kept
+all_until step start moves [] all = refl
+all_until step start moves (m ∷ rest) all =
+    let in_ : leb m.at_ (length moves) ≡ true = grind only (all.0) in
+    ap (λ c. cond c (m ∷ until (length moves) rest) (until (length moves) rest)) in_
+    ∙ ap (λ list. m ∷ list) (all_until step start moves rest all.2)
+
+-- One journal goes on from another
+abbrev From : {S E : Type 0} → (step : E → S → Option S) → (j k : Journal S E) → Type 0
+From step j k =
+    (k.start ≡ j.start) × (take (length j.moves) k.moves ≡ j.moves) × (until (length j.moves) k.kept ≡ j.kept)
+    × (length j.moves ≤ length k.moves) × Sound step k
+
+one_more :
+    {S E : Type 0} (step : E → S → Option S) (j k : Journal S E) (e : E) (s : S) (keep : Bool)
+    → From step j k → step e k.now ≡ Some s → From step j (add k e s keep)
+one_more {S} {E} step j k e s keep from_ is =
+    ( from_.0
+    , take-append_of_le (length j.moves) k.moves [ e ] from_.3 ∙ from_.1
+    , less keep
+    , omega (from_.3, length-append k.moves [ e ])
+    , sound_after step k e s keep from_.4 is )
+  where
+    out : leb (length k.moves + 1) (length j.moves) ≡ false
+    out = grind only (from_.3)
+    less :
+        (c : Bool)
+        → until (length j.moves) (cond c (record { at_ = length k.moves + 1; state = s } ∷ k.kept) k.kept) ≡ j.kept
+    less true =
+        ap (λ c. cond c (record { at_ = length k.moves + 1; state = s } ∷ until (length j.moves) k.kept)
+          (until (length j.moves) k.kept)) out ∙ from_.2
+    less false = from_.2
+
+goes_on :
+    {S E : Type 0} (step : E → S → Option S) (j m k : Journal S E) (turns : List (Turn E))
+    → From step j m → on step (Some m) turns ≡ Some k → From step j k
+goes_on step j m k [] from_ is = subst (From step j) (some_is is) from_
+goes_on {S} {E} step j m k (t ∷ rest) from_ is =
+    split (step t.move m.now) refl is (λ next next_from more. goes_on step j next k rest next_from more)
+  where
+    split :
+        (o : Option S) → step t.move m.now ≡ o → on step (told m t o) rest ≡ Some k
+        → ((next : Journal S E) → From step j next → on step (Some next) rest ≡ Some k → From step j k)
+        → From step j k
+    split None e more go_on = absurd (none_is more)
+    split (Some s) e more go_on = go_on (add m t.move s t.keep) (one_more step j m t.move s t.keep from_ e) more
+
+-- However the journal went on, going back gives the journal and the position that it went on from
+pub taken_back :
+    {S E : Type 0} (step : E → S → Option S) (j k : Journal S E) (turns : List (Turn E)) → Sound step j
+    → on step (Some j) turns ≡ Some k
+    → (cut k (length j.moves) j.now ≡ j) × (back step k (length j.moves) ≡ Some j.now) × Sound step k
+taken_back step j k turns sound is =
+    let from_ : From step j k =
+      goes_on step j j k turns
+        (refl, take-length j.moves, all_until step j.start j.moves j.kept sound.1, omega, sound) is in
+    ( ap (λ start. record { start = start; moves = take (length j.moves) k.moves; kept = until (length j.moves) k.kept; now = j.now }) from_.0
+      ∙ ap (λ moves. record { start = j.start; moves = moves; kept = until (length j.moves) k.kept; now = j.now }) from_.1
+      ∙ ap (λ kept. record { start = j.start; moves = j.moves; kept = kept; now = j.now }) from_.2
+    , replay_agrees step k (length j.moves) from_.4 from_.3
+      ∙ ap (λ start. go step (Some start) (take (length j.moves) k.moves)) from_.0
+      ∙ ap (go step (Some j.start)) from_.1 ∙ sound.0
+    , from_.4 )
+
+fits_cut :
+    {S E : Type 0} (step : E → S → Option S) (start : S) (moves : List E) (n : ℕ) (kept : List (Kept S))
+    → n ≤ length moves → Fits step start moves kept → Fits step start (take n moves) (until n kept)
+fits_cut step start moves n [] low all = tt
+fits_cut {S} {E} step start moves n (m ∷ rest) low all = go_on (leb m.at_ n) refl (fits_cut step start moves n rest low all.2)
+  where
+    go_on :
+        (c : Bool) → leb m.at_ n ≡ c → Fits step start (take n moves) (until n rest)
+        → Fits step start (take n moves) (cond c (m ∷ until n rest) (until n rest))
+    go_on true is more =
+        let small : m.at_ ≤ n = grind_qf only (is) in
+        let less : min m.at_ n ≡ m.at_ = omega small in
+        ( omega (small, length-take_of_le n moves low)
+        , ap (go step (Some start)) (take-take m.at_ n moves ∙ ap (λ k. take k moves) less) ∙ all.1
+        , more )
+    go_on false is more = more
+
+-- So what is left after going back is a journal like any other, and a branch can go on from it
+pub cut_is_sound :
+    {S E : Type 0} (step : E → S → Option S) (j : Journal S E) (n : ℕ) (s : S) → Sound step j → n ≤ length j.moves
+    → back step j n ≡ Some s → Sound step (cut j n s)
+cut_is_sound step j n s sound low is =
+    (sym (replay_agrees step j n sound low) ∙ is, fits_cut step j.start j.moves n j.kept low sound.1)
+
+-- What has not been played can't be asked for
+pub no_future :
+    {S E : Type 0} (step : E → S → Option S) (j : Journal S E) (n : ℕ) → length j.moves < n → back step j n ≡ None
+no_future step j n past =
+    let out : leb n (length j.moves) ≡ false = grind in
+    let b = best (record { at_ = 0; state = j.start }) n j.kept in
+    ap (λ c. cond c (go step (Some b.state) (drop b.at_ (take n j.moves))) None) out
