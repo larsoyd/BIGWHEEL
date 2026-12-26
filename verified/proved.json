@@ -102,120 +102,120 @@
  "program": "921dca90d8691e1615e98ff9d6e6f04825422e0f015d7ebd900ce9f6c68ef0d4",
  "questioned": {
   "older": {
-   "asked": 215,
+   "asked": 213,
    "refused": 0
   },
   "spin": {
-   "asked": 8416,
-   "refused": 2032
+   "asked": 17725,
+   "refused": 7196
   },
   "story": {
-   "asked": 4721,
-   "refused": 1149
+   "asked": 5628,
+   "refused": 1581
   },
   "report": {
-   "asked": 3807,
-   "refused": 454
+   "asked": 4701,
+   "refused": 495
   },
   "guess": {
-   "asked": 5226,
-   "refused": 340
+   "asked": 9583,
+   "refused": 480
   },
   "nudge": {
-   "asked": 2063,
-   "refused": 1643
+   "asked": 3781,
+   "refused": 2970
   },
   "cash": {
-   "asked": 1511,
-   "refused": 1422
+   "asked": 2003,
+   "refused": 1728
   },
   "pack": {
-   "asked": 326,
-   "refused": 66
+   "asked": 444,
+   "refused": 70
   },
   "offer": {
-   "asked": 308,
-   "refused": 152
+   "asked": 528,
+   "refused": 181
   },
   "take": {
-   "asked": 743,
-   "refused": 175
+   "asked": 967,
+   "refused": 210
   },
   "base": {
-   "asked": 29,
+   "asked": 32,
    "refused": 0
   },
   "sane": {
-   "asked": 135,
-   "refused": 50
+   "asked": 961,
+   "refused": 106
   },
   "next": {
-   "asked": 1423,
-   "refused": 61
+   "asked": 1497,
+   "refused": 47
   },
   "rise": {
-   "asked": 262,
-   "refused": 164
+   "asked": 306,
+   "refused": 197
   },
   "look": {
-   "asked": 2159,
-   "refused": 2100
+   "asked": 2343,
+   "refused": 2280
   },
   "power": {
-   "asked": 1448,
-   "refused": 63
+   "asked": 1568,
+   "refused": 66
   },
   "shape": {
-   "asked": 1425,
-   "refused": 92
+   "asked": 1568,
+   "refused": 103
   },
   "call": {
-   "asked": 547,
-   "refused": 78
+   "asked": 654,
+   "refused": 72
   },
   "seen": {
-   "asked": 1414,
-   "refused": 79
+   "asked": 1554,
+   "refused": 98
   },
   "tell": {
-   "asked": 3123,
-   "refused": 222
+   "asked": 3764,
+   "refused": 232
   },
   "unknown": {
-   "asked": 109,
-   "refused": 109
+   "asked": 113,
+   "refused": 113
   },
   "deal": {
-   "asked": 20,
+   "asked": 22,
    "refused": 8
   },
   "cards": {
-   "asked": 885,
-   "refused": 489
+   "asked": 2275,
+   "refused": 1260
   },
   "odds": {
-   "asked": 49,
-   "refused": 11
+   "asked": 67,
+   "refused": 15
   },
   "shares": {
-   "asked": 33,
-   "refused": 3
+   "asked": 59,
+   "refused": 4
   },
   "ties": {
-   "asked": 46,
-   "refused": 7
+   "asked": 66,
+   "refused": 10
   },
   "worth": {
-   "asked": 88,
+   "asked": 126,
    "refused": 0
   },
   "chart": {
-   "asked": 45,
+   "asked": 70,
    "refused": 5
   },
   "recipe": {
-   "asked": 396,
-   "refused": 241
+   "asked": 560,
+   "refused": 443
   },
   "version": {
    "asked": 1,
@@ -242,8 +242,8 @@
    "refused": 36
   },
   "sail": {
-   "asked": 13,
-   "refused": 11
+   "asked": 28,
+   "refused": 12
   },
   "cast": {
    "asked": 207,
@@ -258,86 +258,86 @@
   {
    "rules": 1,
    "seed": 1,
-   "asked": 1782,
-   "input": "b649b7e15e7c329c",
-   "told": "ba427c4e03722ee4"
+   "asked": 1783,
+   "input": "d98e8d9d5326f04b",
+   "told": "2ff8db6f52b92eb9"
   },
   {
    "rules": 1,
    "seed": 2,
-   "asked": 861,
-   "input": "0dc02437567a0c57",
-   "told": "7b6a52c35afe97f5"
+   "asked": 864,
+   "input": "91a98a565dfd2f4b",
+   "told": "801df2f92497fe1b"
   },
   {
    "rules": 1,
    "seed": 3,
-   "asked": 1813,
-   "input": "7414d40ad13ad926",
-   "told": "3af91386de3945f7"
+   "asked": 1815,
+   "input": "e22e6059ab44ca7a",
+   "told": "62fa4937a3e903b5"
   },
   {
    "rules": 2,
    "seed": 1,
-   "asked": 1784,
-   "input": "86686619301b90d7",
-   "told": "057a85c0b240d561"
+   "asked": 1787,
+   "input": "1bca4cacd296e7cf",
+   "told": "63890bb01b6f4552"
   },
   {
    "rules": 2,
    "seed": 2,
-   "asked": 854,
-   "input": "3c391f83446f74b8",
-   "told": "dc2100fdc8cc478e"
+   "asked": 856,
+   "input": "bc07234ab9840d79",
+   "told": "7fe093167109e03c"
   },
   {
    "rules": 2,
    "seed": 3,
-   "asked": 1812,
-   "input": "38c49cb386d6fa4b",
-   "told": "b89658c8733c5f8f"
+   "asked": 1811,
+   "input": "9f8b1d664e9933e9",
+   "told": "aa2e2d4277dc527b"
   },
   {
    "rules": 3,
    "seed": 1,
    "asked": 1670,
-   "input": "e5f0b220ba66b224",
-   "told": "cbabe58fcb535240"
+   "input": "a33d239cb178b62a",
+   "told": "2138b87a1e575fe2"
   },
   {
    "rules": 3,
    "seed": 16,
-   "asked": 915,
-   "input": "5b37d5d906d65a23",
-   "told": "fb4842b82b2e6843"
+   "asked": 913,
+   "input": "7f7c611c7ce6aa87",
+   "told": "6c43270fb387e938"
   },
   {
    "rules": 3,
    "seed": 23,
-   "asked": 1730,
-   "input": "39f8fc30a120e9e7",
-   "told": "d8c879d519113eb7"
+   "asked": 1729,
+   "input": "1abc9394b09822fb",
+   "told": "07d6452d89e6056c"
   },
   {
    "rules": 4,
    "seed": 1,
-   "asked": 1689,
-   "input": "0722fa0ea496b4b6",
-   "told": "403714a5c08a9e8d"
+   "asked": 1690,
+   "input": "70d1d08d41010c05",
+   "told": "f9ce27fc579e93e8"
   },
   {
    "rules": 4,
    "seed": 16,
    "asked": 933,
-   "input": "efbf30cc88d9bcaa",
-   "told": "23303b84f91cd49a"
+   "input": "f063abd3ab62f210",
+   "told": "7f47b0c66ac449be"
   },
   {
    "rules": 4,
    "seed": 23,
    "asked": 1764,
-   "input": "5bde63bc1b0df30e",
-   "told": "14906a16beefe174"
+   "input": "d154a7014f2eac89",
+   "told": "a46af6fec5bb382b"
   },
   {
    "rules": 0,
@@ -349,16 +349,16 @@
   {
    "rules": 0,
    "seed": 2,
-   "asked": 11187,
-   "input": "918c7952c8fa9f55",
-   "told": "035fac0284a75119"
+   "asked": 16026,
+   "input": "da73499610cee6ae",
+   "told": "48e0f762fcf26391"
   },
   {
    "rules": 0,
    "seed": 3,
-   "asked": 12054,
-   "input": "88402d18bdecd179",
-   "told": "c2b5154433113bef"
+   "asked": 16587,
+   "input": "b92f1da990566ee2",
+   "told": "5b4b21269ee628df"
   },
   {
    "rules": 0,
@@ -380,6 +380,27 @@
    "asked": 226,
    "input": "b998d76234adee56",
    "told": "16e580bfec832cac"
+  },
+  {
+   "rules": 0,
+   "seed": 7,
+   "asked": 4151,
+   "input": "6c1e03e3d795f101",
+   "told": "a4e39f65cae44f98"
+  },
+  {
+   "rules": 0,
+   "seed": 8,
+   "asked": 4359,
+   "input": "70756b08c00c1d63",
+   "told": "cbc242f393c7e33a"
+  },
+  {
+   "rules": 0,
+   "seed": 9,
+   "asked": 4331,
+   "input": "f9afc531a2953e56",
+   "told": "db145fc1df1a3699"
   }
  ]
 }

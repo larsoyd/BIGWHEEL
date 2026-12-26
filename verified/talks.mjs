@@ -10,7 +10,7 @@ import * as g from '../src/run.js'
 import {cardWords,cells,entryWords,fields,listWords,nameWords,orders,read,seenWords,shapeWords,sharesWords,tiesWords,write} from '../src/wire.js'
 
 // The dealt ones see veiled wheels, and one sails to the end. Those without rules need no played run
-export const TALKS=[...[1,2].flatMap(rules=>[1,2,3].map(seed=>({rules,seed}))),...[3,4].flatMap(rules=>[1,16,23].map(seed=>({rules,seed}))),...[1,2,3,4,5,6].map(seed=>({rules:0,seed}))]
+export const TALKS=[...[1,2].flatMap(rules=>[1,2,3].map(seed=>({rules,seed}))),...[3,4].flatMap(rules=>[1,16,23].map(seed=>({rules,seed}))),...[1,2,3,4,5,6,7,8,9].map(seed=>({rules:0,seed}))]
 export const names=Object.fromEntries(Object.entries(orders).map(([name,what])=>[what,name]))
 export const digest=bytes=>createHash('sha256').update(new Uint8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength)).digest('hex').slice(0,16)
 // Questions whose answers are fixed by proof
@@ -64,25 +64,25 @@ function older(seed,rules){
 }
 // All that can be asked about a run as it stands, also what the page asks only now and then
 function about(run,rules,roll){
- const r=read(run),{seed,entry,build,play:{now}}=r,own=entryWords(entry),list=listWords(build),moment=cells(fields.moment,now),plain=d.base()
+ const r=read(run),{seed,entry,build,house,play:{now}}=r,hand=[...build,...house],own=entryWords(entry),list=listWords(hand),moment=cells(fields.moment,now),plain=d.base()
  const act=(name,a=0,b=0,die=255,pick=0,cards=[])=>ask(orders[name],a,b,die,pick,run,cards)
  for(const name of ['story','sane','next','report','cash'])act(name)
  // a lost floor starts over while a life is left
  for(const lives of [0,1])ask(orders.rise,0,0,255,0,write({...r,lives,play:{...r.play,phase:6}}),[])
- for(let k=0;k<6;k++){act('guess',roll(17),roll(2),255,roll(3));act('look',roll(20),roll(20),roll(256),roll(3))}
+ for(let k=0;k<6;k++){act('guess',roll(17),roll(2),255,roll(7));act('look',roll(20),roll(20),roll(256),roll(7))}
  act('take',roll(4));act('offer',0,0,255,0,ask(orders.pack,plain,0,0,run))
  for(const card of build){
   ask(orders.power,+(card.k>=36),cardWords(card))
   for(const words of [shapeWords,nameWords,seenWords])ask(words(seed,card))
-  for(const {needs,counts,does,size} of card.parts)ask(orders.tell,needs,counts,does,size)
  }
+ for(const {needs,counts,does,size} of hand.flatMap(card=>card.parts))ask(orders.tell,needs,counts,does,size)
  // the page never works out odds for the old wheels
  if(rules<3||!build.length)return
- const at=roll(build.length)
- ask(orders.odds,own,list);ask(sharesWords(entry,build));ask(tiesWords(entry,build,at))
- ask(worthWords(entry,build,{shift:14}));ask(worthWords(entry,build,{shift:12,room:2**20,now}))
+ const at=roll(hand.length)
+ ask(orders.odds,own,list);ask(sharesWords(entry,hand));ask(tiesWords(entry,hand,at))
+ ask(worthWords(entry,hand,{shift:14}));ask(worthWords(entry,hand,{shift:12,room:2**20,now}))
  ask(orders.chart,own,moment,list,at)
- for(let k=0;k<8;k++)ask(orders.recipe,own,moment,list,0,roll(6),roll(3),roll(16),roll(2))
+ for(let k=0;k<8;k++)ask(orders.recipe,own,moment,list,0,roll(6),roll(6),roll(16),roll(2))
 }
 // Questions that need no run
 function apart(roll){
@@ -96,16 +96,21 @@ function apart(roll){
   ask(orders.older,roll(40))
  }
 }
+// Rules that nobody dealt, from all that is allowed, which is found out by asking
+function maker(roll){
+ const none=[1,0,0,0],fits=(...part)=>ask(orders.cards,1,3,0,3,part,none,none,none).length>0,some=list=>list[roll(list.length)],upto=n=>Array.from({length:n},(_,i)=>i)
+ const needs=upto(53).map(i=>2**i).filter(n=>fits(n,0,1,1)),counts=upto(99).filter(n=>fits(1,n,1,1)),sizes=[1,2,3,5,9,16,60,1000,2**20].filter(n=>fits(1,0,1,n))
+ // all conditions of a rule have to hold at once, and the first one always does
+ const part=does=>({needs:[1,1,some(needs),some(needs)+some(needs)][roll(4)],counts:roll(4)?0:some(counts),does:roll(3)?does:1+roll(does),size:some(sizes)})
+ return {effects:upto(256).filter(n=>fits(1,0,n,1)),needs,some,upto,part,parts:does=>upto(1+roll(4)).map(()=>part(does))}
+}
 // Runs with made-up relics: each effect that is allowed, once and many times over, small and large
 function crafted(roll){
- const none=[1,0,0,0],fits=(...part)=>ask(orders.cards,1,3,0,3,part,none,none,none).length>0,some=list=>list[roll(list.length)],upto=n=>Array.from({length:n},(_,i)=>i)
- const needs=upto(53).map(i=>2**i).filter(n=>fits(n,0,1,1)),always=needs.at(-1)*2-1,counts=upto(99).filter(n=>fits(1,n,1,1)),sizes=[1,2,3,5,9,16,60,1000,2**20].filter(n=>fits(1,0,1,n))
- const blanks=[ask(orders.deal,1+roll(LAST),d.base()),ask(orders.sail,1+roll(LAST),d.base())].map(read),effects=upto(256).filter(n=>fits(1,0,n,1))
+ const {effects,needs,some,upto,parts}=maker(roll),blanks=[ask(orders.deal,1+roll(LAST),d.base()),ask(orders.sail,1+roll(LAST),d.base())].map(read)
  for(const does of [...effects,...effects]){
-  const copies=1+roll(5),part=()=>[roll(3)?always:some(needs)+some(needs),roll(4)?0:some(counts),roll(3)?does:1+roll(does),some(sizes)]
-  const relics=upto(copies).map(i=>({k:i+1+(roll(20)?0:roll(140)),rank:roll(4),face:i+1,parts:upto(1+roll(4)).map(part).map(([needs,counts,does,size])=>({needs,counts,does,size}))}))
+  const relics=upto(1+roll(5)).map(i=>({k:i+1+(roll(20)?0:roll(140)),rank:roll(4),face:i+1,parts:parts(does)}))
   // four numbers in a row are the rules of one floor
-  const blank=some(blanks),house=blank.age&&roll(2)?upto(1+roll(4)).map(i=>({k:112+i,rank:0,face:0,parts:upto(1+roll(4)).map(part).map(([needs,counts,does,size])=>({needs,counts,does,size}))})):[]
+  const blank=some(blanks),house=blank.age&&roll(2)?upto(1+roll(4)).map(i=>({k:112+i,rank:0,face:0,parts:parts(does)})):[]
   const pack=write({...blank,house,seed:roll(WORD),stage:2,picks:1,build:[blank.offers[0],...relics.slice(1)],offers:relics.slice(0,1),entry:{...blank.entry,site:roll(11)}})
   for(const card of relics){
    for(const words of [shapeWords,seenWords])ask(words(roll(WORD),card))
@@ -118,10 +123,35 @@ function crafted(roll){
   for(let moves=0;moves<6&&run.length;moves++){
    const act=(name,a=0,b=0,die=255,pick=0)=>ask(orders[name],a,b,die,pick,run,[])
    for(const name of ['story','next','report','cash'])act(name)
-   for(const pick of upto(3))act('guess',roll(16),roll(2),255,pick)
-   act('look',roll(16),roll(2),roll(256),roll(3))
-   const after=[act('nudge',roll(2),1+roll(2)),...upto(3).map(pick=>act('spin',roll(16),roll(2),roll(3)?255:roll(256),pick))].filter(next=>next.length)
+   for(const pick of upto(6))act('guess',roll(16),roll(2),255,pick)
+   act('look',roll(16),roll(2),roll(256),roll(6))
+   const after=[act('nudge',roll(2),1+roll(2)),...upto(6).map(pick=>act('spin',roll(16),roll(2),roll(3)?255:roll(256),pick))].filter(next=>next.length)
    run=after.length?some(after):[]
+  }
+ }
+}
+// Voyages with a valve, crates, a dealer and routes, move by move. The rules of the routes are made up
+function sailed(roll){
+ const {effects,some,upto,part}=maker(roll),plain=d.base(),floors=effects.filter(n=>n>63),rule=(does,size,needs=1)=>({needs,counts:0,does,size})
+ // pressure, a valve and a contract, then a dealer with two moves, then anything made for floors
+ const lane=k=>[
+  [rule(96,1+roll(3)),{...part(1),needs:2**44},rule(78,1+roll(6)),rule(99,1+roll(2))],
+  [rule(73,1+roll(8)),rule(74+roll(3),1+roll(4)),rule(74+roll(3),1+roll(4)),rule(77,roll(4))],
+  ...upto(roll(3)).map(()=>[part(some(floors)),part(some(floors))])
+ ].map((parts,i)=>({k:k+i,rank:0,face:0,parts}))
+ let run=[]
+ for(let moves=0;moves<240;moves++){
+  if(!run.length||read(run).play.phase>4)run=ask(orders.sail,1+roll(LAST),plain)
+  const {stage,offers,play:{phase}}=read(run),act=(name,a=0,b=0,die=255,pick=0,cards=[])=>ask(orders[name],a,b,die,pick,run,cards)
+  for(const name of ['story','report','sane'])act(name)
+  if(moves%40===20)about(run,4,roll)
+  if(offers.length)run=act('take',roll(offers.length))
+  else if(stage===3)run=act('offer',0,0,255,0,listWords([112,116].flatMap(lane)))
+  else if(phase>2)run=act('offer',0,0,255,0,ask(orders.pack,plain,0,0,run))
+  else{
+   const home=act('cash'),worth=words=>{const {play}=read(words);return play.phase>5?-1:play.now.bank+(play.phase>2?1e9:0)}
+   const after=[...upto(4).map(i=>act('nudge',i%2,1+(i>>1))),...upto(12).map(i=>act('spin',roll(65536),roll(65536),roll(3)?255:roll(256),i%6))].filter(next=>next.length)
+   run=home.length&&roll(3)?home:after.sort((a,b)=>worth(b)-worth(a))[roll(4)?0:roll(after.length)]??[]
   }
  }
 }
@@ -143,7 +173,7 @@ function talk({rules,seed}){
   }
   try{act()}finally{listener=null}
  }
- if(!rules)during(()=>(seed===1?apart:seed<4?crafted:cards)(roll))
+ if(!rules)during(()=>(seed===1?apart:seed<4?crafted:seed<7?cards:sailed)(roll))
  else{
   during(()=>rules<3?older(seed,rules):tape(g,d,1+104729*seed,rules))
   const runs=questions.filter(words=>words[0]===orders.report).map(words=>[...words.slice(5)]),step=Math.ceil(runs.length/6)
