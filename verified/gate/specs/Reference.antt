@@ -1,0 +1,21 @@
+-- Questions with one right answer, for the page and for the native program
+
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use List, [], ◌∷◌
+
+pub record Reference : Type 0 where
+  pub words : List ℕ
+  pub said : List ℕ
+
+abbrev pub refer : (words said : List ℕ) → Reference
+refer words said = record { words = words; said = said }
+
+-- The version, three fair numbers from six words, too few words, a seed, a ticket, a stamp
+abbrev pub references : List Reference
+references = [
+  refer [ 60 ] [ 1 ],
+  refer [ 50, 3, 3, 31, 256, 4294967295, 5, 4294967295, 40, 4294967295 ] [ 2, 9, 255 ],
+  refer [ 50, 1, 6, 4294967295 ] [],
+  refer [ 51, 4294967295, 4294967295 ] [ 1125899906842624 ],
+  refer [ 52, 1, 4, 2, 5, 4, 5 ] [ 1, 5, 5 ],
+  refer [ 53, 0, 7, 11, 13 ] [ 5650606981 ] ]

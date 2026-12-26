@@ -1,5 +1,4 @@
 //! Which kept position a rewind starts from, and which recorded draws a branch may use again
-#![targets("x86_64-linux")]
 #![total]
 
 /// The latest kept position up to the goal, or the start

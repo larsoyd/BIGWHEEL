@@ -1,5 +1,4 @@
 //! Fair numbers from random words of 32 bits each.
-#![targets("x86_64-linux")]
 #![total]
 
 mod veil;
@@ -9,12 +8,21 @@ pub use crate::veil::{hide, seal};
 /// How many different words there are
 const WORDS: u64 = 4294967296;
 
-/// The number below n that a word stands for. The last words don't go round all n and stand for none
+/// The number below n that a word stands for. The last words don't go round and give n
+#[inline(never)]
+fn place(word: u64, n: u64) -> u64
+    requires { 0 < n }
+    ensures { result ≡ specs.place 4294967296 word n }
+{
+    if word < WORDS / n * n { word % n } else { n }
+}
+
 pub fn fit(word: u64, n: u64) -> Option<u64>
     requires { 0 < n }
     ensures { result ≡ specs.fit 4294967296 word n }
 {
-    if word < WORDS / n * n { Some(word % n) } else { None }
+    let k = place(word, n);
+    if k < n { Some(k) } else { None }
 }
 
 /// One number below each size, in this order. The last ones are missing where the words run out
@@ -41,11 +49,11 @@ pub fn answer(said: &[u64]) -> Vec<u64>
     if said.len() == 0 {
         return Vec::new();
     }
-    let count = said[0] as usize;
     let rest = &said[1..];
-    if count > rest.len() {
+    if said[0] > rest.len() as u64 {
         return Vec::new();
     }
+    let count = said[0] as usize;
     let sizes = &rest[..count];
     for &n in sizes {
         if n == 0 {
@@ -56,13 +64,21 @@ pub fn answer(said: &[u64]) -> Vec<u64>
     if out.len() == count { out } else { Vec::new() }
 }
 
+#[inline(never)]
+fn seed(high: u64, rest: u64) -> u64
+    requires { high < 4294967296 × rest < 4294967296 }
+    ensures { result ≡ specs.sow 262144 16384 high rest }
+{
+    1 + high * 262144 + rest / 16384
+}
+
 /// Two words give the seed of a run, from 1 to 2^50. Anything but two words gets no answer
 pub fn sown(said: &[u64]) -> Vec<u64>
     ensures { result ≡ specs.sown said.now }
 {
     let mut out = Vec::new();
     if said.len() == 2 && said[0] < WORDS && said[1] < WORDS {
-        out.push(1 + said[0] * 262144 + said[1] / 16384);
+        out.push(seed(said[0], said[1]));
     }
     out
 }

@@ -1,5 +1,4 @@
 //! What a recipe for a model may say. The modeler builds nothing that this has not let through.
-#![targets("x86_64-linux")]
 #![total]
 
 ghost { from Prim.Native.Nat use ◌≤◌ };

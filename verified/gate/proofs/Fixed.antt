@@ -1,0 +1,15 @@
+-- Whatever answers in line with the contract gives these answers to the reference questions
+
+from RattleGenerated.Prelude use List, [], ⊤, ◌∷◌, ◌≡◌
+from Prim.Native.Nat use ℕ
+from Rattle.gate.specs use Answers
+from Rattle.gate.specs.Reference use Reference, references
+
+abbrev pub Fixed : List Reference → Type 0
+Fixed [] = ⊤
+Fixed (r ∷ more) = ((said : List ℕ) → Answers r.words said → said ≡ r.said) × Fixed more
+
+pub fixed : Fixed references
+fixed =
+    ( λ said known. known.0, ( λ said known. known.0, ( λ said known. known.0, ( λ said known. known.0
+    , ( λ said known. known.0, ( λ said known. known.0, tt ) ) ) ) ) )

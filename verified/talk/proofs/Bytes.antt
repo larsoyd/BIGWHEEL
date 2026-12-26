@@ -1,0 +1,55 @@
+-- Bytes put together and taken apart
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+from RattleGenerated.Prelude use List, [], drop, length, refl, take, ◌++◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use length-append, length-take_of_le
+from std.List use append-nil, append_assoc
+from std.Path use ap, sym, ◌∙◌
+from Rattle.gate.specs use Answers
+from Rattle.std.specs.Lemmas.Io use take-drop
+from Rattle.talk.specs use Right, Turn, asked, framed, packed, told, word
+
+pub packed-append : (xs ys : List ℕ) → packed (xs ++ ys) ≡ packed xs ++ packed ys
+packed-append [] ys = refl
+packed-append (x ∷ xs) ys = ap (λ rest. word x ++ rest) (packed-append xs ys) ∙ sym (append_assoc (word x) (packed xs) (packed ys))
+
+pub length-packed : (xs : List ℕ) → length (packed xs) ≡ 8 * length xs
+length-packed [] = refl
+length-packed (x ∷ xs) = omega (length-append (word x) (packed xs), length-packed xs)
+
+pub asked-end : (ts : List Turn) (t : Turn) → asked (ts ++ [ t ]) ≡ asked ts ++ framed t.words
+asked-end [] t = append-nil (framed t.words)
+asked-end (u ∷ ts) t =
+    ap (λ rest. framed u.words ++ rest) (asked-end ts t) ∙ sym (append_assoc (framed u.words) (asked ts) (framed t.words))
+
+pub told-end : (ts : List Turn) (t : Turn) → told (ts ++ [ t ]) ≡ told ts ++ framed t.said
+told-end [] t = append-nil (framed t.said)
+told-end (u ∷ ts) t =
+    ap (λ rest. framed u.said ++ rest) (told-end ts t) ∙ sym (append_assoc (framed u.said) (told ts) (framed t.said))
+
+pub right-end : (ts : List Turn) (t : Turn) → Right ts → Answers t.words t.said → Right (ts ++ [ t ])
+right-end [] t all it = (it, tt)
+right-end (u ∷ ts) t (this, all) it = (this, right-end ts t all it)
+
+-- Eight bytes more are one number more
+pub next-word : (done left bytes : List ℕ) (n : ℕ) → word n ≡ take 8 left → packed done ++ left ≡ bytes
+    → packed (done ++ [ n ]) ++ drop 8 left ≡ bytes
+next-word done left bytes n is before =
+    let one : word n ++ drop 8 left ≡ left = ap (λ front. front ++ drop 8 left) is ∙ take-drop 8 left in
+    let more : packed (done ++ [ n ]) ≡ packed done ++ word n =
+      packed-append done [ n ] ∙ ap (λ rest. packed done ++ rest) (append-nil (word n)) in
+    ap (λ front. front ++ drop 8 left) more ∙ append_assoc (packed done) (word n) (drop 8 left)
+    ∙ ap (λ rest. packed done ++ rest) one ∙ before
+
+-- A length and so many numbers are one question
+pub next-turn : (left words : List ℕ) (n : ℕ) → word n ≡ take 8 left → packed words ≡ take (8 * n) (drop 8 left)
+    → 8 * n ≤ length (drop 8 left) → framed words ++ drop (8 * n) (drop 8 left) ≡ left
+next-turn left words n is whole fits =
+    let after = drop 8 left in
+    let count : length words ≡ n = omega (length-packed words, ap length whole, length-take_of_le (8 * n) after fits) in
+    let start : word (length words) ≡ take 8 left = ap word count ∙ is in
+    append_assoc (word (length words)) (packed words) (drop (8 * n) after)
+    ∙ ap (λ front. front ++ (packed words ++ drop (8 * n) after)) start
+    ∙ ap (λ rest. take 8 left ++ (rest ++ drop (8 * n) after)) whole
+    ∙ ap (λ rest. take 8 left ++ rest) (take-drop (8 * n) after)
+    ∙ take-drop 8 left

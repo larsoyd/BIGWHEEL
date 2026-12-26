@@ -1,0 +1,49 @@
+//! The one way into the rules, the same for the page and for the native program
+#![total]
+
+use loot::{table, Table};
+
+/// Goes up when a question or an answer changes its shape
+pub const VERSION: u64 = 1;
+
+/// A question is a list of numbers, and the first one says what is asked. No numbers mean no
+pub fn answer(t: &mut Table, words: &[u64]) -> Vec<u64>
+    ensures { specs.Answers words.now result }
+{
+    if words.len() == 0 {
+        return Vec::new();
+    }
+    let rest = &words[1..];
+    match words[0] {
+        40 => tell::answer(rest),
+        41 => wide(&form::answer(rest)),
+        42 => letters(&call::answer(rest)),
+        43 => wide(&form::seen(rest)),
+        50 => draws::answer(rest),
+        51 => draws::sown(rest),
+        52 => desk::answer(rest),
+        53 => vault::answer(rest),
+        60 => vec![VERSION],
+        _ => draws::seal(words, loot::answer(t, &draws::hide(words))),
+    }
+}
+
+fn wide(words: &[u32]) -> Vec<u64>
+    ensures { result ≡ words.now }
+{
+    let mut out = Vec::new();
+    for &w in words {
+        out.push(w as u64);
+    }
+    out
+}
+
+fn letters(text: &[u8]) -> Vec<u64>
+    ensures { result ≡ text.now }
+{
+    let mut out = Vec::new();
+    for &c in text {
+        out.push(c as u64);
+    }
+    out
+}

@@ -1,0 +1,53 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Bytes
+
+from RattleGenerated.Prelude use [], drop, length, refl, take, ◌*◌, ◌++◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use length-drop
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.gate.specs use Answers
+from Rattle.talk.crate.needs use talk-loop-left-preserved-goal, words-loop-left-preserved-goal
+from Rattle.talk.crate.proofs.Bytes use
+    asked-end, length-packed, next-turn, next-word, packed-append, right-end, told-end
+from Rattle.talk.specs use Turn, asked, framed, packed, told
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+pub words-loop-left-preserved {𝓁} : words-loop-left-preserved-goal {𝓁}
+words-loop-left-preserved known =
+    let left = known.loop-left.left.now in
+    let cut : drop 8 left ≡ known.index-left.result.now = grind (known.index-left.ensures.value) in
+    let (before, even) = known.loop-left.invariant in
+    let long : 8 ≤ length left = grind (known.len.ensures.value, known.loop-left-test.is) in
+    let more : packed known.borrow-push.new ++ drop 8 left ≡ known.args.bytes.now =
+      rw known.push.ensures.value (next-word known.loop-left.out left _ known.first.result known.first.ensures.value.0 before) in
+    rw (← cut) (more, grind (length-drop 8 left, even, long))
+
+pub talk-loop-left-preserved {𝓁} : talk-loop-left-preserved-goal {𝓁}
+talk-loop-left-preserved known =
+    let left = known.loop-left.left.now in
+    let n = known.first-count.result in
+    let (turns, input, out, right) = known.loop-left.invariant in
+    let turn : Turn = record { words = known.words.result; said = known.answer-said.result } in
+    let after : drop 8 left ≡ known.index-after.result.now = grind (known.index-after.ensures.value) in
+    let body : take (8 * n) (drop 8 left) ≡ known.index.result.now =
+      rw (after, ← known.size.is) (grind (known.index.ensures.value)) in
+    let next : drop (8 * n) (drop 8 left) ≡ known.index-left.result.now =
+      rw (after, ← known.size.is) (grind (known.index-left.ensures.value)) in
+    let fits : 8 * n ≤ length (drop 8 left) =
+      rw after (grind (known.if-count-len.is, known.len-2.ensures.value)) in
+    let one : framed turn.words ++ known.index-left.result.now ≡ left =
+      ap (λ rest. framed turn.words ++ rest) (sym next)
+      ∙ next-turn left turn.words n known.first-count.ensures.value.0 (known.words.ensures.value ∙ sym body) fits in
+    let said : known.borrow-send.new ≡ told turns ++ framed turn.said =
+      rw (known.send.ensures.value, known.deref-2.ensures.value, out) refl in
+    (turns ++ [ turn ],
+      input ∙ ap (λ rest. asked turns ++ rest) (sym one)
+      ∙ sym (append_assoc (asked turns) (framed turn.words) known.index-left.result.now)
+      ∙ ap (λ front. front ++ known.index-left.result.now) (sym (asked-end turns turn)),
+      said ∙ sym (told-end turns turn),
+      right-end turns turn right
+        (subst (λ words. Answers words turn.said) known.deref.ensures.value known.answer-said.ensures.value))

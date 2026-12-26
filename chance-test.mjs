@@ -42,7 +42,7 @@ assert.equal(tally.passed,Array.from({length:31},(_,i)=>WORDS%(i+1)).reduce((a,b
 // three numbers at once take the same words as three one after the other
 assert.deepEqual(ask(orders.draw,3,3,31,256,LAST,5,LAST,40,LAST),[2,9,255])
 assert.deepEqual(drawn([LAST,5,LAST,40,LAST],()=>[3,31,256].map(chance)),[2,9,255])
-for(const words of [[],[1],[1,0,5],[2,3,5],[1,3],[1,3,LAST],[1,16,WORDS],[1,16,-1],[1,16,.5],[1,16,NaN],[-1,3,5],[9e15,3,5]])assert.deepEqual(ask(orders.draw,...words),[],'no number from '+words)
+for(const words of [[],[1],[1,0,5],[2,3,5],[1,3],[1,3,LAST],[1,16,WORDS],[1,16,-1],[1,16,.5],[1,16,NaN],[-1,3,5],[9e15,3,5],[2**32+1,3,5],[2**32,3,5]])assert.deepEqual(ask(orders.draw,...words),[],'no number from '+words)
 
 for(const [a,b,seed] of [[0,0,1],[0,2**14-1,1],[0,2**14,2],[0,LAST,2**18],[1,0,2**18+1],[LAST,LAST,2**50],[0,13*2**14,14]]){
  assert.equal(drawn([a,b],fortune),seed)

@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Emitted
+pub mod Fixed
+pub mod Shipped
+
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleGenerated.Prelude use
+    List, None, Option, Some, [], drop, inl, inr, refl, true, ⊤, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append-nil, append_assoc
+from std.Path use ap, ◌∙◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.draws.specs use seal
+from Rattle.gate.crate.needs use answer-returns-goal
+from Rattle.gate.specs use Answers, Is, Said, right
+from Rattle.recipe.specs use fit as legal
+
+-- The first number says what is asked, and the others are the question
+pub parted : (words rest said : List ℕ) (what : ℕ) → get_elem? words 0 ≡ Some what → drop 1 words ≡ rest
+    → (words ≡ what ∷ rest → Said what rest said) → Answers words said
+parted [] rest said what found cut known = absurd (grind_qf only (found))
+parted (x ∷ xs) rest said what found cut known =
+    let first : x ≡ what = grind_qf only (found) in
+    rw (first, cut) (known (rw (first, cut) refl))
+
+mod _ {what : ℕ} {rest said : List ℕ} where
+  pub one : (k : ℕ) → what ≡ k → 41 < k → Is (right k rest) said → Said what rest said
+  one k is high it = rw is (it, λ e. absurd (omega (high, e)), λ low. absurd (omega (high, low)))
+
+  pub none : (what ≢ 50) → (what ≢ 51) → (what ≢ 52) → (what ≢ 53) → (what ≢ 60) → Is (right what rest) said
+  none a b c d e = grind_qf only (a, b, c, d, e)
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+pub answer-returns {𝓁} : answer-returns-goal {𝓁}
+answer-returns known =
+    let cut : drop 1 known.args.words.now ≡ known.index-rest.result.now = grind (known.index-rest.ensures.value) in
+    parted known.args.words.now _ _ known.element-words.value known.element-words.is cut λ whole.
+      elim known.match-words.branch [
+        | inl way ↦ rw way.in_40.is (tt, λ e. absurd omega, λ low. absurd omega)
+        | inr (inl way) ↦
+            let same : known.match-words.value ≡ way.answer-in_41.result =
+              way.value-is ∙ way.wide.ensures.value ∙ way.deref.ensures.value in
+            let legal_or_not : (legal known.match-words.value ≡ true) ⊎ (known.match-words.value ≡ []) =
+              rw same way.answer-in_41.ensures.value in
+            rw way.in_41.is (tt, λ _. legal_or_not, λ low. absurd omega)
+        | inr (inr (inl way)) ↦ one 42 way.in_42.is omega tt
+        | inr (inr (inr (inl way))) ↦ one 43 way.in_43.is omega tt
+        | inr (inr (inr (inr (inl way)))) ↦ one 50 way.in_50.is omega (way.value-is ∙ way.answer-in_50.ensures.value)
+        | inr (inr (inr (inr (inr (inl way))))) ↦ one 51 way.in_51.is omega (way.value-is ∙ way.sown.ensures.value)
+        | inr (inr (inr (inr (inr (inr (inl way)))))) ↦
+            one 52 way.in_52.is omega (way.value-is ∙ way.answer-in_52.ensures.value)
+        | inr (inr (inr (inr (inr (inr (inr (inl way))))))) ↦
+            one 53 way.in_53.is omega (way.value-is ∙ way.answer-in_53.ensures.value)
+        | inr (inr (inr (inr (inr (inr (inr (inr (inl way)))))))) ↦
+            one 60 way.in_60.is omega (way.value-is ∙ way.vec!from_array.ensures.value)
+        | inr (inr (inr (inr (inr (inr (inr (inr (inr way)))))))) ↦
+            let (_, (a, (_, (_, (b, (c, (d, (e, (f, _))))))))) = way.in_default.is in
+            (none b c d e f, λ is. absurd (a is),
+              λ low. (way.answer-in_default.result,
+                way.value-is ∙ way.seal.ensures.value ∙ ap (λ words. seal words way.answer-in_default.result) whole))
+      ]

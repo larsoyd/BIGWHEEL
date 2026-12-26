@@ -1,5 +1,4 @@
 //! Gives a card its name, in words that stand for what it does
-#![targets("x86_64-linux")]
 #![total]
 
 mod lexicon;

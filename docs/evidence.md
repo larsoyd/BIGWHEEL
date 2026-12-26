@@ -12,7 +12,7 @@ One row for each goal. *Proved* names a checked statement about the rules. *Tied
 | G06 Packs with a case for each card | open |  |  |  |  | all |
 | G07 Fair coach | open |  |  |  |  | all |
 | G08 Strategic diversity | open |  |  |  |  | all |
-| G09 Verification through the shipped build | open |  |  |  |  | all |
+| G09 Verification through the shipped build | in review | `verified/gate`: one interface with a version, whose answers for fair numbers, seeds, tickets and saves are the only right ones, with reference questions fixed by proof. `verified/native`: a program that answers every question on its input by that interface, down to its instructions. Five decisions of the shipped module, instruction by instruction, for all numbers | `verified/proved.json` holds the sums of every crate, module and program that was checked, and the suite refuses any other. The steps are in `boundaries.md` | `proved-test` (every way into the modules, growing memory, numbers at the edges, 18 talks with 52,923 questions), `strip-test`, `compare.mjs` with 2,000 voyages. Caught: 20 faults planted in the page, the modules and the record, 19 wrong instructions and theorems, 10 wrong ways to take the contracts out, and 64 of 75 random faults in the source for `rustc` | nothing to see | the rest of the module is compared, not proved. No contract for the answers of `loot` as a whole. The final build |
 | G10 Research and replication | open |  |  |  |  | all |
 | G11 Specialized plans | open |  |  |  |  | all |
 | G12 Larger exact problems | open |  |  |  |  | all |

@@ -1,4 +1,3 @@
-#![targets("x86_64-linux")]
 #![total]
 
 use loot::{costs, has, twists};

@@ -5,6 +5,22 @@ const SEED: usize = 5;
 /// The largest seed that a run can have
 const MOST: u64 = 9007199254740991;
 
+/// Whether a question plays or shows a run
+#[inline(never)]
+fn plays(what: u64) -> bool
+    ensures { result ≡ specs.plays what }
+{
+    what >= 10 && what <= 21
+}
+
+/// Whether the answer to it is a run
+#[inline(never)]
+fn moves(what: u64) -> bool
+    ensures { result ≡ specs.moves what }
+{
+    what >= 10 && what <= 16 || what == 20
+}
+
 /// The question that the rules get in place of this one: the same, with 0 for the seed
 pub fn hide(words: &[u64]) -> Vec<u64>
     ensures { result ≡ specs.hide words.now }
@@ -16,8 +32,7 @@ pub fn hide(words: &[u64]) -> Vec<u64>
     if words.len() <= SEED {
         return out;
     }
-    let what = words[0];
-    if what >= 10 && what <= 21 && words[SEED] <= MOST {
+    if plays(words[0]) && words[SEED] <= MOST {
         out[SEED] = 0;
     }
     out
@@ -31,8 +46,7 @@ pub fn seal(words: &[u64], said: Vec<u64>) -> Vec<u64>
     if words.len() <= SEED || out.len() == 0 {
         return out;
     }
-    let what = words[0];
-    if what >= 10 && what <= 16 || what == 20 {
+    if moves(words[0]) {
         out[0] = words[SEED];
     }
     out

@@ -14,6 +14,10 @@ from Rattle.loot.types use board-Floor as Floor, play-Play as Play, play-Throw a
 abbrev pub fit : (all word n : ℕ) → Option ℕ
 fit all word n = cond (ltb word (all / n * n)) (Some (word % n)) None
 
+-- The same as one number, where n says none
+abbrev pub place : (all word n : ℕ) → ℕ
+place all word n = cond (ltb word (all / n * n)) (word % n) n
+
 abbrev pub Sizes : List ℕ → Type 0
 Sizes [] = ⊤
 Sizes (n ∷ rest) = (0 < n) × Sizes rest

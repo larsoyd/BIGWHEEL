@@ -1,4 +1,3 @@
-#![targets("x86_64-linux")]
 #![total]
 
 ghost { from native.List use get_elem? as item_at };
