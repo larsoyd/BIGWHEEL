@@ -90,7 +90,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 @keyframes claim{0%{opacity:0;transform:scale(.7) translateY(14%)}18%{opacity:1;transform:scale(1.05)}33%,77%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.92) translateY(-13%)}}
 #result.leaving{display:grid;place-items:center;opacity:0;transition:opacity .14s}
 #modal[hidden]{display:none}
-#modal{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#110020a3;backdrop-filter:blur(.55em);padding:3em 2em}
+#modal{position:fixed;inset:0;z-index:6;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;background:#110020a3;backdrop-filter:blur(.55em);padding:3em 2em}
 #sheet .leaf{padding:calc(3.8em - var(--rim)) calc(3.8em - var(--rim)) calc(3.45em - var(--rim))}
 #sheet{position:relative;text-align:center;max-height:93dvh;overflow:auto;width:min(64em,94vw);border-radius:3em}
 #sheet.wide{width:min(102em,96vw)}
@@ -136,7 +136,8 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 #sheet,#sheet.wide{font-size:1.65em;width:94vw}
 }
 @media(prefers-reduced-motion:reduce){*:not(.claimed){animation:none!important;transition:none!important}.claimed{animation-name:claimFade!important}}
-.soft .rays,.soft #skyFX{display:none}.soft *{animation:none!important;transition:none!important}
+.soft .rays,.soft #skyFX{display:none}.soft :not(.claimed){animation:none!important;transition:none!important}
+.soft #modal{transition:opacity .12s,display .12s allow-discrete!important}
 @media(min-aspect-ratio:1101/1000){
  :root{--u:min(1dvh,.618vw);--side:min(62.1dvh,37.42vw)}
  #wheel{width:88em;height:88em}
@@ -174,7 +175,7 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #result.orbOnly{opacity:0;animation:none}
 .celebrate #wheel{--wheel-light:.9;--wheel-color:1.08}
 .celebrate .rays{opacity:.42}
-.rays{transition:opacity .38s ease-in-out}
+.rays{translate:var(--x,0px) var(--y,0px);transition:opacity .38s ease-in-out}
 @media(max-aspect-ratio:11/10){#globe{top:calc(50% - 11.6em)}}
 #cut{position:absolute;inset:0;pointer-events:none;z-index:5;width:100%;height:100%}
 #brand{width:34em;top:calc(50% - 46.5em);transform:translateX(-50%);pointer-events:none}
@@ -266,6 +267,13 @@ canvas.art{width:1em;height:1em;flex:none;display:inline-block;vertical-align:mi
 #lights:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 13em 3em var(--beam);opacity:var(--pop,0);will-change:opacity}
 #game.secured #fill{background:linear-gradient(#fffaa2,#ffad12);box-shadow:0 0 1.1em #ffe330}
 #game.secured #hint{color:#ffe883}
+#hint{transition:color .3s}
+#fill{transition:width .46s,box-shadow .3s}
+/* A picture on its way from a card to its slot */
+#carry{position:absolute;inset:0;z-index:7;pointer-events:none}
+.carried{position:absolute;width:var(--wide);height:var(--wide);margin:calc(var(--wide)/-2) 0 0 calc(var(--wide)/-2);filter:drop-shadow(0 .5em .4em #0009)}
+.carried .art{width:100%;height:100%;margin:0;transform:none;filter:none}
+.awaited .art{visibility:hidden}
 #cash,#warning{transition:opacity .2s ease,scale .2s ease,display .2s allow-discrete}
 :is(#cash,#warning)[hidden]{display:none!important;opacity:0;scale:.94;pointer-events:none}
 @starting-style{:is(#cash,#warning):not([hidden]){opacity:0;scale:.92}}

@@ -1,4 +1,5 @@
 import {accents} from './energy.js'
+import {now} from './flow.js'
 import {rarity} from './run.js'
 export const grades=['deal','rare','epic','legend']
 export const shades=['#ecdaff','#49dfff','#f399ff','#ffbf27']
@@ -8,38 +9,42 @@ export function reactions(audio,soft){
  const game=document.getElementById('game'),wheel=document.getElementById('wheel')
  const stage=document.getElementById('lights')
  let tone=0,last=-1,e=0,kicks=[],glow=.06
- let previousOpacity,previousPop,previousShift
+ let previousOpacity,previousPop,previousShift,away=[0,0],shake=[0,0]
  const ui=audio.ui
  function hit(amt=.5,tint=accents[e]){
   if(soft())return
-  const now=performance.now()/1000
-  kicks.push({now,amp:amt,sign:kicks.length%2?-1:1})
+  kicks.push({at:now(),amp:amt,sign:kicks.length%2?-1:1})
   if(kicks.length>8)kicks.shift()
   stage.style.setProperty('--beam',tint)
  }
+ // The wheel travels between the pages, and the kicks come on top of that
+ function shift(){
+  const [x,y]=away.map((way,i)=>way+shake[i]),next=x||y?x.toFixed(2)+'px '+y.toFixed(2)+'px':''
+  if(next!==previousShift){wheel.style.translate=next;previousShift=next}
+ }
+ function place(x,y){away=[x,y];shift()}
  function tick(t,beat,rolling){
   if(soft()){
    kicks.length=0
    if(last!==-2){
-    wheel.style.translate='';stage.style.opacity='0';wheel.style.removeProperty('--impact')
+    shake=[0,0];shift();stage.style.opacity='0';wheel.style.removeProperty('--impact')
     stage.style.setProperty('--pop',0);last=-2
-    previousOpacity=previousPop=previousShift=undefined
+    previousOpacity=previousPop=undefined
    }
    return
   }
   const dt=last<0?.016:Math.max(0,t-last);last=t
   // Hits are appended in clock order and capped at eight.
-  while(kicks.length&&t-kicks[0].now>=.63)kicks.shift()
+  while(kicks.length&&t-kicks[0].at>=.63)kicks.shift()
   let dx=0,dy=0,impact=0
   for(const k of kicks){
-   const a=Math.max(0,t-k.now),u=Math.min(1,a/.071)
+   const a=Math.max(0,t-k.at),u=Math.min(1,a/.071)
    const env=k.amp*u*u*(3-2*u)*Math.exp(-a*7.9)*Math.max(0,1-a/.63)
    dx+=Math.sin(a*43)*env*k.sign;dy+=Math.sin(a*36+.47)*env
    impact+=env
   }
   const amp=Math.min(2.64,innerWidth/370)
-  const shift=kicks.length?(Math.tanh(dx)*amp).toFixed(2)+'px '+(Math.tanh(dy)*amp*.75).toFixed(2)+'px':''
-  if(shift!==previousShift){wheel.style.translate=shift;previousShift=shift}
+  shake=[Math.tanh(dx)*amp,Math.tanh(dy)*amp*.75];shift()
   const target=.018+e*.014+beat*(.017+.012*e)+rolling*.097+.26*impact
   glow+=(target-glow)*(1-Math.exp(-dt*12.7))
   const opacity=glow.toFixed(3),pop=Math.min(1,impact).toFixed(3)
@@ -83,5 +88,5 @@ export function reactions(audio,soft){
   const grade=rarity(id)
   ui(grades[grade],volume);hit(.47+.24*grade,shades[grade])
  }
- return {level,hit,tick,touch,relic}
+ return {level,hit,tick,touch,relic,place}
 }

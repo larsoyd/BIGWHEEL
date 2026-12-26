@@ -58,7 +58,8 @@ export function cabinet(soft){
  function floor(){
   pop(node('floor'),1.16,40)
   Array.from(node('pips').children).forEach((lamp,i)=>pop(lamp,1.35,62*i))
-  pop(Array.from(node('slots').querySelectorAll('.have')).at(-1),1.42,150)
+  const last=Array.from(node('slots').querySelectorAll('.have')).at(-1)
+  if(!last?.classList.contains('awaited'))pop(last,1.42,150)
  }
  function style(){pop(node('style').querySelector('.art'),1.21)}
  function proc(el){

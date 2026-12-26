@@ -160,11 +160,13 @@ console.log('Covered effects stay idle and return with the original particle pos
 // claimed in normal, preview, boarding and reduced-motion modes.
 {
  const {openPack}=await import('../src/pack.js')
+ const {frame:look}=await import('../src/flow.js')
  const {dealPlan}=await import('../src/deal.js')
  const noop=()=>{}
  function testDeal(hand,{soft=false,preview=false,early=false}={}){
   const plan=dealPlan(hand,false,soft)
-  let next,time=0,reads=0,clears=0,done=0
+  let time=0,reads=0,clears=0,done=0
+  const from=performance.now();look(from)
   const art={getBoundingClientRect(){reads++;return {left:20,top:10,width:68,height:68}}},turned=[]
   const buttons=hand.map(()=>({disabled:true,focus:noop,removeAttribute:noop}))
   const slots=buttons.map(button=>({
@@ -172,14 +174,13 @@ console.log('Covered effects stay idle and return with the original particle pos
    querySelector:s=>s==='.art'?art:button
   }))
   const board={children:slots,classList:{add:noop}}
-  const root={querySelector:s=>s==='.hand'?board:s==='.dealhint'?{}:null}
+  const root={querySelector:s=>s==='.hand'?board:s==='.dealhint'?{parentElement:{children:[]}}:null}
   const veil=createCanvas(1,1),ctx=veil.getContext('2d')
   ctx.clearRect=()=>{clears++}
-  Object.assign(globalThis,{innerWidth:300,innerHeight:160,devicePixelRatio:1,requestAnimationFrame:fn=>next=fn,cancelAnimationFrame:noop,document:{getElementById:()=>veil}})
+  Object.assign(globalThis,{innerWidth:300,innerHeight:160,devicePixelRatio:1,document:{getElementById:()=>veil}})
   const pack=openPack(root,hand,{start:()=>({deal:()=>()=>time})},{soft,preview,early,turned:id=>turned.push(id),done:()=>done++})
-  for(let frame=1;next;frame++){
-   const callback=next;next=null
-   time=frame/30;callback()
+  for(let frame=1;time<plan.unlock+.7;frame++){
+   time=frame/30;look(from+1000*time)
    assert.equal(pack.ready,time>=plan.unlock);assert.equal(done,+pack.ready)
    for(const card of plan.cards){
     const open=early&&time>=card.stop
@@ -200,7 +201,7 @@ console.log('Covered effects stay idle and return with the original particle pos
   testDeal(['cherry','scarab'])
   testDeal(['cherry','elixir','extra','scarab'],{early:true})
  }finally{
-  for(const k of ['document','innerWidth','innerHeight','devicePixelRatio','requestAnimationFrame','cancelAnimationFrame'])delete globalThis[k]
+  for(const k of ['document','innerWidth','innerHeight','devicePixelRatio'])delete globalThis[k]
  }
 }
 console.log('Card unlock timing and gold-only full-screen draws passed')

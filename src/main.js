@@ -1,7 +1,13 @@
 import {rehearsePages} from './backstage.js'
 import {shorten} from './skins.js'
-import {crossTide} from './crossing.js'
-import {glider} from './glide.js'
+import {crossTide,ready} from './crossing.js'
+import {entrance} from './entrance.js'
+import {fill} from './slots.js'
+import {carrier,rest,withdraw} from './carry.js'
+import {room} from './shaded.js'
+import {caption,glider} from './glide.js'
+import * as flow from './flow.js'
+import {follow} from './curve.js'
 import {atSea,chartOf,crossing,finalFloor,marksAtSea,markAt} from './blacktide.js'
 import {badgeFor} from './seaDial.js'
 import {front,picker} from './lobby.js'
@@ -78,12 +84,14 @@ const surge=showtime(),orb=bonus(),audioBus=audio(),fx=makeFX(cabinetWave),store
 let started=false,screenName='home'
 // The next run is dealt ahead. The same three playstyles wait until it starts
 let next={seed:0,seen:false},deck=null,choice=''
-let choir=true,state=newRun(),soft=matchMedia('(prefers-reduced-motion: reduce)').matches,fast=false,stored=null
+// The game can ask for less motion than the system does, and never for more
+const system=matchMedia('(prefers-reduced-motion: reduce)')
+let choir=true,state=newRun(),asked=false,soft=system.matches,fast=false,stored=null
 try{
  stored=localStorage.getItem(storeKey)
  const data=JSON.parse(stored)
  if(data?.state){
-  state=recover(data);started=isActive(state,data.started);choir=data.choir??true;soft=data.soft??soft;fast=!!data.fast
+  state=recover(data);started=isActive(state,data.started);choir=data.choir??true;asked=!!data.soft;soft=asked||system.matches;fast=!!data.fast
   audioBus.config.enabled=data.config?.enabled!==false;audioBus.config.music=data.config?.music!==false
   if(Number.isSafeInteger(data.next?.seed)&&data.next.seed>0)next={seed:data.next.seed,seen:!!data.next.seen}
  }
@@ -91,21 +99,28 @@ try{
 let parked=null
 function save(){
  try{
-  const snapshot=JSON.stringify({started:parked?.started??started,state:parked?.state??spin?.outcome??state,choir,fast,soft,next,config:audioBus.config})
+  const snapshot=JSON.stringify({started:parked?.started??started,state:parked?.state??spin?.outcome??state,choir,fast,soft:asked,next,config:audioBus.config})
   if(snapshot===stored)return
   if(localStorage.getItem(storeKey)!==stored){location.reload();return}
   localStorage.setItem(storeKey,snapshot);stored=snapshot
  }catch{}
 }
 let render=display($('wheel'),!soft),ang=state.idx*step,lastTime=0,spin=null,settle=-3,dialog='',lastWin=0,anim=null
+flow.calm(soft)
 const accent=(...args)=>{if(!soft&&!document.hidden)render.cue?.(...args)}
-document.addEventListener('visibilitychange',()=>render.reset?.())
+document.addEventListener('visibilitychange',()=>{flow.seen(!document.hidden);render.reset?.()})
 // The skulls on the wheel, and those that the next spin has to miss
 let pack=null,hazards=null,awake=[],bustAt=0
 const guide=scout()
 const coast=waterfront($('sky'))
 const react=reactions(audioBus,()=>soft)
 const sound=audioBus.ui
+// Whatever runs ends in the pose that it aims for, and what starts from now on is calm
+function quiet(){
+ soft=asked||system.matches;flow.calm(soft);render.enable?.(!soft);update()
+}
+system.addEventListener('change',()=>{quiet();if(dialog==='settings')show('settings')})
+const stage=entrance($('wheel'),react.place),carry=carrier($('carry'),prizeFrame.lift)
 function shuffle(){
  const [a,b]=crypto.getRandomValues(new Uint32Array(2)),{best,wins}=state
  if(!next.seed)next={seed:1+a*2**18+(b>>>14),seen:false}
@@ -142,8 +157,10 @@ function updateCash(s){
  cash.className='cash'+guarantee(s)
 }
 const busy=()=>!!bustAt||!!spin||!!(anim&&!anim.unlocked)
-const now=()=>performance.now()*.001
-const mouse={x:0,y:0},target={x:0,y:0}
+const {now}=flow
+// the pull that a share of .08 a frame has at 180 Hz
+const PULL=15
+const mouse={x:0,y:0},target={x:0,y:0},gaze={x:flow.chaser(PULL),y:flow.chaser(PULL)}
 onpointermove=e=>{target.x=2*e.clientX/innerWidth-1;target.y=2*e.clientY/innerHeight-1}
 const S=$('spin')
 const switchFX=plunger(S,$('wheel'),audioBus,react,()=>soft,()=>!screenName&&!busy()&&!dialog)
@@ -184,6 +201,20 @@ function sceneFor(s){
  if(!chart)return
  markup($('voyageTitle'),'<span>'+chart.name+'</span>')
 }
+function fillSlot(node,id){
+ const {name,lines}=card(id)
+ node.dataset.relic=id;node.className='slot have grade g'+rarity(id)
+ node.title=[name+' · '+tiers[rarity(id)],...lines.map(line=>line.text)].join('\n')
+ node.innerHTML=relic(id)
+}
+const slotOf=id=>$('slots').querySelector('[data-relic="'+id+'"]')
+// The picture of a taken card goes on to its slot, which shows its own from then on
+function toSlot(flight,id){
+ flight.to(()=>rest(slotOf(id).querySelector('.art')),{scale:1/room,span:fast?.34:.46,done(){
+  const slot=slotOf(id)
+  slot.classList.remove('awaited');flight.land();keys.pop(slot,1.42)
+ }})
+}
 // The relics of the settings preview are always in stock
 const stock=()=>hold('run',[...new Set([...plates([...state.rel,'small','echo','hunt'],atSea(state)),emblem(state)])])
 function update(){
@@ -201,7 +232,10 @@ function update(){
  if(!anim)paintBank(s.bank)
  const lamps=pips(s),left=spin&&!spin.nudge?lamps.left-lamps.next:lamps.left
  labelText($('remaining'),left+' spin'+(left===1?'':'s')+' left')
- markup($('pips'),Array.from({length:lamps.all},(_,i)=>'<i class="'+(i<left?'':'spent')+'"></i>').join(''))
+ const row=$('pips')
+ while(row.children.length>lamps.all)row.lastChild.remove()
+ while(row.children.length<lamps.all)row.append(document.createElement('i'))
+ Array.from(row.children).forEach((lamp,i)=>lamp.classList.toggle('spent',i>=left))
  const loadout=s.rel.join()
  if(loadout!==slotKey){
   slotKey=loadout
@@ -209,14 +243,7 @@ function update(){
   labelText($('relics').firstElementChild,'Relics · '+count)
   $('relics').setAttribute('aria-label','View inventory · '+count+' relics and playstyle')
   $('relics').setAttribute('aria-keyshortcuts','I')
-  $('slots').innerHTML=Array.from({length:Math.max(5,count)},(_,i)=>{
-   const id=s.rel[i]
-   if(!id)return '<span class="slot"></span>'
-   const {name,lines}=card(id)
-   const tip=[name+' · '+tiers[rarity(id)],...lines.map(line=>line.text)].join('&#10;').replaceAll('"','&quot;')
-   return '<span class="slot have grade g'+rarity(id)+'" data-relic="'+id+'" title="'+tip+'">'+relic(id)+'</span>'
-  }).join('')
-  $('slots').style.setProperty('--columns',count>5?Math.ceil(count/2):5)
+  fill($('slots'),s.rel,fillSlot)
  }
  const mode=isDealt(s)?card(s.style):styles[s.style]
  $('game').style.setProperty('--tone',tone(s))
@@ -292,6 +319,7 @@ function roll(dir=0){
  }
  if(spin.outcome.left===0&&!dir)sound('last',.26,0,1,.28)
  if(!anim)resetMeter()
+ parade?.skip()
  if($('result').className==='show'){$('result').className='leaving';claimEnd=now()+.15}
  update()
  const {left,next}=pips(state)
@@ -319,14 +347,13 @@ function paintBank(sum){
  if($('goal').textContent!==target)$('goal').textContent=target
  meter.paint(sum,goal)
 }
+// The plate that the count has raised and lit
+const plate={},lights=['hit','focus','active']
+const lit=()=>Object.fromEntries(lights.map(name=>[name,[+$('stats').style.getPropertyValue('--'+name)||0,0,0]]))
+flow.through(plate,values=>{for(const name of lights)$('stats').style.setProperty('--'+name,values[name])})
 function resetMeter(){
- if(screenName&&foyer.hidden){
-  foyer.hidden=false
-  $('game').dataset.lobby=screenName
- }
- const hud=$('stats')
- for(const name of ['--hit','--focus','--active'])hud.style.setProperty(name,0)
- hud.classList.remove('counting','preview','losing')
+ if(screenName&&!stage.at)visit(screenName)
+ flow.move(plate,{hit:0,focus:0,active:0},{pose:lit(),span:.26,done(){$('stats').classList.remove('counting','preview','losing')}})
  $('game').classList.remove('deposit','stacking')
  for(const node of document.querySelectorAll('.slot.proc'))node.classList.remove('proc')
  orb.clear();surge.clear();paintBank(state.bank)
@@ -366,7 +393,8 @@ function payout(t,old,r,award,previewOnly=false){
  const show={kind,big,jackpot,choir,marked:!!(marks.length||lamps.length),match:!!(r.hit||r.flash),scratch:kind==='match'&&!!r.flash}
  const room=exitDuration(plan.fast,previewOnly)
  const hud=$('stats')
- hud.classList.add('counting');hud.classList.toggle('preview',previewOnly)
+ flow.move(plate,{hit:0,focus:0,active:0},{span:0})
+ hud.classList.remove('losing');hud.classList.add('counting');hud.classList.toggle('preview',previewOnly)
  const clock=audioBus.start()?.counter(plan,chain,show)
  // Auto-open the pack after the award is readable. Player inputs stay
  // unlocked from the very first tick exactly as they do for a regular win.
@@ -443,11 +471,7 @@ function advance(t){
  const elapsed=a.elapsed=outro?outro.from+(a.stop-outro.from)*unit((t-outro.t)/outro.duration):Math.max(a.elapsed??0,base)
  const time=elapsed-chain.length
  if(elapsed>=a.stop){
-  // The title preview swaps the entire cabinet back to the menu.
-  // Keep the final score visible through that change without delaying play.
-  if(a.previewOnly&&screenName&&!soft&&document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   a.returning??=document.startViewTransition(()=>{if(anim===a)finish()})
-  }else finish()
+  finish()
   return null
  }
  a.light(elapsed)
@@ -513,10 +537,30 @@ function advance(t){
  $('game').classList.toggle('deposit',focus>.16&&!spin)
  return ctr
 }
+// In the title the wheel turns by itself. Life is the clock of all that moves for no reason
+const DRIFT=.105,EASE=7
+const dial={},glow={title:flow.chaser(EASE,1)}
+let life=0,lag=0,pace=soft?0:1,spare=soft?.06:0,loud=0,askew=0
+flow.through(dial,({drift})=>{askew=drift})
+// Where the wheel points and how fast it turns, with what it rolls on its way over the page
+function heading(){
+ const [angle,speed]=screenName?[spare+life*DRIFT,pace*DRIFT]:[ang,0]
+ const [x,v,a]=flow.isMoving($('wheel'))?flow.pose($('wheel')).x.map(way=>2*way/$('wheel').offsetWidth):[0,0,0]
+ return [angle+x,speed+v,a]
+}
+// It turns on to another angle by the short way, from the angle and the speed that it shows
+function face(change){
+ const from=heading(),was=flow.pose(dial).drift??[0,0,0],full=2*Math.PI
+ change()
+ const to=heading(),far=from[0]+was[0]-to[0]
+ flow.move(dial,{drift:0},{span:.7,pose:{drift:[far-full*Math.round(far/full),from[1]+was[1]-to[1],from[2]+was[2]-to[2]]}})
+}
 let previousHeat,previousBeat
 function frame(ms){
- const t=ms*.001,dt=Math.min(.09,t-lastTime)
+ flow.frame(ms)
+ const t=flow.shownAt(),gone=t-lastTime,dt=Math.min(.09,gone)
  lastTime=t
+ pace=follow(pace,soft?0:1,EASE,gone);lag+=(1-pace)*gone;life=t-lag
  if(bustAt&&t>=bustAt){bustAt=0;update();show('lost')}
  let heat=0,kick=0
  if(spin){
@@ -532,12 +576,12 @@ function frame(ms){
   heat=spin.nudge?.18*Math.sin(Math.PI*u):Math.min(1,Math.sin(Math.PI*u)**.73*1.16)
   if(u===1){if(anim)finish();land(t)}
  }
- if(screenName==='home'&&!soft)heat=.23+.08*Math.sin(t*2.7)
+ heat=Math.max(heat,glow.title(stage.at==='home'&&!soft?1:0)*(.23+.08*Math.sin(life*2.7)))
  const counter=anim?advance(t):null
  if(['show','leaving'].includes($('result').className)&&t>claimEnd){$('result').className='';$('result').innerHTML=''}
- const beatTime=audioBus.beat(),beat=soft||beatTime===null?0:Math.pow(1-Math.max(0,beatTime%1),4)
+ const beatTime=audioBus.beat(),beat=loud=soft||beatTime===null?follow(loud,0,EASE,gone):Math.pow(1-Math.max(0,beatTime%1),4)
  const flash=Math.max(0,1-(t-settle)/.73),win=lastWin*Math.max(0,1-(t-settle)/1.77)
- mouse.x=soft?0:mouse.x+.08*(target.x-mouse.x);mouse.y=soft?0:mouse.y+.08*(target.y-mouse.y)
+ for(const way of ['x','y'])mouse[way]=gaze[way](soft?0:target[way])
  // Both rim lights inherit the wheel's motion and intensity.
  const h=soft?0:heat
  if(h!==previousHeat){
@@ -548,16 +592,15 @@ function frame(ms){
  if(previousBeat!==intensity){
   previousBeat=intensity;$('wheel').style.setProperty('--beat',intensity)
  }
- // Attract mode is visual only. It never advances the player's wheel or RNG.
- // The lobby is temporarily removed during debug payouts.
- const lobby=foyer.hidden?'':screenName,boarding=dialog==='draft'&&crossing(state)
+ // Attract mode is visual only. It never advances the player's wheel or RNG
+ const lobby=stage.at,boarding=dialog==='draft'&&crossing(state),away=lobby==='choose'&&opened&&!stage.rolling
  guide.tick()
- if(lobby!=='choose'&&!boarding)render(soft?0:t,screenName?(soft?.06:t*.105):ang,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards??[],!soft&&spin&&!document.hidden?flair(state):-1,state.heat,dialOf(state),screenName?-1:state.fate??-1)
+ if(!away&&!boarding)render(life,heading()[0]+askew,soft?0:kick,soft?0:heat,soft?0:flash,soft?0:win,beat,mouse,screenName?[]:hazards??[],!soft&&spin&&!document.hidden?flair(state):-1,state.heat,dialOf(state),screenName?-1:state.fate??-1)
  const pirate=$('game').classList.contains('blacktide')
  coast(t,mouse,soft,pirate?(atSea(state)?state.floor:0):-1,heat,beat)
  react.tick(t,beat,heat);fx.paint(t,dt,heat,beat,soft,boarding||!!lobby)
  const camera=surge.tick(t,counter);orb.tick(counter,camera)
- marquee(t,dt,heat,win,soft,pirate,boarding?$('landfall'):null,lobby==='choose')
+ marquee(t,dt,heat,win,soft,pirate,boarding?$('landfall'):null,away)
  prizeFrame(t,soft)
  requestAnimationFrame(frame)
 }
@@ -568,11 +611,23 @@ const context=()=>({s:state,config:audioBus.config,choir,fast,soft,filter,looked
 // Puts the next pack on the table. Mostly it was drawn and worked out while the floor was played,
 // otherwise the cards stay face down until the first one knows its figures
 const PATIENCE=1500
+const SWEEP=.34
+let dealing=null
 function dealPack(covered=false){
  const s=state,from=s.run,gone=()=>state!==s||s.run!==from
- if(!isDealt(s)){draft(s);show('draft');return}
+ if(dealing===s)return
+ // the hand that is given back leaves the table before the next one comes
+ const old=[...$('sheet').querySelectorAll('.leaf:not(.past) .pocket')],swept=dialog==='draft'&&!!pack?.ready
+ if(swept){
+  pack.cancel();pack=null
+  for(const node of $('sheet').querySelectorAll('.leaf:not(.past) :is(.synergy>*'+(s.reroll>1?'':',[data-action=reroll]')+')'))flow.move(node,{seen:0},{span:.6*SWEEP})
+  old.forEach((node,i)=>{node.inert=true;flow.move(node,{x:-.3*innerWidth,y:-.12*innerHeight,turn:-16,seen:0},{span:SWEEP-.03*i,delay:.03*i,slow:true})})
+ }
+ const cleared=swept&&!soft?new Promise(done=>flow.timeline(flow.after(flow.wait(SWEEP),flow.cue(done)))):null
+ if(!isDealt(s)){draft(s);Promise.resolve(cleared).then(()=>{if(!gone()&&s.phase==='draft')show('draft',{swept})});return}
+ dealing=s
  // behind the tide nobody waits at an empty table
- const late=covered?0:setTimeout(()=>{shuffling=true;show('draft')},80)
+ const late=covered||swept?()=>{}:flow.later(.08,()=>{shuffling=true;show('draft')})
  return guide.pack(s).then(async cards=>{
   if(!cards.length)cards=draw(s,sheet(s).rank)
   if(!gone()){
@@ -580,14 +635,20 @@ function dealPack(covered=false){
    offer(next,cards)
    await Promise.race([guide.figures(next),new Promise(done=>setTimeout(done,PATIENCE))])
   }
-  clearTimeout(late)
+  await cleared
+  late();dealing=null
   const placed=shuffling
   shuffling=false
   if(gone())return
-  offer(s,cards);show('draft',{placed:placed||covered,wait:covered})
- })
+  offer(s,cards);show('draft',{placed:placed||covered,wait:covered,swept})
+ }).finally(()=>{dealing=null})
 }
 const page=glider($('sheet'))
+// What has to be there before the tide goes out
+const harbor={
+ cards:()=>!!pack&&dialog==='draft',letters:()=>document.fonts.status==='loaded',scene:()=>soft||!$('sky').querySelector('canvas')||$('sky').lastElementChild.dataset.stage==='blacktide',
+ icons:()=>[...$('sheet').querySelectorAll('.leaf:not(.past) canvas[data-model]')].every(node=>node.lastPaint!==undefined)
+}
 function show(what,table={}){
  if(spin||bustAt||!pages[what]&&!['clear','passage'].includes(what))return
  if(dialog==='debug')audioBus.stopTest()
@@ -596,6 +657,7 @@ function show(what,table={}){
   announce(anim,Infinity,now(),playAward)
   render.reset?.();anim=null;resetMeter();audioBus.start()?.cancelMeter();update()
  }
+ parade?.skip()
  $('result').className='';$('result').textContent=''
  surge.clear();orb.clear()
  const s=state
@@ -604,37 +666,44 @@ function show(what,table={}){
   // Keep the last Neon payout on its own stage. A reload during the
   // crossing resumes here until the exact three offers have been saved.
   dialog='passage';medal.clear();focusLayer();save()
-  crossTide(soft,covered=>{
+  crossTide(covered=>{
    if(state!==s)return
    audioBus.start()?.cannon(.44)
    audioBus.start()?.aboard('landfall',.47,1,0,.18)
-   return dealPack(covered)
-  },()=>{const own=pack;setTimeout(()=>own?.begin(),soft?0:700)})
+   return Promise.resolve(dealPack(covered)).then(()=>covered&&ready(harbor,1.5,painted,now)).then(late=>{if(late?.length)console.warn('[tide] late='+late.join())})
+  },()=>{const own=pack;flow.later(soft?0:.7,()=>own?.begin())})
   return
  }
- const boarding=what==='draft'&&crossing(s),dealing=what==='draft'||what==='sample',dealt=isDealt(s)
+ const boarding=what==='draft'&&crossing(s),onTable=what==='draft'||what==='sample',dealt=isDealt(s)
  if(boarding)sceneFor(s)
  $('modal').classList.toggle('crossing',boarding)
  if(pack){pack.cancel();pack=null}
  if(what==='won')sound('win',.75)
- else if(!dealing&&what!=='lost'&&what!==dialog)sound(['relics','credits'].includes(what)?'open':what,.42)
+ else if(!onTable&&what!=='lost'&&what!==dialog)sound(['relics','credits'].includes(what)?'open':what,.42)
  const {head,sub='',body,back=true,css='',hint}=pages[what](context()),sheetNode=$('sheet')
- const open=!$('modal').hidden&&!boarding,same=dialog===what
+ // one that is still on its way out counts as open
+ const open=(!$('modal').hidden||+getComputedStyle($('modal')).opacity>.02)&&!boarding,same=dialog===what
+ if(!dialog)opener=document.activeElement
  dialog=what
+ const waiting=[...sheetNode.querySelectorAll('.leaf:not(.past) .blank .turn')].map(bobbing)
+ // what stays on the page goes to its new place, and keys that are new come up in theirs
+ const stays=new Map(open&&same?[...sheetNode.querySelectorAll('.leaf:not(.past) :is(.synergy,.dealer>*)')].map(node=>[node,flow.spot(node)]):[])
  const move=page.turn(css,(back?'<button class="close" aria-label="Close" data-action="close">'+icon('close')+'</button>':'')+
-  (sub?'<h3>'+sub+'</h3>':'')+'<h2 class="heading" id="modalHeading">'+head+'</h2>'+body,{open,same,soft})
+  (sub?'<h3>'+sub+'</h3>':'')+'<h2 class="heading" id="modalHeading">'+head+'</h2>'+body,{open,same:same&&(!onTable||!!table.laid||!!table.swept||!!waiting.length)})
  $('modal').hidden=false;fitLabels()
  if(what==='relics'){
   const selected=sheetNode.querySelector('.inventory .tile[aria-pressed=true]')
   if(selected)selected.scrollIntoView({block:'nearest'})
  }
  focusLayer()
- if(dealt)guide.open(sheetNode,s,dealing?'':looks(what==='gallery'?what:'relics',s,looked,filter))
- if(dealing||dealt)fitHand(sheetNode)
+ if(dealt)guide.open(sheetNode,s,onTable?'':looks(what==='gallery'?what:'relics',s,looked,filter))
+ if(onTable||dealt)fitHand(sheetNode)
  armed=''
- if(dealing&&!shuffling)openHand(what==='sample',boarding,{calm:boarding,...table},hint)
- else if(!dealing)sheetNode.querySelector('button')?.focus({preventScroll:true})
+ if(onTable&&!shuffling)openHand(what==='sample',boarding,{calm:boarding,lying:waiting,...table},hint)
+ else if(!onTable)sheetNode.querySelector('button')?.focus({preventScroll:true})
  move()
+ for(const [node,was] of stays)if(node.isConnected)flow.settle(node,was,{as:node.nodeName==='P'?'text':'box',span:.34})
+ if(stays.size)for(const node of sheetNode.querySelectorAll('.leaf:not(.past) .dealer>*'))flow.move(node,{seen:1},{...!stays.has(node)&&{from:{seen:0}},span:.2})
  save()
 }
 // Long texts make a page a little smaller, so that its buttons stay in sight
@@ -655,7 +724,8 @@ function openHand(preview,boarding,table,hint){
  pack=openPack(node,hand,audioBus,{fast,soft,preview,early:boarding,...table,hint,
   turned:id=>{if(!guide.at)guide.point(id)},
   done(){
-   if(skip)skip.hidden=true
+   if(skip&&table.laid)skip.remove()
+   else if(skip){skip.inert=true;flow.move(skip,{seen:0},{span:.16})}
    const reroll=node.querySelector('[data-action=reroll]')
    if(reroll)reroll.disabled=false
    const button=node.querySelector('[data-take]')
@@ -664,26 +734,47 @@ function openHand(preview,boarding,table,hint){
   }})
  if(boarding&&!pack.ready)skip?.focus({preventScroll:true})
 }
+let parade=null
 function take(id){
  if(dialog!=='draft'||!pack)return
  if(!pack.ready&&crossing(state))pack.skip()
  if(!pack.ready)return
+ parade?.skip()
+ const hand=()=>[...$('sheet').querySelectorAll('.leaf:not(.past) .hand .pocket')],key=node=>node.querySelector('.face').dataset.action
+ const art=$('sheet').querySelector('.leaf:not(.past) [data-action="take-'+id+'"] .medal .art')
+ const spots=new Map(hand().map(node=>[key(node),flow.spot(node)])),own=hand().find(node=>key(node)==='take-'+id),flight=art&&!soft?carry.take(art):null
  medal.clear();pick(state,id);again=state.phase==='draft';if(!again)hazards=null
  react.relic(id);sound('advance',.37)
- if(again){show('draft',{laid:true});return}
- guide.leave();close(false)
+ // the picture is on its way there, or comes up where it belongs
+ const expect=()=>{if(flight)slotOf(id).classList.add('awaited');else flow.move(slotOf(id).querySelector('.art'),{seen:1},{from:{seen:0},span:.2})}
+ if(again){
+  own.inert=true;show('draft',{laid:true});update();expect()
+  withdraw(own,spots.get('take-'+id),$('sheet').querySelector('.leaf:not(.past) .table'))
+  for(const node of hand())flow.settle(node,spots.get(key(node)),{span:.34})
+  if(flight)toSlot(flight,id)
+  return
+ }
+ guide.leave();close(false);expect()
  keys.floor()
  audioBus.start()?.accent('insert',.49,1+.083*rarity(id))
- if(atSea(state))ang=state.idx*step
+ if(atSea(state))face(()=>{ang=state.idx*step})
  if(finalFloor(state))audioBus.start()?.aboard('kraken',.57)
  else if(atSea(state))audioBus.start()?.aboard('eight',.68)
  const grantsNow=grants(state.rel)
  const cards=grantsNow.map(g=>({id:g.id,sign:g.sign}))
  if(!cards.find(g=>g.id===id))cards.unshift({id,sign:''})
- const span=fast?.64:.97
+ const span=fast?.64:.97,turn=cards.findIndex(c=>c.id===id)
  $('result').innerHTML=cards.map(({id,sign},i)=>'<div class="claimed" style="--span:'+span+'s;--at:'+i*span+'s">'+relic(id)+'<b>'+card(id).name+(sign?' <span class="gain">'+sign+'</span>':'')+'</b></div>').join('')
  $('result').className='show'
  settle=now();lastWin=.42;claimEnd=settle+span*cards.length+.11
+ if(flight){
+  // the picture stops at the plate that says its name, and goes on when that one goes
+  const plate=$('result').children[turn]
+  plate.classList.add('awaited');plate.style.animation='none'
+  const stop=rest(plate.querySelector('.art'));plate.style.removeProperty('animation')
+  flight.to(()=>stop,{turn:-5,span:fast?.26:.36})
+  parade=flow.timeline(flow.after(flow.wait((turn+.74)*span),flow.cue(()=>toSlot(flight,id))))
+ }
  fx.burst(settle,1.5,soft)
  audioBus.start()?.collect(grantsNow.map(g=>({...g,at:cards.findIndex(c=>c.id===g.id)*span+.16})))
 }
@@ -695,11 +786,11 @@ function look(id){
  const frame=node.querySelector('.album .mount'),before=[...frame.children].at(-1)
  page.part(()=>{
   frame.innerHTML=mount(state,id)
-  if(soft||!before)return
   // the next card comes up over the last one
+  if(!before)return
   before.classList.add('under');before.inert=true;frame.prepend(before)
-  frame.lastElementChild.animate([{opacity:0},{opacity:1}],{duration:170,easing:'ease-out'}).finished.then(()=>before.remove(),()=>before.remove())
- },soft)
+  flow.move(frame.lastElementChild,{seen:1},{from:{seen:0},span:.17,done(){before.remove()}})
+ })
  for(const tile of node.querySelectorAll('.tile'))tile.setAttribute('aria-pressed',String(tile.dataset.action==='look-'+id))
  if(isDealt(state))guide.point(id)
  if(node.scrollHeight>node.clientHeight)fitHand(node)
@@ -709,15 +800,16 @@ function close(cue=true){
  if(dialog==='debug')audioBus.stopTest()
  if(pack){pack.cancel();pack=null}
  if(cue)sound('close',.39)
- dialog='';shuffling=false;$('modal').hidden=true;$('modal').classList.remove('crossing')
+ dialog='';shuffling=false;$('modal').hidden=true
  focusLayer()
  update()
+ if(!screenName)(opener?.isConnected&&!opener.disabled?opener:S).focus({preventScroll:true})
 }
-let returnTo=''
+let returnTo='',opener=null
 const foyer=$('lobby')
 function focusLayer(){
  for(const e of $('game').children){
-  e.inert=dialog?e.id!=='modal':screenName?e!==foyer:false
+  e.inert=dialog?e.id!=='modal':screenName?e!==foyer:e===foyer
  }
 }
 function refreshSound(){
@@ -728,42 +820,73 @@ function lobby(name,from=''){
  render.reset?.()
  keys.stop()
  if(pack){pack.cancel();pack=null}
- screenName=name;returnTo=from;choice=''
+ parade?.skip()
+ face(()=>{
+  if(!screenName)spare=ang-life*DRIFT
+  screenName=name;visit(name)
+ })
+ returnTo=from;choice=''
  medal.clear()
  $('secret').hidden=true
  $('result').className='';$('result').textContent=''
- $('game').dataset.lobby=name
- if(name==='choose')audition()
- else foyer.innerHTML=front(state,isActive(state,started),icon('sound'))
- foyer.hidden=false;refreshSound();focusLayer();fitLabels()
  if(from)sound(name==='home'?'open':'style',.46)
+}
+// Brings in a page of the foyer, or the cabinet when it has no name
+function visit(name){
+ const active=isActive(state,started),bring=stage.go(name,!name?'':name==='choose'?picker(deck?.choices??[],active):front(state,active,icon('sound')))
+ refreshSound();focusLayer();fitLabels()
+ if(name==='choose'&&deck)audition()
+ bring()
 }
 // The three playstyles of the next run. They turn over once, and wait face up after that
 function audition(){
- foyer.innerHTML=picker(deck?.choices??[],isActive(state,started));fitLabels()
- if(!deck)return
+ const table=foyer.querySelector('.hand'),waiting=[...table.querySelectorAll('.blank .turn')],lying=waiting.map(bobbing)
+ if(waiting.length){
+  const fresh=document.createElement('div')
+  fresh.innerHTML=picker(deck.choices,isActive(state,started))
+  table.replaceChildren(...fresh.querySelector('.hand').children);fitLabels()
+ }
  guide.open(foyer,deck,'','')
- pack=openPack(foyer,deck.choices,audioBus,{fast,soft,early:true,laid:next.seen,done(){
-  foyer.querySelector('[data-door=skip]').hidden=true
+ pack=openPack(foyer,deck.choices,audioBus,{fast,soft,early:true,laid:next.seen,placed:!!waiting.length,lying,done(){
+  const skip=foyer.querySelector('[data-door=skip]')
+  skip.inert=true;flow.move(skip,{seen:0},{span:.16})
   if(!next.seen){next.seen=true;save()}
   if(!choice)foyer.querySelector('.face').focus({preventScroll:true})
  }})
 }
+// How high a waiting card stands, and how fast it goes
+function bobbing(node){
+ const height=()=>new DOMMatrix(getComputedStyle(node).transform).m42,[wave]=node.getAnimations(),at=height()
+ if(!wave)return [at,0]
+ wave.currentTime+=1
+ return [at,(height()-at)*1000]
+}
 function enterGame(fresh){
+ let flight=null
  if(fresh){
   if(!deck?.choices.includes(choice))return
-  state=startRun(state,deck.run,choice);started=true;ang=0
+  const art=foyer.querySelector('[data-action="pick-'+choice+'"] .medal .art')
+  if(art&&!soft)flight=carry.take(art)
+  state=startRun(state,deck.run,choice);started=true
   next={seed:0,seen:false};deck=null;looked='';again=false;guide.leave();shuffle()
   sound('restart',.47);audioBus.start()?.collect()
   settle=now();lastWin=.42;react.hit(.81,tone(state))
  }else sound('advance',.44)
  if(pack){pack.cancel();pack=null}
- screenName='';returnTo='';hazards=null
- delete $('game').dataset.lobby
- foyer.hidden=true;foyer.textContent=''
- focusLayer();update();fitLabels()
+ face(()=>{
+  if(fresh)ang=0
+  screenName='';returnTo='';hazards=null
+  visit('')
+ })
+ update();fitLabels()
  if(fresh)keys.floor()
- if(!['ready','chance','escape'].includes(state.phase))show(state.phase)
+ if(flight){
+  const key=$('style')
+  key.classList.add('awaited')
+  flight.to(()=>rest(key.querySelector('.art')),{span:.6,done(){key.classList.remove('awaited');flight.land();keys.style()}})
+ }
+ // the cabinet is seen first, then the page that the run was saved on
+ if(!['ready','chance','escape'].includes(state.phase))flow.later(soft?0:.18,()=>{if(!screenName&&!dialog)show(state.phase)})
 }
 function selectCard(id,focus=false){
  choice=id
@@ -778,7 +901,7 @@ function selectCard(id,focus=false){
 function practice(floor){
  if(dialog)close(false)
  parked??={state,started}
- state=practiceRun(floor);started=true;ang=0
+ state=practiceRun(floor);started=true;face(()=>{ang=0})
  $('game').classList.add('practice')
  $('stats').querySelector('.runTitle').textContent='Debug score'
  medal.clear();render.reset?.();keys.stop()
@@ -789,7 +912,7 @@ function practice(floor){
 }
 function endPractice(){
  if(!parked)return
- state=parked.state;started=parked.started;parked=null;hazards=null;ang=state.idx*step
+ state=parked.state;started=parked.started;parked=null;hazards=null;face(()=>{ang=state.idx*step})
  $('game').classList.remove('practice')
  $('stats').querySelector('.runTitle').textContent='Run score'
  update()
@@ -857,7 +980,7 @@ document.addEventListener('click',e=>{
   // a finger can't point, so its first tap shows what goes with the card
   if(finger&&isDealt(state)&&pack?.ready&&armed!==id&&!e.target.closest('.claim,[data-take]')){
    armed=id;guide.point(id);sound('inspect',.34)
-   $('sheet').querySelector('.dealhint').textContent='Tap again to take it'
+   caption($('sheet').querySelector('.dealhint'),'Tap again to take it')
    return
   }
   take(id);return
@@ -908,7 +1031,7 @@ document.addEventListener('click',e=>{
   close(false);sound('preview',.33)
   // Reveal the cabinet from the title screen, keeping game input inert.
   // screenName stays set so a demo cannot start a spin or replace a save.
-  if(screenName){foyer.hidden=true;delete $('game').dataset.lobby}
+  if(screenName)visit('')
   const amount=action==='demo'?500:3200
   const r=action==='chain'?example():{points:amount,i:0,base:amount,mult:1,details:[]}
   payout(now(),state.bank,r,r.points,true)
@@ -916,7 +1039,7 @@ document.addEventListener('click',e=>{
  }
  if(['effects','choir','music','mute','speed'].includes(action)){
   if(action==='choir')choir=!choir
-  if(action==='effects'){soft=!soft;render.enable?.(!soft)}
+  if(action==='effects'){asked=!asked;quiet()}
   if(action==='speed')fast=!fast
   if(action==='music')audioBus.config.music=!audioBus.config.music
   if(action==='mute')mute()
@@ -980,7 +1103,13 @@ addEventListener('keydown',e=>{
  if(k==='d'||k==='arrowright')roll(1)
  if(k==='escape')show('settings')
 })
-update();lobby('home');shuffle()
+// The title opens once the wheel and its letters are there, and waits outside until then
+let opened=false
+update();shuffle()
+ready({wheel:()=>$('wheel').dataset.face==='ready'||$('wheel').dataset.renderer!=='three',letters:()=>document.fonts.status==='loaded'},1.5,painted,()=>performance.now()/1000).then(late=>{
+ if(late.length)console.warn('[title] late='+late.join())
+ opened=true;lobby('home')
+})
 let stocked=false
 // What this save can show soonest comes first, the sea stage last
 function* wings(){
@@ -990,17 +1119,17 @@ function* wings(){
  yield ()=>{stocked=true;return stock()}
  if(!soft){
   const plan=tally(900)
-  yield* fx.rehearse(()=>!foyer.hidden)
+  yield* fx.rehearse(()=>stage.at)
   yield* surge.rehearse(plan)
   for(const order of [chain,chainPlan([])])yield* orb.rehearse(plan,order)
   const loss=tally(-450)
   yield* surge.rehearse(loss)
   yield* orb.rehearse(loss,{...chain,steps:chain.steps.map(step=>({...step,sign:'−300',total:-150}))})
  }
- yield* rehearsePages($('game'),()=>!foyer.hidden&&!dialog)
+ yield* rehearsePages($('game'),()=>stage.at&&!dialog)
  // locked buttons have a look of their own, first seen when a spin starts
  yield async()=>{
-  if(foyer.hidden)return
+  if(!stage.at)return
   for(const key of document.querySelectorAll('#console button,#right button'))key.disabled=true
   await painted();await painted()
   update()

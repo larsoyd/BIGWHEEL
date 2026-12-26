@@ -1,3 +1,4 @@
+import {move,pose} from './flow.js'
 import {prize} from './prizes.js'
 import {card} from './run.js'
 import {ladder,nameOf,sheet,targetWith} from './dealt.js'
@@ -29,10 +30,17 @@ export const gauge=({floor,brings},goal,usual=goal)=>sums(fmt(floor-brings),fmt(
 // Keeps the figures on the cards and in the window up to date with what the solver has found out
 export function advisor({insight,lens}){
  let root,run,state,id='',panel,pictures=new Map(),shown='',seen='',glass=null
- const written=new WeakMap()
+ let written=new WeakMap(),last=new Map(),waits=false
  function write(node,html){
   if(!node||written.get(node)===html)return
   written.set(node,html);node.innerHTML=html
+ }
+ // What is being worked out anew keeps its last figures until then
+ function known(name,ready,html){
+  waits||=!ready
+  const key=name+state.floor
+  if(ready||!last.has(key))last.set(key,html)
+  return last.get(key)
  }
  const part=name=>panel.querySelector('.'+name)
  // The pictures of a receipt are kept too, since it changes with every wedge
@@ -65,13 +73,22 @@ export function advisor({insight,lens}){
   glass=view&&{chart,pays,view,wedge:topWedge(chart,view)}
   part('lens').classList.toggle('idle',!view)
   write(part('keys'),view?controls(chart):'')
+  for(const own of panel.children)move(own,{seen:1},{span:.22})
   if(view){aim();return}
   write(part('dial'),'<p><span class="sign">'+glyph(card(id).lines[0].icon)+'</span>Never touches the wheel</p>')
  }
  function paint(){
   if(!root?.isConnected)return
-  for(const node of root.querySelectorAll('[data-chance]'))write(node,chances(insight(state,node.dataset.chance)))
-  for(const [key,fill] of [['bond',payout],['own',own],['rail',rail]])for(const node of root.querySelectorAll('[data-'+key+']'))write(node,fill(bondOf(state,node.dataset[key],insight(state,node.dataset[key]))))
+  waits=false
+  for(const node of root.querySelectorAll('[data-chance]')){
+   const id=node.dataset.chance,odds=insight(state,id)
+   write(node,known('chance'+id,odds.now!==undefined&&odds.after!==undefined,chances(odds)))
+  }
+  for(const [key,fill] of [['bond',payout],['own',own],['rail',rail]])for(const node of root.querySelectorAll('[data-'+key+']')){
+   const id=node.dataset[key],told=bondOf(state,id,insight(state,id))
+   write(node,known(key+id,told!==undefined,fill(told)))
+  }
+  root.classList.toggle('counting',waits)
   for(const node of root.querySelectorAll('.pocket .face'))node.classList.toggle('at',node.dataset.action==='take-'+id)
   if(!panel||!id)return
   const told=bondOf(state,id,insight(state,id)),now=JSON.stringify([id,told])
@@ -79,7 +96,7 @@ export function advisor({insight,lens}){
   shown=now
   write(part('title'),named(id))
   const pack=state.phase==='draft',usual=sheet(state)[pack?'next':'goal'],goal=pack&&state.choices.includes(id)?targetWith(state,id):usual
-  write(part('gauge'),told?gauge(told,goal,usual):sums(...told===null?['?','?']:['…','…'],'',fmt(goal),wayOf(usual-goal)))
+  write(part('gauge'),known('gauge'+id,told!==undefined,told?gauge(told,goal,usual):sums(...told===null?['?','?']:['…','…'],'',fmt(goal),wayOf(usual-goal))))
   const value=new Map(told?.mates.map(m=>[m.id,m.value])),button=root.querySelector('[data-take]')
   if(button){button.dataset.action='take-'+id;write(button.querySelector('em'),'Take '+card(id).name)}
   for(const node of root.querySelectorAll('[data-mate]')){
@@ -95,9 +112,13 @@ export function advisor({insight,lens}){
   paint,
   // The cards lie in this part of the page
   open(node,s,first){
-   if(root!==node||run!==s)pictures=new Map()
+   if(root!==node||run!==s){pictures=new Map();last=new Map()}
+   // the page may have been written anew on the nodes that were filled before
+   written=new WeakMap()
    // the run may move on while its cards are still on their way out
    root=node;run=s;state={...s};id=first;panel=node.querySelector('.synergy');shown=seen='';glass=null
+   // the window of a new pack is empty until its first card has turned over
+   if(panel&&!id)for(const own of panel.children)if(!pose(own).seen)move(own,{seen:0},{span:0})
    if(panel)panel.onpointerover=e=>{
     const wedge=e.target.closest?.('[data-wedge]')?.dataset.wedge
     if(glass&&wedge!==undefined&&+wedge!==glass.wedge){glass.wedge=+wedge;aim()}

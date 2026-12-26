@@ -138,10 +138,10 @@
 #sheet.deck:has(.pocket:nth-child(4)){width:min(210em,96vw)}
 /* Beside the window a card is wider, so that long effects take fewer lines */
 @media(min-aspect-ratio:11/10){
- #sheet:is(.deck,.shelf):has(.synergy){--card:30}
+ #sheet .leaf:is(.deck,.shelf):has(.synergy){--card:30}
  #sheet.deck:has(.synergy){width:min(179em,96vw)}
- #sheet.deck:has(.synergy):has(.pocket:nth-child(2):last-child){width:min(148em,96vw)}
- #sheet.deck:has(.synergy):has(.pocket:nth-child(4)){--card:30;width:min(210em,97.5vw)}
+ #sheet.deck:has(.synergy):has(.pocket:nth-child(2):last-child){width:min(147em,96vw)}
+ #sheet.deck:has(.synergy):has(.pocket:nth-child(4)){width:min(210em,97.5vw)}
 }
 #sheet.deck:not(:has(.synergy)){width:min(100em,96vw)}
 #sheet .leaf:is(.deck,.shelf) .heading{font-size:4.7em;margin:.08em 0 0}
@@ -154,6 +154,9 @@
 .table:has(.synergy){gap:2.6em;margin:1.4em 0 1.1em}
 .table:has(.synergy) .hand{max-width:calc(var(--cards)*(var(--card)*1em + 2em) - 2em)}
 @keyframes arise{from{opacity:.2}}
+/* Figures that are worked out anew keep their last value, and dim if that takes a while */
+.counting :is([data-chance],[data-bond],[data-own],[data-rail],.gauge b){animation:dim .2s .15s forwards}
+@keyframes dim{to{opacity:.45}}
 .dealer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4em 2.2em}
 #sheet .dealer p{margin:0;font:var(--text)/1.2 Sign,Head;color:#fff0c1}
 #sheet .dealer .sub{margin:0}
@@ -259,13 +262,13 @@
 }
 
 /* Owned cards show the same signed effects as the pack, even when unselected. */
-#sheet.holdings .leaf .close{right:0;top:0}
+#sheet .leaf.holdings .close{right:0;top:0}
 #sheet .close{--round:50%}
 #sheet.holdings:has(.inventory){width:min(188em,97vw)}
-#sheet.holdings .inventory{grid-template-columns:minmax(0,1fr) calc(var(--card)*1em) minmax(0,1.62fr);gap:2.4em}
-#sheet.holdings .inventory:not(:has(.synergy)){grid-template-columns:minmax(0,1fr) 28.5em}
+#sheet .leaf.holdings .inventory{grid-template-columns:minmax(0,1fr) calc(var(--card)*1em) minmax(0,1.62fr);gap:2.4em}
+#sheet .leaf.holdings .inventory:not(:has(.synergy)){grid-template-columns:minmax(0,1fr) 28.5em}
 #sheet.holdings:not(:has(.synergy)){width:min(84em,97vw)}
-#sheet.holdings .inventory:not(:has(.mount)){grid-template-columns:1fr}
+#sheet .leaf.holdings .inventory:not(:has(.mount)){grid-template-columns:1fr}
 /* One plate with a row for each relic, in the round window of its card */
 .inventory .tiles{margin:0;padding:.3em .5em .3em 0;border:1.5em solid #0000;grid-template-columns:minmax(0,1fr);align-content:start;gap:0;contain:size;align-self:stretch;max-height:none;border-image:var(--panelArt) 62 fill/round(3em,1px);background:none;overscroll-behavior:contain;touch-action:pan-y}
 .inventory .tile,.legacyStyle{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:1.2em;padding:1.1em 1em 1.1em .8em;border:0;border-radius:.6em;background:none;text-align:left;font:1em/1 Sign,Head;color:#fff1cf;touch-action:pan-y}
@@ -287,14 +290,14 @@
  #game #relics .minor:before,#game #relics .minor:after{display:none}
  #game #slots{min-width:0}
  #game #slots:has(:nth-child(6)) .slot{max-width:3.9em}
- #sheet.holdings .inventory,#sheet.holdings .inventory:not(:has(.synergy)){grid-template-columns:minmax(0,1fr)}
+ #sheet .leaf.holdings .inventory,#sheet .leaf.holdings .inventory:not(:has(.synergy)){grid-template-columns:minmax(0,1fr)}
  .inventory .tiles{contain:none;max-height:43dvh;gap:2em}
- #sheet.holdings .leaf .heading{font-size:6em}
- #sheet.holdings .leaf .close{width:10em;height:10em}
+ #sheet .leaf.holdings .heading{font-size:6em}
+ #sheet .leaf.holdings .close{width:10em;height:10em}
 }
 @media(max-aspect-ratio:11/10){
  .inventory .mount .name{font-size:max(15px,2.55em);white-space:normal;text-align:left;overflow-wrap:anywhere}
- #sheet.holdings .leaf .sub,#sheet.holdings .leaf .action{font-size:max(15px,3.3em)}
+ #sheet .leaf.holdings .sub,#sheet .leaf.holdings .action{font-size:max(15px,3.3em)}
 }
 
 /* The window beside the cards: how far a floor goes with the card, and where on the wheel it pays */

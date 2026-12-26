@@ -148,7 +148,7 @@ export function display(host,enabled=true){
   enabled=false;extra?.dispose();extra=null
   host.dataset.enhancement='WebGL context lost';backup=baked(host)
  })
- const parts={},tex=new T.TextureLoader().load(paint,()=>dirty=true)
+ const parts={},tex=new T.TextureLoader().load(paint,()=>{dirty=true;host.dataset.face='ready'})
  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
  const uniforms={sea:{value:false},time:{value:0},speed:{value:0},flash:{value:0},win:{value:0},dialMap:{value:tex}}
  let offset=0

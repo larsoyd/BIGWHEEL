@@ -189,7 +189,7 @@ export function animatePrizes(){
  }
 
  // New cards or inventory invalidate the list. Counter text changes do not.
- const roots=['seaKey','slots','sheet','style','result','lobby','secret'].map(id=>document.getElementById(id))
+ const roots=['seaKey','slots','sheet','style','result','lobby','secret','carry'].map(id=>document.getElementById(id))
  let marks
  const changes=new MutationObserver(()=>{marks=null})
  for(const root of roots)changes.observe(root,{childList:true,subtree:true})
@@ -210,7 +210,7 @@ export function animatePrizes(){
    if(!useMesh&&!calm)shelf.push(id)
    const {sheet,front}=useMesh?{}:onShelf(id,calm)
    if(sheet&&!useMesh)node.firstPose??=clock
-   const f=soft||front||calm?2:!useMesh?(2+Math.max(0,clock-node.firstPose-(id*3)%23))%48:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(id*3)%23)%48
+   const f=soft||front||calm?2:!useMesh?(2+Math.max(0,clock-node.firstPose-(id*3)%23))%48:node.closest('#secret')?(clock-(node.firstPose??=clock))%48:(clock+(node.phase??(id*3)%23))%48
    // The sprite sheet holds 24 distinct poses for 48 animation ticks.
    const pose=useMesh?f:48+(f>>1)
    if(node.lastPaint===pose)continue
@@ -235,6 +235,8 @@ export function animatePrizes(){
   }
   hold('shelf',shelf)
  }
+ // A picture that leaves its page goes on from the pose that it shows
+ frame.lift=node=>{const shown=node.lastPaint??2;node.phase=(((shown<48?shown:2*(shown-48))-last)%48+48)%48}
  frame.pose=(c,id,f,x,y,size)=>{
   if(!ready)setup()
   if(!draw)return false

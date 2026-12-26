@@ -1,3 +1,4 @@
+import {later} from './flow.js'
 const fmt=new Intl.NumberFormat('en-US')
 const wing='<path d="M128 95 5 70l25 30 88 17-70-7 22 23 55 5-38 4 25 17 42-10Z" fill="url(#awardGold)" stroke="#652109" stroke-width="4"/><path d="m18 77 19 14 82 18M60 116l55 7" fill="none" stroke="#fffacc" stroke-width="3"/>'
 const star='<path d="M0-15 4-4 14 0 4 4 0 15-4 4-14 0-4-4Z" fill="#ffffcd"/>'
@@ -32,9 +33,9 @@ export function awardDisplay(onImpact){
  </g></svg><span role="status"></span>`
  const title=host.querySelector('.headline'),sub=host.querySelector('.caption')
  const raysNode=host.querySelector('.raysGold'),wings=host.querySelector('.wings'),shine=host.querySelector('.shine')
- let timer,active=[]
+ let stop=()=>{},active=[]
  function clear(){
-  clearTimeout(timer)
+  stop()
   for(const a of active){a.onfinish=null;a.cancel()}
   active=[]
   host.hidden=true
@@ -71,7 +72,7 @@ export function awardDisplay(onImpact){
   active[0].onfinish=()=>{host.hidden=true}
  }
  return {clear,show(cue,delay,floor,soft){
-  if(delay>0){clearTimeout(timer);timer=setTimeout(()=>play(cue,floor,soft),delay*1000)}
+  if(delay>0){stop();stop=later(delay,()=>play(cue,floor,soft))}
   else play(cue,floor,soft)
  }}
 }

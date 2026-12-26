@@ -38,8 +38,7 @@
 .seaGuide .art{width:4.15em;height:4.15em}
 #tide{
  position:fixed;inset:0;z-index:20;pointer-events:auto;
- background:radial-gradient(ellipse at 50% 48%,#006777 0%,#00314c 48%,#032039 80%);
- transform:translateY(128%)
+ background:radial-gradient(ellipse at 50% 48%,#006777 0%,#00314c 48%,#032039 80%)
 }
 #tide svg{position:absolute;width:100%;height:27%;left:0;bottom:99.8%;display:block}
 #tide svg:last-child{bottom:auto;top:99.8%;transform:rotate(180deg)}
@@ -47,7 +46,7 @@
  background:radial-gradient(ellipse 56% 90% at center,#021728f5 5%,#02152ecf 55%,#02193342 98%);
  backdrop-filter:none;padding:0
 }
-#game:has(#modal.crossing) :is(#brand,#wheel,#left,#right,#console,.tools,#cash,#danger,#lights,.rays,#skyFX,#effects){visibility:hidden}
+#game:has(#modal.crossing:not([hidden])) :is(#brand,#wheel,#left,#right,#console,.tools,#cash,#danger,#lights,.rays,#skyFX,#effects){visibility:hidden}
 #modal.crossing #sheet{
  font-size:calc(min(.55vw,1dvh)*var(--fit,1));width:178em;max-height:98dvh;
  border:0;background:none;border-image:none;filter:none;
