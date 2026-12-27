@@ -29,6 +29,7 @@ A move of the game passes through each of these steps. *Proved* means a checked 
 - That an answer about a run doesn't depend on its seed is proved in `verified/draws` for any rules that see only the question without it. The interface asks the rules in that way, but its contract doesn't say so. `veil-test.mjs` compares runs that differ only in their seed.
 - The comparison plays the same source twice, once through Rattle and once through `rustc`. A rule that is wrong in the source is wrong in both.
 - An answer above 2^53 loses its last digits on the page. Among all questions of the comparison this only happens for a ticket that is no number, and the page never sends that.
+- A run of ruleset 3 is saved in the words of the release that dealt it, so that release can go on with it. This is tested and not proved: it read 24 of its own saves and 394 positions of 36 whole runs after this version had written them. It can't read a run of ruleset 4.
 - No claim is made about time or memory. A table grows up to 128 MB, and a module without memory stops with an error.
 - The five validated decisions were chosen because each has a function of its own. Loops, calls and memory are not in the checked part of the instructions.
 

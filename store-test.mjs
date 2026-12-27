@@ -30,6 +30,8 @@ function drive(map=new Map(),at=-1,how=''){
 }
 const ways=['refused','forgotten','torn','torn and stopped','stopped before','stopped after']
 const record=state=>({started:true,state:copy(state),choir:true,fast:false,soft:false,next:{seed:77,seen:true},config:{enabled:true,music:true}})
+// The same on the disk, where a run of ruleset 3 stands in the words of the release that dealt it
+const wrote=state=>({...record(state),state:state.rules===3&&state.run.length%19!==3?{...copy(state),run:dated(state.run)}:copy(state)})
 const open=(map,...fault)=>{const disk=drive(map,...fault),s=store(()=>disk);return {disk,s,data:s.load()}}
 const back=map=>open(new Map(map)).data
 
@@ -63,19 +65,24 @@ const kinds={'before styles':early,'practice at sea':practiceRun(3),classic:olde
 // what a release saved, whose lists of words were shorter
 const released=rulesets.includes(3)?JSON.parse(readFileSync(new URL('fixtures/dealt3.json',import.meta.url))).saves.map(({state})=>state):[]
 for(const [i,state] of released.entries())kinds['released '+i+' '+state.phase]=state
-const moved=Object.values(kinds).map(state=>{const now=recover({state:copy(state)});return [state,JSON.stringify(now)===JSON.stringify(state)?run:now]})
+const moved=Object.values(kinds).map(state=>{
+ const now=recover({state:copy(state)})
+ // a run of the release is written back as it was, so another suit is chosen first
+ if(released.includes(state)){assert.deepEqual(wrote(now).state,state);now.boost=(now.boost+1)%3;return [state,now]}
+ return [state,JSON.stringify(now)===JSON.stringify(state)?run:now]
+})
 assert(moved.filter(([,b])=>b!==run).length>=released.length+2)
 
 // every way to go wrong at every write, from the record of an older version and from two copies
 const tally={cases:0,old:0,new:0}
 for(const [list,starts] of [[pairs,['older','both']],[moved,['older']]])for(const [a,b] of list)for(const start of starts)for(const how of ways)for(let at=0;at<3;at++){
- const map=new Map([[MAIN,JSON.stringify(record(a))]])
+ const map=new Map([[MAIN,JSON.stringify(wrote(a))]])
  if(start==='both'){const {s}=open(map);assert(s.save(record(a)));assert(s.save({...record(a),fast:true}));assert(s.save(record(a)))}
  const {disk,s}=open(map,at,how),before=copy(back(map))
- assert.deepEqual(before,record(a))
+ assert.deepEqual(before,wrote(a))
  const said=s.save(record(b)),kept=s.safe
  assert.equal(said,true)
- const got=back(map),isNew=JSON.stringify(got)===JSON.stringify(record(b))
+ const got=back(map),isNew=JSON.stringify(got)===JSON.stringify(wrote(b))
  if(!isNew)assert.deepEqual(got,before,how+' at '+at+' gave neither the old nor the new position')
  if(kept)assert(isNew,'said to be kept, but it is gone')
  if(!how.includes('stopped'))assert.equal(kept,isNew,'the page does not know what is on the disk')
@@ -84,7 +91,7 @@ for(const [list,starts] of [[pairs,['older','both']],[moved,['older']]])for(cons
  if(!how.includes('stopped')){
   for(const choir of [false,true])assert(s.save({...record(b),soft:true,choir}))
   assert(s.safe,how+' at '+at)
-  assert.deepEqual(back(map),{...record(b),soft:true})
+  assert.deepEqual(back(map),{...wrote(b),soft:true})
   assert.equal(map.get(MAIN),map.get(SPARE))
  }
  // and so does a new page
@@ -133,9 +140,10 @@ for(const [name,state] of Object.entries(kinds)){
  if(name==='six floors won')assert.equal(now.phase,'passage')
  assert(s.save(record(now)));const again=recover(back(map))
  assert.deepEqual(copy(again),copy(now),name);assert.equal(JSON.stringify(record(again)),JSON.stringify(record(now)),name)
+ assert.deepEqual(back(map),wrote(now),name)
  assert.equal([...map.keys()].filter(k=>k.startsWith(KEPT)).length,0,name)
  if(released.includes(state)){
-  assert.deepEqual(dated(again.run),state.run,name);assert.notEqual(again.run.length,state.run.length)
+  assert.deepEqual(back(map).state,state,name+' is not as the release wrote it');assert.notEqual(again.run.length,state.run.length)
   if(state.phase==='ready')assert.deepEqual(onward(again),onward(recover({state:copy(state)})),name)
   // a page of that release may still be open and write after this one
   const late={...record(state),fast:true};map.set(MAIN,JSON.stringify(late));assert.deepEqual(back(map),late,name)
@@ -214,12 +222,12 @@ for(const [name,text] of Object.entries({
    const luck=rng(),now=()=>told(back(map))
    if(luck<.08){const text=told({...record(any(states)),next:{seed:round*25+i+1,seen:false}});map.set(MAIN,text);seen.older++;assert.equal(now(),text);at=text;continue}
    if(!pages.length||luck<.25){pages=[...pages.slice(-2),open(map,Math.floor(rng()*4),any([...ways,'fine']))];pages.at(-1).last=told(pages.at(-1).data);assert.equal(pages.at(-1).last,at);continue}
-   const page=any(pages),want={...record(any(states)),soft:rng()<.5},before=new Map(map),good=page.s.save(want),after=now()
+   const page=any(pages),state=any(states),soft=rng()<.5,want=told({...wrote(state),soft}),before=new Map(map),good=page.s.save({...record(state),soft}),after=now()
    if(!good){seen.stale++;assert.deepEqual(map,before);pages.splice(pages.indexOf(page),1)}
    // a page that says what it said last may stay, and changes no position
-   else if(told(want)===page.last){seen.same++;assert.equal(after,at)}
-   else if(page.s.safe){seen.kept++;page.last=told(want);assert.equal(after,told(want))}
-   else{seen.not++;assert(after===at||after===told(want),'neither the old nor the new position')}
+   else if(want===page.last){seen.same++;assert.equal(after,at)}
+   else if(page.s.safe){seen.kept++;page.last=want;assert.equal(after,want)}
+   else{seen.not++;assert(after===at||after===want,'neither the old nor the new position')}
    at=after
   }
  }

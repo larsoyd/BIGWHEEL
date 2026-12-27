@@ -35,6 +35,13 @@ export function renew(words){
  const empty=[0,0,0,0,0],at=1+entry.length,step=moment.length-empty.length,end=words.length+1-tail.length
  return [...words.slice(0,at),0,...words.slice(at,at+step),...empty,...words.slice(at+step,at+2*step),...empty,...words.slice(at+2*step,end),0,...words.slice(end),0]
 }
+// The way back for that release, unless a number has no place there
+export function former(words){
+ const at=1+entry.length,step=moment.length,late=5,end=words.length-tail.length
+ const gone=i=>i===at||i>at+step-late&&i<=at+step||i>at+2*step-late&&i<=at+2*step||i===end-1||i===words.length-1
+ const short=words.filter((_,i)=>!gone(i))
+ return renew(short).join()===words.join()?short:words
+}
 export const write=r=>[r.seed,r.stage,...entryWords(r.entry),...cells(moment,r.play.now),...cells(moment,r.play.before),...cells(play,r.play),
  ...listWords(r.build),...listWords(r.offers),...listWords(r.house??[]),...cells(tail,r)]
 // One move of a run. No answer means that the rules forbid it now

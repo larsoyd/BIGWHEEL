@@ -1,5 +1,5 @@
 import {ask} from './engine.js'
-import {orders} from './wire.js'
+import {former,orders} from './wire.js'
 import {restore} from './run.js'
 // The run is kept twice. The rules say which copy to go on from and which one to write next, so that
 // a whole position is there after any write, also one that fails. Older versions read the main one
@@ -9,6 +9,8 @@ const told=(...words)=>ask(orders.vault,...words)
 const units=text=>Array.from({length:text.length},(_,i)=>text.charCodeAt(i))
 const seal=/^\{"seal":\[(\d+),(\d+),(\d+),(\d+),(\d+)\],/
 
+// The release that dealt a run of ruleset 3 can still go on with it
+const plain=data=>data?.state?.rules===3?{...data,state:{...data.state,run:former(data.state.run)}}:data
 export function sealed(body,number,from){
  const own=told(STAMP,FORMAT,number,from,units(body))[0]
  return '{"seal":['+[FORMAT,number,from,body.length,own]+'],'+body.slice(1)
@@ -74,7 +76,7 @@ export function store(disk=()=>localStorage,flush=()=>{}){
   },
   // Keeps a position. False means that another page went on with the run, so this one is out of date
   save(data){
-   const body=JSON.stringify(data)
+   const body=JSON.stringify(plain(data))
    if(body===done)return true
    let kept=false
    try{kept=put(body)}catch{}
