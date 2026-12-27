@@ -2,7 +2,7 @@
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], cond, eqb, false, leb, length, ltb, not, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+    Bool, List, Some, [], cond, eqb, false, leb, length, ltb, min, not, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
 from native.List use get_elem?, get_or, set
 from Rattle.loot.specs.Board use aim_of, floor
 from Rattle.loot.specs.Odds use value, ways
@@ -221,3 +221,37 @@ Earned sea relic toll =
 -- Relics of the sea are measured on its floors
 abbrev pub deep : ℕ → Bool
 deep k = (leb 36 k && ltb k 45) || (leb 54 k && ltb k 72)
+
+-- A number for one gain in one run, whatever its size
+abbrev pub trace : (seed : ℕ) → Rule → ℕ
+trace seed r = (r.needs % 4294967291 * (1640531527 + seed % 65521) + (r.counts * 128 + r.does) * 40503001) % 4294967291
+
+-- The one card of a run that may have two gains, by its seat among the 84
+abbrev pub owner : (seed : ℕ) → Relic → ℕ
+owner seed relic = (trace seed (part_of relic 0) + trace seed (part_of relic 1)) / 1024 % 84
+
+abbrev pub seat : ℕ → ℕ
+seat k = cond (ltb k 72) k (k - 28)
+
+-- The same gain, if the size is left out
+abbrev pub Alike : Rule → Rule → Type 0
+Alike a b = (a.needs ≡ b.needs) × (a.counts ≡ b.counts) × (a.does ≡ b.does)
+
+-- Two relics that gain by the same, in whatever order
+abbrev pub Twins : Relic → Relic → Type 0
+Twins r s =
+    (Alike (part_of r 0) (part_of s 0) × Alike (part_of r 1) (part_of s 1))
+    ⊎ (Alike (part_of r 0) (part_of s 1) × Alike (part_of r 1) (part_of s 0))
+
+-- Whether a relic silences the first one of a build
+abbrev pub mutes : Relic → Bool
+mutes relic = any_mute relic.parts
+  where
+    any_mute : List Rule → Bool
+    any_mute [] = false
+    any_mute (r ∷ rs) = eqb r.does 72 || any_mute rs
+
+-- The most that a card may add to the chance of clearing the next floor, in millionths
+abbrev pub cap_of : (rank site held : ℕ) → ℕ
+cap_of rank site held =
+    min (get_or [ 200000, 250000, 320000, 420000 ] (rank % 4) 0 + 40000 * site + 15000 * held) 1000000

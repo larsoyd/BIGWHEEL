@@ -80,6 +80,25 @@ for(const [seed,i] of [[[198,11]],[[5150,8]],[[10085,4]],[[10153,8]]][part]){
  const known=new Set(Array.from({length:12},(_,j)=>cast(seed,j<9?(i*7+j*8)%72:91+j)?.parts.flatMap(recalled)??[]).flat())
  assert(known.size<=3,'seed '+seed+' remembers '+[...known])
 }
+// The same for the costs alone, by the cards that show it
+for(const [seed,ks] of [[[7002,[1,3,7,68]]],[[7026,[0,8,16]]],[[7062,[0,2,110]]],[[7066,[4,5,49]]]][part]){
+ const known=new Set(ks.flatMap(k=>cast(seed,k)?.parts.flatMap(recalled)??[]))
+ assert(known.size<=3,'the costs of seed '+seed+' leave behind '+[...known])
+}
+// No two cards of a run have the same gains, in whatever order
+const gains=card=>card.parts.filter(p=>!cost(p.does)&&!twist(p.does)).map(p=>[p.needs,p.counts,p.does].join()).sort().join('|')
+for(const [seed,ks] of [[[6420,[7,26,32,33,35,102,109]],[6237,[21,38]]],[[6024,[23,32,39,48,53,57,58,62,64]]],[[6014,[0,40,47,55,60,63]]],[[6029,[17,31,32,33,39,59]]]][part]){
+ const seen=new Map()
+ for(const k of ks){
+  const card=cast(seed,k),its=card&&gains(card)
+  assert(!seen.has(its),'cards '+seen.get(its)+' and '+k+' of seed '+seed+' gain by the same '+its)
+  if(card)seen.set(its,k)
+ }
+ tally.apart=(tally.apart??0)+seen.size
+}
+// A playstyle that silences the first relic makes the first pack a choice between nothing and nothing
+for(const seed of [[4000,4001],[4100],[4101],[4003]][part])for(const {k,parts} of read(ask(orders.sail,seed,base)).offers)
+ assert(!parts.some(p=>p.does===72),'playstyle '+k+' of seed '+seed+' silences the first relic')
 // The new run and its first pack hold just these cards
 for(let seed=100*part;seed<100*part+9;seed++){
  const {offers}=read(ask(orders.sail,seed,base))
@@ -95,8 +114,9 @@ for(let seed=part+3;seed<part+4;seed++){
  assert.notDeepEqual(pack.map(c=>c.parts),readCards(ask(orders.pack,base,1,0,write({...run,age:0}))).map(c=>c.parts))
  tally.packs++
 }
-// Every outcome of the first trial floor, for cards with crates that are quick to count
-for(const seed of [[104,305],[137,170],[189],[256]][part]){
+// Every outcome of the first trial floor, for cards with crates that are quick to count. The seeds are
+// the quickest up to 2,100 whose card 3 has the effect 97 and at most 100,000 moves to count
+for(const seed of [[549,902],[1579,966],[1260],[276]][part]){
  const card=cast(seed,3),{entry,build}=tried(0,card),run=start({site:1,aim:40,build})
  Object.assign(run.entry,entry)
  const [won,all]=counted(run,1e5)
@@ -105,11 +125,12 @@ for(const seed of [[104,305],[137,170],[189],[256]][part]){
 }
 assert(slow<=2,slow+' of 60 cards took more ideas than allowed')
 assert(why.every(n=>n>0),'no idea was refused for one of the reasons: '+why)
-// No number of a card and no family of effects belongs to one kind of card
+// No number of a card and no family of effects belongs to one kind of card. Over 64 such groups of
+// 28 seeds the fewest were 6 effects and 16 facts, a fixed link has one
 for(const k of [5+part,40+part]){
  const firsts=new Set(),needs=new Set()
- for(let seed=900;seed<914;seed++)for(const p of cast(seed,k)?.parts.slice(0,1)??[]){firsts.add(p.does);needs.add(p.needs)}
- assert(firsts.size>=5&&needs.size>=9,'card '+k+' begins with '+[...firsts]+' for '+needs.size+' facts')
+ for(let seed=900;seed<928;seed++)for(const p of cast(seed,k)?.parts.slice(0,1)??[]){firsts.add(p.does);needs.add(p.needs)}
+ assert(firsts.size>=5&&needs.size>=12,'card '+k+' begins with '+[...firsts]+' for '+needs.size+' facts')
 }
 assert(Math.max(...forms.values())<=2&&forms.size>=tally.cards-2,'two cards of different runs work alike too often')
 console.log('[invent] part='+part+' '+Object.entries(tally).map(e=>e.join('=')).join(' ')+' forms='+forms.size+' tries='+why.join('/')+' missing='+slow)

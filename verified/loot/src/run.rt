@@ -102,7 +102,7 @@ pub fn rules(build: &[Card], coin: u64) -> Vec<Rule>
 }
 
 /// All cards that count on this floor: those of the player, then those of the floor
-fn hand(run: &Run) -> Vec<Card>
+pub fn hand(run: &Run) -> Vec<Card>
     ensures small { length result ≤ 28 }
 {
     let mut out = Vec::new();
@@ -246,6 +246,10 @@ pub fn card(t: &mut Table, seed: u64, k: u8, base: &[u64; 2], age: u8, tries: &m
     ensures fair {
         (c : types.run-Card) → result ≡ Some c
         → specs.Fair (specs.deep k) (leb 100 k) c.rank (get_or base.now (cond (specs.deep k) 1 0) 0) c.relic
+    }
+    ensures sole {
+        (c : types.run-Card) → result ≡ Some c → 0 < age →
+            specs.owner seed c.relic ≡ specs.seat k × (100 ≤ k → specs.mutes c.relic ≡ false)
     }
 {
     let rank = grade(seed, k);
@@ -475,6 +479,7 @@ pub fn width(rules: &[Rule]) -> u8
 
 /// The most that a card should add to the chance of clearing the next floor, in millionths
 pub fn cap(rank: u8, site: u8, held: u8) -> u64
+    ensures { result ≡ specs.cap_of rank site held }
     ensures small { result ≤ 1000000 }
 {
     let base = [200000, 250000, 320000, 420000][rank as usize % 4];
@@ -522,16 +527,24 @@ pub fn coming(run: &Run) -> Entry {
     e
 }
 
-/// The chance that a build clears a floor, in millionths
-pub fn prospect(t: &mut Table, e: &Entry, build: &[Card]) -> Option<u64>
+/// A floor as a build meets it, with the rules in force there
+pub fn ground(e: &Entry, build: &[Card]) -> (Floor, Vec<Rule>)
     requires { length build.now ≤ 32 }
-    ensures small { (p : ℕ) → result ≡ Some p → p ≤ 1000000 }
 {
     let rules = rules(build, e.coin);
     let mut e = *e;
     e.held = owned(build);
     e.scars = scars(build);
     let f = floor(&e, &rules);
+    (f, rules)
+}
+
+/// The chance that a build clears a floor, in millionths
+pub fn prospect(t: &mut Table, e: &Entry, build: &[Card]) -> Option<u64>
+    requires { length build.now ≤ 32 }
+    ensures small { (p : ℕ) → result ≡ Some p → p ≤ 1000000 }
+{
+    let (f, rules) = ground(e, build);
     let m = first(&f, &rules);
     chance(t, &f, &m, &rules)
 }
@@ -540,11 +553,7 @@ pub fn prospect(t: &mut Table, e: &Entry, build: &[Card]) -> Option<u64>
 pub fn appraise(t: &mut Table, e: &Entry, build: &[Card], now: Option<Moment>, shift: u32) -> Option<Worth>
     requires { length build.now ≤ 32 × shift ≤ 14 }
 {
-    let rules = rules(build, e.coin);
-    let mut e = *e;
-    e.held = owned(build);
-    e.scars = scars(build);
-    let f = floor(&e, &rules);
+    let (f, rules) = ground(e, build);
     let m = match now {
         Some(m) => m,
         None => first(&f, &rules),
@@ -552,7 +561,7 @@ pub fn appraise(t: &mut Table, e: &Entry, build: &[Card], now: Option<Moment>, s
     weigh(t, &f, &m, &rules, shift)
 }
 
-fn with(build: &[Card], card: &Card) -> Vec<Card>
+pub fn with(build: &[Card], card: &Card) -> Vec<Card>
     ensures { result ≡ build.now ++ [ card.now ] }
 {
     let mut out = Vec::new();
@@ -564,7 +573,7 @@ fn with(build: &[Card], card: &Card) -> Vec<Card>
 }
 
 /// Relic k of a run. One that was made before need not be made again
-fn forged(t: &mut Table, seed: u64, age: u8, coin: u64, k: u8, base: &[u64; 2], known: &[Option<Card>]) -> Option<Card>
+pub fn forged(t: &mut Table, seed: u64, age: u8, coin: u64, k: u8, base: &[u64; 2], known: &[Option<Card>]) -> Option<Card>
     requires { k ≤ 111 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
 {
     if coin == 1 {
@@ -601,23 +610,23 @@ fn origin(r: &mut u64, site: u8, coin: u64) -> u8
 
 /// What a pack can still draw from: the relics that are left, and the odds of each rarity
 #[derive(Drop)]
-struct Deck {
-    site: u8,
-    coin: u64,
-    ranks: [u8; 72],
-    taken: [bool; 72],
-    weights: [u64; 4],
+pub struct Deck {
+    pub site: u8,
+    pub coin: u64,
+    pub ranks: [u8; 72],
+    pub taken: [bool; 72],
+    pub weights: [u64; 4],
     ghost grades: { (i : ℕ) → get_or ranks i 0 ≤ 3 },
     ghost odds: { (i : ℕ) → get_or weights i 0 ≤ 1000 },
 }
 
-fn remove(d: &mut Deck, k: u8) {
+pub fn remove(d: &mut Deck, k: u8) {
     if k < 72 {
         d.taken[k as usize] = true;
     }
 }
 
-fn deck(run: &Run, rules: &[Rule], shown: &[u8]) -> Deck {
+pub fn deck(run: &Run, rules: &[Rule], shown: &[u8]) -> Deck {
     let favor = 1 + capped(asked(rules, FAVOR), 3);
     let top = if asked(rules, DROSS) > 0 { 0 } else { favor };
     let coin = run.entry.coin;
@@ -653,7 +662,7 @@ fn pool(d: &Deck, set: u8, least: u8) -> ([u64; 4], bool)
 }
 
 /// Draws one relic that is still in the deck, by the sets of its floor and the odds of each rarity
-fn lot(r: &mut u64, d: &Deck, least: u8) -> Option<u8>
+pub fn lot(r: &mut u64, d: &Deck, least: u8) -> Option<u8>
     requires { least ≤ 3 }
     ensures small { (k : ℕ) → result ≡ Some k → k < 72 }
 {

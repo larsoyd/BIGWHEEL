@@ -171,7 +171,12 @@ assert.equal(asked.length,4);answer(9);turn();assert.equal(asked.length,0)
   if(picks===1){const there=structuredClone(s),usual=run.sheet(s).next;if(boss)run.pick(there,ids[0]);assert.equal(asking,boss?run.targetFor(there):usual,at);if(boss)assert(asking>usual)}
   guide.watch(s);turn();work()
   const [first,last]=ids.map(id=>{const view=page(id);guide.open(view,s,'');return view.figure.html});assert.match(first,boss?/^<b.*%/:/%.*%/,at)
-  if(!boss)assert.notEqual(first,last,at+' both ways have the same odds')
+  if(!boss){
+   // two ways may round to the same percent, so each is held against its own exact odds
+   const exact=ids.map(id=>ask(orders.odds,move('next',s.run),listWords([...read(s.run).build,...card(id).group]))[0])
+   assert.notEqual(...exact,at+' both ways have the same odds')
+   ;[first,last].forEach((html,i)=>assert(html.includes('>'+percent(exact[i])+'<'),at+' way '+i+' shows '+html+' and has '+percent(exact[i])))
+  }
   await guide.figures(s)
  }
  // runs of an older make, and the last floor of all, have none

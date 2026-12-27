@@ -404,6 +404,56 @@ pub fn lawful(relic: &Relic, rank: u8) -> bool
     if rank == 3 { empty(c) & empty(d) } else { costs(c.does) & (empty(d) | twists(d.does)) }
 }
 
+const WHOLE: u64 = 4294967291;
+
+/// A number for one gain in one run, whatever its size
+fn trace(seed: u64, r: &Rule) -> u64
+    ensures { result ≡ specs.trace seed r.now }
+    ensures small { result < 4294967291 }
+{
+    (r.needs % WHOLE * (1640531527 + seed % 65521) + (r.counts as u64 * 128 + r.does as u64) * 40503001) % WHOLE
+}
+
+/// The one card of a run that may have these two gains, by its seat among the 84
+pub fn owner(seed: u64, relic: &Relic) -> u8
+    ensures { result ≡ specs.owner seed relic.now }
+{
+    ((trace(seed, &relic.parts[0]) + trace(seed, &relic.parts[1])) / 1024 % 84) as u8
+}
+
+/// The seat of card k: 72 relics, then 12 playstyles from 100 on
+fn seat(k: u8) -> u8
+    requires { k ≤ 111 }
+    ensures { result ≡ specs.seat k }
+{
+    if k < 72 { k } else { less(k as u64, 28) as u8 }
+}
+
+/// Whether the gains of an idea belong to card k. No playstyle silences the first relic either,
+/// or the first pack would be no choice
+pub fn fits(seed: u64, k: u8, relic: &Relic) -> bool
+    requires { k ≤ 111 }
+    ensures { result ≡ true → specs.owner seed relic.now ≡ specs.seat k × (100 ≤ k → specs.mutes relic.now ≡ false) }
+{
+    let [a, b, c, d] = &relic.parts;
+    let mutes = (a.does == MUTE) | (b.does == MUTE) | (c.does == MUTE) | (d.does == MUTE);
+    (owner(seed, relic) == seat(k)) & !(mutes & (k >= 100))
+}
+
+/// Draws ideas until one fits the card
+fn idea(r: &mut u64, t: &Taste, rank: u8, seed: u64, k: u8) -> Draft
+    requires { k ≤ 111 }
+{
+    let mut draft = propose(r, t, rank);
+    for _ in 0..800 {
+        if fits(seed, k, &draft.relic) {
+            return draft;
+        }
+        draft = propose(r, t, rank);
+    }
+    draft
+}
+
 /// The check that every card of a newer run has to pass. It trusts nothing about the idea.
 /// The solver sizes it until it is as strong as its rarity asks, and each line has to matter
 pub fn admit(t: &mut Table, r: &mut u64, sea: bool, style: bool, rank: u8, base: u64, draft: &Draft) -> Result<Relic, u8>
@@ -457,15 +507,19 @@ pub fn invent(t: &mut Table, seed: u64, k: u8, rank: u8, base: u64, tries: &mut 
             specs.Fair (specs.deep k) (leb 100 k) rank base relic
             × specs.Earned (specs.deep k) relic (500 * specs.least_toll rank)
     }
+    ensures sole {
+        (relic : types.deal-Relic) → result ≡ Some relic →
+            specs.owner seed relic ≡ specs.seat k × (100 ≤ k → specs.mutes relic ≡ false)
+    }
 {
     let style = k >= 100;
     let sea = deep(k);
     let mut r = stream(seed, 2100 + k as u64);
     let taste = Taste { known: memory(seed), sea, late: false };
     for _ in 0..90 {
-        let draft = propose(&mut r, &taste, rank);
+        let draft = idea(&mut r, &taste, rank, seed, k);
         let (why, made) = match admit(t, &mut r, sea, style, rank, base, &draft) {
-            Ok(relic) => (0, Some(relic)),
+            Ok(relic) => if fits(seed, k, &relic) { (0, Some(relic)) } else { (ODD, None) },
             Err(why) => (why, None),
         };
         let at = why as usize % 6;

@@ -33,3 +33,24 @@ Seeds of a sample are `first + i`. Development looks at seeds below 1,000,000. H
   - Pairs of different cards whose outlines, brought to one size and place, overlap by more than 0.97: at most 1 in 100 pairs with the same body, 1 in 1,000 of all.
   - Time to build in a worker: middle at most 60 ms and 99th percentile at most 250 ms on the measured machine.
 - **By eye**: 100 held-out models beside drawn ones at card and inventory size. The weakest ten are described and corrected, then a fresh sample is taken.
+
+## X05 · Does each card of a pack have a case?
+
+- **First version**, written before any measurement: four aims (the next floor on its steady way, its bold way, the mark for a Rare card, the floor three further on), a lead of 0.5 points, and no pack of three or four without a case for each card.
+- **What development seeds said** (264 packs of runs 4001 to 4504, the old packs, no held-out seed opened). With these four aims a set of three such cards is there among the first 12 candidates in 82 of 100 packs. Builds that are far too strong or too weak for the next floor put all cards at the same end. So the aims now follow the build, and two of them ask what happens after a poor or a good start. The lead stays as it was.
+- **Aims of this version**, the same nine for every pack and fixed before the rule was written. Each is an exact chance with the card in the build, worked out from what is known when the floor before begins.
+  1. The next floor, with the dealer if one waits there.
+  2. The same after two poor landings. A poor landing is the one that pays least of all that hit no skull, and it is played out by the rules.
+  3. The same after one good landing, the one that pays most.
+  4. A big win on the next floor: 1.25, 1.5, 2 or 3 times its target, the last of these that the build without a new card reaches every second time, and at least 1.25.
+  5. The big win after two poor landings.
+  6. The big win after one good landing.
+  7. The floor two after the next one, or the last.
+  8. The last floor.
+  9. The next floor on its bold way. Where a dealer waits, the next floor with one spin fewer.
+- **A case**: a card has one if it is the best of its pack for one of these aims, by at least the lead. Two cards can't be the best for the same aim, so each has its own. The aim is the witness, and the pack says which it is.
+- **Lead**: 0.5 points. A smaller one is called a tie.
+- **Rule**: candidates come up in the order of the seed, at most 12 of them. The first set with a case for each card is the pack. If there is none, the pack is the set in which most cards have one, and the others are marked as having none. Never a card past the cap on strength, never fewer candidates looked at because a machine is slow.
+- **Sample**: development seeds first. Then 1,000 held-out runs with every pack of a run that takes a random card, rerolls included. All packs count.
+- **Limits**: cards without a case in at most 3 of 100 packs of three, 0 cards marked with a case that they don't have, 0 cards past the cap, 0 pairs of cards in a run with the same gains. Packs of four only come up with one kind of relic. How many of them have a case for each card is reported, without a limit.
+- **Time**: the middle of all packs in a worker at most 400 ms, 99th percentile at most 2.5 s, since a floor takes far longer to play.

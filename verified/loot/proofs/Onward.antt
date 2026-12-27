@@ -1,0 +1,112 @@
+-- What a moment later on a floor is worth, read from the table that the floor has filled
+
+from RattleGenerated.Prelude use ThisTarget
+mod Onward ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleGenerated.Prelude use Bool, List, Some, cond, eqb, false, leb, refl, true, ◌&&◌, ◌≡◌
+from Rattle.loot.crate.needs use
+    odds-onward-cast-result-3-goal, odds-onward-nonzero_div-result-goal, odds-onward-returns-clause-small-goal,
+    odds-onward-returns-goal, odds-onward-returns-then-bank-goal-goal, odds-onward-returns-then-left-eq0-goal
+from Rattle.loot.crate.proofs.Board use read_is
+from Rattle.loot.crate.proofs.Grains use place_one
+from Rattle.loot.crate.proofs.Spans use by_exact
+from Rattle.loot.crate.proofs.Worth use worth_low, worth_met, worth_over
+from Rattle.loot.specs use Solved, value, ways
+from Rattle.loot.types use board-Floor as Floor, field-Moment as Moment, odds-Table as Table, rule-Rule as Rule
+from native.List use get_elem?, get_or
+from native.Nat use div-le_of_le-mul, zero-div, mul-div_right, mul-pos, one-le-pow
+from std.Path use ap, subst, sym, ◌∙◌
+
+some_ways : (f : Floor) (turn : ℕ) → 1 ≤ f.parts → 0 < ways f turn
+some_ways f turn some = split (f.twice && eqb turn 0)
+  where
+    split : (twice : Bool) → 0 < cond twice f.parts 1 * f.parts ^ (12 - turn)
+    split true = mul-pos some (one-le-pow (12 - turn) f.parts some)
+    split false = mul-pos omega (one-le-pow (12 - turn) f.parts some)
+
+pub odds-onward-nonzero_div-result {𝓁} : odds-onward-nonzero_div-result-goal {𝓁}
+odds-onward-nonzero_div-result known =
+    let f = known.args.f.now in
+    subst (λ n. 0 < n) (sym known.ways.ensures.value) (some_ways f known.args.m.now.turn known.ranges.f-invariant.shares.1)
+
+pub odds-onward-returns-then-bank-goal {𝓁} : odds-onward-returns-then-bank-goal-goal {𝓁}
+odds-onward-returns-then-bank-goal known n is =
+    let f = known.args.f.now in
+    let m = known.args.m.now in
+    let same : 1000000 ≡ n = grind_qf is in
+    let all : value f known.args.rules.now m ≡ ways f m.turn =
+      worth_met f known.args.rules.now (12 - m.turn) m (grind known.if-bank-goal.is) in
+    sym same ∙ sym (mul-div_right 1000000 (some_ways f m.turn known.ranges.f-invariant.shares.1))
+    ∙ ap (λ v. v * 1000000 / ways f m.turn) (sym all)
+
+pub odds-onward-returns-then-left-eq0 {𝓁} : odds-onward-returns-then-left-eq0-goal {𝓁}
+odds-onward-returns-then-left-eq0 known n is =
+    let f = known.args.f.now in
+    let m = known.args.m.now in
+    let same : 0 ≡ n = grind_qf is in
+    let free : 0 ≡ 0 * 1000000 = omega in
+    let none : value f known.args.rules.now m ≡ 0 =
+      worth_over f known.args.rules.now (12 - m.turn) m (grind known.if-bank-goal.is) known.if-left-eq0.is in
+    sym same ∙ sym (zero-div (ways f m.turn)) ∙ ap (λ v. v / ways f m.turn) free ∙ ap (λ v. v * 1000000 / ways f m.turn) (sym none)
+
+-- The cell that is read holds what the moment is worth
+held_there :
+    (f : Floor) (rules : List Rule) (m : Moment) (t : Table) (row e : ℕ) (cells : List ℕ) → t.grain.shift ≡ 0
+    → Solved f rules t (record m { bank = 0 }) row → m.bank < f.goal → cells ≡ t.cells
+    → get_elem? cells ((row - 1) * f.goal + m.bank) ≡ Some e → e ≡ value f rules m
+held_there f rules m t row e cells flat solved below same is =
+    let at = (row - 1) * f.goal + m.bank in
+    sym (read_is cells at e is) ∙ ap (λ list. get_or list at 0) same
+    ∙ ap (λ k. get_or t.cells k 0) (sym (place_one t f.goal row m.bank flat))
+    ∙ solved.2 m.bank below ∙ by_exact f rules t.grain flat (12 - m.turn) m
+
+-- No share is over the whole
+share_low : (e all : ℕ) → 0 < all → e ≤ all → e * 1000000 / all ≤ 1000000
+share_low e all some low = div-le_of_le-mul all (omega low)
+
+pub odds-onward-returns {𝓁} : odds-onward-returns-goal {𝓁}
+odds-onward-returns known n is =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let m = known.args.m.now in
+    let t = known.borrow-solve.new in
+    let row = known.in_ok-row.field-0 in
+    let flat : t.grain.shift ≡ 0 = ap (λ g. g.shift) known.solve-row.ensures.kept.0 ∙ known.requires.filled.1 in
+    let same : known.element-value.value * 1000000 / known.ways.result ≡ n = grind_qf is in
+    let count : known.element-value.value ≡ value f rules m =
+      held_there f rules m t row known.element-value.value known.deref-n.result.now flat
+        (known.solve-row.ensures.unnamed-3 row known.in_ok-row.is) known.if-bank-goal.is known.deref-n.ensures.value
+        known.element-value.is in
+    sym same ∙ ap (λ k. k * 1000000 / known.ways.result) count
+    ∙ ap (λ k. value f rules m * 1000000 / k) known.ways.ensures.value
+
+pub odds-onward-returns-clause-small {𝓁} : odds-onward-returns-clause-small-goal {𝓁}
+odds-onward-returns-clause-small known n is =
+    let f = known.args.f.now in
+    let m = known.args.m.now in
+    subst (λ k. k ≤ 1000000) (sym (odds-onward-returns known n is))
+      (share_low (value f known.args.rules.now m) (ways f m.turn) (some_ways f m.turn known.ranges.f-invariant.shares.1)
+        (worth_low f known.args.rules.now known.ranges.f-odds-length known.ranges.f-invariant.shares.0 (12 - m.turn) m
+          known.ranges.m-invariant.time.0))
+
+pub odds-onward-cast-result-3 {𝓁} : odds-onward-cast-result-3-goal {𝓁}
+odds-onward-cast-result-3 known =
+    let f = known.args.f.now in
+    let rules = known.args.rules.now in
+    let m = known.args.m.now in
+    let t = known.borrow-solve.new in
+    let row = known.in_ok-row.field-0 in
+    let e = known.element-value.value in
+    let flat : t.grain.shift ≡ 0 = ap (λ g. g.shift) known.solve-row.ensures.kept.0 ∙ known.requires.filled.1 in
+    let count : e ≡ value f rules m =
+      held_there f rules m t row e known.deref-n.result.now flat (known.solve-row.ensures.unnamed-3 row known.in_ok-row.is)
+        known.if-bank-goal.is known.deref-n.ensures.value known.element-value.is in
+    let low : value f rules m ≤ ways f m.turn =
+      worth_low f rules known.ranges.f-odds-length known.ranges.f-invariant.shares.0 (12 - m.turn) m
+        known.ranges.m-invariant.time.0 in
+    let some = some_ways f m.turn known.ranges.f-invariant.shares.1 in
+    let small : e * 1000000 / known.ways.result ≤ 1000000 =
+      share_low e known.ways.result (subst (λ k. 0 < k) (sym known.ways.ensures.value) some)
+        (omega (count, low, known.ways.ensures.value)) in
+    omega small

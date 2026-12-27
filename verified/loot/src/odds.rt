@@ -597,6 +597,7 @@ pub fn wins(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<u64>
     requires { m.now.turn ≡ 0 × 0 < m.now.left }
     ensures { (n : ℕ) → result ≡ Some n → n ≡ specs.value f.now rules.now m.now }
     ensures small { (n : ℕ) → result ≡ Some n → n ≤ specs.ways f.now 0 × (f.now.twice ≡ true → f.now.parts ≤ 30) }
+    ensures filled { specs.Filled f.now rules.now t.new × t.new.grain.shift ≡ 0 }
 {
     clear(t);
     t.grain = EXACT;
@@ -627,9 +628,33 @@ pub fn chance(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<u6
         → ((plan : specs.Plan) → specs.share f.now rules.now wedge plan ≤ n)
             × ((plan : specs.Plan) × (specs.share f.now rules.now wedge plan ≡ n))
     }
+    ensures filled { specs.Filled f.now rules.now t.new × t.new.grain.shift ≡ 0 }
 {
     let n = wins(t, f, m, rules)?;
     Some((n as u128 * 1000000 / ways(f, 0) as u128) as u64)
+}
+
+/// The chance from a later moment of a floor that the table knows, in millionths
+pub fn onward(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<u64>
+    requires { 0 < m.now.turn }
+    requires filled { specs.Filled f.now rules.now t.old × t.old.grain.shift ≡ 0 }
+    ensures {
+        (n : ℕ) → result ≡ Some n → n ≡ specs.value f.now rules.now m.now * 1000000 / specs.ways f.now m.now.turn
+    }
+    ensures small { (n : ℕ) → result ≡ Some n → n ≤ 1000000 }
+    ensures filled { specs.Filled f.now rules.now t.new × t.new.grain.shift ≡ 0 }
+{
+    if m.bank >= f.goal {
+        return Some(1000000);
+    }
+    if m.left == 0 {
+        return Some(0);
+    }
+    let mut start = *m;
+    start.bank = 0;
+    let row = solve(t, f, &start, rules)?;
+    let n = t.cells[(row - 1) * f.goal as usize + m.bank as usize];
+    Some((n as u128 * 1000000 / ways(f, m.turn) as u128) as u64)
 }
 
 /// The ways for one bank from a pick on, in numbers that hold those of every floor

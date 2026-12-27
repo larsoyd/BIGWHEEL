@@ -29,8 +29,10 @@ pub mod Surveys
 pub mod Added
 pub mod Solves
 pub mod Weighs
+pub mod Onward
 pub mod Builds
 pub mod Tunes
+pub mod Owners
 pub mod Deals
 pub mod Routes
 pub mod Runs

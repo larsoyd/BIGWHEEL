@@ -1,0 +1,34 @@
+-- No two cards of a newer run gain by the same, since each pair of gains belongs to one card
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use inl, inr, refl, ◌≡◌, ◌⊎◌
+from Rattle.loot.specs use Alike, Twins, owner, part_of, seat, trace
+from Rattle.loot.types use deal-Relic as Relic, rule-Rule as Rule
+from std.Path use ap, sym, ◌∙◌
+
+-- The numbers of cards: 72 relics and 12 playstyles
+abbrev pub Dealt : ℕ → Type 0
+Dealt k = (k < 72) ⊎ ((100 ≤ k) × (k ≤ 111))
+
+alike_trace : (seed : ℕ) (a b : Rule) → Alike a b → trace seed a ≡ trace seed b
+alike_trace seed a b (needs, counts, does) = rw (needs, counts, does) refl
+
+twins_owner : (seed : ℕ) (r s : Relic) → Twins r s → owner seed r ≡ owner seed s
+twins_owner seed r s (inl (one, two)) =
+    rw (alike_trace seed (part_of r 0) (part_of s 0) one, alike_trace seed (part_of r 1) (part_of s 1) two) refl
+twins_owner seed r s (inr (one, two)) =
+    let a = trace seed (part_of s 0) in
+    let b = trace seed (part_of s 1) in
+    let turned : b + a ≡ a + b = omega in
+    rw (alike_trace seed (part_of r 0) (part_of s 1) one, alike_trace seed (part_of r 1) (part_of s 0) two)
+      (ap (λ n. n / 1024 % 84) turned)
+
+seat_apart : (k j : ℕ) → Dealt k → Dealt j → seat k ≡ seat j → k ≡ j
+seat_apart k j (inl a) (inl b) same = grind
+seat_apart k j (inl a) (inr b) same = grind
+seat_apart k j (inr a) (inl b) same = grind
+seat_apart k j (inr a) (inr b) same = grind
+
+pub no_twins : (seed k j : ℕ) (r s : Relic) → Dealt k → Dealt j → owner seed r ≡ seat k → owner seed s ≡ seat j → Twins r s → k ≡ j
+no_twins seed k j r s its other mine yours twins =
+    seat_apart k j its other (sym mine ∙ twins_owner seed r s twins ∙ yours)
