@@ -6,10 +6,10 @@ from RattleGenerated.Prelude use
     ◌⊎◌
 from native.Bits use bit_or-eq-zero_iff
 from native.List use elements, get_or, lengths
-from std.Path use ap, subst, ◌∙◌
+from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.proofs.Grains use place_one
 from Rattle.loot.specs use
-    Bound, Changed, Sound, arrives, beside, has, lands, limit, push_in, raised_to, shove_way, shut_spot, shut_way,
+    Bound, Changed, Sound, arrives, beside, has, lands, limit, place, push_in, raised_to, shove_way, shut_spot, shut_way,
     side_in
 from Rattle.loot.types use board-Floor as Floor, odds-Board as Board, odds-Table as Table, odds-Way as Way
 
@@ -88,6 +88,30 @@ mod _
             let row : get_or (drop (end - cut) (take end table.cells)) i 0 ≡ get_or table.cells (end - cut + i) 0 = grind (elements, lengths) in
             let on = arrives_on i some (subst (λ n. i < n) is below) in
             grind_qf (own, was, row, on, done i below, is)
+
+-- No cell of a row, and none of its last part, is past a limit on the row
+pub row_low :
+    (table : Table) (goal all row cut : ℕ) → table.grain.shift ≡ 0 → 0 < row → cut ≤ goal
+    → ((bank : ℕ) → bank < goal → get_or table.cells (place table goal row bank) 0 ≤ all) → (k : ℕ)
+    → get_or (drop (row * goal - cut) (take (row * goal) table.cells)) k 0 ≤ all
+row_low table goal all zero cut flat some short low k = absurd (omega some)
+row_low table goal all (suc row) cut flat some short low k = split omega
+  where
+    end : ℕ
+    end = suc row * goal
+    split : (k < cut) ⊎ (cut ≤ k) → get_or (drop (end - cut) (take end table.cells)) k 0 ≤ all
+    split (inl below) =
+        let gone : suc row - 1 ≡ row = omega in
+        let at : place table goal (suc row) (goal - cut + k) ≡ end - cut + k =
+          place_one table goal (suc row) (goal - cut + k) flat ∙ omega (short, below, ap (λ n. n * goal) gone) in
+        let cell : get_or (drop (end - cut) (take end table.cells)) k 0 ≡ get_or table.cells (end - cut + k) 0 =
+          grind (elements, lengths, short, below) in
+        subst (λ n. n ≤ all) (ap (λ i. get_or table.cells i 0) at ∙ sym cell) (low (goal - cut + k) (omega (short, below)))
+    split (inr past) = grind (elements, lengths, past)
+
+pub part_low :
+    (list : List ℕ) (cut all : ℕ) → ((k : ℕ) → get_or list k 0 ≤ all) → (k : ℕ) → get_or (take cut list) k 0 ≤ all
+part_low list cut all low k = grind (elements, lengths, low k)
 
 pub arrives_low :
     (table : Table) (goal all : ℕ) (w : Way) (bank : ℕ) → Bound table goal all w → arrives table goal all w bank ≤ all

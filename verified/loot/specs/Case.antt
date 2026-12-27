@@ -1,0 +1,38 @@
+-- What the cards of a pack are held to: a case of their own, and the cap on strength
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use List, Some, length, min, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use get_elem?, get_or
+from Rattle.loot.specs.Deal use cap_of
+from Rattle.loot.types use draft-Bid as Bid, draft-Pack as Pack
+
+-- The chance that a card of a pack comes to for an aim
+abbrev pub Comes : (bids : List Bid) (who aim n : ℕ) → Type 0
+Comes bids who aim n = (b : Bid) × (get_elem? bids who ≡ Some b) × (get_elem? b.odds aim ≡ Some n)
+
+-- Leading for an aim: every other card of the pack is at least half a point behind
+abbrev pub Leading : (bids : List Bid) (who aim : ℕ) → Type 0
+Leading bids who aim =
+    (top : ℕ) × Comes bids who aim top × (top ≤ 1000000)
+        × ((other n : ℕ) → other ≢ who → Comes bids other aim n → n + 5000 ≤ top)
+
+-- A number above 0 names an aim that its card is the best for
+abbrev pub Cased : (bids : List Bid) (cases : List ℕ) → Type 0
+Cased bids cases =
+    (length cases ≡ length bids)
+        × ((who c : ℕ) → get_elem? cases who ≡ Some c → 0 < c → (c ≤ 9) × Leading bids who (c - 1))
+
+abbrev pub Among : Bid → List Bid → Type 0
+Among b bids = (i : ℕ) × (get_elem? bids i ≡ Some b)
+
+-- The next floor is cleared more often than without the card, but by no more than the cap
+abbrev pub Under : (now site held : ℕ) → Bid → Type 0
+Under now site held b = (now ≤ 1000000) × (get_or b.odds 0 0 ≤ min (now + cap_of b.card.rank site held) 1000000)
+
+-- Every card of a pack keeps to the cap, unless nobody knows the chance without one
+abbrev pub Tame : (now site held : ℕ) → List Bid → Type 0
+Tame now site held bids = (now ≡ 2000000) ⊎ ((b : Bid) → Among b bids → Under now site held b)
+
+-- What the best pack so far keeps to
+abbrev pub Holds : (now site held : ℕ) → Pack → Type 0
+Holds now site held p = (p.now ≡ now) × Cased p.bids p.cases × ((b : Bid) → Among b p.bids → Under now site held b)

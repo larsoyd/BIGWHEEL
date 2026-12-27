@@ -10,7 +10,7 @@ from native.List use elements, get_elem?, get_or, lengths, set
 from Rattle.loot.crate.needs use
     odds-chosen-gather-requires-clause-low-goal, odds-chosen-loop-i-preserved-goal, odds-chosen-loop-p-preserved-goal,
     odds-chosen-returns-clause-unnamed-2-goal, odds-climb-returns-clause-low-goal,
-    odds-climb-rise-requires-clause-unnamed-1-goal, odds-climb-side-requires-clause-low-goal,
+    odds-climb-rise-requires-clause-fits-goal, odds-climb-rise-requires-clause-unnamed-1-goal, odds-climb-side-requires-clause-low-goal,
     odds-judge-chosen-requires-clause-fits-goal, odds-judge-loop-p-preserved-goal,
     odds-judge-returns-clause-unnamed-2-goal, odds-judge-returns-then-peek-clause-unnamed-2-goal,
     odds-judge-tried-sum-requires-clause-fits-goal, odds-shares-loop-i-preserved-goal,
@@ -36,6 +36,13 @@ odds-climb-rise-requires-clause-unnamed-1 known =
     let spot = read_of shut_spot b.stay known.args.x known.element-b-stay.value known.element-b-stay.is in
     let bound = known.requires.unnamed-1.2.0 known.args.x in
     (omega, omega, omega, grind_qf (bound.0, spot))
+
+pub odds-climb-rise-requires-clause-fits {𝓁} : odds-climb-rise-requires-clause-fits-goal {𝓁}
+odds-climb-rise-requires-clause-fits known =
+    let same = read_of shut_spot known.args.b.now.stay known.args.x known.element-b-stay.value known.element-b-stay.is in
+    let bound : Bound known.args.t.now known.args.f.now.goal known.args.all known.element-b-stay.value.way =
+          subst (λ s. Bound known.args.t.now known.args.f.now.goal known.args.all s.way) same (known.requires.unnamed-1.2.0 known.args.x) in
+    bound.1
 
 -- After the plain landing no bank has more ways than there are
 rise_low :

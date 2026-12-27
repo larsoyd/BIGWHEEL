@@ -1,0 +1,215 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Drafts ⦃this_target : ThisTarget⦄ where
+
+-- The cards of a pack: their cases, and the cap on strength
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use
+    List, None, Some, [], inl, inr, length, min, refl, true, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use elements, get_elem?, get_or, lengths, set
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+from RattleLanguage.Target use address_space
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
+from Rattle.loot.crate.needs use
+    draft-beside_all-loop-card-preserved-goal, draft-beside_all-loop-card-2-init-goal,
+    draft-beside_all-loop-card-2-preserved-goal, draft-beside_all-returns-goal, draft-cases-loop-i-preserved-goal,
+    draft-draft-loop-i-preserved-goal, draft-draft-loop-j-preserved-goal,
+    draft-draft-returns-then-top-n-clause-tame-goal, draft-further-invariant_of-result-goal, draft-leads-returns-goal,
+    draft-members-loop-j-preserved-goal, draft-plain-loop-j-preserved-goal
+from Rattle.loot.crate.proofs.Table use step, wide
+from Rattle.loot.specs.Deal use cap_of
+from Rattle.loot.specs use Among, Cased, Comes, Holds, Leading, Under
+from Rattle.loot.types use draft-Bid as Bid, draft-Pack as Pack
+
+-- An element of a longer list is one of before, or the new one at its end
+pub pushed {ℓ} : {A : Type ℓ} (xs : List A) (v : A) (i : ℕ) {c : A} → get_elem? (xs ++ [ v ]) i ≡ Some c
+    → (get_elem? xs i ≡ Some c) ⊎ ((i ≡ length xs) × (v ≡ c))
+pushed [] v zero found = inr (refl, cc)
+pushed [] v (suc i) found = absurd (grind only found)
+pushed (x ∷ xs) v zero found = inl found
+pushed (x ∷ xs) v (suc i) found =
+    elim (pushed xs v i found) [ inl old ↦ inl old | inr (at, new) ↦ inr (omega only at, new) ]
+
+joined : (bids : List Bid) (v : Bid) (P : Bid → Type 0) → ((b : Bid) → Among b bids → P b) → P v
+    → (b : Bid) → Among b (bids ++ [ v ]) → P b
+joined bids v P old new b (i, found) =
+    elim (pushed bids v i found) [ inl before ↦ old b (i, before) | inr (at, same) ↦ subst P same new ]
+
+pub draft-beside_all-loop-card-preserved {𝓁} : draft-beside_all-loop-card-preserved-goal {𝓁}
+draft-beside_all-loop-card-preserved known = grind (append_assoc, append-nil)
+
+pub draft-beside_all-loop-card-2-init {𝓁} : draft-beside_all-loop-card-2-init-goal {𝓁}
+draft-beside_all-loop-card-2-init known = grind (append_assoc, append-nil)
+
+pub draft-beside_all-loop-card-2-preserved {𝓁} : draft-beside_all-loop-card-2-preserved-goal {𝓁}
+draft-beside_all-loop-card-2-preserved known = grind (append_assoc, append-nil)
+
+pub draft-beside_all-returns {𝓁} : draft-beside_all-returns-goal {𝓁}
+draft-beside_all-returns known = grind (append_assoc, append-nil)
+
+pub draft-leads-returns {𝓁} : draft-leads-returns-goal {𝓁}
+draft-leads-returns known _ =
+    ( known.element-bids-odds.value
+    , (known.element-bids.value, known.element-bids.is, known.element-bids-odds.is)
+    , known.if-top-gt1000000.is
+    , λ other n apart comes. known.loop-i.invariant other n
+          (omega (at_bound known.args.bids.now other comes.1, known.loop-i-test.is, known.len.ensures.value)) apart comes )
+
+pub draft-cases-loop-i-preserved {𝓁} : draft-cases-loop-i-preserved-goal {𝓁}
+draft-cases-loop-i-preserved known =
+    let bids = known.args.bids.now in
+    let same = known.push.ensures.value in
+    let before = known.loop-i.invariant in
+    step
+      (λ n. (length known.borrow-push.new ≡ n)
+        × ((who c : ℕ) → get_elem? known.borrow-push.new who ≡ Some c → 0 < c → (c ≤ 9) × Leading bids who (c - 1)))
+      known.loop-i.i known.len.result (address_space known.target) known.loop-i-test.is known.len.range
+      ( grind (lengths, same, before.0)
+      , λ who c found some.
+          elim (pushed known.loop-i.out known.case_for.result who (subst (λ l. get_elem? l who ≡ Some c) same found)) [
+            inl old ↦ before.1 who c old some
+            | inr (at, new) ↦
+              subst (λ w. (c ≤ 9) × Leading bids w (c - 1)) (sym (at ∙ before.0))
+                (subst (λ r. 0 < r → (r ≤ 9) × Leading bids known.loop-i.i (r - 1)) new known.case_for.ensures.value some) ] )
+
+pub draft-members-loop-j-preserved {𝓁} : draft-members-loop-j-preserved-goal {𝓁}
+draft-members-loop-j-preserved known b among =
+    let bids = known.args.bids.now in
+    elim known.after-if-j-lt12.branch [
+      inl way ↦
+        joined known.loop-j.out way.element-bids.value (λ b. Among b bids) known.loop-j.invariant
+          (known.loop-j.j, way.element-bids.is) b (subst (Among b) (way.out-is ∙ way.push.ensures.value) among)
+      | inr way ↦ known.loop-j.invariant b (subst (Among b) way.out-is among) ]
+
+abbrev Bare : List Bid → List ℕ → Type 0
+Bare bids cases = (length cases ≡ length bids) × ((i c : ℕ) → get_elem? cases i ≡ Some c → c ≡ 0)
+
+bare_on : (bids : List Bid) (cases : List ℕ) (b : Bid) → Bare bids cases → Bare (bids ++ [ b ]) (cases ++ [ 0 ])
+bare_on bids cases b (size, none) =
+    ( grind (lengths, size)
+    , λ i c found. elim (pushed cases 0 i found) [ inl old ↦ none i c old | inr (at, new) ↦ sym new ] )
+
+moved : {bids bids' : List Bid} {cases cases' : List ℕ} → bids ≡ bids' → cases ≡ cases' → Bare bids' cases' → Bare bids cases
+moved b c bare = rw (b, c) bare
+
+pub draft-plain-loop-j-preserved {𝓁} : draft-plain-loop-j-preserved-goal {𝓁}
+draft-plain-loop-j-preserved known =
+    let old = known.loop-j.invariant in
+    elim known.if-len-n.branch [
+      inl way ↦ moved way.bids-is way.cases-is
+        (elim way.after-if-j-eq0.branch [
+          inl drawn ↦ moved drawn.bids-is drawn.cases-is
+            (elim drawn.after-match-forged.branch [
+              inl made ↦ moved (made.bids-is ∙ made.push.ensures.value) (made.cases-is ∙ made.push-in-Some.ensures.value)
+                (bare_on known.loop-j.bids known.loop-j.cases _ old)
+              | inr none ↦ moved none.bids-is none.cases-is old ])
+          | inr none ↦ moved none.bids-is none.cases-is old ])
+      | inr way ↦ moved way.bids-is way.cases-is old ]
+
+-- A pack that was chosen among cards under the cap holds what the best pack so far does
+chosen : (bids : List Bid) (now site held : ℕ) (p : Pack) → ((b : Bid) → Among b bids → Under now site held b)
+    → (p.now ≡ now) × Cased p.bids p.cases × ((b : Bid) → Among b p.bids → Among b bids) → Holds now site held p
+chosen bids now site held p under (at, cased, from) = (at, cased, λ b among. under b (from b among))
+
+-- The same bid with more of its aims worked out is under the same cap
+still : (now site held : ℕ) (b c : Bid) → c.card ≡ b.card → get_or c.odds 0 0 ≡ get_or b.odds 0 0
+    → Under now site held b → Under now site held c
+still now site held b c card first (known, under) =
+    (known, subst (λ x. get_or c.odds 0 0 ≤ min (now + cap_of x.rank site held) 1000000) (sym card)
+      (subst (λ n. n ≤ min (now + cap_of b.card.rank site held) 1000000) (sym first) under))
+
+pub draft-draft-returns-then-top-n-clause-tame {𝓁} : draft-draft-returns-then-top-n-clause-tame-goal {𝓁}
+draft-draft-returns-then-top-n-clause-tame known =
+    let now = known.sight-s.result.now in
+    let held = known.args.run.now.entry.held in
+    let site = known.sight-s.result.next.site in
+    let made : Under now site held known.in-Some-made.field-0 =
+          elim known.match-forged.branch [
+            inl way ↦ (way.bid-made.ensures.value known.in-Some-made.field-0 (sym way.made-is ∙ known.in-Some-made.is)).1
+            | inr way ↦ absurd (cc only (way.made-is, known.in-Some-made.is)) ] in
+    let all : (b : Bid) → Among b known.deref-in-Some.result.now → Under now site held b =
+          λ b among. joined known.loop-j.bids known.tried.result (Under now site held) known.loop-j.invariant.0
+                (still now site held known.in-Some-made.field-0 known.tried.result known.tried.ensures.value.0 known.tried.ensures.value.1 made) b
+            (subst (Among b) (known.deref-in-Some.ensures.value ∙ known.push.ensures.value) among) in
+    let held_out : Holds now site held known.after-match-choose.out =
+          elim known.after-match-choose.branch [
+            inl way ↦ subst (Holds now site held) (sym way.out-is)
+              (chosen known.deref-in-Some.result.now now site held way.in-Some-choose.field-0.0 all
+                (known.choose.ensures.value way.in-Some-choose.field-0.0 way.in-Some-choose.field-0.1 way.in-Some-choose.is))
+            | inr way ↦ subst (Holds now site held) (sym way.out-is) known.loop-j.invariant.1 ] in
+    inr (λ b among. subst (λ s. Under known.after-match-choose.out.now s held b) known.sight-s.ensures.value
+      (subst (λ n. Under n site held b) (sym held_out.0) (held_out.2 b among)))
+
+pub draft-draft-loop-j-preserved {𝓁} : draft-draft-loop-j-preserved-goal {𝓁}
+draft-draft-loop-j-preserved known =
+    let now = known.sight-s.result.now in
+    let held = known.args.run.now.entry.held in
+    let site = known.sight-s.result.next.site in
+    elim known.after-match-made.branch [
+      inl way ↦
+        let made : Under now site held way.in-Some-made.field-0 =
+              elim known.match-forged.branch [
+                inl from ↦ (from.bid-made.ensures.value way.in-Some-made.field-0 (sym from.made-is ∙ way.in-Some-made.is)).1
+                | inr from ↦ absurd (cc only (from.made-is, way.in-Some-made.is)) ] in
+        let all : (b : Bid) → Among b way.deref-in-Some.result.now → Under now site held b =
+              λ b among. joined known.loop-j.bids way.tried.result (Under now site held) known.loop-j.invariant.0
+                (still now site held way.in-Some-made.field-0 way.tried.result way.tried.ensures.value.0 way.tried.ensures.value.1 made) b
+                (subst (Among b) (way.deref-in-Some.ensures.value ∙ way.push.ensures.value) among) in
+        let held_out : Holds now site held way.after-match-choose.out =
+              elim way.after-match-choose.branch [
+                inl pick ↦ subst (Holds now site held) (sym pick.out-is)
+                  (chosen way.deref-in-Some.result.now now site held pick.in-Some-choose.field-0.0 all
+                    (way.choose.ensures.value pick.in-Some-choose.field-0.0 pick.in-Some-choose.field-0.1 pick.in-Some-choose.is))
+                | inr pick ↦ subst (Holds now site held) (sym pick.out-is) known.loop-j.invariant.1 ] in
+        ( λ b among. all b (subst (Among b) (way.bids-is ∙ sym way.deref-in-Some.ensures.value) among)
+        , subst (Holds now site held) (sym way.out-is) held_out )
+      | inr way ↦
+        ( λ b among. known.loop-j.invariant.0 b (subst (Among b) way.bids-is among)
+        , subst (Holds now site held) (sym way.out-is) known.loop-j.invariant.1 ) ]
+
+pub draft-draft-loop-i-preserved {𝓁} : draft-draft-loop-i-preserved-goal {𝓁}
+draft-draft-loop-i-preserved known =
+    let now = known.sight-s.result.now in
+    let held = known.args.run.now.entry.held in
+    let site = known.sight-s.result.next.site in
+    let same = known.further.ensures.value in
+    λ b among. joined known.loop-i.more known.further.result (Under now site held) known.loop-i.invariant
+        (still now site held known.element-value.value known.further.result same.0 same.1
+          (known.loop-step.invariant.0 known.element-value.value (known.loop-i.i, subst (λ xs. get_elem? xs known.loop-i.i ≡ Some known.element-value.value) known.deref-4.ensures.value known.element-value.is))) b
+        (subst (Among b) known.push-2.ensures.value among)
+
+abbrev within : List ℕ → Type 0
+within odds = (i : ℕ) → get_or odds i 0 ≤ 2000000
+
+put : (odds : List ℕ) (k v : ℕ) → within odds → v ≤ 2000000 → within (set odds k v)
+put odds k v old new i = grind (elements, lengths, old i, new)
+
+item_fits : (odds : List ℕ) (i v : ℕ) → within odds → get_elem? odds i ≡ Some v → v ≤ 2000000
+item_fits [] i v all found = absurd (grind only found)
+item_fits (x ∷ xs) zero v all found = subst (λ n. n ≤ 2000000) (cc only found) (all 0)
+item_fits (x ∷ xs) (suc i) v all found = item_fits xs i v (λ j. all (suc j)) found
+
+pub draft-further-invariant_of-result {𝓁} : draft-further-invariant_of-result-goal {𝓁}
+draft-further-invariant_of-result known =
+    let old = known.args.b.now.odds in
+    let fits = known.ranges.b-invariant.chances in
+    let new : within known.match-step.odds =
+          elim known.match-step.branch [
+            inl way ↦ subst within (sym way.odds-is) (put old 3 way.likely-odds.result fits way.likely-odds.ensures.small)
+            | inr (inl way) ↦
+              let small : way.if-len-gt0.value ≤ 2000000 =
+                    elim way.if-len-gt0.branch [
+                      inl some ↦ omega (some.value-is, some.likely-odds-then-len-gt0.ensures.small)
+                      | inr none ↦ omega (none.value-is, none.hurried-odds.ensures.small) ] in
+              subst within (sym way.odds-is) (put old 4 way.if-len-gt0.value fits small)
+            | inr (inr (inl way)) ↦
+              let one = item_fits way.starts-win.result 0 way.element-value.value way.starts-win.ensures.small way.element-value.is in
+              let two = item_fits way.starts-win.result 1 way.element-value-2.value way.starts-win.ensures.small way.element-value-2.is in
+              let three = item_fits way.starts-win.result 2 way.element-value-3.value way.starts-win.ensures.small way.element-value-3.is in
+              subst within (sym way.odds-is)
+                (put (set (set old 5 way.element-value.value) 6 way.element-value-2.value) 7 way.element-value-3.value
+                  (put (set old 5 way.element-value.value) 6 way.element-value-2.value (put old 5 way.element-value.value fits one) two) three)
+            | inr (inr (inr way)) ↦
+              subst within (sym way.odds-is) (put old 8 way.likely-odds-in_default.result fits way.likely-odds-in_default.ensures.small) ] in
+    record { chances = new; }

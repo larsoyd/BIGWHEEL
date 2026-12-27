@@ -27,6 +27,10 @@ pub struct Table {
     /// The most cells that a solve may fill
     pub room: usize,
     pub grain: Grain,
+    /// The work done so far, in about a billionth of a second each. Every machine counts the same
+    pub toll: u64,
+    /// A solve that gets here gives up
+    pub limit: u64,
     ghost sizes: { length slots ≡ 65536 × length shapes ≤ length cells × length cells ≤ room × room ≤ 16777216 },
 }
 
@@ -144,10 +148,13 @@ fn packs(g: Grain, goal: u64) -> usize
     ((goal + (1 << g.shift) - 1) >> g.shift) as usize
 }
 
+/// More work than any question takes
+pub const MOST_TOLL: u64 = 1000000000000;
+
 pub fn table(room: usize) -> Table
     requires { room ≤ 16777216 }
 {
-    Table { shapes: Vec::new(), cells: Vec::new(), slots: vec![0; 65536], room, grain: EXACT }
+    Table { shapes: Vec::new(), cells: Vec::new(), slots: vec![0; 65536], room, grain: EXACT, toll: 0, limit: MOST_TOLL }
 }
 
 pub fn clear(t: &mut Table)
@@ -207,10 +214,37 @@ fn after(t: &Table, goal: u64, w: &Way, bank: u64, all: u64) -> u64
     }
 }
 
-/// Lifts every bank to what a landing makes of it, where that is more
-fn rise(t: &Table, goal: u64, w: &Way, all: u64, top: &mut [u64])
+fn lift(best: &mut [u64], sum: &[u64])
+    requires { length sum.now ≡ length best.old }
+    ensures { (k : ℕ) → get_or best.new k 0 ≡ max (get_or best.old k 0) (get_or sum.now k 0) }
+{
+    for k in 0..best.len() {
+        if best[k] < sum[k] {
+            best[k] = sum[k];
+        }
+    }
+}
+
+/// The same for numbers up to a limit, signed because those compare faster
+fn over(best: &mut [u64], row: &[u64], most: u64)
+    requires { length row.now ≡ length best.old }
+    requires low { ((k : ℕ) → get_or best.old k 0 ≤ most) × ((k : ℕ) → get_or row.now k 0 ≤ most) }
+    ensures { (k : ℕ) → get_or best.new k 0 ≡ max (get_or best.old k 0) (get_or row.now k 0) }
+{
+    if most >= 1 << 63 {
+        lift(best, row);
+        return;
+    }
+    for k in 0..best.len() {
+        best[k] = if (best[k] as i64) < row[k] as i64 { row[k] } else { best[k] };
+    }
+}
+
+/// Goes through the banks one by one, or through a whole row if a landing only adds points
+fn rise_each(t: &Table, goal: u64, w: &Way, all: u64, top: &mut [u64])
     requires { 4 ≤ goal × goal ≤ 29000 × length top.old ≡ goal × w.now.row * specs.packs t.now.grain goal ≤ length t.now.cells }
     requires low { (k : ℕ) → get_or top.old k 0 ≤ all }
+    requires fits { (bank : ℕ) → bank < goal → 0 < w.now.row → get_or t.now.cells (specs.place t.now goal w.now.row bank) 0 ≤ all }
     ensures { (k : ℕ) → k < goal → get_or top.new k 0 ≡ max (get_or top.old k 0) (specs.arrives t.now goal all w.now k) }
 {
     if !w.live {
@@ -229,23 +263,55 @@ fn rise(t: &Table, goal: u64, w: &Way, all: u64, top: &mut [u64])
     let cut = size - capped(w.points, goal) as usize;
     if w.row > 0 {
         let end = w.row * size;
-        let row = &t.cells[end - cut..end];
-        let low = &mut top[..cut];
-        for k in 0..cut {
-            if low[k] < row[k] {
-                low[k] = row[k];
-            }
-        }
+        over(&mut top[..cut], &t.cells[end - cut..end], all);
     }
     for k in cut..size {
         top[k] = all;
     }
 }
 
+/// The same where nothing follows, from the top bank down to the first that misses
+fn rise_last(goal: u64, w: &Way, all: u64, top: &mut [u64])
+    requires { 4 ≤ goal × goal ≤ 29000 × length top.old ≡ goal }
+    requires low { (k : ℕ) → get_or top.old k 0 ≤ all }
+    ensures {
+        (k : ℕ) → k < goal → get_or top.new k 0 ≡ max (get_or top.old k 0) (cond (leb goal (specs.lands w.now k)) all 0)
+    }
+{
+    let mut cut = goal as usize;
+    while cut > 0 && banked(cut as u64 - 1, w.points, w.gain, w.fine, w.tithe) >= goal {
+        cut -= 1;
+        top[cut] = all;
+    }
+}
+
+/// Lifts every bank to what a landing makes of it, where that is more
+fn rise(t: &Table, goal: u64, w: &Way, all: u64, top: &mut [u64])
+    requires { 4 ≤ goal × goal ≤ 29000 × length top.old ≡ goal × w.now.row * specs.packs t.now.grain goal ≤ length t.now.cells }
+    requires low { (k : ℕ) → get_or top.old k 0 ≤ all }
+    requires fits { (bank : ℕ) → bank < goal → 0 < w.now.row → get_or t.now.cells (specs.place t.now goal w.now.row bank) 0 ≤ all }
+    ensures { (k : ℕ) → k < goal → get_or top.new k 0 ≡ max (get_or top.old k 0) (specs.arrives t.now goal all w.now k) }
+{
+    if (w.gain | w.tithe) == 0 {
+        if (w.fine > 0) & (w.fine <= w.points) {
+            let mut eased = *w;
+            eased.points -= w.fine;
+            eased.fine = 0;
+            rise_each(t, goal, &eased, all, top);
+            return;
+        }
+    } else if w.live & (w.row == 0) {
+        rise_last(goal, w, all, top);
+        return;
+    }
+    rise_each(t, goal, w, all, top);
+}
+
 /// The same for a nudge that has to pay more than the landing it leaves, as older runs ask
 fn rise_past(t: &Table, goal: u64, from: &Way, w: &Way, all: u64, top: &mut [u64])
     requires { 4 ≤ goal × goal ≤ 29000 × length top.old ≡ goal × w.now.row * specs.packs t.now.grain goal ≤ length t.now.cells }
     requires low { (k : ℕ) → get_or top.old k 0 ≤ all }
+    requires fits { (bank : ℕ) → bank < goal → 0 < w.now.row → get_or t.now.cells (specs.place t.now goal w.now.row bank) 0 ≤ all }
     ensures {
         (k : ℕ) → k < goal → get_or top.new k 0 ≡
             max (get_or top.old k 0)
@@ -342,17 +408,6 @@ fn gather(sum: &mut [u64], n: u64, top: &[u64])
 {
     for k in 0..sum.len() {
         sum[k] += n * top[k];
-    }
-}
-
-fn lift(best: &mut [u64], sum: &[u64])
-    requires { length sum.now ≡ length best.old }
-    ensures { (k : ℕ) → get_or best.new k 0 ≡ max (get_or best.old k 0) (get_or sum.now k 0) }
-{
-    for k in 0..best.len() {
-        if best[k] < sum[k] {
-            best[k] = sum[k];
-        }
     }
 }
 
@@ -482,6 +537,27 @@ fn follow(t: &mut Table, f: &Floor, m: &Moment, l: &Landing, rules: &[Rule]) -> 
     Some(Spot { way, at: o.wedge, shut })
 }
 
+/// About how long a landing takes to be weighed for every bank
+fn toil(goal: u64, w: &Way, times: u64) -> u64
+    requires { goal ≤ 29000 × times ≤ 5 }
+    ensures small { result ≤ 1000000 }
+{
+    if w.live { 230 + goal * times * (if (w.gain | w.tithe) > 0 { 3 } else { 2 }) / 2 } else { 0 }
+}
+
+fn effort(f: &Floor, b: &Board) -> u64
+    ensures small { result ≤ 200000000 }
+{
+    let mut sum = 0;
+    for x in 0..96 {
+        sum += toil(f.goal, &b.stay[x].way, 1);
+        if b.nudges {
+            sum += toil(f.goal, &b.moved[x], if f.reach > 1 { 4 } else { 2 });
+        }
+    }
+    sum
+}
+
 /// Every landing of a spin from this moment, with the rows that they lead to
 fn survey(t: &mut Table, f: &Floor, m: &Moment, view: u8, rules: &[Rule]) -> Option<Board>
     requires { m.now.bank ≡ 0 × 0 < m.now.left × view < 8 }
@@ -555,6 +631,15 @@ fn pack(row: Vec<u64>, g: Grain) -> Vec<u64>
     cells
 }
 
+fn tally(t: &mut Table, n: u64)
+    requires { n ≤ 200000000 }
+    ensures { t.new ≡ record t.old { toll = t.new.toll } }
+{
+    if t.toll < MOST_TOLL {
+        t.toll += n;
+    }
+}
+
 /// Fills the row of a moment and all rows below it. Gives one more than its number
 pub fn solve(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<usize>
     requires { m.now.bank ≡ 0 × 0 < m.now.left × (m.now.turn ≡ 0 → f.now.twice ≡ true → f.now.parts ≤ 30) }
@@ -567,12 +652,16 @@ pub fn solve(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> Option<usi
     if known > 0 {
         return Some(known);
     }
+    if t.toll > t.limit {
+        return None;
+    }
     let all = ways(f, m.turn + 1);
     let mut row = vec![0; f.goal as usize];
     for v in 0..8 {
         if has(f.views, v) {
             let b = survey(t, f, m, v, rules)?;
             let best = judge(t, f, m, &b, all);
+            tally(t, effort(f, &b));
             for bank in 0..f.goal {
                 if view(f, bank) == v {
                     row[bank as usize] = best[bank as usize];

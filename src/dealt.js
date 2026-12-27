@@ -160,7 +160,7 @@ export function toss(s,random){
  return {a:random(parts),b:random(parts),die:random(256)}
 }
 export function pack(s,least=sheet(s).rank,rolled=read(s.run).rolled){
- return readCards(ask(orders.pack,base(),least,rolled,s.run))
+ return readCards(ask(orders.pack,base(),least,rolled,s.run,read(s.run).age?ask(routeWords(s)):[]))
 }
 export function offer(s,cards){
  play(s,'offer',{cards:[cards.length,...cards.flatMap(cardWords)]},'Draft unavailable')

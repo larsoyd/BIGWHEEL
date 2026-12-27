@@ -42,15 +42,17 @@ Seeds of a sample are `first + i`. Development looks at seeds below 1,000,000. H
   1. The next floor, with the dealer if one waits there.
   2. The same after two poor landings. A poor landing is the one that pays least of all that hit no skull, and it is played out by the rules.
   3. The same after one good landing, the one that pays most.
-  4. A big win on the next floor: 1.25, 1.5, 2 or 3 times its target, the last of these that the build without a new card reaches every second time, and at least 1.25.
-  5. The big win after two poor landings.
-  6. The big win after one good landing.
+  4. The mark of the build on the next floor: 1.25, 1.5, 2 or 3 times its target, the last of these that the build without a new card reaches every second time, and at least 1.25. A build that reaches the target itself less often than that gets a quarter, a half or three quarters of it, by the same rule.
+  5. The mark after two poor landings.
+  6. The mark after one good landing.
   7. The floor two after the next one, or the last.
   8. The last floor.
   9. The next floor on its bold way. Where a dealer waits, the next floor with one spin fewer.
 - **A case**: a card has one if it is the best of its pack for one of these aims, by at least the lead. Two cards can't be the best for the same aim, so each has its own. The aim is the witness, and the pack says which it is.
 - **Lead**: 0.5 points. A smaller one is called a tie.
-- **Rule**: candidates come up in the order of the seed, at most 12 of them. The first set with a case for each card is the pack. If there is none, the pack is the set in which most cards have one, and the others are marked as having none. Never a card past the cap on strength, never fewer candidates looked at because a machine is slow.
-- **Sample**: development seeds first. Then 1,000 held-out runs with every pack of a run that takes a random card, rerolls included. All packs count.
+- **Rule**: candidates come up in the order of the seed, at most 12 of them, and from the whole deck once the relics of a floor run out. Each gets the aims that are quickly worked out, and the first set with a case for each card is the pack. If there is none, the aims that take long follow one after another for all candidates. If there is still none, the pack is the set in which most cards have a case, and the others are marked as having none. Never a card past the cap on strength.
+- **Effort**: a pack stops looking after a fixed amount of work and makes do with what it knows. Work is counted in landings and banks and never in time, so a slow machine deals the same pack.
+- **Sample**: development seeds first. Then 1,000 held-out runs from seed 20001 on, rerolls included. One half takes random cards, the other the card that is best for the next floor. A run goes on by the exact chance that best play clears its floor. All packs count. 100 more runs are carried past every floor, whatever their chance. They are reported beside it, without a limit.
 - **Limits**: cards without a case in at most 3 of 100 packs of three, 0 cards marked with a case that they don't have, 0 cards past the cap, 0 pairs of cards in a run with the same gains. Packs of four only come up with one kind of relic. How many of them have a case for each card is reported, without a limit.
+- **What changed before a held-out seed was opened**: the mark below the target, the order of the aims, the effort and the sample. Runs that were carried past floors they had no chance on ended up with builds for which every aim is 0 or 100%, so no card could have a case (15 of 204 packs). Such a run ends in a real game. The lead, the limits and the times stayed as they were. On 60 development runs that go on by their chance, 6 of 281 packs had a card without a case and none a wrong one.
 - **Time**: the middle of all packs in a worker at most 400 ms, 99th percentile at most 2.5 s, since a floor takes far longer to play.

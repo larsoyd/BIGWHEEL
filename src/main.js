@@ -698,7 +698,10 @@ function dealPack(covered=false){
   done(cards){
    const placed=shuffling&&dialog==='draft'
    shuffling=false
-   offer(s,cards);show('draft',{placed:placed||covered,wait:covered,swept})
+   offer(s,cards)
+   // with no card left to choose from, the ways come next
+   if(s.phase==='route')return void toWays()
+   show('draft',{placed:placed||covered,wait:covered,swept})
   }
  })
 }

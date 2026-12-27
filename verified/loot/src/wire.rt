@@ -2,6 +2,7 @@ use crate::board::*;
 use crate::bond::*;
 use crate::chart::*;
 use crate::deal::*;
+use crate::draft::*;
 use crate::fare::*;
 use crate::field::*;
 use crate::odds::*;
@@ -608,12 +609,24 @@ pub fn laid(t: &mut Table, words: &[u64], c: &mut Cursor, known: &[Option<Card>]
     let least = byte(words, c, 3);
     let rolled = byte(words, c, 40);
     let run = read_run(words, c);
+    // a newer run says what waits on the way to its next floor
+    let ways = if run.age == 1 { read_cards(words, c, 24) } else { Vec::new() };
     let mut shown = Vec::new();
     for card in &run.offers {
         shown.push(card.k);
     }
     let mut out = Vec::new();
-    if c.sound {
+    if c.sound & (run.age == 1) {
+        let made = draft(t, &run, &ways, &base, least, rolled, &shown, known);
+        let mut cards = Vec::new();
+        for b in &made.bids {
+            cards.push(b.card);
+        }
+        write_cards(&mut out, &cards);
+        for case in made.cases {
+            out.push(case as u64);
+        }
+    } else if c.sound {
         if let Some(cards) = pack(t, &run, &base, least, rolled, &shown, known) {
             write_cards(&mut out, &cards);
         }

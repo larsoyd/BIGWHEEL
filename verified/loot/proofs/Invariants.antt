@@ -10,7 +10,7 @@ from Rattle.loot.crate.given use
     pay-raised-given, pay-topped-given, play-outlook-given, rule-asked-given, rule-tally-given, rule-wanted-given
 from Rattle.loot.crate.given use
     odds-chosen-given, odds-clear-given, odds-crown-given, odds-follow-size-type, odds-gather-given, odds-judge-given, odds-keep-given,
-    odds-lift-given, odds-pack-given, odds-rise-given, odds-rise_past-given, odds-shares-given, odds-solve-given, odds-solve-size-type,
+    odds-lift-given, odds-effort-given, odds-over-given, odds-pack-given, odds-rise_each-given, odds-rise_last-given, odds-rise_past-given, odds-shares-given, odds-solve-given, odds-solve-size-type,
     odds-survey-given, odds-survey-size-type, odds-tried-given, odds-tried_at-given, odds-ways-given
 from Rattle.loot.crate.given use
     deal-earned-given, deal-main_part-given, deal-mechanics-given, deal-power-given, deal-prepare-given, deal-tune-given
@@ -24,6 +24,10 @@ from Rattle.loot.crate.given use
     run-scars-given, run-styles-given, run-take-given, invent-flow-given, invent-memory-given, run-group-given, run-hand-given, run-with-given
 from Rattle.loot.crate.given use route-settled-given
 from Rattle.loot.crate.given use
+    draft-beside_all-given, draft-cases-given, draft-choose-given, draft-draft-given, draft-lane-given, draft-leads-given, draft-members-given,
+    draft-merit-given, draft-plain-given, draft-stakes-given, draft-size-given, draft-tried-given
+from Rattle.loot.specs use Among, Cased, Comes, Holds, Leading, Under
+from Rattle.loot.crate.given use
     fare-ahead-given, fare-ahead-size-type, fare-faced-given, fare-faced-size-type, fare-fare-given, fare-fare-size-type,
     fare-spun-given, fare-spun-size-type, fare-write-given, fare-written-given
 from Rattle.loot.crate.given use wire-read_cards-given, wire-write_card-given, wire-write_cards-given
@@ -36,7 +40,7 @@ from Rattle.loot.specs use
     shares_of, tally, total, tried_by, wanted, ways, Filled, Kept, Laid, value, view
 from Rattle.loot.specs use Written, best_move, faced, fare, led, look, move_worth, spins_at, stops, to_come
 from Rattle.loot.specs use among, best_pick, from_bank, held_against, tame, unit
-from Rattle.loot.types use field-Moment as Moment, run-Card as Card
+from Rattle.loot.types use draft-Bid as Bid, draft-Pack as Pack, field-Moment as Moment, run-Card as Card
 
 abbrev pub rule-tally {𝓁} : rule-tally-given {𝓁, _}
 rule-tally = record {
@@ -152,16 +156,23 @@ odds-clear = record { loop-i = λ now. length now.t.old.slots ≡ 65536; }
 abbrev pub odds-keep {𝓁} : odds-keep-given {𝓁, _}
 odds-keep = record { loop-k = λ now. now.k ≤ 7; loop-k-measure = λ now. 7 - now.k; }
 
-abbrev pub odds-rise {𝓁} : odds-rise-given {𝓁, _}
-odds-rise = record {
+abbrev pub odds-rise_each {𝓁} : odds-rise_each-given {𝓁, _}
+odds-rise_each = record {
   loop-bank = λ now.
     let old = now.args.top.old in
     Changed old now.top.old (raised_to old (arrives now.t.now now.goal now.all now.w.now)) now.bank;
   loop-k = λ now.
-    let old = take now.cut now.args.top.old in Changed old now.low.old (raised_to old (λ i. get_or now.row.now i 0)) now.k;
-  loop-k-2 = λ now.
     let old = now.args.top.old in
     Changed old now.top.old (raised_to old (arrives now.t.now now.goal now.all now.w.now)) now.k;
+}
+
+abbrev pub odds-rise_last {𝓁} : odds-rise_last-given {𝓁, _}
+odds-rise_last = record {
+  loop-cut = λ now.
+    (length now.top.old ≡ now.goal) × (now.cut ≤ now.goal)
+      × ((k : ℕ) → k < now.cut → get_or now.top.old k 0 ≡ get_or now.args.top.old k 0)
+      × ((k : ℕ) → now.cut ≤ k → k < now.goal → (get_or now.top.old k 0 ≡ now.all) × (now.goal ≤ lands now.w.now k));
+  loop-cut-measure = λ now. now.cut;
 }
 
 abbrev pub odds-rise_past {𝓁} : odds-rise_past-given {𝓁, _}
@@ -184,6 +195,17 @@ abbrev pub odds-lift {𝓁} : odds-lift-given {𝓁, _}
 odds-lift = record {
   loop-k = λ now.
     let old = now.args.best.old in Changed old now.best.old (raised_to old (λ i. get_or now.sum.now i 0)) now.k;
+}
+
+abbrev pub odds-effort {𝓁} : odds-effort-given {𝓁, _}
+odds-effort = record {
+  loop-x = λ now. now.sum ≤ 2000000 * now.x;
+}
+
+abbrev pub odds-over {𝓁} : odds-over-given {𝓁, _}
+odds-over = record {
+  loop-k = λ now.
+    let old = now.args.best.old in Changed old now.best.old (raised_to old (λ i. get_or now.row.now i 0)) now.k;
 }
 
 abbrev pub odds-tried {𝓁} : odds-tried-given {𝓁, _}
@@ -585,4 +607,66 @@ fare-fare = record {
         (max (stops now.f.now now.rules.now now.z.now now.p.now)
           (move_worth now.f.now now.rules.now now.z.now now.up now.p.now 6))
         (best_move now.pick (move_worth now.f.now now.rules.now now.z.now now.up now.p.now)));
+}
+
+abbrev pub draft-stakes {𝓁} : draft-stakes-given {𝓁, _}
+draft-stakes = record { loop-j = λ now. (4 ≤ now.high) × (now.high ≤ 14500); }
+
+abbrev pub draft-lane {𝓁} : draft-lane-given {𝓁, _}
+draft-lane = record { loop-card = λ now. length now.out ≤ 4; }
+
+abbrev pub draft-beside_all {𝓁} : draft-beside_all-given {𝓁, _}
+draft-beside_all = record {
+  loop-card = λ now. now.out ++ now.card-iterator ≡ now.build.now;
+  loop-card-2 = λ now. now.out ++ now.card-iterator ≡ now.build.now ++ now.more.now;
+}
+
+abbrev pub draft-leads {𝓁} : draft-leads-given {𝓁, _}
+draft-leads = record {
+  loop-i = λ now. (j n : ℕ) → j < now.i → j ≢ now.who → Comes now.bids.now j now.aim n → n + 5000 ≤ now.top;
+}
+
+abbrev pub draft-cases {𝓁} : draft-cases-given {𝓁, _}
+draft-cases = record {
+  loop-i = λ now.
+    (length now.out ≡ now.i)
+      × ((who c : ℕ) → get_elem? now.out who ≡ Some c → 0 < c → (c ≤ 9) × Leading now.bids.now who (c - 1));
+}
+
+abbrev pub draft-members {𝓁} : draft-members-given {𝓁, _}
+draft-members = record { loop-j = λ now. (b : Bid) → Among b now.out → Among b now.bids.now; }
+
+abbrev pub draft-merit {𝓁} : draft-merit-given {𝓁, _}
+draft-merit = record { loop-case = λ now. (0 < now.n) × (now.n ≤ 10); }
+
+abbrev pub draft-size {𝓁} : draft-size-given {𝓁, _}
+draft-size = record { loop-j = λ now. now.n ≤ now.j; }
+
+abbrev pub draft-plain {𝓁} : draft-plain-given {𝓁, _}
+draft-plain = record {
+  loop-j = λ now. (length now.cases ≡ length now.bids) × ((i c : ℕ) → get_elem? now.cases i ≡ Some c → c ≡ 0);
+}
+
+abbrev pub draft-choose {𝓁} : draft-choose-given {𝓁, _}
+draft-choose = record {
+  loop-bits = λ now.
+    (p : Pack) (worth : ℕ) → now.best ≡ Some (p, worth)
+    → (p.now ≡ now.now) × Cased p.bids p.cases × ((b : Bid) → Among b p.bids → Among b now.bids.now);
+}
+
+abbrev pub draft-tried {𝓁} : draft-tried-given {𝓁, _}
+draft-tried = record {
+  loop-step = λ now. (now.out.card ≡ now.b.now.card) × (get_or now.out.odds 0 0 ≡ get_or now.b.now.odds 0 0);
+}
+
+abbrev pub draft-draft {𝓁} : draft-draft-given {𝓁, _}
+draft-draft = record {
+  loop-j = λ now.
+    ((b : Bid) → Among b now.bids → Under now.s.now now.s.next.site now.run.now.entry.held b)
+      × Holds now.s.now now.s.next.site now.run.now.entry.held now.out;
+  loop-step = λ now.
+    ((b : Bid) → Among b now.bids → Under now.s.now now.s.next.site now.run.now.entry.held b)
+      × Holds now.s.now now.s.next.site now.run.now.entry.held now.out × (4 ≤ now.high) × (now.high ≤ 14500);
+  loop-i = λ now.
+    ((b : Bid) → Among b now.more → Under now.s.now now.s.next.site now.run.now.entry.held b);
 }

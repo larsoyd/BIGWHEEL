@@ -23,6 +23,8 @@ export const nameWords=(seed,c)=>[orders.call,...about(seed,c)]
 export const seenWords=(seed,c)=>[orders.seen,...about(seed,c)]
 export const listWords=list=>[list.length,...list.flatMap(cardWords)]
 export const readCards=words=>{let at=0;return cards(()=>words[at++])}
+// A pack of a newer run also says what each card is the best for, counted from 1, or 0
+export const readPack=words=>{const list=readCards(words);return {cards:list,cases:words.slice(1+19*list.length)}}
 export const entryWords=e=>cells(entry,e)
 export function read(words){
  let at=0

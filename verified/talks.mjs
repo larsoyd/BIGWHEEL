@@ -70,7 +70,7 @@ function about(run,rules,roll){
  // a lost floor starts over while a life is left
  for(const lives of [0,1])ask(orders.rise,0,0,255,0,write({...r,lives,play:{...r.play,phase:6}}),[])
  for(let k=0;k<6;k++){act('guess',roll(17),roll(2),255,roll(7));act('look',roll(20),roll(20),roll(256),roll(7))}
- act('take',roll(4));act('offer',0,0,255,0,ask(orders.pack,plain,0,0,run))
+ act('take',roll(4));act('offer',0,0,255,0,ask(orders.pack,plain,0,0,run,r.age?ask(orders.routes,seed,Math.min(entry.site+1,11)):[]))
  for(const card of build){
   ask(orders.power,+(card.k>=36),cardWords(card))
   for(const words of [shapeWords,nameWords,seenWords])ask(words(seed,card))
@@ -147,7 +147,7 @@ function sailed(roll){
   if(moves%40===20)about(run,4,roll)
   if(offers.length)run=act('take',roll(offers.length))
   else if(stage===3){ask(orders.ideas,seed,entry.site+1);run=act('offer',0,0,255,0,roll(2)?ask(orders.routes,seed,entry.site+1):listWords([112,116].flatMap(lane)))}
-  else if(phase>2)run=act('offer',0,0,255,0,ask(orders.pack,plain,0,0,run))
+  else if(phase>2)run=act('offer',0,0,255,0,roll(8)?ask(orders.pack,plain,0,0,run,ask(orders.routes,seed,Math.min(entry.site+1,11))):[0])
   else{
    const home=act('cash'),worth=words=>{const {play}=read(words);return play.phase>5?-1:play.now.bank+(play.phase>2?1e9:0)}
    const after=[...upto(4).map(i=>act('nudge',i%2,1+(i>>1))),...upto(12).map(i=>act('spin',roll(65536),roll(65536),roll(3)?255:roll(256),i%6))].filter(next=>next.length)

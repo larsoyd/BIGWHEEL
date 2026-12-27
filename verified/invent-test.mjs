@@ -108,7 +108,7 @@ for(let seed=part+3;seed<part+4;seed++){
  const run=read(ask(orders.sail,seed,base)),old=read(ask(orders.deal,seed,base))
  assert.deepEqual([run.age,old.age],[1,0]);assert.equal(run.offers.length,3)
  run.build=[run.offers[0]];run.offers=[];run.entry.held=1
- const pack=readCards(ask(orders.pack,base,1,0,write(run)))
+ const pack=readCards(ask(orders.pack,base,1,0,write(run),ask(orders.routes,seed,1)))
  assert(pack.length>1&&pack.some(c=>c.rank>=1))
  for(const card of [...run.build,...pack]){assert.deepEqual(card,cast(seed,card.k),'a pack changes card '+card.k);assert.equal(card.face,0)}
  assert.notDeepEqual(pack.map(c=>c.parts),readCards(ask(orders.pack,base,1,0,write({...run,age:0}))).map(c=>c.parts))

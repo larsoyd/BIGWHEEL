@@ -1,0 +1,553 @@
+ghost { from native.List use get_elem?, get_or };
+
+use crate::board::*;
+use crate::deal::*;
+use crate::field::*;
+use crate::odds::*;
+use crate::pay::*;
+use crate::play::struck;
+use crate::route::*;
+use crate::rule::*;
+use crate::run::*;
+
+/// By how much a card has to lead its pack, in millionths: half a point
+pub const LEAD: u64 = 5000;
+/// The marks that a build is asked for, in quarters of the floor's target
+const MORE: [u64; 4] = [5, 6, 8, 12];
+const FEWER: [u64; 4] = [1, 2, 3, 3];
+/// Stands for a chance that nobody knows
+pub const NEVER: u64 = 2000000;
+/// The candidates that a pack looks at, and the most if too few of them keep to the rules
+pub const CROWD: usize = 12;
+pub const THRONG: usize = 72;
+/// The work that may go into one pack before it makes do with what it knows, about three seconds
+pub const EFFORT: u64 = 3000000000;
+/// The work that an aim gets at first. One that takes longer waits until the others don't do
+pub const TRIAL: u64 = 30000000;
+
+/// A card that a pack may hold, and its chances: the next floor from three starts, the floor two
+/// after it, its bold way, the build's mark from three starts, the last floor
+#[derive(Clone, Copy)]
+pub struct Bid {
+    pub card: Card,
+    pub odds: [u64; 9],
+    ghost chances: { (i : ℕ) → get_or odds i 0 ≤ 2000000 },
+}
+
+/// The cards of a pack with their chances, and what each of them is the best for, or 0.
+/// Now is the chance of the next floor without a new card
+#[derive(Drop)]
+pub struct Pack {
+    pub bids: Vec<Bid>,
+    pub cases: Vec<u8>,
+    pub now: u64,
+}
+
+/// What the cards of a pack are held against
+#[derive(Drop)]
+struct Sight {
+    next: Entry,
+    /// The dealer of the next floor, or its bold way
+    guests: Vec<Card>,
+    bold: Vec<Card>,
+    now: u64,
+    ghost terms: { length guests ≤ 4 × length bold ≤ 4 × now ≤ 2000000 },
+}
+
+/// The landing of a spin that pays the least or the most, among those that hit no skull
+fn landing(f: &Floor, m: &Moment, rules: &[Rule], most: bool) -> Moment
+    requires { 0 < m.now.left }
+{
+    let set = skulls(f, m);
+    let v = view(f, m.bank);
+    let mut best = *m;
+    let mut any = false;
+    for x in 0..48 {
+        let pick = (x / 16) as u8;
+        let wedge = (x % 16) as u8;
+        if open(f, m, pick) & (f.odds[wedge as usize] > 0) & !has(set, wedge) {
+            let l = Landing { pick, wedge, nudged: false, fled: false, skulls: set, view: v };
+            let next = leave(f, m, &l, &struck(f, m, &l, rules));
+            if !any || (if most { next.bank > best.bank } else { next.bank < best.bank }) {
+                best = next;
+                any = true;
+            }
+        }
+    }
+    best
+}
+
+/// The chance after a landing, if there was one
+fn beyond(t: &mut Table, f: &Floor, m: &Moment, rules: &[Rule]) -> u64
+    requires { specs.Filled f.now rules.now t.old × t.old.grain.shift ≡ 0 }
+    ensures filled { specs.Filled f.now rules.now t.new × t.new.grain.shift ≡ 0 }
+    ensures small { result ≤ 2000000 }
+{
+    if m.turn == 0 {
+        return NEVER;
+    }
+    match onward(t, f, m, rules) {
+        Some(n) => n,
+        None => NEVER,
+    }
+}
+
+/// The chances of a floor from its start, after two poor landings and after a good one.
+/// Only the first is worked out if it is past a limit
+fn starts(t: &mut Table, e: &Entry, build: &[Card], limit: u64) -> [u64; 3]
+    requires { length build.now ≤ 32 }
+    ensures small { (i : ℕ) → get_or result i 0 ≤ 2000000 }
+{
+    let (f, rules) = ground(e, build);
+    let m = first(&f, &rules);
+    let Some(start) = chance(t, &f, &m, &rules) else {
+        return [NEVER; 3];
+    };
+    if start > limit {
+        return [start, NEVER, NEVER];
+    }
+    let mut poor = landing(&f, &m, &rules, false);
+    if (poor.left > 0) & (poor.bank < f.goal) {
+        poor = landing(&f, &poor, &rules, false);
+    }
+    let low = beyond(t, &f, &poor, &rules);
+    let good = landing(&f, &m, &rules, true);
+    [start, low, beyond(t, &f, &good, &rules)]
+}
+
+/// The chance of a floor, or never if nobody can tell
+fn likely(t: &mut Table, e: &Entry, build: &[Card]) -> u64
+    requires { length build.now ≤ 32 }
+    ensures small { result ≤ 2000000 }
+{
+    match prospect(t, e, build) {
+        Some(n) => n,
+        None => NEVER,
+    }
+}
+
+/// The chance of a floor with one spin fewer
+fn hurried(t: &mut Table, e: &Entry, build: &[Card]) -> u64
+    requires { length build.now ≤ 32 }
+    ensures small { result ≤ 2000000 }
+{
+    let (f, rules) = ground(e, build);
+    let mut m = first(&f, &rules);
+    if m.left > 1 {
+        m.left -= 1;
+    }
+    match chance(t, &f, &m, &rules) {
+        Some(n) => n,
+        None => NEVER,
+    }
+}
+
+/// The same start on another floor, with a target of its own
+fn elsewhere(e: &Entry, site: u8, aim: u64) -> Entry
+    requires { site < 12 × 4 ≤ aim × aim ≤ 14500 }
+{
+    let mut e = *e;
+    e.site = site;
+    e.aim = aim;
+    e
+}
+
+/// The cards of one lane of the ways to the next floor
+fn lane(ways: &[Card], k: u8) -> Vec<Card>
+    ensures small { length result ≤ 4 }
+{
+    let mut out = Vec::new();
+    for card in ways {
+        if (card.k >= HOUSE) && (card.k - HOUSE) / 4 == k && out.len() < 4 {
+            out.push(*card);
+        }
+    }
+    out
+}
+
+/// A build with the cards of a floor behind it
+fn beside_all(build: &[Card], more: &[Card]) -> Vec<Card>
+    ensures { result ≡ build.now ++ more.now }
+{
+    let mut out = Vec::new();
+    for card in build {
+        out.push(*card);
+    }
+    for card in more {
+        out.push(*card);
+    }
+    out
+}
+
+/// Sets the aims by what is known when the floor before begins, and by the build without a new card
+fn sight(t: &mut Table, run: &Run, ways: &[Card]) -> Sight
+    requires { length ways.now ≤ 24 }
+    ensures { result.next.site ≡ min (run.now.entry.site + 1) 11 }
+{
+    let mut next = ahead(run, 0, 0);
+    next.hold = 0;
+    let guests = lane(ways, 2);
+    let all = beside_all(&run.build, &guests);
+    let now = likely(t, &next, &all);
+    Sight { next, guests, bold: lane(ways, 1), now }
+}
+
+/// Some quarters of a target
+fn quarters(aim: u64, n: u64) -> u64
+    requires { n ≤ 12 }
+    ensures { 4 ≤ result × result ≤ 14500 }
+{
+    larger(4, (capped(aim, 14500) * n + 3) / 4).min(14500)
+}
+
+/// The mark that the build without a new card reaches every second time, or the last below it.
+/// A strong build is asked for more than the target and a weak one for less
+fn stakes(t: &mut Table, run: &Run, s: &Sight) -> u64
+    ensures { 4 ≤ result × result ≤ 14500 }
+{
+    let all = beside_all(&run.build, &s.guests);
+    let steps = if s.now < 500000 { FEWER } else { MORE };
+    let mut high = quarters(s.next.aim, steps[0]);
+    for j in 0..4 {
+        let aim = quarters(s.next.aim, steps[j]);
+        let n = likely(t, &elsewhere(&s.next, s.next.site, aim), &all);
+        if (n < 500000) | (n == NEVER) {
+            return high;
+        }
+        high = aim;
+    }
+    high
+}
+
+/// The same bid with some more of its aims worked out, the cheap ones first
+fn further(t: &mut Table, run: &Run, s: &Sight, high: u64, b: &Bid, step: u8) -> Bid
+    requires { 4 ≤ high × high ≤ 14500 }
+    ensures { result.card ≡ b.now.card × get_or result.odds 0 0 ≡ get_or b.now.odds 0 0 }
+{
+    let build = with(&run.build, &b.card);
+    let site = s.next.site;
+    let mut odds = b.odds;
+    match step {
+        0 => {
+            let to = if site >= 9 { 11 } else { site + 2 };
+            odds[3] = likely(t, &elsewhere(&s.next, to, goal(to, 25)), &build);
+        }
+        1 => {
+            odds[4] = if s.bold.len() > 0 {
+                likely(t, &s.next, &beside_all(&build, &s.bold))
+            } else {
+                hurried(t, &s.next, &beside_all(&build, &s.guests))
+            };
+        }
+        2 => {
+            let all = beside_all(&build, &s.guests);
+            let [win, rally, spree] = starts(t, &elsewhere(&s.next, site, high), &all, 1000000);
+            odds[5] = win;
+            odds[6] = rally;
+            odds[7] = spree;
+        }
+        _ => {
+            odds[8] = likely(t, &elsewhere(&s.next, 11, goal(11, 25)), &build);
+        }
+    }
+    Bid { card: b.card, odds }
+}
+
+/// What a card comes to on the next floor, the other aims left open.
+/// Nothing if it goes past the cap, or if nobody can tell
+fn bid(t: &mut Table, run: &Run, s: &Sight, card: &Card) -> Option<Bid>
+    ensures { (b : types.draft-Bid) → result ≡ Some b → b.card ≡ card.now × specs.Under s.now.now s.now.next.site run.now.entry.held b }
+{
+    let all = beside_all(&with(&run.build, card), &s.guests);
+    let most = capped(s.now + cap(card.rank, s.next.site, run.entry.held), 1000000);
+    let [start, low, good] = starts(t, &s.next, &all, most);
+    if (s.now > 1000000) | (start > most) {
+        return None;
+    }
+    Some(Bid { card: *card, odds: [start, low, good, NEVER, NEVER, NEVER, NEVER, NEVER, NEVER] })
+}
+
+/// The same if that is quickly worked out, or a first guess that is noted for later
+fn guessed(t: &mut Table, run: &Run, s: &Sight) -> (u64, u64)
+    ensures { 4 ≤ result.0 × result.0 ≤ 14500 }
+{
+    t.limit = capped(t.toll, MOST_TOLL) + TRIAL;
+    let high = stakes(t, run, s);
+    let slow = if t.toll > t.limit { 4 } else { 0 };
+    t.limit = MOST_TOLL;
+    (high, slow)
+}
+
+/// The same bid with every aim that is quickly worked out. Those that aren't are noted for later
+fn tried(t: &mut Table, run: &Run, s: &Sight, high: u64, b: &Bid, slow: &mut u64) -> Bid
+    requires { 4 ≤ high × high ≤ 14500 }
+    ensures { result.card ≡ b.now.card × get_or result.odds 0 0 ≡ get_or b.now.odds 0 0 }
+{
+    let mut out = *b;
+    for step in 0..4 {
+        if !has(*slow, step) {
+            t.limit = capped(t.toll, MOST_TOLL) + TRIAL;
+            let more = further(t, run, s, high, &out, step);
+            if t.toll > t.limit {
+                *slow = *slow | (1 << step);
+            } else {
+                out = more;
+            }
+        }
+    }
+    t.limit = MOST_TOLL;
+    out
+}
+
+/// Whether a bid is the best of its pack for an aim, by the lead
+fn leads(bids: &[Bid], who: usize, aim: usize) -> bool
+    requires { who < length bids.now × aim < 9 }
+    ensures { result ≡ true → specs.Leading bids.now who aim }
+{
+    let top = bids[who].odds[aim];
+    if top > 1000000 {
+        return false;
+    }
+    for i in 0..bids.len() {
+        if (i != who) && bids[i].odds[aim] + LEAD > top {
+            return false;
+        }
+    }
+    true
+}
+
+/// The first aim that a bid leads its pack in, counted from 1, or 0
+fn case_for(bids: &[Bid], who: usize) -> u8
+    requires { who < length bids.now }
+    ensures { 0 < result → result ≤ 9 × specs.Leading bids.now who (result - 1) }
+{
+    for aim in 0..9 {
+        if leads(bids, who, aim) {
+            return aim as u8 + 1;
+        }
+    }
+    0
+}
+
+/// What each card of a pack is the best for
+fn cases(bids: &[Bid]) -> Vec<u8>
+    ensures { specs.Cased bids.now result }
+{
+    let mut out = Vec::new();
+    for i in 0..bids.len() {
+        out.push(case_for(bids, i));
+    }
+    out
+}
+
+/// The bids that a set of bits names
+fn members(bids: &[Bid], bits: u64) -> Vec<Bid>
+    ensures { (b : types.draft-Bid) → specs.Among b result → specs.Among b bids.now }
+{
+    let mut out = Vec::new();
+    for j in 0..bids.len() {
+        if (j < 12) && has(bits, j as u8) {
+            out.push(bids[j]);
+        }
+    }
+    out
+}
+
+/// Whether a pack holds a card that is rare enough
+fn vows(bids: &[Bid], least: u8) -> bool {
+    for b in bids {
+        if b.card.rank >= least {
+            return true;
+        }
+    }
+    false
+}
+
+/// One more than the cards of a set that have a case, and far more if it keeps the promise of rarity
+fn merit(cases: &[u8], vowed: bool) -> usize
+    ensures { 0 < result }
+{
+    let mut n = if vowed { 6 } else { 1 };
+    for &case in cases {
+        if (case > 0) & (n < 10) {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// How many of the first places a set of bits names
+fn size(bits: u64) -> usize {
+    let mut n = 0;
+    for j in 0..12 {
+        if has(bits, j) {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// The first set of a size that is worth the most, if one is worth more than what is there.
+/// The sets are numbers whose bits name the bids, and a later start leaves the first ones out
+fn choose(bids: &[Bid], n: usize, least: u8, from: u64, top: usize, now: u64) -> Option<(Pack, usize)>
+    ensures {
+        (p : types.draft-Pack) (worth : ℕ) → result ≡ Some (p, worth)
+        → p.now ≡ now × specs.Cased p.bids p.cases × ((b : types.draft-Bid) → specs.Among b p.bids → specs.Among b bids.now)
+    }
+{
+    let mut best = None;
+    let mut top = top;
+    if bids.len() > CROWD {
+        return best;
+    }
+    for bits in from..(1u64 << bids.len()) {
+        if size(bits) == n {
+            let set = members(bids, bits);
+            let cases = cases(&set);
+            let worth = merit(&cases, vows(&set, least));
+            if worth > top {
+                top = worth;
+                best = Some((Pack { bids: set, cases, now }, worth));
+            }
+        }
+    }
+    best
+}
+
+/// Any relic that is left, once the sets of a floor have none
+fn rest(r: &mut u64, d: &Deck) -> Option<u8>
+    ensures small { (k : ℕ) → result ≡ Some k → k < 72 }
+{
+    let from = draw(r, 72) as usize;
+    for j in 0..72 {
+        let k = (from + j) % 72;
+        if !d.taken[k] {
+            return Some(k as u8);
+        }
+    }
+    None
+}
+
+/// Cards without a case, for a floor that is too much for the solver
+fn plain(
+    t: &mut Table,
+    run: &Run,
+    d: &mut Deck,
+    r: &mut u64,
+    base: &[u64; 2],
+    least: u8,
+    n: usize,
+    known: &[Option<Card>],
+) -> Pack
+    requires { least ≤ 3 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
+    ensures { specs.Cased result.bids result.cases }
+    ensures unknown { result.now ≡ 2000000 }
+{
+    let mut bids = Vec::new();
+    let mut cases = Vec::new();
+    for j in 0..THRONG {
+        if bids.len() < n {
+            if let Some(k) = lot(r, d, if j % n == 0 { least } else { 0 }) {
+                remove(d, k);
+                if let Some(card) = forged(t, run.seed, run.age, d.coin, k, base, known) {
+                    bids.push(Bid { card, odds: [NEVER; 9] });
+                    cases.push(0);
+                }
+            }
+        }
+    }
+    Pack { bids, cases, now: NEVER }
+}
+
+fn fresh(t: &mut Table) {
+    t.toll = 0;
+}
+
+/// The first set of candidates in which each card has a case, or the one in which most have.
+/// Effort is counted and not timed, so every machine deals the same
+pub fn draft(
+    t: &mut Table,
+    run: &Run,
+    ways: &[Card],
+    base: &[u64; 2],
+    least: u8,
+    rolled: u8,
+    shown: &[u8],
+    known: &[Option<Card>],
+) -> Pack
+    requires { least ≤ 3 × length ways.now ≤ 24 × ((i : ℕ) → get_or base.now i 0 ≤ 3000000) }
+    ensures { specs.Cased result.bids result.cases }
+    ensures tame { specs.Tame result.now (min (run.now.entry.site + 1) 11) run.now.entry.held result.bids }
+{
+    fresh(t);
+    let rules = rules(&hand(run), run.entry.coin);
+    let n = width(&rules) as usize;
+    let mut d = deck(run, &rules, shown);
+    let mut r = stream(run.seed, 10000 + 1000 * run.entry.site as u64 + 20 * rolled as u64 + 4 * least as u64);
+    let from = draw(&mut r, n as u64) as usize;
+    let s = sight(t, run, ways);
+    if s.now > 1000000 {
+        return plain(t, run, &mut d, &mut r, base, least, n, known);
+    }
+    let (mut high, mut slow) = guessed(t, run, &s);
+    let mut bids: Vec<Bid> = Vec::new();
+    let mut top = 0;
+    let mut out = Pack { bids: Vec::new(), cases: Vec::new(), now: s.now };
+    for j in 0..THRONG {
+        if (top > 5) & ((j >= CROWD) | (t.toll >= EFFORT)) | (bids.len() >= CROWD) {
+            break;
+        }
+        let drawn = match lot(&mut r, &d, if (j + from) % n == 0 { least } else { 0 }) {
+            Some(k) => Some(k),
+            None => rest(&mut r, &d),
+        };
+        let Some(k) = drawn else {
+            break;
+        };
+        remove(&mut d, k);
+        let made = match forged(t, run.seed, run.age, d.coin, k, base, known) {
+            Some(card) => bid(t, run, &s, &card),
+            None => None,
+        };
+        if let Some(b) = made {
+            let new = bids.len();
+            bids.push(tried(t, run, &s, high, &b, &mut slow));
+            if let Some((pack, worth)) = choose(&bids, n, least, 1u64 << new, top, s.now) {
+                out = pack;
+                top = worth;
+            }
+            if top == 6 + n {
+                return out;
+            }
+        }
+    }
+    for step in 0..4 {
+        if !has(slow, step) {
+            continue;
+        }
+        if step == 2 {
+            high = stakes(t, run, &s);
+        }
+        let mut more = Vec::new();
+        for i in 0..bids.len() {
+            if (t.toll >= EFFORT) & (top > 0) {
+                return out;
+            }
+            more.push(further(t, run, &s, high, &bids[i], step));
+        }
+        bids = more;
+        if let Some((pack, worth)) = choose(&bids, n, least, 0, top, s.now) {
+            out = pack;
+            top = worth;
+        }
+        if top == 6 + n {
+            return out;
+        }
+    }
+    if top == 0 {
+        // too few cards keep to the cap, so all of them are there
+        let cases = cases(&bids);
+        out = Pack { bids, cases, now: s.now };
+    }
+    out
+}

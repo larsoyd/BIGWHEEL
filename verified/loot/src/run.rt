@@ -490,6 +490,7 @@ pub fn cap(rank: u8, site: u8, held: u8) -> u64
 pub fn ahead(run: &Run, cards: u8, scars: u8) -> Entry
     requires { cards ≤ 24 × scars ≤ 24 }
     ensures coin { result.coin ≡ run.now.entry.coin }
+    ensures site { result.site ≡ min (run.now.entry.site + 1) 11 }
 {
     let site = if run.entry.site < 11 { run.entry.site + 1 } else { 11 };
     Entry {
@@ -825,16 +826,24 @@ pub fn offer(run: &mut Run, cards: Vec<Card>) -> bool
     }
     let cleared = (run.stage == FLOOR) & ((run.play.phase == CLEAR) | (run.play.phase == PASSAGE));
     let again = (run.stage == PACK) & (run.rerolls > 0);
-    if !cleared & !again | (cards.len() == 0) {
+    let none = cards.len() == 0;
+    if !cleared & !again | none & (!cleared | (run.age == 0)) {
         return false;
     }
     if cleared {
         let (rules, f) = terms(run);
         settle(run, &f, &rules);
         run.entry.surplus = less(run.play.now.bank, f.goal);
+        run.rolled = 0;
+        if none {
+            // with no card left to choose from, the ways come next
+            run.offers = cards;
+            run.picks = 1;
+            run.stage = ROUTE;
+            return true;
+        }
         run.picks = 1 + run.extra;
         run.extra = 0;
-        run.rolled = 0;
         run.stage = PACK;
     } else {
         run.rerolls -= 1;

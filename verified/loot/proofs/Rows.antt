@@ -4,29 +4,33 @@ mod Rows ⦃this_target : ThisTarget⦄ where
 -- The loops that fill the rows of the solver's table
 
 from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≤◌, ◌<◌
-from RattleGenerated.Prelude use cond, drop, false, inl, inr, leb, length, ltb, max, min, take, true, ◌++◌, ◌||◌, ◌≡◌
-from native.List use get_or, lengths, set
+from RattleGenerated.Prelude use
+    List, cond, drop, false, inl, inr, leb, length, ltb, max, min, take, true, ◌++◌, ◌||◌, ◌≡◌, ◌⊎◌
+from native.List use elements, get_or, lengths, set
 from native.Nat use mul_assoc, pow-succ'
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.loot.crate.needs use
     odds-gather-loop-k-preserved-goal, odds-gather-overflow_add-sum-goal, odds-gather-overflow_mul-sum-goal,
-    odds-lift-loop-k-preserved-goal, odds-rise-loop-bank-preserved-goal, odds-rise-loop-k-2-init-goal,
-    odds-rise-loop-k-2-preserved-goal, odds-rise-loop-k-preserved-goal, odds-rise_past-loop-bank-preserved-goal,
+    odds-lift-loop-k-preserved-goal, odds-rise_each-loop-bank-preserved-goal, odds-rise_each-loop-k-init-goal,
+    odds-rise_each-loop-k-preserved-goal, odds-rise_each-over-requires-clause-low-goal, odds-over-cast-best-goal,
+    odds-over-cast-row-goal, odds-over-loop-k-preserved-goal,
+    odds-rise_last-loop-cut-preserved-goal, odds-rise_past-loop-bank-preserved-goal,
     odds-rise_past-returns-then-gain-eq0-goal, odds-ways-loop-k-preserved-goal, odds-ways-overflow_mul-n-goal,
     odds-ways-returns-goal
 from Rattle.loot.crate.proofs.Board use read_is
 from Rattle.loot.crate.proofs.Grains use packs_one
 from Rattle.loot.crate.proofs.Sums use factor_low, nothing_left, ways_fit
 from Rattle.loot.crate.proofs.Table use changed_on, raised_by, raised_past, raised_on, step
-from Rattle.loot.crate.proofs.Ways use all_none, arrives_full, arrives_nowhere, lifted_row, plain_past
+from Rattle.loot.crate.proofs.Ways use all_none, arrives_full, arrives_nowhere, lifted_row, part_low, plain_past, row_low
 from Rattle.loot.specs use Changed, arrives, lands, raised_to
+from Rattle.loot.types use odds-Way as Way
 
 -- The quick way through a row adds points only and needs a cell for each bank
 one_by_one : (n shift : ℕ) → (ltb 0 n || ltb 0 shift) ≡ false → (n ≤ 0) × (shift ≡ 0)
 one_by_one n shift is = grind
 
-pub odds-rise-loop-bank-preserved {𝓁} : odds-rise-loop-bank-preserved-goal {𝓁}
-odds-rise-loop-bank-preserved known =
+pub odds-rise_each-loop-bank-preserved {𝓁} : odds-rise_each-loop-bank-preserved-goal {𝓁}
+odds-rise_each-loop-bank-preserved known =
     let old = known.args.top.old in
     let h = arrives known.args.t.now known.args.goal known.args.all known.args.w.now in
     step (λ n. Changed old known.if-top-n.top (raised_to old h) n) known.loop-bank.bank known.args.goal _ known.loop-bank-test.is
@@ -35,31 +39,48 @@ odds-rise-loop-bank-preserved known =
         omega known.loop-bank.invariant known.element-top.is known.after-n.ensures.value
         (elim known.if-top-n.branch [ inl way ↦ inl (way.if-top-n.is, way.top-is) | inr way ↦ inr (way.if-top-n.is, way.top-is) ]))
 
-pub odds-rise-loop-k-preserved {𝓁} : odds-rise-loop-k-preserved-goal {𝓁}
-odds-rise-loop-k-preserved known =
-    let old = take known.cut.result known.args.top.old in
-    let h : ℕ → ℕ = λ i. get_or known.index-row.result.now i 0 in
-    let k = known.loop-k.k in
-    step (λ n. Changed old known.if-low-row.low (raised_to old h) n) k known.cut.result _ known.loop-k-test.is known.cut.range
-      (raised_by old known.loop-k.low known.if-low-row.low h k known.element-row.value known.element-low.value
-        (grind (lengths, known.loop-k-test.is, known.cut.is, known.size.is, known.requires))
-        known.loop-k.invariant known.element-low.is (sym (read_is known.index-row.result.now k known.element-row.value known.element-row.is))
-        (elim known.if-low-row.branch [ inl way ↦ inl (way.if-low-row.is, way.low-is) | inr way ↦ inr (way.if-low-row.is, way.low-is) ]))
-
-pub odds-rise-loop-k-2-preserved {𝓁} : odds-rise-loop-k-2-preserved-goal {𝓁}
-odds-rise-loop-k-2-preserved known =
+pub odds-rise_each-loop-k-preserved {𝓁} : odds-rise_each-loop-k-preserved-goal {𝓁}
+odds-rise_each-loop-k-preserved known =
     let old = known.args.top.old in
     let h = arrives known.args.t.now known.args.goal known.args.all known.args.w.now in
-    let k = known.loop-k-2.k in
-    step (λ n. Changed old (set known.loop-k-2.top k known.args.all) (raised_to old h) n) k known.size.result _ known.loop-k-2-test.is
+    let k = known.loop-k.k in
+    step (λ n. Changed old (set known.loop-k.top k known.args.all) (raised_to old h) n) k known.size.result _ known.loop-k-test.is
       known.size.range
-      (raised_on old known.loop-k-2.top h k known.args.all omega known.loop-k-2.invariant
+      (raised_on old known.loop-k.top h k known.args.all omega known.loop-k.invariant
         (sym (arrives_full known.args.t.now known.args.goal known.args.all known.args.w.now known.if-not-live.is
             (one_by_one _ _ known.if-gain-shift.is).0 known.requires.unnamed-1.1 k omega))
         (known.requires.low k))
 
-pub odds-rise-loop-k-2-init {𝓁} : odds-rise-loop-k-2-init-goal {𝓁}
-odds-rise-loop-k-2-init known =
+-- What comes out of the longer list is the part that was picked, raised to the row beside it
+raised_row :
+    (part row new : List ℕ) (cut : ℕ) → length part ≤ cut → length new ≡ length part
+    → ((k : ℕ) → get_or new k 0 ≡ max (get_or part k 0) (get_or row k 0)) → Changed part new (raised_to part (λ i. get_or row i 0)) cut
+raised_row part row new cut size same is =
+    (same, λ i _. is i, λ i past. beyond i (omega (size, past)))
+  where
+    beyond : (i : ℕ) → length part ≤ i → get_or new i 0 ≡ get_or part i 0
+    beyond i past = grind (elements, lengths, past, same)
+
+pub odds-rise_each-over-requires-clause-low {𝓁} : odds-rise_each-over-requires-clause-low-goal {𝓁}
+odds-rise_each-over-requires-clause-low known =
+    let old = known.args.top.old in
+    let w = known.args.w.now in
+    let goal = known.args.goal in
+    let t = known.args.t.now in
+    let plain = one_by_one _ _ known.if-gain-shift.is in
+    let end : known.end.result ≡ w.row * goal = known.end.is ∙ ap (λ n. w.row * n) known.size.is in
+    let row : known.index-then-row-gt0.result.now ≡ drop (w.row * goal - known.cut.result) (take (w.row * goal) t.cells) =
+      known.index-then-row-gt0.ensures.value
+      ∙ ap (λ list. drop (known.end.result - known.cut.result) (take known.end.result list)) known.deref.ensures.value
+      ∙ ap (λ n. drop (n - known.cut.result) (take n t.cells)) end in
+    ( λ k. subst (λ list. get_or list k 0 ≤ known.args.all) (sym known.index.ensures.value.0)
+        (part_low old known.cut.result known.args.all known.requires.low k)
+    , λ k. subst (λ list. get_or list k 0 ≤ known.args.all) (sym row)
+        (row_low t goal known.args.all w.row known.cut.result plain.1 known.if-row-gt0.is omega
+          (λ bank low. known.requires.fits bank low known.if-row-gt0.is) k) )
+
+pub odds-rise_each-loop-k-init {𝓁} : odds-rise_each-loop-k-init-goal {𝓁}
+odds-rise_each-loop-k-init known =
     let old = known.args.top.old in
     let w = known.args.w.now in
     let goal = known.args.goal in
@@ -70,35 +91,97 @@ odds-rise-loop-k-2-init known =
     elim known.if-row-gt0.branch
       [ inl way ↦
           let end : way.end.result ≡ w.row * goal = way.end.is ∙ ap (λ n. w.row * n) known.size.is in
-          let row : way.index-row.result.now ≡ drop (w.row * goal - known.cut.result) (take (w.row * goal) cells) =
-            way.index-row.ensures.value
+          let row : way.index-then-row-gt0.result.now ≡ drop (w.row * goal - known.cut.result) (take (w.row * goal) cells) =
+            way.index-then-row-gt0.ensures.value
             ∙ ap (λ list. drop (way.end.result - known.cut.result) (take way.end.result list)) way.deref.ensures.value
             ∙ ap (λ n. drop (n - known.cut.result) (take n cells)) end in
-          let ends : way.loop-k.k ≡ known.cut.result = omega in
-          let whole : known.if-row-gt0.top ≡ way.loop-k.low ++ drop known.cut.result old =
-            way.top-is ∙ way.index-low.ensures.value.1 ∙ ap (λ part. part ++ drop known.cut.result old) way.end-low in
+          let part = way.index.ensures.value.0 in
+          let whole : known.if-row-gt0.top ≡ way.borrow.new ++ drop known.cut.result old =
+            way.top-is ∙ way.index.ensures.value.1 ∙ ap (λ part. part ++ drop known.cut.result old) way.end-value in
           subst (λ list. Changed old list (raised_to old (arrives t goal known.args.all w)) known.cut.result) (sym whole)
             (lifted_row t goal known.args.all w known.if-not-live.is plain.0 known.requires.unnamed-1.1 plain.1 old
-              way.loop-k.low known.cut.result cut known.requires.unnamed-1.2
+              way.borrow.new known.cut.result cut known.requires.unnamed-1.2
               (subst (λ n. w.row * n ≤ length cells) (packs_one t.grain goal plain.1) known.requires.unnamed-1.3) way.if-row-gt0.is
-              (subst
-                (λ n.
-                  Changed (take known.cut.result old) way.loop-k.low
-                    (raised_to (take known.cut.result old)
-                      (λ i. get_or (drop (w.row * goal - known.cut.result) (take (w.row * goal) cells)) i 0))
-                    n)
-                ends
-                (subst
-                  (λ list.
-                    Changed (take known.cut.result old) way.loop-k.low
-                      (raised_to (take known.cut.result old) (λ i. get_or list i 0)) way.loop-k.k)
-                  row way.loop-k.invariant)))
+              (raised_row (take known.cut.result old) (drop (w.row * goal - known.cut.result) (take (w.row * goal) cells))
+                way.borrow.new known.cut.result (grind (lengths)) (way.borrow.length ∙ ap length part)
+                (λ k.
+                  way.over.ensures.value k ∙ ap (λ list. max (get_or list k 0) (get_or way.index-then-row-gt0.result.now k 0)) part
+                  ∙ ap (λ list. max (get_or (take known.cut.result old) k 0) (get_or list k 0)) row)))
       | inr way ↦
           ( ap length way.top-is
           , λ i below. grind_qf (way.top-is, arrives_nowhere t goal known.args.all w known.if-not-live.is plain.0
                 known.requires.unnamed-1.1 i way.if-row-gt0.is (subst (λ n. i < n) cut below))
           , λ i _. ap (λ list. get_or list i 0) way.top-is)
       ]
+
+-- Numbers below this limit are the same signed and unsigned
+signed_fits : (n most : ℕ) → n ≤ most → most < 1 * 2 ^ 63 % 2 ^ 64 → n < 9223372036854775808
+signed_fits n most low small = omega (low, small)
+
+pub odds-over-cast-best {𝓁} : odds-over-cast-best-goal {𝓁}
+odds-over-cast-best known =
+    let here = read_is known.loop-k.best known.loop-k.k known.element-best.value known.element-best.is in
+    let was = known.loop-k.invariant.2 known.loop-k.k omega in
+    let low = known.requires.low.0 known.loop-k.k in
+    let small : known.element-best.value < 9223372036854775808 =
+      signed_fits _ known.args.most (subst (λ n. n ≤ known.args.most) (sym was ∙ here) low) known.if-most.is in
+    grind_qf only (small)
+
+pub odds-over-cast-row {𝓁} : odds-over-cast-row-goal {𝓁}
+odds-over-cast-row known =
+    let here = read_is known.args.row.now known.loop-k.k known.element-row.value known.element-row.is in
+    let small : known.element-row.value < 9223372036854775808 =
+      signed_fits _ known.args.most (subst (λ n. n ≤ known.args.most) here (known.requires.low.1 known.loop-k.k)) known.if-most.is in
+    grind_qf only (small)
+
+pub odds-over-loop-k-preserved {𝓁} : odds-over-loop-k-preserved-goal {𝓁}
+odds-over-loop-k-preserved known =
+    let old = known.args.best.old in
+    let h : ℕ → ℕ = λ i. get_or known.args.row.now i 0 in
+    let k = known.loop-k.k in
+    let there : h k ≡ known.element-row.value = read_is known.args.row.now k known.element-row.value known.element-row.is in
+    let was : get_or old k 0 ≡ known.element-best.value =
+      sym (known.loop-k.invariant.2 k omega) ∙ read_is known.loop-k.best k known.element-best.value known.element-best.is in
+    let more : known.if-best-row.value ≡ raised_to old h k =
+      elim known.if-best-row.branch
+        [ inl way ↦
+            let less : known.element-best.value < known.element-row.value = grind_qf only (way.if-best-row.is) in
+            grind_qf only (less, way.value-is, there, was)
+        | inr way ↦
+            let less : known.element-row.value ≤ known.element-best.value = grind_qf only (way.if-best-row.is) in
+            grind_qf only (less, way.value-is, there, was) ] in
+    step (λ n. Changed old (set known.loop-k.best k known.if-best-row.value) (raised_to old h) n) k known.len.result _
+      known.loop-k-test.is known.len.range
+      (changed_on old known.loop-k.best (raised_to old h) k known.if-best-row.value omega known.loop-k.invariant more)
+
+-- A last spin fills the banks from the top down, as long as they reach the target
+filled_down :
+    (goal all c : ℕ) (w : Way) (old top : List ℕ) → c < goal → length top ≡ goal → goal ≤ lands w c
+    → ((k : ℕ) → k < suc c → get_or top k 0 ≡ get_or old k 0)
+    → ((k : ℕ) → suc c ≤ k → k < goal → (get_or top k 0 ≡ all) × (goal ≤ lands w k))
+    → (length (set top c all) ≡ goal) × (c ≤ goal) × ((k : ℕ) → k < c → get_or (set top c all) k 0 ≡ get_or old k 0)
+        × ((k : ℕ) → c ≤ k → k < goal → (get_or (set top c all) k 0 ≡ all) × (goal ≤ lands w k))
+filled_down goal all c w old top below size here kept done =
+    ( grind (lengths, size)
+    , omega below
+    , λ k low. grind (elements, lengths, kept k (omega low))
+    , λ k from under. on k (omega from) under )
+  where
+    on : (k : ℕ) → (k ≡ c) ⊎ (suc c ≤ k) → k < goal → (get_or (set top c all) k 0 ≡ all) × (goal ≤ lands w k)
+    on k (inl same) under = (grind (elements, lengths, size, same, below), subst (λ n. goal ≤ lands w n) (sym same) here)
+    on k (inr more) under = (grind (elements, lengths, (done k more under).0, more), (done k more under).1)
+
+pub odds-rise_last-loop-cut-preserved {𝓁} : odds-rise_last-loop-cut-preserved-goal {𝓁}
+odds-rise_last-loop-cut-preserved known =
+    let c = known.cut-2.result in
+    let one : known.loop-cut.cut ≡ suc c = omega (known.cut-2.is, known.if-cut-gt0.is) in
+    let here : known.args.goal ≤ lands known.args.w.now c =
+          subst (λ n. known.args.goal ≤ lands known.args.w.now n) (sym known.cut-2.is)
+            (subst (λ n. known.args.goal ≤ n) known.banked.ensures.value known.if-banked-goal.is) in
+    filled_down known.args.goal known.args.all c known.args.w.now known.args.top.old known.loop-cut.top
+      (omega (one, known.loop-cut.invariant.1)) known.loop-cut.invariant.0 here
+      (λ k low. known.loop-cut.invariant.2 k (omega (one, low)))
+      (λ k from. known.loop-cut.invariant.3 k (omega (one, from)))
 
 max_none : (n : ℕ) → max n 0 ≡ n
 max_none n = grind

@@ -23,9 +23,9 @@ export function coming(s){
  return Object.fromEntries(fields.entry.map((name,i)=>[name,said[i]]))
 }
 export function foresight(mind){
- // The cards of a pack depend on the floor's start and not on how it is played
- function packWords(r,least,rolled){
-  return [orders.pack,...base(),least,rolled,...write({...r,stage:1,play:still,offers:rolled?r.offers:[],...zeros(fields.tail)})]
+ // A pack depends on how the floor began, and in a newer run on the ways after it
+ function packWords(r,least,rolled,on){
+  return [orders.pack,...base(),least,rolled,...write({...r,stage:1,play:still,offers:rolled?r.offers:[],...zeros(fields.tail),age:r.age}),...r.age?listWords(on):[]]
  }
  const chance=(entry,cards,rank)=>{
   const said=mind.seek(oddsWords(entry,cards),rank)
@@ -91,8 +91,8 @@ export function foresight(mind){
   async roads(s){return readCards(await mind.wait(routeWords(s),NOW))},
   // The next pack as soon as it is known
   async pack(s){
-   const r=read(s.run)
-   return readCards(await mind.wait(packWords(r,sheet(s).rank,r.stage===PACK?r.rolled+1:0),NOW))
+   const r=read(s.run),on=r.age?readCards(await mind.wait(routeWords(s),NOW)):[]
+   return readCards(await mind.wait(packWords(r,sheet(s).rank,r.stage===PACK?r.rolled+1:0,on),NOW))
   },
   // Waits for all that the cards of an open pack show
   async figures(s){
@@ -115,7 +115,7 @@ export function foresight(mind){
    // the ways are known by now, so the odds of each with each card can be
    if(open&&on&&!meets(r)&&r.picks===1)for(const id of s.choices)for(const w of ways(r.seed,r.entry.site+1,on))chance(entry,[...r.build,known(id),...known(w).group],LATER)
    if(!open&&r.entry.site<LAST_SITE||open&&s.reroll)for(let least=first;least<=(open?first:has(r.build,'does',COMMON)?2:Math.min(3,first+2));least++){
-    const said=mind.seek(packWords(r,least,open?r.rolled+1:0),SOON)
+    const said=on&&mind.seek(packWords(r,least,open?r.rolled+1:0,on),SOON)
     if(!said||!rules)continue
     for(const card of readCards(said)){
      const cards=[...r.build,card,...rules]

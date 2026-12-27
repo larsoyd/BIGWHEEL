@@ -30,6 +30,7 @@ A move of the game passes through each of these steps. *Proved* means a checked 
 - The comparison plays the same source twice, once through Rattle and once through `rustc`. A rule that is wrong in the source is wrong in both.
 - An answer above 2^53 loses its last digits on the page. Among all questions of the comparison this only happens for a ticket that is no number, and the page never sends that.
 - A run of ruleset 3 is saved in the words of the release that dealt it, so that release can go on with it. This is tested and not proved: it read 24 of its own saves and 394 positions of 36 whole runs after this version had written them. It can't read a run of ruleset 4.
+- Of a pack of a newer run it is proved that no card is past the cap, and that a named case is true of the nine numbers that the rules worked out for its cards. That these numbers are the chances they stand for is tested: `verified/packs.mjs` opens the same floors through the moves of the game and asks again. A card may be left without a case. The pack says so.
 - No claim is made about time or memory. A table grows up to 128 MB, and a module without memory stops with an error.
 - The five validated decisions were chosen because each has a function of its own. Loops, calls and memory are not in the checked part of the instructions.
 

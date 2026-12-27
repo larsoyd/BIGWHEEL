@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {Worker as Thread} from 'node:worker_threads'
 import {ask} from './src/engine.js'
-import {chart,entryWords,fields,listWords,move,orders,read,readCards,readShares,recipe,sharesWords} from './src/wire.js'
-import {base,deal,known,ladder,offer,pack,sheet,take} from './src/dealt.js'
+import {chart,entryWords,fields,listWords,move,orders,read,readCards,readShares,recipe,sharesWords,write} from './src/wire.js'
+import {base,deal,known,ladder,offer,pack,sail,sheet,take} from './src/dealt.js'
 import {change,percent} from './src/words.js'
 import {bond,tidy} from './src/worth.js'
 import {script,solver} from './src/solver.js'
@@ -176,5 +176,20 @@ if(part===2){
  }
  assert(packs>12&&ahead>packs)
  console.log('[foresight] packs='+packs+' figures='+figures+' known_when_opened='+ahead)
+}
+if(part===3){
+ // A newer run has packs of its own, which are known before they are opened
+ const mind=solver({size:4,spawn}),eye=foresight(mind),older=words=>write({...read(words),age:0})
+ let packs=0
+ for(let seed=1;seed<5;seed++){
+  const s=sail(seed*3001);take(s,s.choices[seed%3])
+  assert.equal(read(s.run).age,1)
+  eye.prepare(s);await until(()=>!mind.busy,'the ways');eye.prepare(s);await until(()=>!mind.busy,'the pack')
+  const asked=eye.pack(s)
+  await new Promise(go=>setTimeout(go));assert.equal(mind.busy,0,'the pack of seed '+seed+' is asked for once more')
+  const real=pack(s,sheet(s).rank,0)
+  assert.deepEqual(await asked,real);assert.notDeepEqual(real,pack({...s,run:older(s.run)},sheet(s).rank,0));packs++
+ }
+ console.log('[foresight] newer_packs='+packs)
 }
 for(const t of threads)t.terminate()

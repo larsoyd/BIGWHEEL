@@ -308,7 +308,7 @@ odds-solve-loop-v-preserved known =
     step (Good known.if-has.t known.if-has.row) v 8 _ known.loop-v-test.is omega
       (elim known.if-has.branch
         [ inl way ↦
-            moved way.borrow-survey.new way.loop-bank.row way.t-is way.row-is
+            moved (record way.borrow-survey.new { toll = way.borrow-tally.new.toll }) way.loop-bank.row (way.t-is ∙ way.tally.ensures.value) way.row-is
               ( way.survey-b.ensures.filled
               , kept_on old known.loop-v.t way.borrow-survey.new known.loop-v.invariant.1 way.survey-b.ensures.kept
               , way.loop-bank.invariant.0
